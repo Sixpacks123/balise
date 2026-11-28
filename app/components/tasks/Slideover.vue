@@ -10,7 +10,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { canEdit } = usePermissions()
+const { canEdit, canSeeEpics } = usePermissions()
+const { epics } = useEpics()
 const { t } = useI18n()
 
 const title = ref('')
@@ -65,9 +66,11 @@ function save(changes: TaskChanges) {
           :milestone-id="task.milestoneId"
           :cycle-id="task.cycleId"
           :release-ids="task.releaseIds"
+          :epic-id="task.epicId"
           :members="members"
           :labels="labels"
           :planning="planning"
+          :epics="canSeeEpics ? epics : undefined"
           :class="{ 'pointer-events-none opacity-75': !canEdit }"
           @update:status="(status: TaskStatus) => save({ status })"
           @update:priority="(priority: TaskPriority) => save({ priority })"
@@ -78,6 +81,7 @@ function save(changes: TaskChanges) {
           @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
           @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
           @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
+          @update:epic-id="(epicId: string | null) => save({ epicId })"
         />
 
         <section class="space-y-2">

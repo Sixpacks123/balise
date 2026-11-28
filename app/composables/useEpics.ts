@@ -3,17 +3,21 @@ import type { CreateEpicInput, UpdateEpicInput } from '#shared/schemas/epics'
 
 export type EpicItem = InternalApi['/api/workspaces/:workspaceId/epics']['get'][number]
 
+/** Guests, limited to some projects, cannot read epics: the list stays empty for them. */
 export function useEpics() {
   const { workspaceId, base } = useWorkspaceApi()
-  const { data: epics, refresh } = useFetch(() => `${base.value}/epics`, {
+  const { current } = useWorkspaces()
+  const allowed = computed(() => !!workspaceId.value && current.value?.role !== 'guest')
+  const { data: epics, refresh, clear } = useFetch(() => `${base.value}/epics`, {
     key: computed(() => `epics-${workspaceId.value}`),
     default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+    immediate: allowed.value,
+    watch: false
   })
+  watch([workspaceId, allowed], () => allowed.value ? refresh() : clear())
 
   useActivityEvents((event) => {
-    if (event.entityType === 'epic' || event.entityType === 'task') refresh()
+    if (allowed.value && (event.entityType === 'epic' || event.entityType === 'task')) refresh()
   })
 
   async function create(input: CreateEpicInput) {

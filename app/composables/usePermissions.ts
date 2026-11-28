@@ -14,6 +14,7 @@ export function usePermissions() {
     canEdit: computed(() => role.value === 'member' || role.value === 'admin' || role.value === 'owner'),
     canComment: computed(() => !!role.value && role.value !== 'viewer'),
     canSeeActivity: computed(() => !!role.value && role.value !== 'guest'),
+    canSeeEpics: computed(() => !!current.value && current.value.role !== 'guest'),
     canManage: computed(() => role.value === 'admin' || role.value === 'owner'),
     isOwner: computed(() => current.value?.role === 'owner')
   }

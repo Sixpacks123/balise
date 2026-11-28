@@ -259,7 +259,8 @@
       "repeat": "Répétition",
       "releases": "Releases",
       "labels": "Labels",
-      "project": "Projet"
+      "project": "Projet",
+      "epic": "Epic"
     },
     "status": {
       "backlog": "Backlog",
@@ -288,6 +289,7 @@
     "unassigned": "Non assignée",
     "noMilestone": "Aucun jalon",
     "noCycle": "Aucun cycle",
+    "noEpic": "Aucun epic",
     "noRelease": "Aucune release",
     "noLabel": "Aucun label",
     "blocked": "Bloquée",
