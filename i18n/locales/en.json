@@ -74,34 +74,29 @@
       "noAccount": "No account yet?",
       "createOne": "Create one",
       "forgot": "Forgot password?",
-      "welcome": "Welcome back",
       "landing": {
         "kicker": "Project management, self-hosted",
         "hero": {
-          "plan": "Humans.",
-          "ship": "Agents.",
-          "repeat": "Same page."
+          "plan": "Your projects.",
+          "ship": "Your code.",
+          "repeat": "One place."
         },
         "lines": {
-          "one": "Claude Code reads and moves your tasks through MCP.",
-          "two": "GitLab issues, MRs and pipelines, both ways.",
-          "three": "Epics, roadmap, cycles and releases, in real time."
+          "one": "Projects, tasks and releases, in real time.",
+          "two": "Synced with GitLab, both ways.",
+          "three": "Epics, roadmap, cycles and boards."
         },
         "features": {
           "projects": "Projects",
           "tasks": "Tasks",
-          "agents": "Agents",
           "epics": "Epics",
           "releases": "Releases",
           "gitlab": "GitLab"
         },
         "stickers": {
-          "agent": "Claude · BAL-42 → In review",
           "task": "BAL-42 · In progress",
           "mr": "MR !128 merged",
-          "pipeline": "Pipeline #881 passed",
           "release": "v1.4 shipped",
-          "epic": "Epic Onboarding · 3/5",
           "cycle": "Cycle 12 · 80%"
         }
       }

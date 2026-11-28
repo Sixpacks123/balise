@@ -18,15 +18,12 @@ const hero = computed(() => [
   { text: t('auth.login.landing.hero.repeat'), color: 'text-pop' }
 ])
 const lines = computed(() => [t('auth.login.landing.lines.one'), t('auth.login.landing.lines.two'), t('auth.login.landing.lines.three')])
-const features = computed(() => ['projects', 'tasks', 'agents', 'epics', 'releases', 'gitlab'].map(key => t(`auth.login.landing.features.${key}`)).join(' ✦ '))
+const features = computed(() => ['projects', 'tasks', 'epics', 'releases', 'gitlab'].map(key => t(`auth.login.landing.features.${key}`)).join(' ✦ '))
 const stickers = computed(() => [
-  { text: t('auth.login.landing.stickers.agent'), icon: 'i-lucide-bot', look: 'bg-info text-inverted rotate-2', position: 'left-[48%] top-[0%]' },
-  { text: t('auth.login.landing.stickers.task'), icon: 'i-lucide-circle-dot', look: 'bg-secondary text-inverted -rotate-6', position: 'left-[45%] top-[16%]' },
-  { text: t('auth.login.landing.stickers.mr'), icon: 'i-lucide-git-merge', look: 'bg-accent text-inverted rotate-3', position: 'left-[54%] top-[30%]' },
-  { text: t('auth.login.landing.stickers.pipeline'), icon: 'i-lucide-circle-check', look: 'bg-success text-inverted -rotate-2', position: 'left-[46%] top-[44%]' },
-  { text: t('auth.login.landing.stickers.release'), icon: 'i-lucide-rocket', look: 'bg-pop text-inverted rotate-6', position: 'left-[55%] top-[58%]' },
-  { text: t('auth.login.landing.stickers.epic'), icon: 'i-lucide-layers', look: 'bg-inverted text-inverted -rotate-3', position: 'left-[46%] top-[73%]' },
-  { text: t('auth.login.landing.stickers.cycle'), icon: 'i-lucide-refresh-cw', look: 'bg-warning text-inverted rotate-3', position: 'left-[54%] top-[88%]' }
+  { text: t('auth.login.landing.stickers.task'), icon: 'i-lucide-circle-dot', look: 'bg-secondary text-inverted -rotate-6', position: 'left-[50%] top-[4%]' },
+  { text: t('auth.login.landing.stickers.mr'), icon: 'i-lucide-git-merge', look: 'bg-accent text-inverted rotate-3', position: 'left-[55%] top-[28%]' },
+  { text: t('auth.login.landing.stickers.release'), icon: 'i-lucide-rocket', look: 'bg-pop text-inverted rotate-6', position: 'left-[50%] top-[52%]' },
+  { text: t('auth.login.landing.stickers.cycle'), icon: 'i-lucide-refresh-cw', look: 'bg-warning text-inverted -rotate-3', position: 'left-[55%] top-[76%]' }
 ])
 const glows = [
   '-top-40 -left-32 size-[38rem] bg-secondary/15 dark:bg-secondary/10',
@@ -34,8 +31,7 @@ const glows = [
   '-bottom-48 left-1/3 size-[30rem] bg-accent/10 dark:bg-accent/15'
 ]
 const look = {
-  backdrop: 'bg-linear-to-br from-secondary via-pop to-accent',
-  welcome: 'bg-accent'
+  backdrop: 'bg-linear-to-br from-secondary via-pop to-accent'
 }
 const { login, verifySecondFactor } = useAuth()
 const { registration, passwordLogin, providers } = useAuthMethods()
@@ -118,7 +114,7 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
     </header>
 
     <main class="relative grid min-h-0 flex-1 items-center gap-12 px-6 py-8 sm:px-10 lg:grid-cols-12 lg:py-4">
-      <div class="pointer-events-none absolute inset-y-4 inset-x-0 hidden lg:block">
+      <div class="pointer-events-none absolute inset-y-4 inset-x-0 hidden xl:block">
         <BitsAnimatedContent
           v-for="(sticker, index) in stickers"
           :key="sticker.text"
@@ -150,7 +146,7 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
           :text="word.text"
           tag="h1"
           text-align="left"
-          class="text-[clamp(3.5rem,min(9vw,14vh),8.5rem)] leading-[0.95] font-bold tracking-tight whitespace-nowrap"
+          class="text-[clamp(3.5rem,min(7.5vw,13vh),7rem)] leading-[0.95] font-bold tracking-tight whitespace-nowrap"
           :class="word.color"
           :shuffle-times="3"
           :duration="0.45"
@@ -182,10 +178,6 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
         <div class="group relative">
           <div class="absolute inset-0 translate-x-2 translate-y-3 rotate-3 rounded-[2rem] opacity-90 transition-transform duration-500 group-focus-within:rotate-0 group-hover:rotate-5" :class="look.backdrop" aria-hidden="true" />
           <div class="relative rounded-[2rem] bg-default/90 p-8 font-sans shadow-2xl ring-1 shadow-secondary/20 ring-default backdrop-blur-xl">
-            <span class="absolute -top-4 left-7 flex -rotate-3 items-center gap-1.5 rounded-full px-3.5 py-1 font-display text-sm font-medium text-inverted shadow-md transition-transform group-hover:-rotate-6" :class="look.welcome">
-              <UIcon name="i-lucide-hand" class="size-4 origin-bottom group-hover:animate-wiggle" />
-              {{ t('auth.login.welcome') }}
-            </span>
             <UAuthForm
               v-if="needsCode"
               :ui="formUi"
