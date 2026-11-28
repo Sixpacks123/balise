@@ -154,7 +154,8 @@
     "goTo": "Go to",
     "todos": "My to-dos",
     "triage": "Triage",
-    "epics": "Epics"
+    "epics": "Epics",
+    "mergeRequests": "Merge requests"
   },
   "workspaces": {
     "new": "New workspace",
@@ -165,7 +166,9 @@
     "empty": "No notification",
     "emptyDescription": "Reminders and upcoming due dates show up here.",
     "due": "Due {date}",
-    "reminder": "Reminder"
+    "reminder": "Reminder",
+    "review_requested": "Your review is requested",
+    "pipeline_failed": "The pipeline of your merge request failed"
   },
   "userMenu": {
     "theme": "Theme",
@@ -321,8 +324,6 @@
     "blocked": "Blocked",
     "empty": "No task",
     "emptyDescription": "Create a task or change the filters.",
-    "open": "Open",
-    "openFull": "Open the task for subtasks, dependencies and comments",
     "noDescription": "No description.",
     "myOpen": "My open tasks",
     "loading": "Loading task",
@@ -446,6 +447,56 @@
         "opened": "Open issues",
         "all": "All issues"
       }
+    },
+    "states": {
+      "opened": "Open",
+      "draft": "Draft",
+      "merged": "Merged",
+      "closed": "Closed",
+      "locked": "Locked",
+      "success": "Passed",
+      "failed": "Failed",
+      "running": "Running",
+      "pending": "Pending",
+      "canceled": "Canceled",
+      "skipped": "Skipped",
+      "manual": "Manual",
+      "created": "Created",
+      "released": "Released",
+      "deleted": "Deleted"
+    },
+    "pipelineStatus": {
+      "success": "passed",
+      "failed": "failed",
+      "running": "running",
+      "pending": "pending",
+      "created": "created",
+      "waiting_for_resource": "waiting",
+      "preparing": "preparing",
+      "scheduled": "scheduled",
+      "manual": "waiting for a manual job",
+      "canceled": "canceled",
+      "skipped": "skipped"
+    },
+    "mergeStatus": {
+      "mergeable": "Ready to merge",
+      "conflict": "Conflicts",
+      "need_rebase": "Needs a rebase",
+      "ci_must_pass": "Pipeline must pass",
+      "ci_still_running": "Pipeline running",
+      "discussions_not_resolved": "Unresolved threads",
+      "not_approved": "Approval required",
+      "requested_changes": "Changes requested",
+      "blocked_status": "Blocked by another merge request"
+    },
+    "mergeRequest": {
+      "pipeline": "Pipeline {status}",
+      "reviewers": "Reviewers",
+      "noReviewer": "No reviewer",
+      "copyBranch": "Copy branch name",
+      "branchCopied": "Branch {branch} copied",
+      "opened": "opened {when}",
+      "stale": "Waiting for {days} days"
     }
   },
   "todos": {
@@ -769,7 +820,12 @@
     "reportSummary": "{start} → {end} · {done}/{total} done",
     "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
     "load": "Load per person",
-    "personLoad": "{open} open · {done} done"
+    "personLoad": "{open} open · {done} done",
+    "health": {
+      "on_track": "On track",
+      "needs_attention": "Needs attention",
+      "at_risk": "At risk"
+    }
   },
   "settings": {
     "nav": {
@@ -1025,5 +1081,25 @@
       "description": "Create a workspace to start working with your team.",
       "action": "New workspace"
     }
+  },
+  "mergeRequests": {
+    "title": "Merge requests",
+    "tabs": {
+      "review": "To review",
+      "assigned": "Assigned to me",
+      "authored": "Created by me"
+    },
+    "empty": {
+      "review": "Nothing to review",
+      "assigned": "No merge request assigned to you",
+      "authored": "No open merge request from you",
+      "description": "Open merge requests of the projects linked to GitLab in this workspace."
+    },
+    "notLinked": {
+      "title": "Link your GitLab account",
+      "description": "Balise finds your merge requests through your GitLab username.",
+      "action": "Open my profile"
+    },
+    "oldestFirst": "Oldest first"
   }
 }

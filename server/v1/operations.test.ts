@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
-import { addComment, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { addComment, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -140,5 +140,10 @@ describe('api v1', () => {
     expect(await updateTodo(db, auth, todo.id, { done: true })).toMatchObject({ done: true, due: '2026-12-15' })
     expect(await listTodos(db, auth, false)).toEqual([])
     expect(await listTodos(db, auth, true)).toMatchObject([{ title: 'Renew the domain', done: true }])
+  })
+
+  it('asks for a linked GitLab account before listing merge requests', async () => {
+    const { auth } = await setup()
+    await expect(listMyMergeRequests(db, auth)).rejects.toMatchObject({ status: 400, message: 'Link your GitLab account in your Balise profile first' })
   })
 })

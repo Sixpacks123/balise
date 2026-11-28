@@ -12,7 +12,8 @@ export const gitlabItemsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50)
 })
 
-const user = z.object({ username: z.string() }).partial().optional()
+const user = z.object({ id: z.number().int(), username: z.string() }).partial().optional()
+const people = z.array(z.object({ id: z.number().int(), username: z.string(), name: z.string().nullish() })).nullish()
 const project = z.object({ id: z.number().int(), web_url: z.string() })
 
 export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
@@ -34,6 +35,8 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
     object_kind: z.literal('merge_request'),
     project,
     user,
+    reviewers: people,
+    assignees: people,
     object_attributes: z.object({
       iid: z.number().int(),
       title: z.string(),
@@ -41,7 +44,11 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
       state: z.string(),
       url: z.string(),
       source_branch: z.string(),
+      target_branch: z.string().nullish(),
+      author_id: z.number().int().nullish(),
       draft: z.boolean().nullish(),
+      detailed_merge_status: z.string().nullish(),
+      created_at: z.string().nullish(),
       updated_at: z.string()
     })
   }),

@@ -113,6 +113,12 @@ export const createLabelSchema = z.object({
   color: z.enum(labelColors).default('neutral')
 })
 
+/** Scope of a scoped label, as in GitLab: `area::front` is in scope `area`. A task keeps one label per scope. */
+export function labelScope(name: string) {
+  const index = name.lastIndexOf('::')
+  return index > 0 ? name.slice(0, index) : null
+}
+
 export const labelParamsSchema = z.object({
   workspaceId: z.uuid(),
   labelId: z.uuid()

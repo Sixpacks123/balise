@@ -5,7 +5,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { activityLog, tasks } from '../db/schema'
 import { setGuestProjects } from './members'
 import {
-  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
+  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
 } from './planning'
 import { createProject } from './projects'
 import { createTask, listTasks, updateTask } from './tasks'
@@ -126,5 +126,25 @@ describe('shared cycles and reports', () => {
 
     const guest = await addTestMember(db, workspace.id, 'guest')
     await expect(getPlanningReport(db, guest.id, workspace.id, 'milestone', milestone.id)).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('health', () => {
+  const createdAt = new Date('2026-11-01T00:00:00')
+  const at = (date: string) => new Date(`${date}T12:00:00`)
+  const item = (done: number, total = 10) => ({ createdAt, targetDate: '2026-11-30', finished: false, progress: { done, total } })
+
+  it('compares the share done with the time gone', () => {
+    expect(healthOf(item(5), at('2026-11-15'))).toBe('on_track')
+    expect(healthOf(item(2), at('2026-11-15'))).toBe('needs_attention')
+    expect(healthOf(item(0), at('2026-11-25'))).toBe('at_risk')
+    expect(healthOf(item(9), at('2026-12-01'))).toBe('at_risk')
+  })
+
+  it('says nothing without target, tasks, or once finished', () => {
+    expect(healthOf({ ...item(0), targetDate: null }, at('2026-11-15'))).toBeNull()
+    expect(healthOf(item(0, 0), at('2026-11-15'))).toBeNull()
+    expect(healthOf(item(10), at('2026-12-15'))).toBeNull()
+    expect(healthOf({ ...item(1), finished: true }, at('2026-12-15'))).toBeNull()
   })
 })
