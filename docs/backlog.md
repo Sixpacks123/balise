@@ -82,7 +82,7 @@ Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. 
 
 - **Socle de l'écriture** (#66) : mode `read` ou `two_way` par projet, token au scope `api` vérifié, file d'écriture avec reprises, correspondance 1:1, anti-boucle et fusion à trois voies par snapshot, jamais de suppression côté GitLab, token absent des logs et erreurs.
 - **Membres ↔ utilisateurs GitLab** (#67) : pour les assignés et les auteurs de commentaires.
-- **Issue GitLab depuis une tâche** (#68) : créer, lier, délier, importer ; API v1 et MCP.
+- **Issue GitLab depuis une tâche** (#68) : créer, lier, délier, importer ; API v1 et MCP. Automatique depuis le 2026-11-28 : import des issues (filtre état et labels), issue créée pour chaque nouvelle tâche.
 - **Champs d'une tâche liée** (#69) : titre, description, statut ↔ état, échéance, assigné, labels, jalon, priorité en label scopé.
 - **Labels** (#70), **jalons ↔ milestones** (#71), **commentaires ↔ notes** (#72).
 - **Branche et MR depuis une tâche** (#73), avec statut suivi par la MR en option.

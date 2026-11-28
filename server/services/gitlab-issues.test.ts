@@ -2,15 +2,15 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { activityLog, gitlabTaskIssues, labels, milestones, users } from '../db/schema'
+import { activityLog, gitlabTaskIssues, labels, milestones, tasks, users } from '../db/schema'
 import { client, fakeGitlab, setupGitlab, taskInput, TOKEN, touch, type Issue } from '../../test/gitlab'
 import { handleWebhook, linkProject } from './gitlab'
-import { createTaskIssue, getTaskIssue, refreshRemoteIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
+import { createQueuedIssues, createTaskIssue, getTaskIssue, refreshRemoteIssue, importIssue, importPendingLinks, linkTaskIssue, mergeIssue, pushPending, setImportFilter, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
 import { createProject } from './projects'
 import { createLabel } from './labels'
 import { createMilestone } from './planning'
 import { addComment, deleteComment, listComments, updateComment } from './comments'
-import { createTask, getTask, updateTask } from './tasks'
+import { createTask, deleteTask, getTask, updateTask } from './tasks'
 import { claimGitlabAccount, linkGitlabAccount } from './users'
 
 const db = useTestDb()
@@ -333,5 +333,65 @@ describe('gitlab two-way sync', () => {
     await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
 
     await expect(setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')).rejects.toMatchObject({ status: 409 })
+  })
+})
+
+describe('automatic gitlab sync', () => {
+  async function titles(projectId: string) {
+    const rows = await db.select({ title: tasks.title }).from(tasks).where(eq(tasks.projectId, projectId))
+    return rows.map(row => row.title).sort()
+  }
+
+  it('imports the issues the filter wants when two-way is turned on, then again when the filter changes', async () => {
+    const { owner, workspace, project, gitlab } = await setup('read')
+    gitlab.addIssue({ title: 'Open bug', labels: ['bug'] })
+    gitlab.addIssue({ title: 'Open idea', labels: ['idea'] })
+    gitlab.addIssue({ title: 'Closed bug', labels: ['bug'], state: 'closed' })
+
+    await setImportFilter(db, owner.id, workspace.id, project.id, { importLabels: ['bug'] })
+    await setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')
+    await importPendingLinks(db, client)
+    expect(await titles(project.id)).toEqual(['Export roadmap', 'Open bug'])
+
+    await setImportFilter(db, owner.id, workspace.id, project.id, { importState: 'all' })
+    await importPendingLinks(db, client)
+    expect(await titles(project.id)).toEqual(['Closed bug', 'Export roadmap', 'Open bug'])
+    const closed = await db.select({ status: tasks.status }).from(tasks).where(and(eq(tasks.projectId, project.id), eq(tasks.title, 'Closed bug')))
+    expect(closed[0]!.status).toBe('done')
+  })
+
+  it('turns a new GitLab issue into a task and a new task into an issue, without duplicates', async () => {
+    const { owner, workspace, project, id, gitlab } = await setup()
+    await handleWebhook(db, client, issueHook(id, gitlab.addIssue({ title: 'From GitLab' })))
+    expect(await titles(project.id)).toEqual(['Export roadmap', 'From GitLab'])
+
+    const task = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'From Balise' })
+    expect(await getTaskIssue(db, owner.id, workspace.id, task.id)).toMatchObject({ issue: null, creating: { lastError: null } })
+    expect(await createQueuedIssues(db, client)).toBeGreaterThanOrEqual(1)
+    const linked = await mapping(task.id)
+    expect(gitlab.issues.get(linked!.issueIid)).toMatchObject({ title: 'From Balise' })
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(linked!.issueIid)!))
+    expect(await titles(project.id)).toEqual(['Export roadmap', 'From Balise', 'From GitLab'])
+    expect(await getTaskIssue(db, owner.id, workspace.id, task.id)).toMatchObject({ creating: null })
+  })
+
+  it('never imports again an issue unlinked or deleted in Balise, nor any issue when the filter is none', async () => {
+    const { owner, workspace, project, id, gitlab } = await setup()
+    const first = gitlab.addIssue({ title: 'Unlinked later' })
+    const second = gitlab.addIssue({ title: 'Deleted later' })
+    await handleWebhook(db, client, issueHook(id, first))
+    await handleWebhook(db, client, issueHook(id, second))
+    const rows = await db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(eq(tasks.projectId, project.id))
+    await unlinkTaskIssue(db, owner.id, workspace.id, rows.find(row => row.title === 'Unlinked later')!.id)
+    await deleteTask(db, owner.id, workspace.id, rows.find(row => row.title === 'Deleted later')!.id)
+
+    await handleWebhook(db, client, issueHook(id, touch(first)))
+    await handleWebhook(db, client, issueHook(id, touch(second)))
+    await setImportFilter(db, owner.id, workspace.id, project.id, { importState: 'none' })
+    await handleWebhook(db, client, issueHook(id, gitlab.addIssue({ title: 'Ignored' })))
+    expect(await titles(project.id)).toEqual(['Export roadmap', 'Unlinked later'])
+
+    await importIssue(db, client, owner.id, workspace.id, project.id, 3)
+    expect(await titles(project.id)).toEqual(['Export roadmap', 'Ignored', 'Unlinked later'])
   })
 })
