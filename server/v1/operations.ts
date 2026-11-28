@@ -9,7 +9,8 @@ import type {
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
-import { listGitlabItems } from '../services/gitlab'
+import { listGitlabItems, type GitlabClient } from '../services/gitlab'
+import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createReminder } from '../services/notifications'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
@@ -167,10 +168,11 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const [subtasks, comments, gitlab] = await Promise.all([
+  const [subtasks, comments, gitlab, { issue }] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
-    listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 })
+    listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 }),
+    getTaskIssue(db, auth.userId, auth.workspaceId, task.id)
   ])
   return {
     ...directory.compactTask(task),
@@ -181,8 +183,13 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
       return rest
-    })
+    }),
+    issue: compactIssue(issue)
   }
+}
+
+function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) {
+  return issue && { iid: issue.iid, url: issue.url, pending: issue.pending, error: issue.lastError }
 }
 
 export async function getTask(db: Db, auth: ApiAuth, ref: string) {
@@ -242,6 +249,27 @@ export async function addComment(db: Db, auth: ApiAuth, ref: string, body: strin
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const comment = await addTaskComment(db, auth.userId, auth.workspaceId, task.id, body)
   return { author: comment.authorName, body: comment.body, at: comment.createdAt.toISOString() }
+}
+
+export async function createGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return compactIssue((await createTaskIssue(db, client, auth.userId, auth.workspaceId, task.id)).issue)!
+}
+
+export async function linkGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, ref: string, iid: number) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return compactIssue((await linkTaskIssue(db, client, auth.userId, auth.workspaceId, task.id, iid)).issue)!
+}
+
+export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  await unlinkTaskIssue(db, auth.userId, auth.workspaceId, task.id)
+}
+
+export async function importGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, key: string, iid: number) {
+  const directory = await loadDirectory(db, auth)
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  return detail(db, auth, await importIssue(db, client, auth.userId, auth.workspaceId, project.id, iid), directory)
 }
 
 export async function listProjectGitlab(db: Db, auth: ApiAuth, key: string, query: V1GitlabQuery) {

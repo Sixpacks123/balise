@@ -26,6 +26,7 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
       description: z.string().nullish(),
       state: z.string(),
       url: z.string(),
+      due_date: z.string().nullish(),
       updated_at: z.string()
     })
   }),
@@ -76,6 +77,17 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
     created_at: z.string()
   })
 ])
+
+export const gitlabSyncModes = ['read', 'two_way'] as const
+export type GitlabSyncMode = typeof gitlabSyncModes[number]
+
+export const gitlabSyncModeSchema = z.object({
+  mode: z.enum(gitlabSyncModes).describe('read: follow GitLab. two_way: also write task changes to linked GitLab issues')
+})
+
+export const gitlabIssueSchema = z.object({
+  iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')
+})
 
 export type GitlabWebhook = z.output<typeof gitlabWebhookSchema>
 export type LinkGitlabInput = z.output<typeof linkGitlabSchema>

@@ -39,7 +39,8 @@ describe('api v1', () => {
       subtasks: [],
       blocks: [],
       comments: [],
-      gitlab: []
+      gitlab: [],
+      issue: null
     })
 
     await updateTask(db, auth, 'BAL-1', { status: 'done', assignee: null })

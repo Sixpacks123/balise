@@ -223,6 +223,8 @@ async function removeTask() {
         />
       </UFormField>
 
+      <TasksGitlabIssue :task-id="task.id" />
+
       <TasksReminders :task-id="task.id" />
 
       <UButton

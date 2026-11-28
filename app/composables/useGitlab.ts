@@ -1,5 +1,5 @@
 import type { InternalApi } from 'nitropack/types'
-import type { GitlabItemKind, LinkGitlabInput } from '#shared/schemas/gitlab'
+import type { GitlabItemKind, GitlabSyncMode, LinkGitlabInput } from '#shared/schemas/gitlab'
 
 export type GitlabItem = InternalApi['/api/workspaces/:workspaceId/projects/:projectId/gitlab-items']['get'][number]
 
@@ -31,21 +31,61 @@ export function useProjectGitlab(projectId: MaybeRefOrGetter<string>, kind: Ref<
     await refresh()
   }
 
-  return { link, items, status, connect, disconnect }
+  async function setMode(mode: GitlabSyncMode) {
+    await $fetch(`${url.value}/gitlab`, { method: 'PATCH', body: { mode } })
+    await refresh()
+  }
+
+  async function importIssue(iid: number) {
+    const task = await $fetch(`${url.value}/gitlab-import`, { method: 'POST', body: { iid } })
+    await refreshItems()
+    return task
+  }
+
+  return { link, items, status, connect, disconnect, setMode, importIssue }
 }
 
 export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
   const { base } = useWorkspaceApi()
-  const { data: items, refresh } = useFetch(() => `${base.value}/tasks/${toValue(taskId)}/gitlab`, {
+  const url = computed(() => `${base.value}/tasks/${toValue(taskId)}` as const)
+  const { data: items, refresh: refreshItems } = useFetch(() => `${url.value}/gitlab`, {
+    key: () => `gitlab-task-${toValue(taskId)}`,
     default: () => [],
     immediate: !!toValue(taskId),
     watch: false
   })
+  const { data: sync, refresh: refreshIssue } = useFetch(() => `${url.value}/gitlab-issue`, {
+    key: () => `gitlab-issue-${toValue(taskId)}`,
+    immediate: !!toValue(taskId),
+    watch: false
+  })
+  const issue = computed(() => sync.value?.issue ?? null)
+  const twoWay = computed(() => sync.value?.twoWay ?? false)
+
+  function refresh() {
+    return Promise.all([refreshItems(), refreshIssue()])
+  }
   watch(() => toValue(taskId), id => id && refresh())
 
   useActivityEvents((event) => {
-    if (event.entityType === 'gitlab' && toValue(taskId)) refresh()
+    if (!toValue(taskId)) return
+    if (event.entityType === 'gitlab' || (event.entityType === 'task' && event.entityId === toValue(taskId))) refresh()
   })
 
-  return { items }
+  async function createIssue() {
+    await $fetch(`${url.value}/gitlab-issue`, { method: 'POST' })
+    await refresh()
+  }
+
+  async function linkIssue(iid: number) {
+    await $fetch(`${url.value}/gitlab-issue`, { method: 'PUT', body: { iid } })
+    await refresh()
+  }
+
+  async function unlinkIssue() {
+    await $fetch(`${url.value}/gitlab-issue`, { method: 'DELETE' })
+    await refresh()
+  }
+
+  return { items, issue, twoWay, createIssue, linkIssue, unlinkIssue }
 }

@@ -1,0 +1,237 @@
+import { randomInt } from 'node:crypto'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
+import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { activityLog, gitlabTaskIssues } from '../db/schema'
+import { createGitlabClient, handleWebhook, linkProject } from './gitlab'
+import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
+import { createProject } from './projects'
+import { createTask, getTask, updateTask } from './tasks'
+
+const db = useTestDb()
+const TOKEN = 'glpat-secret-token'
+const client = createGitlabClient({ url: 'https://gitlab.test', token: TOKEN })
+
+type Issue = { iid: number, title: string, description: string | null, state: string, web_url: string, due_date: string | null, updated_at: string, author: null }
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+/** An in-memory GitLab project: enough of the API for issues. */
+function fakeGitlab(id: number, scopes = ['api']) {
+  const issues = new Map<number, Issue>()
+  const state = { failWrites: false, writes: 0 }
+  const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
+    const url = new URL(input)
+    const method = init?.method ?? 'GET'
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, string> : {}
+    if (url.pathname === '/api/v4/personal_access_tokens/self') {
+      return json({ scopes })
+    }
+    if (url.pathname === '/api/v4/projects/group%2Fbalise') {
+      return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise' })
+    }
+    if (!url.pathname.startsWith(`/api/v4/projects/${id}/`)) {
+      return json({ message: '404 Not found' }, 404)
+    }
+    const path = url.pathname.replace(`/api/v4/projects/${id}`, '')
+    if (method !== 'GET' && state.failWrites) {
+      return json({ message: `token ${TOKEN} rejected` }, 500)
+    }
+    if (path === '/issues' && method === 'POST') {
+      state.writes++
+      const iid = issues.size + 1
+      const issue: Issue = { iid, title: body.title!, description: body.description ?? null, state: 'opened', web_url: `https://gitlab.test/group/balise/-/issues/${iid}`, due_date: body.due_date ?? null, updated_at: new Date().toISOString(), author: null }
+      issues.set(iid, issue)
+      return json(issue, 201)
+    }
+    const match = /^\/issues\/(\d+)$/.exec(path)
+    const issue = match && issues.get(Number(match[1]))
+    if (match && !issue) {
+      return json({ message: '404 Not found' }, 404)
+    }
+    if (issue && method === 'PUT') {
+      state.writes++
+      if (body.title !== undefined) issue.title = body.title
+      if (body.description !== undefined) issue.description = body.description
+      if (body.due_date !== undefined) issue.due_date = body.due_date || null
+      if (body.state_event) issue.state = body.state_event === 'close' ? 'closed' : 'opened'
+      issue.updated_at = new Date().toISOString()
+    }
+    return json(issue ?? [])
+  })
+  vi.stubGlobal('fetch', fetch)
+  return { issues, state, fetch }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const taskInput = { parentId: null, description: '', status: 'todo' as const, priority: 'none' as const, assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+
+async function setup(mode: 'read' | 'two_way' = 'two_way') {
+  const owner = await createTestUser(db)
+  const workspace = await createTestWorkspace(db, owner.id)
+  const project = await createProject(db, owner.id, workspace.id, { key: 'BAL', name: 'Balise', description: '' })
+  const task = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Export roadmap' })
+  const id = randomInt(1, 2 ** 31 - 1)
+  const gitlab = fakeGitlab(id)
+  await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+  if (mode === 'two_way') {
+    await setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')
+  }
+  return { owner, workspace, project, task, id, gitlab }
+}
+
+function issueHook(id: number, issue: Issue) {
+  return gitlabWebhookSchema.parse({
+    object_kind: 'issue',
+    project: { id, web_url: 'https://gitlab.test/group/balise' },
+    object_attributes: { ...issue, url: issue.web_url }
+  })
+}
+
+async function mapping(taskId: string) {
+  const [row] = await db.select().from(gitlabTaskIssues).where(eq(gitlabTaskIssues.taskId, taskId))
+  return row
+}
+
+async function actions(workspaceId: string, taskId: string) {
+  const rows = await db.select({ action: activityLog.action, data: activityLog.data }).from(activityLog).where(and(eq(activityLog.workspaceId, workspaceId), eq(activityLog.entityId, taskId)))
+  return rows
+}
+
+describe('mergeIssue', () => {
+  const base = { title: 'A', description: '', closed: false, dueDate: null }
+
+  it('takes each change from the side that made it', () => {
+    expect(mergeIssue(base, { ...base, title: 'B' }, { ...base, closed: true })).toEqual({ merged: { ...base, title: 'B', closed: true }, conflicts: [] })
+  })
+
+  it('lets GitLab win the text and state, and Balise the due date, when both changed', () => {
+    const { merged, conflicts } = mergeIssue(base, { ...base, title: 'Balise', dueDate: '2026-12-01' }, { ...base, title: 'GitLab', dueDate: '2026-12-24' })
+    expect(merged).toEqual({ ...base, title: 'GitLab', dueDate: '2026-12-01' })
+    expect(conflicts).toEqual([
+      { field: 'title', kept: 'GitLab', lost: 'Balise' },
+      { field: 'dueDate', kept: '2026-12-01', lost: '2026-12-24' }
+    ])
+  })
+})
+
+describe('gitlab two-way sync', () => {
+  it('creates an issue from a task and pushes later task changes once, ignoring their webhook echo', async () => {
+    const { owner, workspace, task, id, gitlab } = await setup()
+
+    expect(await createTaskIssue(db, client, owner.id, workspace.id, task.id)).toMatchObject({ twoWay: true, issue: { iid: 1, pending: false } })
+    expect(gitlab.issues.get(1)).toMatchObject({ title: 'Export roadmap', state: 'opened' })
+
+    await updateTask(db, owner.id, workspace.id, task.id, { title: 'Export roadmap as Markdown', status: 'done', dueDate: '2026-12-01' })
+    expect((await getTaskIssue(db, owner.id, workspace.id, task.id)).issue).toMatchObject({ pending: true })
+
+    await pushPending(db, client)
+    expect(gitlab.issues.get(1)).toMatchObject({ title: 'Export roadmap as Markdown', state: 'closed', due_date: '2026-12-01' })
+    expect((await getTaskIssue(db, owner.id, workspace.id, task.id)).issue).toMatchObject({ pending: false })
+
+    const writes = gitlab.state.writes
+    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+    expect((await mapping(task.id))!.pendingAt).toBeNull()
+    await pushPending(db, client)
+    expect(gitlab.state.writes).toBe(writes)
+  })
+
+  it('applies GitLab changes to the task without pushing them back', async () => {
+    const { owner, workspace, task, id, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    Object.assign(gitlab.issues.get(1)!, { title: 'Renamed in GitLab', state: 'closed' })
+
+    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'Renamed in GitLab', status: 'done' })
+    expect((await mapping(task.id))!.pendingAt).toBeNull()
+    expect(await actions(workspace.id, task.id)).toContainEqual(expect.objectContaining({ action: 'updated', data: expect.objectContaining({ source: 'gitlab', status: 'done' }) }))
+  })
+
+  it('resolves changes made on both sides and logs what was overwritten', async () => {
+    const { owner, workspace, task, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    await updateTask(db, owner.id, workspace.id, task.id, { title: 'Balise title', dueDate: '2026-12-01' })
+    Object.assign(gitlab.issues.get(1)!, { title: 'GitLab title', due_date: '2026-12-24' })
+
+    await pushPending(db, client)
+
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'GitLab title', dueDate: '2026-12-01' })
+    expect(gitlab.issues.get(1)).toMatchObject({ title: 'GitLab title', due_date: '2026-12-01' })
+    expect(await actions(workspace.id, task.id)).toContainEqual(expect.objectContaining({ action: 'gitlab_conflict' }))
+  })
+
+  it('keeps Balise changes when GitLab fails, retries later and never exposes the token', async () => {
+    const { owner, workspace, task, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    gitlab.state.failWrites = true
+
+    expect(await updateTask(db, owner.id, workspace.id, task.id, { title: 'Offline edit' })).toMatchObject({ title: 'Offline edit' })
+    const { failed } = await pushPending(db, client)
+    const row = await mapping(task.id)
+
+    expect(failed).toContain('group/balise#1: GitLab answered 500')
+    expect(row).toMatchObject({ attempts: 1, lastError: 'GitLab answered 500' })
+    expect(row!.nextAttemptAt!.getTime()).toBeGreaterThan(Date.now())
+    expect(JSON.stringify({ failed, row })).not.toContain(TOKEN)
+  })
+
+  it('links an existing issue, imports another and unlinks without touching GitLab', async () => {
+    const { owner, workspace, project, task, gitlab } = await setup()
+    const other = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Other' })
+    await createTaskIssue(db, client, owner.id, workspace.id, other.id)
+    Object.assign(gitlab.issues.get(1)!, { title: 'From GitLab', description: 'Details', due_date: '2026-12-24' })
+    gitlab.issues.set(2, { ...gitlab.issues.get(1)!, iid: 2, title: 'Second issue', web_url: 'https://gitlab.test/group/balise/-/issues/2' })
+
+    await expect(linkTaskIssue(db, client, owner.id, workspace.id, task.id, 1)).rejects.toMatchObject({ status: 409 })
+    await unlinkTaskIssue(db, owner.id, workspace.id, other.id)
+    await linkTaskIssue(db, client, owner.id, workspace.id, task.id, 1)
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'From GitLab', description: 'Details', dueDate: '2026-12-24' })
+
+    const imported = await importIssue(db, client, owner.id, workspace.id, project.id, 2)
+    expect(imported).toMatchObject({ title: 'Second issue', ref: 'BAL-3' })
+    await expect(importIssue(db, client, owner.id, workspace.id, project.id, 2)).rejects.toMatchObject({ status: 409 })
+
+    const writes = gitlab.state.writes
+    await unlinkTaskIssue(db, owner.id, workspace.id, task.id)
+    expect(gitlab.issues.has(1)).toBe(true)
+    expect(gitlab.state.writes).toBe(writes)
+  })
+
+  it('requires two-way mode, the api scope, an admin for the mode and a member for issues', async () => {
+    const { owner, workspace, project, task, id } = await setup('read')
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const member = await addTestMember(db, workspace.id, 'member')
+    const outsider = await createTestUser(db)
+    const elsewhere = await createTestWorkspace(db, outsider.id)
+
+    await expect(createTaskIssue(db, client, owner.id, workspace.id, task.id)).rejects.toMatchObject({ status: 400 })
+    await expect(setSyncMode(db, client, member.id, workspace.id, project.id, 'two_way')).rejects.toMatchObject({ status: 403 })
+    fakeGitlab(id, ['read_api'])
+    await expect(setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')).rejects.toMatchObject({ status: 400, message: 'The GitLab token needs the api scope to write to GitLab' })
+    fakeGitlab(id)
+    expect(await setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')).toMatchObject({ mode: 'two_way' })
+
+    await expect(createTaskIssue(db, client, viewer.id, workspace.id, task.id)).rejects.toMatchObject({ status: 403 })
+    await expect(createTaskIssue(db, client, outsider.id, elsewhere.id, task.id)).rejects.toMatchObject({ status: 404 })
+    await expect(getTaskIssue(db, outsider.id, elsewhere.id, task.id)).rejects.toMatchObject({ status: 404 })
+    expect(await createTaskIssue(db, client, member.id, workspace.id, task.id)).toMatchObject({ issue: { iid: 1 } })
+  })
+
+  it('syncs a GitLab project two-way from one Balise project only', async () => {
+    const { id } = await setup()
+    const owner = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, owner.id)
+    const project = await createProject(db, owner.id, workspace.id, { key: 'BAL', name: 'Balise', description: '' })
+    fakeGitlab(id)
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+
+    await expect(setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')).rejects.toMatchObject({ status: 409 })
+  })
+})

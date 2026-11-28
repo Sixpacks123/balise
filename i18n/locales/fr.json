@@ -19,5 +19,32 @@
   },
   "errors": {
     "generic": "Une erreur est survenue"
+  },
+  "gitlab": {
+    "linkDescription": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",
+    "mode": {
+      "label": "Synchro dans les deux sens",
+      "description": "Les modifications des tâches sont écrites dans leurs issues GitLab."
+    },
+    "import": "Importer",
+    "imported": "Tâche {ref} créée depuis l'issue"
+  },
+  "tasks": {
+    "gitlabIssue": {
+      "label": "Issue GitLab",
+      "description": "Le titre, la description, l'état et l'échéance restent synchronisés.",
+      "create": "Créer l'issue GitLab",
+      "number": "Numéro de l'issue",
+      "link": "Lier",
+      "unlink": "Délier l'issue GitLab",
+      "pending": "Synchro en cours",
+      "error": "Erreur de synchro",
+      "none": "Aucune issue liée."
+    },
+    "timeline": {
+      "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
+      "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité."
+    }
   }
 }

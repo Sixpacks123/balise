@@ -6,6 +6,7 @@ import type { Db } from '../db'
 import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { queueTaskPush } from './gitlab-issues'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -348,6 +349,9 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
       data.status = input.status
     }
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
+    if (['title', 'description', 'status', 'dueDate'].some(field => field in fields)) {
+      await queueTaskPush(tx, workspaceId, taskId)
+    }
     return findTask(tx, workspaceId, eq(tasks.id, taskId))
   })
 }

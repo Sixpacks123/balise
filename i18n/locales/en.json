@@ -19,5 +19,32 @@
   },
   "errors": {
     "generic": "Something went wrong"
+  },
+  "gitlab": {
+    "linkDescription": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. An admin can then turn on two-way sync.",
+    "mode": {
+      "label": "Two-way sync",
+      "description": "Task changes are written to their linked GitLab issues."
+    },
+    "import": "Import",
+    "imported": "Task {ref} created from the issue"
+  },
+  "tasks": {
+    "gitlabIssue": {
+      "label": "GitLab issue",
+      "description": "Title, description, state and due date stay in sync.",
+      "create": "Create GitLab issue",
+      "number": "Issue number",
+      "link": "Link",
+      "unlink": "Unlink GitLab issue",
+      "pending": "Syncing",
+      "error": "Sync error",
+      "none": "No linked issue."
+    },
+    "timeline": {
+      "gitlabLinked": "{actor} linked GitLab issue #{iid}",
+      "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
+      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log."
+    }
   }
 }
