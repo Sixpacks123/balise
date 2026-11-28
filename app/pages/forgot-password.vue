@@ -4,13 +4,14 @@ import { forgotPasswordSchema, type ForgotPasswordInput } from '#shared/schemas/
 
 definePageMeta({ layout: false })
 
+const { t } = useI18n()
 const { requestPasswordReset } = useAuth()
 const sent = ref(false)
 const error = ref('')
 
-const fields: AuthFormField[] = [
-  { name: 'email', type: 'email', label: 'Email', required: true }
-]
+const fields = computed<AuthFormField[]>(() => [
+  { name: 'email', type: 'email', label: t('common.email'), required: true }
+])
 
 async function onSubmit(event: FormSubmitEvent<ForgotPasswordInput>) {
   error.value = ''
@@ -30,16 +31,16 @@ async function onSubmit(event: FormSubmitEvent<ForgotPasswordInput>) {
         v-if="sent"
         color="success"
         variant="subtle"
-        title="Check your inbox"
-        description="If an account exists for this email, we sent a link to reset the password. It expires in one hour."
+        :title="t('auth.forgot.sentTitle')"
+        :description="t('auth.forgot.sentDescription')"
       />
       <UAuthForm
         v-else
-        title="Forgot your password?"
-        description="We will email you a link to choose a new one."
+        :title="t('auth.forgot.title')"
+        :description="t('auth.forgot.description')"
         :schema="forgotPasswordSchema"
         :fields="fields"
-        :submit="{ label: 'Send reset link' }"
+        :submit="{ label: t('auth.forgot.submit') }"
         @submit="onSubmit"
       >
         <template v-if="error" #validation>
@@ -47,7 +48,7 @@ async function onSubmit(event: FormSubmitEvent<ForgotPasswordInput>) {
         </template>
       </UAuthForm>
       <ULink to="/login" class="text-sm text-primary text-center">
-        Back to sign in
+        {{ t('auth.backToSignIn') }}
       </ULink>
     </UPageCard>
   </div>

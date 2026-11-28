@@ -9,6 +9,7 @@ const redirect = computed(() => {
   const target = String(route.query.redirect ?? '')
   return target.startsWith('/') && !target.startsWith('//') ? target : '/'
 })
+const { t } = useI18n()
 const { login, verifySecondFactor } = useAuth()
 const { registration, passwordLogin, providers } = useAuthMethods()
 const error = ref(route.query.error ? String(route.query.error) : '')
@@ -16,7 +17,7 @@ const needsCode = ref(route.query.step === 'two-factor')
 
 const providerIcons: Record<string, string> = { gitlab: 'i-lucide-gitlab', oidc: 'i-lucide-key-round' }
 const providerButtons = computed(() => providers.value.map(provider => ({
-  label: `Continue with ${provider.label}`,
+  label: t('auth.login.continueWith', { provider: provider.label }),
   icon: providerIcons[provider.id],
   color: 'neutral' as const,
   variant: 'subtle' as const,
@@ -24,14 +25,14 @@ const providerButtons = computed(() => providers.value.map(provider => ({
   external: true
 })))
 
-const codeFields: AuthFormField[] = [
-  { name: 'code', type: 'text', label: 'Code', placeholder: '123456 or a recovery code', required: true }
-]
+const codeFields = computed<AuthFormField[]>(() => [
+  { name: 'code', type: 'text', label: t('auth.twoFactor.code'), placeholder: t('auth.twoFactor.placeholder'), required: true }
+])
 
-const fields: AuthFormField[] = [
-  { name: 'email', type: 'email', label: 'Email', required: true },
-  { name: 'password', type: 'password', label: 'Password', required: true }
-]
+const fields = computed<AuthFormField[]>(() => [
+  { name: 'email', type: 'email', label: t('common.email'), required: true },
+  { name: 'password', type: 'password', label: t('common.password'), required: true }
+])
 
 async function onSubmit(event: FormSubmitEvent<LoginInput>) {
   error.value = ''
@@ -63,11 +64,11 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
     <UPageCard class="w-full max-w-sm">
       <UAuthForm
         v-if="needsCode"
-        title="Two-factor authentication"
-        description="Enter the code from your authenticator app, or one of your recovery codes."
+        :title="t('auth.twoFactor.title')"
+        :description="t('auth.twoFactor.description')"
         :schema="twoFactorCodeSchema"
         :fields="codeFields"
-        :submit="{ label: 'Verify' }"
+        :submit="{ label: t('auth.twoFactor.submit') }"
         @submit="onCode"
       >
         <template v-if="error" #validation>
@@ -76,20 +77,20 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
       </UAuthForm>
       <UAuthForm
         v-else
-        title="Sign in to Balise"
+        :title="t('auth.login.title')"
         :schema="loginSchema"
         :fields="fields"
         :providers="providerButtons"
-        :separator="passwordLogin === 'admins' ? 'or, for administrators' : 'or'"
-        :submit="{ label: 'Sign in' }"
+        :separator="passwordLogin === 'admins' ? t('auth.login.orAdmins') : t('auth.login.or')"
+        :submit="{ label: t('auth.login.submit') }"
         @submit="onSubmit"
       >
         <template v-if="registration !== 'closed' && passwordLogin === 'all'" #description>
-          No account yet? <ULink to="/register" class="text-primary">Create one</ULink>
+          {{ t('auth.login.noAccount') }} <ULink to="/register" class="text-primary">{{ t('auth.login.createOne') }}</ULink>
         </template>
         <template #password-hint>
           <ULink to="/forgot-password" class="text-primary font-medium" tabindex="-1">
-            Forgot password?
+            {{ t('auth.login.forgot') }}
           </ULink>
         </template>
         <template v-if="error" #validation>
