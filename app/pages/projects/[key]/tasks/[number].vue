@@ -28,6 +28,11 @@ const { status, remove } = useTasks(() => props.project.id)
 const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
 
+const { record } = useFavorites()
+watch(() => task.value?.id, (id) => {
+  if (id && import.meta.client) record({ kind: 'task', itemId: id }).catch(() => {})
+}, { immediate: true })
+
 useSeoMeta({ title: () => task.value ? `${task.value.ref} ${task.value.title}` : taskRef.value })
 
 const breadcrumb = computed<BreadcrumbItem[]>(() => [
@@ -86,7 +91,10 @@ async function removeTask() {
     :title="status === 'pending' ? t('tasks.loading') : t('tasks.notFound')"
   />
   <div v-else class="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-    <UBreadcrumb :items="breadcrumb" class="sticky -top-4 z-10 -my-2 bg-default py-2 sm:-top-6 lg:static" />
+    <div class="sticky -top-4 z-10 -my-2 flex items-center justify-between gap-2 bg-default py-2 sm:-top-6 lg:static">
+      <UBreadcrumb :items="breadcrumb" />
+      <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+    </div>
     <div class="grid gap-8 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-2">
         <div class="space-y-2">
