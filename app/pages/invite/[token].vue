@@ -3,6 +3,7 @@ definePageMeta({ layout: false })
 
 const route = useRoute()
 const token = String(route.params.token)
+const { t } = useI18n()
 const { loggedIn, user } = useUserSession()
 const { invitation, error, accept } = useInvitation(token)
 const failure = ref('')
@@ -28,16 +29,16 @@ async function onAccept() {
         v-if="error"
         color="error"
         variant="subtle"
-        title="This invitation is not valid"
-        description="It may have expired or been canceled. Ask for a new one."
+        :title="t('auth.invite.invalid')"
+        :description="t('auth.invite.invalidDescription')"
       />
       <template v-else-if="invitation">
         <div class="space-y-1">
           <h1 class="text-xl font-semibold text-highlighted">
-            Join {{ invitation.workspaceName }}
+            {{ t('auth.invite.title', { workspace: invitation.workspaceName }) }}
           </h1>
           <p class="text-muted text-sm">
-            You are invited as {{ invitation.role }} with {{ invitation.email }}.
+            {{ t('auth.invite.description', { role: t(`roles.${invitation.role}`), email: invitation.email }) }}
           </p>
         </div>
 
@@ -45,7 +46,7 @@ async function onAccept() {
 
         <UButton
           v-if="loggedIn && sameAccount"
-          label="Join workspace"
+          :label="t('auth.invite.join')"
           block
           @click="onAccept"
         />
@@ -53,18 +54,18 @@ async function onAccept() {
           v-else-if="loggedIn"
           color="warning"
           variant="subtle"
-          :title="`You are signed in as ${user?.email}`"
-          description="Sign out, then open this link again with the invited account."
+          :title="t('auth.invite.otherAccount', { email: user?.email })"
+          :description="t('auth.invite.otherAccountDescription')"
         />
         <UButton
           v-else-if="invitation.hasAccount"
-          label="Sign in to join"
+          :label="t('auth.invite.signIn')"
           block
           :to="{ path: '/login', query: { redirect: here } }"
         />
         <UButton
           v-else
-          label="Create your account"
+          :label="t('auth.register.title')"
           block
           :to="{ path: '/register', query: { invitation: token, email: invitation.email } }"
         />
