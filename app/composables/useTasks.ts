@@ -5,6 +5,8 @@ export type TaskItem = {
   ref: string
   projectId: string
   number: number
+  parentId: string | null
+  parentRef: string | null
   title: string
   description: string
   status: TaskStatus
@@ -19,7 +21,7 @@ export type TaskItem = {
   updatedAt: string
 }
 
-export type TaskChanges = Partial<Pick<TaskItem, 'title' | 'description' | 'status' | 'priority' | 'assigneeId' | 'dueDate' | 'labelIds' | 'milestoneId' | 'cycleId' | 'releaseIds' | 'position'>>
+export type TaskChanges = Partial<Pick<TaskItem, 'parentId' | 'title' | 'description' | 'status' | 'priority' | 'assigneeId' | 'dueDate' | 'labelIds' | 'milestoneId' | 'cycleId' | 'releaseIds' | 'position'>>
 
 export function useTasks(projectId: MaybeRefOrGetter<string | undefined>) {
   const { current } = useWorkspaces()

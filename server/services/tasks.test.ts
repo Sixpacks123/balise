@@ -15,7 +15,7 @@ async function setup() {
   return { owner, workspace, project }
 }
 
-const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 describe('tasks', () => {
   it('numbers tasks per project and finds them by reference', async () => {
@@ -78,6 +78,33 @@ describe('tasks', () => {
     await expect(updateTask(db, viewer.id, workspace.id, task.id, { title: 'No' })).rejects.toMatchObject({ status: 403 })
     await expect(deleteTask(db, viewer.id, workspace.id, task.id)).rejects.toMatchObject({ status: 403 })
     await expect(addComment(db, viewer.id, workspace.id, task.id, 'Hi')).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('subtasks', () => {
+  it('links a subtask to its parent, one level deep, in the same project', async () => {
+    const { owner, workspace, project } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'OTH', name: 'Other', description: '' })
+    const parent = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Parent' })
+    const child = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, parentId: parent.id, title: 'Child' })
+
+    expect(child).toMatchObject({ parentId: parent.id, parentRef: 'BAL-1' })
+    expect(await listTasks(db, owner.id, workspace.id, { parentId: parent.id, limit: 50 })).toMatchObject([{ id: child.id }])
+
+    await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, parentId: child.id, title: 'Grandchild' })).rejects.toMatchObject({ status: 400 })
+    await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: other.id, parentId: parent.id, title: 'Elsewhere' })).rejects.toMatchObject({ status: 400 })
+    await expect(updateTask(db, owner.id, workspace.id, parent.id, { parentId: parent.id })).rejects.toMatchObject({ status: 400 })
+    const third = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Third' })
+    await expect(updateTask(db, owner.id, workspace.id, parent.id, { parentId: third.id })).rejects.toMatchObject({ status: 400 })
+
+    expect(await updateTask(db, owner.id, workspace.id, child.id, { parentId: null })).toMatchObject({ parentId: null, parentRef: null })
+  })
+
+  it('refuses a parent from another workspace', async () => {
+    const { owner, workspace, project } = await setup()
+    const outsider = await setup()
+    const foreign = await createTask(db, outsider.owner.id, outsider.workspace.id, { ...base, projectId: outsider.project.id, title: 'Foreign' })
+    await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, parentId: foreign.id, title: 'Child' })).rejects.toMatchObject({ status: 400 })
   })
 })
 

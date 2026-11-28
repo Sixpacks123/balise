@@ -21,6 +21,7 @@ describe('api v1', () => {
     const created = await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'bal', title: 'Fix login', assignee: 'me', labels: ['Bug'], due: '2026-12-24' }))
     expect(created).toEqual({
       ref: 'BAL-1',
+      parent: null,
       title: 'Fix login',
       status: 'todo',
       priority: 'none',
@@ -32,6 +33,7 @@ describe('api v1', () => {
       releases: [],
       updated: expect.any(String),
       description: '',
+      subtasks: [],
       comments: [],
       gitlab: []
     })
@@ -43,6 +45,17 @@ describe('api v1', () => {
 
     expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).toEqual([])
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
+  })
+
+  it('creates subtasks by parent reference', async () => {
+    const { auth } = await setup()
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Parent' }))
+    const child = await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Child', parent: 'bal-1' }))
+
+    expect(child.parent).toBe('BAL-1')
+    expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ subtasks: [{ ref: 'BAL-2', title: 'Child', status: 'todo' }] })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).map(t => t.ref)).toEqual(['BAL-2'])
+    expect(await updateTask(db, auth, 'BAL-2', { parent: null })).toMatchObject({ parent: null })
   })
 
   it('plans tasks with milestones, cycles and releases by name', async () => {
