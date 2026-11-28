@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { type AnyPgColumn, date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import type { labelColors } from '../../../shared/schemas/tasks'
+import { epics } from './epics'
 import { cycles, milestones, releases } from './planning'
 import { projects } from './projects'
 import { users } from './users'
@@ -23,6 +24,7 @@ export const tasks = pgTable('tasks', {
   assigneeId: uuid().references(() => users.id, { onDelete: 'set null' }),
   milestoneId: uuid().references(() => milestones.id, { onDelete: 'set null' }),
   cycleId: uuid().references(() => cycles.id, { onDelete: 'set null' }),
+  epicId: uuid().references(() => epics.id, { onDelete: 'set null' }),
   dueDate: date(),
   recurrence: taskRecurrence(),
   position: doublePrecision().notNull().default(0),
@@ -34,6 +36,7 @@ export const tasks = pgTable('tasks', {
   index().on(t.workspaceId, t.projectId, t.status),
   index().on(t.workspaceId, t.assigneeId),
   index().on(t.parentId),
+  index().on(t.epicId),
   index('tasks_search_idx').using('gin', sql`to_tsvector('simple', ${t.title} || ' ' || ${t.description})`)
 ])
 
@@ -84,4 +87,21 @@ export const taskDependencies = pgTable('task_dependencies', {
 }, t => [
   primaryKey({ columns: [t.blockerId, t.blockedId] }),
   index().on(t.blockedId)
+])
+
+export const taskRelationKind = pgEnum('task_relation_kind', ['related', 'duplicate'])
+
+/**
+ * related: symmetric, stored once with taskId < relatedId.
+ * duplicate: taskId is a duplicate of relatedId, the original.
+ */
+export const taskRelations = pgTable('task_relations', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  relatedId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  kind: taskRelationKind().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.taskId, t.relatedId] }),
+  index().on(t.relatedId)
 ])

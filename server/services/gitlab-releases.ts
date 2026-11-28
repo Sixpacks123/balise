@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, releases } from '../db/schema'
-import { requireRole } from './access'
+import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { releaseItem, upsertItems, type GitlabClient, type GitlabItemInput, type GitlabLink } from './gitlab'
 import { twoWayLink } from './gitlab-issues'
@@ -42,16 +42,16 @@ export async function gitlabReleaseLinks(db: Db, workspaceId: string, rows: { pr
   }
 }
 
-/** Creates the tag from the default branch, if missing, and the GitLab release; marks the Balise release released. Never deletes. */
+/** Creates the tag from the default branch, if missing, and the GitLab release, described by the release notes when saved; marks the Balise release released. Never deletes. */
 export async function publishGitlabRelease(db: Db, client: GitlabClient, actorId: string, workspaceId: string, releaseId: string) {
-  await requireRole(db, workspaceId, actorId, 'admin')
   const [release] = await db
-    .select({ projectId: releases.projectId, name: releases.name, description: releases.description })
+    .select({ projectId: releases.projectId, name: releases.name, description: releases.description, notes: releases.notes })
     .from(releases)
     .where(and(eq(releases.workspaceId, workspaceId), eq(releases.id, releaseId)))
   if (!release) {
     throw createError({ status: 404, message: 'Release not found' })
   }
+  await requireProjectRole(db, workspaceId, release.projectId, actorId, 'admin')
   if (!isTagName(release.name)) {
     throw createError({ status: 400, message: 'The release name is not a valid Git tag name' })
   }
@@ -60,7 +60,7 @@ export async function publishGitlabRelease(db: Db, client: GitlabClient, actorId
   if (!project.default_branch) {
     throw createError({ status: 400, message: 'The GitLab project has no default branch' })
   }
-  const published = await client.createRelease(link.gitlabProjectId, { tag_name: release.name, name: release.name, description: release.description, ref: project.default_branch })
+  const published = await client.createRelease(link.gitlabProjectId, { tag_name: release.name, name: release.name, description: release.notes || release.description, ref: project.default_branch })
   const item = releaseItem(published)
   await db.transaction(async (tx) => {
     await tx.update(releases).set({ releasedAt: item.updatedAt }).where(and(eq(releases.workspaceId, workspaceId), eq(releases.id, releaseId), isNull(releases.releasedAt)))

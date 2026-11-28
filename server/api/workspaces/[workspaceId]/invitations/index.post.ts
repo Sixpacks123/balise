@@ -1,5 +1,6 @@
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { addMemberSchema, workspaceParamsSchema } from '#shared/schemas/workspaces'
+import { getInstanceName } from '../../../../services/admin'
 import { inviteMember } from '../../../../services/invitations'
 
 export default defineEventHandler(async (event) => {
@@ -11,10 +12,11 @@ export default defineEventHandler(async (event) => {
     return { invited: false as const, member: result.member }
   }
   const url = appUrl(event, `/invite/${result.token}`)
+  const instance = await getInstanceName(useDb())
   const emailSent = await sendMail({
     to: result.invitation.email,
-    subject: `${user.name} invited you to Balise`,
-    text: `${user.name} invited you to join their workspace on Balise as ${result.invitation.role}. The link expires in 7 days.\n\n${url}`
+    subject: `${user.name} invited you to ${instance}`,
+    text: `${user.name} invited you to join their workspace on ${instance} as ${result.invitation.role}. The link expires in 7 days.\n\n${url}`
   }).catch(() => {
     console.error('[mail] invitation email failed')
     return false

@@ -74,6 +74,14 @@ function toggle(entry: Entry) {
     : update('release', entry.item.id, { released: !entry.done })
 }
 
+const notesRelease = ref<ReleaseItem>()
+const notesOpen = computed({
+  get: () => !!notesRelease.value,
+  set: (open) => {
+    if (!open) notesRelease.value = undefined
+  }
+})
+
 const expanded = ref<string[]>([])
 const reportId = ref<string>()
 const reportOpen = computed({
@@ -218,6 +226,13 @@ const healthMeta = {
                 />
                 <template v-if="entry.kind === 'release'">
                   <UButton
+                    :label="t('releaseNotes.open')"
+                    icon="i-lucide-scroll-text"
+                    color="neutral"
+                    variant="ghost"
+                    @click="notesRelease = entry.item"
+                  />
+                  <UButton
                     v-if="entry.item.gitlabUrl"
                     :to="entry.item.gitlabUrl"
                     target="_blank"
@@ -291,6 +306,13 @@ const healthMeta = {
       </template>
     </UModal>
 
+    <PlanningReleaseNotesModal
+      v-if="notesRelease"
+      :key="notesRelease.id"
+      v-model:open="notesOpen"
+      :release="notesRelease"
+      :project-id="project.id"
+    />
     <PlanningReportSlideover
       v-if="reportId"
       :id="reportId"

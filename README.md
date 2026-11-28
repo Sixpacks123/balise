@@ -78,6 +78,8 @@ Rôles d'un workspace, du plus faible au plus fort : viewer, guest, member, admi
 | Renommer le workspace | | | | ✓ | ✓ |
 | Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | | ✓ |
 
+Rôle par projet : un member ou un viewer peut recevoir sur un projet le rôle viewer, member ou admin, qui remplace son rôle de workspace pour ce projet (les droits « projet » du tableau : tâches, commentaires, jalons, cycles, releases, modifier le projet, GitLab). Un projet privé n'est visible que des admins et owners du workspace et des personnes qui y ont un rôle.
+
 L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
 
 La documentation utilisateur (site Docus) est dans [docs-site](./docs-site).
