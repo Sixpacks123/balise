@@ -15,6 +15,18 @@
       "title": "Session",
       "description": "Se déconnecter de Balise sur cet appareil.",
       "logout": "Se déconnecter"
+    },
+    "data": {
+      "title": "Vos données",
+      "description": "Téléchargez votre profil, vos workspaces, tâches, commentaires et to-dos en JSON.",
+      "download": "Télécharger"
+    },
+    "delete": {
+      "title": "Supprimer le compte",
+      "description": "Supprime définitivement votre compte. Vos tâches et commentaires restent, signés « Ancien membre ».",
+      "button": "Supprimer le compte",
+      "confirm": "Action irréversible. Si vous êtes le seul propriétaire d’un workspace, transférez-en d’abord la propriété.",
+      "typeEmail": "Tapez {email} pour confirmer"
     }
   },
   "errors": {
@@ -25,7 +37,8 @@
     "email": "E-mail",
     "password": "Mot de passe",
     "taskCreated": "{ref} créée",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "cancel": "Annuler"
   },
   "roles": {
     "owner": "propriétaire",

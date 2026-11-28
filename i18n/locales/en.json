@@ -15,6 +15,18 @@
       "title": "Session",
       "description": "Sign out of Balise on this device.",
       "logout": "Log out"
+    },
+    "data": {
+      "title": "Your data",
+      "description": "Download your profile, workspaces, tasks, comments and to-dos as JSON.",
+      "download": "Download"
+    },
+    "delete": {
+      "title": "Delete account",
+      "description": "Permanently delete your account. Your tasks and comments stay, shown as Former member.",
+      "button": "Delete account",
+      "confirm": "This cannot be undone. If you are the only owner of a workspace, transfer ownership first.",
+      "typeEmail": "Type {email} to confirm"
     }
   },
   "errors": {
@@ -25,7 +37,8 @@
     "email": "Email",
     "password": "Password",
     "taskCreated": "{ref} created",
-    "open": "Open"
+    "open": "Open",
+    "cancel": "Cancel"
   },
   "roles": {
     "owner": "owner",

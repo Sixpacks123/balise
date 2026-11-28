@@ -70,6 +70,8 @@ export const auditActions = [
   'user.sessions_revoked',
   'user.created',
   'user.deleted',
+  'user.self_deleted',
+  'user.data_exported',
   'user.reset_link_created',
   'user.unlocked',
   'instance.registration_changed',
