@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { type AnyPgColumn, date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import type { labelColors } from '../../../shared/schemas/tasks'
 import { cycles, milestones, releases } from './planning'
@@ -32,7 +33,8 @@ export const tasks = pgTable('tasks', {
   unique().on(t.projectId, t.number),
   index().on(t.workspaceId, t.projectId, t.status),
   index().on(t.workspaceId, t.assigneeId),
-  index().on(t.parentId)
+  index().on(t.parentId),
+  index('tasks_search_idx').using('gin', sql`to_tsvector('simple', ${t.title} || ' ' || ${t.description})`)
 ])
 
 export const labels = pgTable('labels', {
