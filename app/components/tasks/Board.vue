@@ -12,6 +12,15 @@ const emit = defineEmits<{ open: [task: TaskItem] }>()
 
 const columns = taskStatuses.filter(status => status !== 'canceled')
 
+const columnTints: Record<TaskStatus, string> = {
+  backlog: 'bg-elevated/60',
+  todo: 'bg-info/8',
+  in_progress: 'bg-warning/8',
+  in_review: 'bg-secondary/8',
+  done: 'bg-success/8',
+  canceled: 'bg-elevated/60'
+}
+
 function columnTasks(status: TaskStatus) {
   return props.tasks.filter(task => task.status === status).sort((a, b) => a.position - b.position)
 }
@@ -45,26 +54,26 @@ function assigneeName(task: TaskItem) {
     <section
       v-for="status in columns"
       :key="status"
-      class="flex flex-col gap-2 flex-1 min-w-60 rounded-md bg-elevated/50 p-2"
+      class="flex flex-1 flex-col gap-2 overflow-y-auto min-w-60 rounded-2xl p-2"
+      :class="columnTints[status]"
       @dragover.prevent
       @drop="drop(status)"
     >
-      <h2 class="flex items-center gap-1.5 px-1 py-0.5 text-sm font-medium text-highlighted">
+      <h2 class="flex items-center gap-1.5 px-1.5 py-1 font-display text-base font-semibold text-highlighted">
         <UIcon :name="statusMeta[status].icon" class="size-4" :class="statusMeta[status].iconClass" />
         {{ statusMeta[status].label }}
         <UBadge
           :label="String(columnTasks(status).length)"
           :color="statusMeta[status].color"
-          variant="soft"
+          variant="solid"
           size="sm"
-          class="rounded-full"
         />
       </h2>
       <UCard
         v-for="task in columnTasks(status)"
         :key="task.id"
         :draggable="canEdit"
-        class="cursor-pointer transition hover:-translate-y-0.5 hover:shadow-md hover:ring-accented"
+        class="shrink-0 cursor-pointer rounded-xl shadow-xs ring-0 transition hover:-translate-y-0.5 hover:shadow-md"
         :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
         @dragstart="dragged = task"
         @drop.stop="drop(status, task)"

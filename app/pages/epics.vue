@@ -83,6 +83,7 @@ async function onDelete(id: string) {
       <UDashboardNavbar :title="t('epics.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-layers" color="warning" />
         </template>
         <template #right>
           <NotificationsButton />
