@@ -120,14 +120,19 @@ const groups = computed(() => [{
       v-model:open="open"
       collapsible
       resizable
-      class="bg-elevated/25"
+      class="bg-primary/3"
       :ui="{ footer: 'lg:border-t lg:border-default' }"
     >
       <template #header="{ collapsed }">
-        <TeamsMenu :collapsed="collapsed" />
+        <NuxtLink to="/" class="flex items-center gap-2 px-2.5 font-display text-2xl font-semibold text-highlighted" :class="collapsed && 'mx-auto px-0'">
+          <span class="size-3 shrink-0 rounded-full bg-primary" />
+          <span v-if="!collapsed">balise</span>
+        </NuxtLink>
       </template>
 
       <template #default="{ collapsed }">
+        <TeamsMenu :collapsed="collapsed" />
+
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
         <UNavigationMenu

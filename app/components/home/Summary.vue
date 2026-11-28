@@ -26,7 +26,7 @@ const summary = computed(() => {
     <ClientOnly>
       <BitsAurora
         class="pointer-events-none absolute! inset-0"
-        :color-stops="['#00C16A', '#75EDAE', '#00A155']"
+        :color-stops="['#8b5cf6', '#ec4899', '#f97316']"
         :light-mode="colorMode.value === 'light'"
         :height="0.6"
         :opacity="0.6"
@@ -39,10 +39,10 @@ const summary = computed(() => {
         :keypath="greeting"
         tag="h1"
         scope="global"
-        class="text-2xl font-semibold text-highlighted sm:text-3xl"
+        class="font-display text-3xl font-semibold text-highlighted sm:text-4xl"
       >
         <template #name>
-          <BitsGradientText :colors="['#00DC82', '#00A155', '#75EDAE']" :animation-speed="6">
+          <BitsGradientText :colors="['#8b5cf6', '#ec4899', '#f97316']" :animation-speed="6">
             {{ user?.name }}
           </BitsGradientText>
         </template>
