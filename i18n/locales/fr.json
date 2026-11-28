@@ -38,7 +38,8 @@
     }
   },
   "errors": {
-    "generic": "Une erreur est survenue"
+    "generic": "Une erreur est survenue",
+    "invalidInput": "Saisie invalide"
   },
   "common": {
     "name": "Nom",
@@ -49,7 +50,10 @@
     "export": "Exporter",
     "taskCreated": "{ref} créée",
     "open": "Ouvrir",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "add": "Ajouter"
   },
   "roles": {
     "owner": "propriétaire",
@@ -245,7 +249,111 @@
       "label": "Label",
       "milestone": "Jalon",
       "cycle": "Cycle",
-      "release": "Release"
+      "release": "Release",
+      "ref": "Réf.",
+      "title": "Titre",
+      "description": "Description",
+      "priority": "Priorité",
+      "dueDate": "Échéance",
+      "due": "Échéance",
+      "repeat": "Répétition",
+      "releases": "Releases",
+      "labels": "Labels",
+      "project": "Projet"
+    },
+    "status": {
+      "backlog": "Backlog",
+      "todo": "À faire",
+      "in_progress": "En cours",
+      "in_review": "En revue",
+      "done": "Terminée",
+      "canceled": "Annulée"
+    },
+    "priority": {
+      "none": "Sans priorité",
+      "low": "Basse",
+      "medium": "Moyenne",
+      "high": "Haute",
+      "urgent": "Urgente"
+    },
+    "recurrence": {
+      "none": "Ne se répète pas",
+      "daily": "Tous les jours",
+      "weekly": "Toutes les semaines",
+      "monthly": "Tous les mois",
+      "help": "Une nouvelle tâche est créée quand celle-ci est terminée."
+    },
+    "newSubtask": "Nouvelle sous-tâche",
+    "newIn": "Nouvelle tâche dans {project}",
+    "unassigned": "Non assignée",
+    "noMilestone": "Aucun jalon",
+    "noCycle": "Aucun cycle",
+    "noRelease": "Aucune release",
+    "noLabel": "Aucun label",
+    "blocked": "Bloquée",
+    "empty": "Aucune tâche",
+    "emptyDescription": "Créez une tâche ou modifiez les filtres.",
+    "open": "Ouvrir",
+    "openFull": "Ouvrir la tâche pour les sous-tâches, dépendances et commentaires",
+    "noDescription": "Pas de description.",
+    "myOpen": "Mes tâches ouvertes",
+    "loading": "Chargement de la tâche",
+    "notFound": "Tâche introuvable",
+    "createdOn": "Créée le {date}",
+    "describe": "Décrivez la tâche",
+    "parent": "Tâche parente",
+    "detach": "Détacher du parent",
+    "delete": "Supprimer la tâche",
+    "dependencies": {
+      "title": "Dépendances",
+      "late": "{ref} a une échéance au {date}, après cette tâche.",
+      "blockedBy": "Bloquée par",
+      "blocks": "Bloque",
+      "none": "Aucune tâche bloquante"
+    },
+    "subtasks": {
+      "title": "Sous-tâches",
+      "add": "Ajouter une sous-tâche",
+      "empty": "Aucune sous-tâche."
+    },
+    "reminders": {
+      "title": "Rappels",
+      "description": "Vous seul les recevez.",
+      "delete": "Supprimer le rappel",
+      "add": "Me le rappeler"
+    },
+    "comments": {
+      "delete": "Supprimer le commentaire",
+      "placeholder": "Écrire un commentaire",
+      "submit": "Commenter"
+    },
+    "timeline": {
+      "created": "{actor} a créé la tâche",
+      "moved": "{actor} l'a passée en {status}",
+      "changed": "{actor} a modifié {fields}",
+      "updated": "{actor} a modifié la tâche",
+      "formerMember": "Ancien membre",
+      "fields": {
+        "title": "le titre",
+        "description": "la description",
+        "priority": "la priorité",
+        "assigneeId": "l'assigné",
+        "dueDate": "l'échéance",
+        "recurrence": "la répétition",
+        "labelIds": "les labels",
+        "milestoneId": "le jalon",
+        "cycleId": "le cycle",
+        "releaseIds": "les releases",
+        "blockedByIds": "les dépendances",
+        "parentId": "la tâche parente",
+        "closed": "état",
+        "assignee": "assigné",
+        "labels": "labels",
+        "milestone": "jalon"
+      },
+      "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
+      "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité."
     },
     "gitlabIssue": {
       "label": "Issue GitLab",
@@ -260,21 +368,6 @@
       "createMergeRequest": "Créer une branche et une merge request",
       "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées",
       "creating": "Création de l'issue GitLab…"
-    },
-    "timeline": {
-      "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
-      "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
-      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
-      "fields": {
-        "title": "titre",
-        "description": "description",
-        "closed": "état",
-        "dueDate": "échéance",
-        "assignee": "assigné",
-        "labels": "labels",
-        "priority": "priorité",
-        "milestone": "jalon"
-      }
     }
   },
   "gitlab": {
@@ -457,6 +550,252 @@
       "deleteHelp": "Supprime {name} avec tous ses projets, tâches et commentaires. Action irréversible.",
       "typeName": "Tapez {name} pour confirmer",
       "deleted": "{name} supprimé"
+    },
+    "nav": {
+      "users": "Utilisateurs",
+      "workspaces": "Espaces de travail",
+      "audit": "Journal d'audit"
+    },
+    "settings": {
+      "registration": {
+        "title": "Inscription",
+        "description": "Qui peut créer un compte sur cette instance.",
+        "open": "Ouverte : tout le monde peut créer un compte",
+        "invite": "Sur invitation uniquement",
+        "closed": "Fermée : aucun nouveau compte"
+      },
+      "twoFactor": {
+        "description": "Les comptes concernés doivent la configurer avant d'utiliser Balise.",
+        "optional": "Facultative",
+        "admins": "Obligatoire pour les administrateurs",
+        "all": "Obligatoire pour tous"
+      },
+      "passwordLogin": {
+        "title": "Méthodes de connexion",
+        "sso": "Authentification unique avec {providers}. Les administrateurs gardent leur mot de passe en secours.",
+        "noSso": "Définissez les variables d'environnement GitLab ou OIDC pour activer l'authentification unique.",
+        "all": "Mot de passe ou authentification unique",
+        "admins": "Authentification unique seulement (mot de passe pour les administrateurs)"
+      }
+    },
+    "audit": {
+      "allActions": "Toutes les actions",
+      "description": "Connexions, changements de compte et de sécurité sur cette instance.",
+      "empty": "Aucune entrée.",
+      "by": "par {name}",
+      "deletedUser": "utilisateur supprimé",
+      "anonymous": "anonyme",
+      "loadMore": "Charger plus"
+    },
+    "users": {
+      "allAccounts": "Tous les comptes",
+      "status": {
+        "active": "Actifs",
+        "disabled": "Désactivés",
+        "admin": "Admins"
+      },
+      "description": "Tous les comptes de cette instance.",
+      "new": "Nouvel utilisateur",
+      "search": "Rechercher par nom ou e-mail",
+      "empty": "Aucun compte ne correspond.",
+      "admin": "Admin",
+      "disabled": "Désactivé",
+      "lastLogin": "Dernière connexion le {date}",
+      "neverLoggedIn": "Jamais connecté",
+      "newDescription": "La personne reçoit un lien pour choisir un mot de passe, valable 7 jours.",
+      "createdEmail": "Compte créé, e-mail envoyé",
+      "created": "Compte créé",
+      "create": "Créer le compte"
+    },
+    "user": {
+      "deleted": "Compte supprimé",
+      "never": "jamais",
+      "notFound": "Utilisateur introuvable",
+      "summary": "créé le {created} · dernière connexion : {login}",
+      "all": "Tous les utilisateurs",
+      "account": "Compte",
+      "accountDescription": "Un compte désactivé ne peut plus se connecter, ses sessions se terminent et ses tokens API cessent de fonctionner.",
+      "enable": "Activer le compte",
+      "disable": "Désactiver le compte",
+      "removeAdmin": "Retirer l'admin",
+      "makeAdmin": "Rendre admin",
+      "unlock": "Débloquer la connexion",
+      "unlocked": "Connexion débloquée",
+      "resetTwoFactor": "Réinitialiser la 2FA",
+      "twoFactorReset": "Double authentification réinitialisée",
+      "resetLink": "Lien de réinitialisation",
+      "delete": "Supprimer le compte",
+      "shareResetLink": "Partagez ce lien avec la personne. Il expire dans 7 jours.",
+      "noWorkspace": "Membre d'aucun espace de travail.",
+      "signOutEverywhere": "Déconnecter partout",
+      "sessionsEnded": "Sessions terminées",
+      "noSession": "Aucune session active.",
+      "sso": "Authentification unique",
+      "ssoDescription": "Comptes d'un fournisseur d'identité qui se connectent à cet utilisateur.",
+      "noIdentity": "Aucun compte lié.",
+      "noEmail": "pas d'e-mail",
+      "lastUsed": "Utilisé le {date}",
+      "unlinked": "Compte délié",
+      "noToken": "Aucun token API.",
+      "deleteDescription": "Supprimer {email} ? Ses tâches et commentaires restent, affichés comme Ancien membre.",
+      "locked": "Bloqué"
+    }
+  },
+  "editor": {
+    "heading": "Titre",
+    "bold": "Gras",
+    "italic": "Italique",
+    "strike": "Barré",
+    "code": "Code",
+    "bulletList": "Liste à puces",
+    "orderedList": "Liste numérotée",
+    "quote": "Citation",
+    "codeBlock": "Bloc de code",
+    "link": "Lien"
+  },
+  "planning": {
+    "noDate": "Sans date",
+    "newMilestone": "Nouveau jalon",
+    "newRelease": "Nouvelle release",
+    "newCycle": "Nouveau cycle",
+    "roadmapEmpty": "Rien de planifié",
+    "roadmapEmptyDescription": "Ajoutez des jalons et des releases pour voir la roadmap.",
+    "hideTasks": "Masquer les tâches",
+    "showTasks": "Afficher les tâches",
+    "noTargetDate": "Pas de date cible",
+    "closed": "Clôturé",
+    "released": "Publiée",
+    "late": "En retard",
+    "chart": "Graphique",
+    "reopen": "Rouvrir",
+    "close": "Clôturer",
+    "markReleased": "Marquer comme publiée",
+    "noTasks": "Aucune tâche pour l'instant.",
+    "addTask": "Ajouter une tâche",
+    "past": "Passé",
+    "upcoming": "À venir",
+    "current": "En cours",
+    "cyclesEmptyDescription": "Les cycles sont des périodes fixes, par exemple des sprints de deux semaines. Un cycle peut être partagé par tous les projets de l'espace de travail.",
+    "allProjects": "Tous les projets",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "undated": "Aucune tâche ouverte sans échéance | {count} tâche ouverte sans échéance | {count} tâches ouvertes sans échéance",
+    "start": "Début",
+    "end": "Fin",
+    "shared": "Partagé par tous les projets",
+    "sharedDescription": "Les tâches de tous les projets de l'espace de travail peuvent rejoindre ce cycle.",
+    "targetDate": "Date cible",
+    "chartScope": "Périmètre",
+    "chartDone": "Terminées",
+    "chartRemaining": "Restantes",
+    "chartIdeal": "Idéal",
+    "burnup": "Burnup",
+    "burndown": "Burndown",
+    "progress": "Avancement",
+    "reportSummary": "{start} → {end} · {done}/{total} terminées",
+    "chartHelp": "En nombre de tâches, annulées exclues. Une tâche compte à partir de sa création, et comme terminée à partir du dernier jour où elle a été marquée terminée.",
+    "load": "Charge par personne",
+    "personLoad": "{open} ouvertes · {done} terminées"
+  },
+  "settings": {
+    "nav": {
+      "general": "Général",
+      "profile": "Profil",
+      "security": "Sécurité",
+      "members": "Membres",
+      "labels": "Labels",
+      "tokens": "Tokens API"
+    },
+    "general": {
+      "title": "Espace de travail",
+      "description": "Paramètres partagés par tous les membres de cet espace de travail.",
+      "renamed": "Espace de travail renommé",
+      "transferred": "Propriété transférée",
+      "deleted": "Espace de travail supprimé",
+      "transferTitle": "Transférer la propriété",
+      "transferDescription": "Le nouveau propriétaire obtient tous les droits. Vous restez dans l'espace de travail en tant qu'admin.",
+      "chooseMember": "Choisir un membre",
+      "transfer": "Transférer",
+      "deleteTitle": "Supprimer l'espace de travail",
+      "deleteDescription": "Supprime tous les projets, tâches et paramètres de cet espace de travail. Action irréversible.",
+      "confirm": "Tapez {name} pour confirmer.",
+      "deleteForever": "Supprimer définitivement"
+    },
+    "labels": {
+      "description": "Les labels sont partagés par tous les projets de l'espace de travail.",
+      "color": "Couleur",
+      "add": "Ajouter le label",
+      "empty": "Aucun label pour l'instant."
+    },
+    "members": {
+      "description": "Personnes ayant accès à cet espace de travail.",
+      "add": "Ajouter un membre",
+      "search": "Rechercher un membre",
+      "added": "{name} ajouté",
+      "addDescription": "Les personnes qui ont déjà un compte sont ajoutées directement. Les autres reçoivent une invitation valable 7 jours.",
+      "invitationSent": "Invitation envoyée par e-mail",
+      "invitationCreated": "Invitation créée",
+      "shareLink": "Vous pouvez aussi partager ce lien :",
+      "shareLinkNoEmail": "Aucun e-mail n'a été envoyé. Partagez ce lien avec la personne :",
+      "role": "Rôle",
+      "guestProjects": "Un invité ne voit que ces projets. Il peut lire et commenter, pas modifier.",
+      "chooseProjects": "Choisir des projets",
+      "pending": "Invitations en attente",
+      "pendingDescription": "Personnes invitées qui n'ont pas encore rejoint.",
+      "expired": "expirée",
+      "expires": "expire le {date}",
+      "noProject": "Aucun projet",
+      "guestProjectsLabel": "Projets visibles par cet invité",
+      "leave": "Quitter",
+      "remove": "Retirer le membre"
+    },
+    "security": {
+      "passwordChanged": "Mot de passe modifié. Vos autres sessions ont été déconnectées.",
+      "passwordDescription": "Le changer déconnecte vos autres sessions.",
+      "current": "Mot de passe actuel",
+      "change": "Changer le mot de passe",
+      "sessions": "Sessions",
+      "sessionsDescription": "Appareils connectés à votre compte.",
+      "signOutOthers": "Déconnecter les autres sessions",
+      "othersSignedOut": "Autres sessions déconnectées",
+      "thisDevice": "Cet appareil",
+      "unknownIp": "IP inconnue",
+      "lastActive": "dernière activité le {date}",
+      "signOut": "Déconnecter"
+    },
+    "twoFactor": {
+      "description": "Demander un code d'une application d'authentification à la connexion.",
+      "required": "Votre administrateur exige la double authentification. Configurez-la pour continuer à utiliser Balise.",
+      "saveCodes": "Enregistrez ces codes de secours maintenant, ils ne seront plus affichés. Chacun ne sert qu'une fois.",
+      "scan": "Scannez ce QR code avec votre application d'authentification, ou saisissez la clé à la main, puis tapez le code à 6 chiffres.",
+      "enable": "Activer",
+      "enabled": "Activée",
+      "codesLeft": "Plus aucun code de secours | {count} code de secours restant | {count} codes de secours restants",
+      "codePlaceholder": "Code ou code de secours",
+      "disable": "Désactiver",
+      "newCodes": "Nouveaux codes",
+      "newRecoveryCodes": "Nouveaux codes de secours",
+      "setup": "Configurer la double authentification"
+    },
+    "tokens": {
+      "days": "{count} jours",
+      "never": "Jamais",
+      "expired": "expiré",
+      "stale": "inutilisé depuis 90 jours",
+      "description": "Tokens pour la CLI et le serveur MCP, limités à cet espace de travail et à votre rôle.",
+      "docs": "Documentation de l'API",
+      "scopes": "Scopes",
+      "expiresAfter": "Expire après",
+      "create": "Créer le token",
+      "copy": "Copiez ce token maintenant, il ne sera plus affiché.",
+      "connect": "Connecter Claude Code à cet espace de travail :",
+      "showAll": "Afficher les tokens de tous les membres",
+      "empty": "Aucun token pour l'instant.",
+      "lastUsed": "utilisé le {date}",
+      "neverUsed": "jamais utilisé",
+      "expires": "expire le {date}",
+      "noExpiry": "sans expiration",
+      "revoke": "Révoquer"
     }
   },
   "roadmap": {

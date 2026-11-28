@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n()
 const { current } = useWorkspaces()
 const { members } = useMembers()
 const { canManage } = usePermissions()
@@ -14,15 +15,15 @@ const filteredMembers = computed(() => {
 <template>
   <div v-if="current">
     <UPageCard
-      title="Members"
-      description="People who can access this workspace."
+      :title="t('settings.nav.members')"
+      :description="t('settings.members.description')"
       variant="naked"
       orientation="horizontal"
       class="mb-4"
     >
       <UButton
         v-if="canManage"
-        label="Add member"
+        :label="t('settings.members.add')"
         color="neutral"
         class="w-fit lg:ms-auto"
         @click="addOpen = true"
@@ -34,7 +35,7 @@ const filteredMembers = computed(() => {
         <UInput
           v-model="q"
           icon="i-lucide-search"
-          placeholder="Search members"
+          :placeholder="t('settings.members.search')"
           class="w-full"
         />
       </template>

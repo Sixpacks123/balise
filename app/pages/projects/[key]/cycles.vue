@@ -7,6 +7,7 @@ defineProps<{ project: ProjectItem, planning: { cycles: CycleItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter] }>()
 
 const { canEdit } = usePermissions()
+const { t } = useI18n()
 const createOpen = ref(false)
 const reportId = ref<string>()
 const reportOpen = computed({
@@ -18,9 +19,9 @@ const reportOpen = computed({
 const today = new Date().toISOString().slice(0, 10)
 
 function state(cycle: CycleItem) {
-  if (cycle.endDate < today) return { label: 'Past', color: 'neutral' as const }
-  if (cycle.startDate > today) return { label: 'Upcoming', color: 'info' as const }
-  return { label: 'Current', color: 'success' as const }
+  if (cycle.endDate < today) return { label: t('planning.past'), color: 'neutral' as const }
+  if (cycle.startDate > today) return { label: t('planning.upcoming'), color: 'info' as const }
+  return { label: t('planning.current'), color: 'success' as const }
 }
 </script>
 
@@ -28,7 +29,7 @@ function state(cycle: CycleItem) {
   <div class="space-y-4">
     <div v-if="canEdit" class="flex justify-end">
       <UButton
-        label="New cycle"
+        :label="t('planning.newCycle')"
         icon="i-lucide-plus"
         color="neutral"
         variant="outline"
@@ -39,8 +40,8 @@ function state(cycle: CycleItem) {
     <UEmpty
       v-if="!planning.cycles.length"
       icon="i-lucide-refresh-cw"
-      title="No cycle"
-      description="Cycles are time boxes, for example two-week sprints. A cycle can be shared by all the projects of the workspace."
+      :title="t('tasks.noCycle')"
+      :description="t('planning.cyclesEmptyDescription')"
     />
     <UPageCard v-else variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
       <ul role="list" class="divide-y divide-default">
@@ -57,7 +58,7 @@ function state(cycle: CycleItem) {
             <UBadge :label="state(cycle).label" :color="state(cycle).color" variant="subtle" />
             <UBadge
               v-if="!cycle.projectId"
-              label="All projects"
+              :label="t('planning.allProjects')"
               color="neutral"
               variant="outline"
             />
@@ -65,14 +66,14 @@ function state(cycle: CycleItem) {
           <div class="flex items-center gap-3">
             <PlanningProgress :progress="cycle.progress" />
             <UButton
-              label="Chart"
+              :label="t('planning.chart')"
               icon="i-lucide-chart-line"
               color="neutral"
               variant="ghost"
               @click="reportId = cycle.id"
             />
             <UButton
-              label="Tasks"
+              :label="t('nav.tasks')"
               color="neutral"
               variant="ghost"
               @click="emit('filter', { cycleId: cycle.id })"

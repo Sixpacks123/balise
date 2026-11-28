@@ -2,6 +2,7 @@
 const { profile } = useProfile()
 const { status, startSetup, confirmSetup, regenerateRecoveryCodes, disable } = useTwoFactor()
 const toast = useToast()
+const { t } = useI18n()
 
 const setup = ref<{ secret: string, qrCode: string }>()
 const code = ref('')
@@ -45,19 +46,19 @@ function onAction() {
 </script>
 
 <template>
-  <UPageCard title="Two-factor authentication" description="Ask for a code from an authenticator app at sign-in." variant="subtle">
+  <UPageCard :title="t('auth.twoFactor.title')" :description="t('settings.twoFactor.description')" variant="subtle">
     <UAlert
       v-if="profile?.twoFactorSetupRequired"
       color="warning"
       variant="subtle"
-      title="Your administrator requires two-factor authentication. Set it up to continue using Balise."
+      :title="t('settings.twoFactor.required')"
     />
 
     <UAlert
       v-if="recoveryCodes.length"
       color="success"
       variant="subtle"
-      title="Save these recovery codes now, they will not be shown again. Each one works once."
+      :title="t('settings.twoFactor.saveCodes')"
       :close="true"
       @update:open="recoveryCodes = []"
     >
@@ -70,7 +71,7 @@ function onAction() {
 
     <div v-if="setup" class="space-y-4">
       <p class="text-sm text-muted">
-        Scan this QR code with your authenticator app, or enter the key by hand, then type the 6-digit code.
+        {{ t('settings.twoFactor.scan') }}
       </p>
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div class="size-48 bg-white p-2 rounded-md" v-html="setup.qrCode" />
@@ -84,9 +85,9 @@ function onAction() {
           inputmode="numeric"
           autocomplete="one-time-code"
         />
-        <UButton label="Enable" :disabled="code.length < 6" @click="onConfirm" />
+        <UButton :label="t('settings.twoFactor.enable')" :disabled="code.length < 6" @click="onConfirm" />
         <UButton
-          label="Cancel"
+          :label="t('common.cancel')"
           color="neutral"
           variant="ghost"
           @click="setup = undefined"
@@ -96,18 +97,18 @@ function onAction() {
 
     <div v-else-if="status?.enabled" class="space-y-4">
       <p class="text-sm">
-        <UBadge label="Enabled" color="success" variant="subtle" /> <span class="text-muted">{{ status.recoveryCodesLeft }} recovery code(s) left</span>
+        <UBadge :label="t('settings.twoFactor.enabled')" color="success" variant="subtle" /> <span class="text-muted">{{ t('settings.twoFactor.codesLeft', { count: status.recoveryCodesLeft }, status.recoveryCodesLeft) }}</span>
       </p>
       <div v-if="action" class="flex gap-2">
-        <UInput v-model="code" placeholder="Code or recovery code" autocomplete="one-time-code" />
+        <UInput v-model="code" :placeholder="t('settings.twoFactor.codePlaceholder')" autocomplete="one-time-code" />
         <UButton
-          :label="action === 'disable' ? 'Disable' : 'New codes'"
+          :label="action === 'disable' ? t('settings.twoFactor.disable') : t('settings.twoFactor.newCodes')"
           :color="action === 'disable' ? 'error' : 'primary'"
           :disabled="code.length < 6"
           @click="onAction"
         />
         <UButton
-          label="Cancel"
+          :label="t('common.cancel')"
           color="neutral"
           variant="ghost"
           @click="action = undefined"
@@ -115,13 +116,13 @@ function onAction() {
       </div>
       <div v-else class="flex gap-2">
         <UButton
-          label="New recovery codes"
+          :label="t('settings.twoFactor.newRecoveryCodes')"
           color="neutral"
           variant="outline"
           @click="action = 'regenerate'"
         />
         <UButton
-          label="Disable"
+          :label="t('settings.twoFactor.disable')"
           color="error"
           variant="ghost"
           @click="action = 'disable'"
@@ -131,7 +132,7 @@ function onAction() {
 
     <UButton
       v-else
-      label="Set up two-factor authentication"
+      :label="t('settings.twoFactor.setup')"
       color="neutral"
       class="w-fit"
       @click="onStart"

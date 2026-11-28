@@ -4,6 +4,7 @@ import { changePasswordSchema, type ChangePasswordInput } from '#shared/schemas/
 
 const { sessions, changePassword, revokeSession, revokeOtherSessions } = useSecurity()
 const toast = useToast()
+const { t, locale } = useI18n()
 
 const password = reactive<ChangePasswordInput>({ currentPassword: '', newPassword: '' })
 const hasOthers = computed(() => sessions.value.some(session => !session.current))
@@ -23,7 +24,7 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
   return run(async () => {
     await changePassword(event.data)
     Object.assign(password, { currentPassword: '', newPassword: '' })
-  }, 'Password changed. Your other sessions were signed out.')
+  }, t('settings.security.passwordChanged'))
 }
 </script>
 
@@ -31,7 +32,7 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
   <div class="space-y-6">
     <SettingsTwoFactorCard />
 
-    <UPageCard title="Password" description="Changing it signs out your other sessions." variant="subtle">
+    <UPageCard :title="t('common.password')" :description="t('settings.security.passwordDescription')" variant="subtle">
       <UForm
         :schema="changePasswordSchema"
         :state="password"
@@ -42,7 +43,7 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
           <UInput
             v-model="password.currentPassword"
             type="password"
-            placeholder="Current password"
+            :placeholder="t('settings.security.current')"
             autocomplete="current-password"
             class="w-full"
           />
@@ -51,14 +52,14 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
           <UInput
             v-model="password.newPassword"
             type="password"
-            placeholder="New password"
+            :placeholder="t('auth.reset.password')"
             autocomplete="new-password"
             class="w-full"
           />
         </UFormField>
         <UButton
           type="submit"
-          label="Change password"
+          :label="t('settings.security.change')"
           color="neutral"
           class="w-fit"
         />
@@ -67,19 +68,19 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
 
     <div>
       <UPageCard
-        title="Sessions"
-        description="Devices signed in to your account."
+        :title="t('settings.security.sessions')"
+        :description="t('settings.security.sessionsDescription')"
         variant="naked"
         orientation="horizontal"
         class="mb-4"
       >
         <UButton
           v-if="hasOthers"
-          label="Sign out other sessions"
+          :label="t('settings.security.signOutOthers')"
           color="neutral"
           variant="outline"
           class="w-fit lg:ms-auto"
-          @click="run(revokeOtherSessions, 'Other sessions signed out')"
+          @click="run(revokeOtherSessions, t('settings.security.othersSignedOut'))"
         />
       </UPageCard>
       <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
@@ -90,18 +91,18 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
                 {{ describeDevice(session.userAgent) }}
                 <UBadge
                   v-if="session.current"
-                  label="This device"
+                  :label="t('settings.security.thisDevice')"
                   variant="subtle"
                   size="sm"
                 />
               </p>
               <p class="text-muted">
-                {{ session.ip ?? 'Unknown IP' }} · last active {{ new Date(session.lastSeenAt).toLocaleString() }}
+                {{ session.ip ?? t('settings.security.unknownIp') }} · {{ t('settings.security.lastActive', { date: new Date(session.lastSeenAt).toLocaleString(locale) }) }}
               </p>
             </div>
             <UButton
               v-if="!session.current"
-              label="Sign out"
+              :label="t('settings.security.signOut')"
               color="neutral"
               variant="ghost"
               @click="run(() => revokeSession(session.id))"
