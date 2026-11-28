@@ -24,7 +24,9 @@
     "name": "Nom",
     "email": "E-mail",
     "password": "Mot de passe",
-    "create": "Créer"
+    "create": "Créer",
+    "save": "Enregistrer",
+    "export": "Exporter"
   },
   "roles": {
     "owner": "propriétaire",
@@ -180,6 +182,72 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    }
+  },
+  "projects": {
+    "new": "Nouveau projet",
+    "key": "Clé",
+    "keyHelp": "Préfixe des références de tâches, par exemple BAL-12",
+    "description": "Description",
+    "state": "État",
+    "active": "Actif",
+    "archived": "Archivé",
+    "empty": "Aucun projet pour l'instant",
+    "emptyCreate": "Créez un projet pour commencer à ajouter des tâches.",
+    "emptyAsk": "Un admin peut créer le premier projet.",
+    "notFound": "Projet introuvable",
+    "views": {
+      "list": "Liste",
+      "board": "Kanban",
+      "calendar": "Calendrier",
+      "roadmap": "Roadmap",
+      "cycles": "Cycles"
+    }
+  },
+  "filters": {
+    "search": "Filtrer les tâches...",
+    "clear": "Effacer",
+    "saved": "Filtres sauvegardés",
+    "saveCurrent": "Sauvegarder le filtre actuel",
+    "save": "Sauvegarder le filtre",
+    "delete": "Supprimer le filtre"
+  },
+  "tasks": {
+    "new": "Nouvelle tâche",
+    "fields": {
+      "status": "Statut",
+      "assignee": "Assigné",
+      "label": "Label",
+      "milestone": "Jalon",
+      "cycle": "Cycle",
+      "release": "Release"
+    }
+  },
+  "gitlab": {
+    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Lecture seule.",
+    "path": "Chemin du projet GitLab",
+    "link": "Lier",
+    "askAdmin": "Un admin peut lier ce projet à GitLab.",
+    "linkedTo": "Lié à {path}",
+    "synced": "synchronisé le {date}",
+    "neverSynced": "jamais synchronisé",
+    "allTypes": "Tous les types",
+    "unlink": "Délier",
+    "kinds": {
+      "issue": "Issue",
+      "merge_request": "Merge request",
+      "pipeline": "Pipeline",
+      "tag": "Tag",
+      "release": "Release"
+    },
+    "columns": {
+      "type": "Type",
+      "ref": "Réf.",
+      "title": "Titre",
+      "state": "État",
+      "branch": "Branche / tag",
+      "task": "Tâche",
+      "updated": "Mis à jour"
     }
   }
 }

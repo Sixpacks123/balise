@@ -24,7 +24,9 @@
     "name": "Name",
     "email": "Email",
     "password": "Password",
-    "create": "Create"
+    "create": "Create",
+    "save": "Save",
+    "export": "Export"
   },
   "roles": {
     "owner": "owner",
@@ -180,6 +182,72 @@
       "created": "{actor} sent the request {title}",
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
+    }
+  },
+  "projects": {
+    "new": "New project",
+    "key": "Key",
+    "keyHelp": "Prefix of task references, e.g. BAL-12",
+    "description": "Description",
+    "state": "State",
+    "active": "Active",
+    "archived": "Archived",
+    "empty": "No project yet",
+    "emptyCreate": "Create a project to start adding tasks.",
+    "emptyAsk": "An admin can create the first project.",
+    "notFound": "Project not found",
+    "views": {
+      "list": "List",
+      "board": "Board",
+      "calendar": "Calendar",
+      "roadmap": "Roadmap",
+      "cycles": "Cycles"
+    }
+  },
+  "filters": {
+    "search": "Filter tasks...",
+    "clear": "Clear",
+    "saved": "Saved filters",
+    "saveCurrent": "Save current filter",
+    "save": "Save filter",
+    "delete": "Delete filter"
+  },
+  "tasks": {
+    "new": "New task",
+    "fields": {
+      "status": "Status",
+      "assignee": "Assignee",
+      "label": "Label",
+      "milestone": "Milestone",
+      "cycle": "Cycle",
+      "release": "Release"
+    }
+  },
+  "gitlab": {
+    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. Read only.",
+    "path": "GitLab project path",
+    "link": "Link",
+    "askAdmin": "An admin can link this project to GitLab.",
+    "linkedTo": "Linked to {path}",
+    "synced": "synced {date}",
+    "neverSynced": "never synced",
+    "allTypes": "All types",
+    "unlink": "Unlink",
+    "kinds": {
+      "issue": "Issue",
+      "merge_request": "Merge request",
+      "pipeline": "Pipeline",
+      "tag": "Tag",
+      "release": "Release"
+    },
+    "columns": {
+      "type": "Type",
+      "ref": "Ref",
+      "title": "Title",
+      "state": "State",
+      "branch": "Branch / tag",
+      "task": "Task",
+      "updated": "Updated"
     }
   }
 }

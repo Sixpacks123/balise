@@ -4,6 +4,7 @@ import { createProjectSchema, type CreateProjectInput } from '#shared/schemas/pr
 
 const open = defineModel<boolean>('open', { default: false })
 
+const { t } = useI18n()
 const { create } = useProjects()
 const toast = useToast()
 const state = reactive<CreateProjectInput>({ key: '', name: '', description: '' })
@@ -21,7 +22,7 @@ async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="New project">
+  <UModal v-model:open="open" :title="t('projects.new')">
     <template #body>
       <UForm
         :schema="createProjectSchema"
@@ -29,16 +30,16 @@ async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Name" name="name">
+        <UFormField :label="t('common.name')" name="name">
           <UInput v-model="state.name" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Key" name="key" help="Prefix of task references, e.g. BAL-12">
+        <UFormField :label="t('projects.key')" name="key" :help="t('projects.keyHelp')">
           <UInput v-model="state.key" class="w-full" placeholder="BAL" />
         </UFormField>
-        <UFormField label="Description" name="description">
+        <UFormField :label="t('projects.description')" name="description">
           <UTextarea v-model="state.description" class="w-full" />
         </UFormField>
-        <UButton type="submit" label="Create" />
+        <UButton type="submit" :label="t('common.create')" />
       </UForm>
     </template>
   </UModal>

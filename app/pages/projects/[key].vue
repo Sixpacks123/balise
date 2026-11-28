@@ -9,6 +9,7 @@ const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
 const toast = useToast()
+const { t } = useI18n()
 const { canEdit } = usePermissions()
 const { projects } = useProjects()
 const { members } = useMembers()
@@ -25,11 +26,11 @@ const hasFilter = computed(() => Object.values(filter.value).some(value => Array
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
 
 const links = computed<NavigationMenuItem[]>(() => [
-  { label: 'List', icon: 'i-lucide-list', to: `/projects/${key.value}`, exact: true },
-  { label: 'Board', icon: 'i-lucide-square-kanban', to: `/projects/${key.value}/board` },
-  { label: 'Calendar', icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
-  { label: 'Roadmap', icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
-  { label: 'Cycles', icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` },
+  { label: t('projects.views.list'), icon: 'i-lucide-list', to: `/projects/${key.value}`, exact: true },
+  { label: t('projects.views.board'), icon: 'i-lucide-square-kanban', to: `/projects/${key.value}/board` },
+  { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
+  { label: t('projects.views.roadmap'), icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
+  { label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` },
   { label: 'GitLab', icon: 'i-simple-icons-gitlab', to: `/projects/${key.value}/gitlab` }
 ])
 
@@ -67,7 +68,7 @@ const savedFilterItems = computed<DropdownMenuItem[][]>(() => [
     slot: 'saved-filter' as const,
     id: saved.id
   })),
-  [{ label: 'Save current filter', icon: 'i-lucide-save', disabled: !hasFilter.value, onSelect: () => {
+  [{ label: t('filters.saveCurrent'), icon: 'i-lucide-save', disabled: !hasFilter.value, onSelect: () => {
     saveOpen.value = true
   } }]
 ])
@@ -107,7 +108,7 @@ function openTask(task: TaskItem) {
           <NotificationsButton />
           <UButton
             v-if="canEdit && project && !project.archivedAt"
-            label="New task"
+            :label="t('tasks.new')"
             icon="i-lucide-plus"
             @click="createTask()"
           />
@@ -120,18 +121,18 @@ function openTask(task: TaskItem) {
     </template>
 
     <template #body>
-      <UEmpty v-if="!project" icon="i-lucide-folder-x" title="Project not found" />
+      <UEmpty v-if="!project" icon="i-lucide-folder-x" :title="t('projects.notFound')" />
       <div v-else-if="showFilters" class="flex flex-wrap items-center justify-between gap-1.5">
         <UInput
           v-model="filter.q"
           icon="i-lucide-search"
-          placeholder="Filter tasks..."
+          :placeholder="t('filters.search')"
           class="max-w-sm"
         />
         <div class="flex flex-wrap items-center gap-1.5">
           <UButton
             v-if="hasFilter"
-            label="Clear"
+            :label="t('filters.clear')"
             icon="i-lucide-x"
             color="neutral"
             variant="ghost"
@@ -141,44 +142,44 @@ function openTask(task: TaskItem) {
             v-model="filter.status"
             :items="statusItems"
             multiple
-            placeholder="Status"
+            :placeholder="t('tasks.fields.status')"
             class="min-w-28"
           />
           <USelect
             v-model="filter.assigneeId"
             :items="memberItems"
-            placeholder="Assignee"
+            :placeholder="t('tasks.fields.assignee')"
             class="min-w-28"
           />
           <USelect
             v-model="filter.labelId"
             :items="labelItems"
-            placeholder="Label"
+            :placeholder="t('tasks.fields.label')"
             class="min-w-24"
           />
           <USelect
             v-if="milestoneItems.length"
             v-model="filter.milestoneId"
             :items="milestoneItems"
-            placeholder="Milestone"
+            :placeholder="t('tasks.fields.milestone')"
             class="min-w-28"
           />
           <USelect
             v-if="cycleItems.length"
             v-model="filter.cycleId"
             :items="cycleItems"
-            placeholder="Cycle"
+            :placeholder="t('tasks.fields.cycle')"
             class="min-w-24"
           />
           <USelect
             v-if="releaseItems.length"
             v-model="filter.releaseId"
             :items="releaseItems"
-            placeholder="Release"
+            :placeholder="t('tasks.fields.release')"
             class="min-w-24"
           />
           <UButton
-            label="Export"
+            :label="t('common.export')"
             icon="i-lucide-download"
             color="neutral"
             variant="outline"
@@ -188,7 +189,7 @@ function openTask(task: TaskItem) {
           />
           <UDropdownMenu :items="savedFilterItems" :content="{ align: 'end' }">
             <UButton
-              label="Saved filters"
+              :label="t('filters.saved')"
               color="neutral"
               variant="outline"
               trailing-icon="i-lucide-chevron-down"
@@ -199,7 +200,7 @@ function openTask(task: TaskItem) {
                 size="xs"
                 color="neutral"
                 variant="ghost"
-                aria-label="Delete filter"
+                :aria-label="t('filters.delete')"
                 @click.stop="deleteFilter((item as { id: string }).id)"
               />
             </template>
@@ -236,13 +237,13 @@ function openTask(task: TaskItem) {
         :defaults="createDefaults"
         @created="openTask"
       />
-      <UModal v-model:open="saveOpen" title="Save filter">
+      <UModal v-model:open="saveOpen" :title="t('filters.save')">
         <template #body>
           <form class="flex items-end gap-2" @submit.prevent="saveFilter">
-            <UFormField label="Name" class="flex-1">
+            <UFormField :label="t('common.name')" class="flex-1">
               <UInput v-model="filterName" class="w-full" autofocus />
             </UFormField>
-            <UButton type="submit" label="Save" :disabled="!filterName.trim()" />
+            <UButton type="submit" :label="t('common.save')" :disabled="!filterName.trim()" />
           </form>
         </template>
       </UModal>
