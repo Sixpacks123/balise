@@ -139,13 +139,13 @@ const groups = computed(() => [...!term.value && recents.value.length
 </script>
 
 <template>
-  <UDashboardGroup unit="rem" class="bg-primary/5">
+  <UDashboardGroup unit="rem">
     <UDashboardSidebar
       id="default"
       v-model:open="open"
       collapsible
       resizable
-      class="border-e-0"
+      class="bg-primary/5"
     >
       <template #header="{ collapsed }">
         <NuxtLink to="/" class="flex items-center px-2.5" :class="collapsed && 'mx-auto px-0'">
