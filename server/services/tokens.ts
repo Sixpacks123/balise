@@ -1,9 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { apiTokens, members } from '../db/schema'
+import { apiTokens, members, users } from '../db/schema'
 import { requireRole, type Role } from './access'
+import { generateToken, hashToken } from './secrets'
 
 export type TokenScope = typeof apiTokens.$inferSelect.scopes[number]
 
@@ -11,13 +11,9 @@ export type ApiAuth = { userId: string, workspaceId: string, role: Role, scopes:
 
 const PREFIX = 'bal_'
 
-function hashToken(token: string) {
-  return createHash('sha256').update(token).digest('hex')
-}
-
 export async function createApiToken(db: Db, actorId: string, workspaceId: string, input: { name: string, scopes: TokenScope[] }) {
   await requireRole(db, workspaceId, actorId, 'viewer')
-  const token = PREFIX + randomBytes(32).toString('base64url')
+  const token = generateToken(PREFIX)
   const [row] = await db
     .insert(apiTokens)
     .values({ workspaceId, userId: actorId, name: input.name, scopes: input.scopes, tokenHash: hashToken(token) })
@@ -53,7 +49,8 @@ export async function resolveApiToken(db: Db, token: string) {
     .select({ id: apiTokens.id, userId: apiTokens.userId, workspaceId: apiTokens.workspaceId, scopes: apiTokens.scopes, role: members.role })
     .from(apiTokens)
     .innerJoin(members, and(eq(members.workspaceId, apiTokens.workspaceId), eq(members.userId, apiTokens.userId)))
-    .where(eq(apiTokens.tokenHash, hashToken(token)))
+    .innerJoin(users, eq(users.id, apiTokens.userId))
+    .where(and(eq(apiTokens.tokenHash, hashToken(token)), isNull(users.disabledAt)))
   if (!row) {
     return null
   }

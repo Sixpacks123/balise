@@ -1,6 +1,9 @@
-const publicPages = ['/login', '/register']
+const publicPages = ['/login', '/register', '/forgot-password', '/reset-password']
 
 export default defineNuxtRouteMiddleware((to) => {
+  if (to.path.startsWith('/invite/')) {
+    return
+  }
   const { loggedIn } = useUserSession()
   const isPublic = publicPages.includes(to.path)
   if (!loggedIn.value && !isPublic) {

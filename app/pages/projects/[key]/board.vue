@@ -17,6 +17,7 @@ function columnTasks(status: TaskStatus) {
   return props.tasks.filter(task => task.status === status).sort((a, b) => a.position - b.position)
 }
 
+const { canEdit } = usePermissions()
 const dragged = ref<TaskItem>()
 
 function drop(status: TaskStatus, before?: TaskItem) {
@@ -57,7 +58,7 @@ function assigneeName(task: TaskItem) {
       <UCard
         v-for="task in columnTasks(status)"
         :key="task.id"
-        draggable="true"
+        :draggable="canEdit"
         class="cursor-pointer"
         :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
         @dragstart="dragged = task"

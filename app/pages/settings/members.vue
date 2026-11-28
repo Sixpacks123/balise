@@ -1,8 +1,7 @@
 <script setup lang="ts">
 const { current } = useWorkspaces()
 const { members } = useMembers()
-
-const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
+const { canManage } = usePermissions()
 const addOpen = ref(false)
 const q = ref('')
 
@@ -45,6 +44,8 @@ const filteredMembers = computed(() => {
         :can-manage="canManage"
       />
     </UPageCard>
+
+    <SettingsInvitationsList v-if="canManage" class="mt-8" />
 
     <SettingsAddMemberModal v-model:open="addOpen" />
   </div>

@@ -15,9 +15,9 @@ const parent = computed(() => props.tasks.find(task => task.id === props.task?.p
 const subtasks = computed(() => props.tasks.filter(task => task.parentId && task.parentId === props.task?.id))
 const subtasksDone = computed(() => subtasks.value.filter(task => task.status === 'done').length)
 
-const { current } = useWorkspaces()
 const toast = useToast()
-const canEdit = computed(() => current.value?.role !== 'viewer')
+const { user } = useUserSession()
+const { canEdit, canManage } = usePermissions()
 
 const taskId = () => props.task?.id
 const { remove } = useTasks(() => props.task?.projectId)
@@ -238,7 +238,7 @@ async function removeTask() {
               <div class="flex items-center justify-between text-muted">
                 <span><span class="text-highlighted font-medium">{{ comment.authorName ?? 'Former member' }}</span> · {{ new Date(comment.createdAt).toLocaleString() }}</span>
                 <UButton
-                  v-if="canEdit"
+                  v-if="canEdit && (canManage || comment.authorId === user?.id)"
                   icon="i-lucide-trash"
                   size="xs"
                   color="neutral"

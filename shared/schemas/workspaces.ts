@@ -8,6 +8,12 @@ export const createWorkspaceSchema = z.object({
   name: z.string().trim().min(1).max(100)
 })
 
+export const renameWorkspaceSchema = createWorkspaceSchema
+
+export const transferOwnershipSchema = z.object({
+  userId: z.uuid()
+})
+
 export const addMemberSchema = z.object({
   email: z.email().trim().toLowerCase(),
   role: z.enum(roles)
@@ -28,6 +34,10 @@ export const workspaceParamsSchema = z.object({
 
 export const memberParamsSchema = workspaceParamsSchema.extend({
   userId: z.uuid()
+})
+
+export const invitationParamsSchema = workspaceParamsSchema.extend({
+  invitationId: z.uuid()
 })
 
 export const tokenParamsSchema = workspaceParamsSchema.extend({

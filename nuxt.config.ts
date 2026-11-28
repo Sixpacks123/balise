@@ -27,6 +27,11 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     databaseUrl: '',
+    appUrl: '',
+    smtp: {
+      url: '',
+      from: 'Balise <balise@localhost>'
+    },
     gitlab: {
       url: '',
       token: '',
@@ -35,7 +40,7 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/settings': { redirect: '/settings/members' }
+    '/settings': { redirect: '/settings/general' }
   },
 
   compatibilityDate: '2026-06-30',
