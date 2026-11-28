@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm'
 import type { SearchQuery } from '#shared/schemas/search'
 import { taskRefPattern } from '#shared/schemas/tasks'
-import type { Db } from '../db'
+import { escapeLike, type Db } from '../db'
 import { members, milestones, projects, tasks, users } from '../db/schema'
 import { requireReader } from './access'
 
@@ -12,10 +12,6 @@ const taskDocument = sql`to_tsvector('simple', ${tasks.title} || ' ' || ${tasks.
 function prefixQuery(q: string) {
   const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 10) ?? []
   return words.length ? words.map(word => `${word}:*`).join(' & ') : null
-}
-
-function escapeLike(value: string) {
-  return value.replace(/[\\%_]/g, '\\$&')
 }
 
 export async function search(db: Db, actorId: string, workspaceId: string, query: SearchQuery) {

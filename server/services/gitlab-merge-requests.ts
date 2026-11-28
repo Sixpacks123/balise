@@ -1,15 +1,13 @@
 import { and, eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { TaskStatus } from '#shared/schemas/tasks'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, gitlabTaskIssues, projects, tasks } from '../db/schema'
 import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { getLink, mergeRequestItem, upsertItems, type GitlabClient, type GitlabItemInput, type GitlabLink } from './gitlab'
 import { queueTaskPush, twoWayLink } from './gitlab-issues'
 import { getTask, scheduleNextOccurrenceOf } from './tasks'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export function branchName(ref: string, title: string) {
   const slug = title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '')
