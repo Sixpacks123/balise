@@ -7,10 +7,11 @@ const open = defineModel<boolean>('open', { default: false })
 const { invite } = useInvitations()
 const { isOwner } = usePermissions()
 const toast = useToast()
+const { t } = useI18n()
 const state = reactive<AddMemberInput>({ email: '', role: 'member', projectIds: [] })
 const { projects } = useProjects()
 const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
-const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value))
+const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value).map(role => ({ label: t(`roles.${role}`), value: role })))
 const link = ref<{ url: string, emailSent: boolean }>()
 
 watch(open, (value) => {
@@ -26,7 +27,7 @@ async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
     if (result.invited) {
       link.value = { url: result.url, emailSent: result.emailSent }
     } else {
-      toast.add({ title: `${result.member.name} added`, color: 'success' })
+      toast.add({ title: t('settings.members.added', { name: result.member.name }), color: 'success' })
       open.value = false
     }
   } catch (error) {
@@ -36,14 +37,14 @@ async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Add member" description="People who already have an account are added right away. Others receive an invitation valid for 7 days.">
+  <UModal v-model:open="open" :title="t('settings.members.add')" :description="t('settings.members.addDescription')">
     <template #body>
       <UAlert
         v-if="link"
         color="success"
         variant="subtle"
-        :title="link.emailSent ? 'Invitation sent by email' : 'Invitation created'"
-        :description="link.emailSent ? 'You can also share this link:' : 'No email was sent. Share this link with the person:'"
+        :title="link.emailSent ? t('settings.members.invitationSent') : t('settings.members.invitationCreated')"
+        :description="link.emailSent ? t('settings.members.shareLink') : t('settings.members.shareLinkNoEmail')"
       >
         <template #actions>
           <p class="font-mono text-xs break-all select-all">
@@ -58,7 +59,7 @@ async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Email" name="email">
+        <UFormField :label="t('common.email')" name="email">
           <UInput
             v-model="state.email"
             type="email"
@@ -66,25 +67,25 @@ async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
             autofocus
           />
         </UFormField>
-        <UFormField label="Role" name="role">
+        <UFormField :label="t('settings.members.role')" name="role">
           <USelect v-model="state.role" :items="roleItems" class="w-full" />
         </UFormField>
         <UFormField
           v-if="state.role === 'guest'"
-          label="Projects"
+          :label="t('nav.projects')"
           name="projectIds"
-          description="A guest only sees these projects. They can read and comment, not edit."
+          :description="t('settings.members.guestProjects')"
         >
           <USelectMenu
             v-model="state.projectIds"
             :items="projectItems"
             value-key="value"
             multiple
-            placeholder="Choose projects"
+            :placeholder="t('settings.members.chooseProjects')"
             class="w-full"
           />
         </UFormField>
-        <UButton type="submit" label="Add" />
+        <UButton type="submit" :label="t('common.add')" />
       </UForm>
     </template>
   </UModal>

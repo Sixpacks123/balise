@@ -4,15 +4,16 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{ tasks: TaskItem[] }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
+const { t, locale } = useI18n()
 const month = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-const title = computed(() => month.value.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))
+const title = computed(() => month.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
 const today = new Date().toISOString().slice(0, 10)
 
 function iso(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-const weekdays = computed(() => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, i + 1).toLocaleDateString(undefined, { weekday: 'short' })))
+const weekdays = computed(() => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, i + 1).toLocaleDateString(locale.value, { weekday: 'short' })))
 
 const days = computed(() => {
   const first = month.value
@@ -40,14 +41,14 @@ function shift(delta: number) {
           icon="i-lucide-chevron-left"
           color="neutral"
           variant="ghost"
-          aria-label="Previous month"
+          :aria-label="t('planning.previousMonth')"
           @click="shift(-1)"
         />
         <UButton
           icon="i-lucide-chevron-right"
           color="neutral"
           variant="ghost"
-          aria-label="Next month"
+          :aria-label="t('planning.nextMonth')"
           @click="shift(1)"
         />
         <h2 class="text-highlighted font-medium capitalize ml-1">
@@ -55,7 +56,7 @@ function shift(delta: number) {
         </h2>
       </div>
       <p class="text-sm text-muted">
-        {{ undated }} open task(s) without a due date
+        {{ t('planning.undated', { count: undated }, undated) }}
       </p>
     </div>
 

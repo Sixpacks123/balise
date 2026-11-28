@@ -11,6 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const { canEdit } = usePermissions()
+const { t } = useI18n()
 
 const title = ref('')
 watch(() => props.task, (task) => {
@@ -34,7 +35,7 @@ function save(changes: TaskChanges) {
     <template #actions>
       <UButton
         v-if="task"
-        label="Open"
+        :label="t('tasks.open')"
         icon="i-lucide-maximize-2"
         size="sm"
         color="neutral"
@@ -81,16 +82,16 @@ function save(changes: TaskChanges) {
 
         <section class="space-y-2">
           <h3 class="text-sm font-medium text-highlighted">
-            Description
+            {{ t('tasks.fields.description') }}
           </h3>
           <TasksMarkdown v-if="task.description" :value="task.description" />
           <p v-else class="text-sm text-muted">
-            No description.
+            {{ t('tasks.noDescription') }}
           </p>
         </section>
 
         <UButton
-          label="Open the task for subtasks, dependencies and comments"
+          :label="t('tasks.openFull')"
           trailing-icon="i-lucide-arrow-right"
           color="neutral"
           variant="link"
