@@ -1,3 +1,5 @@
+<p><img src="public/brand/balise-logo-horizontal.svg" alt="Balise" width="260"></p>
+
 # Balise
 
 Outil de gestion de projet self-hosted : projets, tâches, roadmap, releases, connecté à GitLab.
