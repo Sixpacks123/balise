@@ -56,24 +56,24 @@ describe('api v1', () => {
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
   })
 
-  it('groups tasks in epics by id or title', async () => {
+  it('groups tasks in epics of their project, by id or title', async () => {
     const { auth } = await setup()
-    const launch = await createEpic(db, auth, v1CreateEpicSchema.parse({ title: 'Launch' }))
-    await createEpic(db, auth, v1CreateEpicSchema.parse({ title: 'Docs', parent: 'launch' }))
+    const launch = await createEpic(db, auth, 'BAL', v1CreateEpicSchema.parse({ title: 'Launch' }))
+    await createEpic(db, auth, 'BAL', v1CreateEpicSchema.parse({ title: 'Docs', parent: 'launch' }))
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Landing page', epic: launch.id }))
     const task = await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Guide' }))
     expect((await updateTask(db, auth, task.ref, { epic: 'Docs', status: 'done' })).epic).toBe('Docs')
 
-    expect(await getEpic(db, auth, 'LAUNCH')).toMatchObject({ title: 'Launch', parent: null, epics: ['Docs'], tasks: [{ ref: 'BAL-1' }], done: 1, total: 2 })
-    expect(await listEpics(db, auth)).toEqual([
+    expect(await getEpic(db, auth, 'BAL', 'LAUNCH')).toMatchObject({ title: 'Launch', parent: null, epics: ['Docs'], tasks: [{ ref: 'BAL-1' }], done: 1, total: 2 })
+    expect(await listEpics(db, auth, 'bal')).toEqual([
       expect.objectContaining({ title: 'Launch', done: 1, total: 2 }),
       expect.objectContaining({ title: 'Docs', parent: 'Launch', done: 1, total: 1 })
     ])
-    expect(await updateEpic(db, auth, 'Docs', { parent: null, status: 'done' })).toMatchObject({ parent: null, status: 'done' })
+    expect(await updateEpic(db, auth, 'BAL', 'Docs', { parent: null, status: 'done' })).toMatchObject({ parent: null, status: 'done' })
 
-    await createEpic(db, auth, v1CreateEpicSchema.parse({ title: 'docs' }))
+    await createEpic(db, auth, 'BAL', v1CreateEpicSchema.parse({ title: 'docs' }))
     await expect(updateTask(db, auth, task.ref, { epic: 'Docs' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('use an id') })
-    await expect(getEpic(db, auth, 'Nope')).rejects.toMatchObject({ status: 404 })
+    await expect(getEpic(db, auth, 'BAL', 'Nope')).rejects.toMatchObject({ status: 404 })
   })
 
   it('relates tasks and marks duplicates by reference', async () => {

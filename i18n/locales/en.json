@@ -153,7 +153,6 @@
     "settings": "Settings",
     "admin": "Administration",
     "goTo": "Go to",
-    "epics": "Epics",
     "mergeRequests": "Merge requests"
   },
   "workspaces": {
@@ -260,7 +259,8 @@
       "board": "Board",
       "calendar": "Calendar",
       "roadmap": "Roadmap",
-      "cycles": "Cycles"
+      "cycles": "Cycles",
+      "epics": "Epics"
     }
   },
   "filters": {
@@ -1005,7 +1005,7 @@
     "new": "New epic",
     "create": "Create epic",
     "empty": "No epic yet",
-    "emptyHelp": "An epic groups tasks from several projects, and can hold other epics: goals, then programs, then tasks.",
+    "emptyHelp": "An epic groups tasks of the project around a goal, and can hold other epics: goals, then programs, then tasks.",
     "progress": "{done} of {total} tasks done",
     "children": "{n} sub-epic | {n} sub-epics",
     "noParent": "No parent",
@@ -1027,7 +1027,13 @@
       "title": "Title",
       "parent": "Parent epic",
       "description": "Description",
-      "status": "Status"
+      "status": "Status",
+      "labels": "Labels"
+    },
+    "noLabel": "No label",
+    "groupBy": {
+      "status": "By status",
+      "label": "By label"
     }
   },
   "releaseNotes": {

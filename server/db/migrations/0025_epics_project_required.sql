@@ -1,0 +1,1 @@
+ALTER TABLE "epics" ALTER COLUMN "project_id" SET NOT NULL;
