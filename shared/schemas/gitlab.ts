@@ -78,3 +78,4 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
 ])
 
 export type GitlabWebhook = z.output<typeof gitlabWebhookSchema>
+export type LinkGitlabInput = z.output<typeof linkGitlabSchema>

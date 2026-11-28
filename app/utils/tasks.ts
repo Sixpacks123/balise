@@ -1,18 +1,18 @@
-import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
+import { taskPriorityLabels, taskStatusLabels, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
 
 export const statusMeta: Record<TaskStatus, { label: string, icon: string }> = {
-  backlog: { label: 'Backlog', icon: 'i-lucide-circle-dashed' },
-  todo: { label: 'Todo', icon: 'i-lucide-circle' },
-  in_progress: { label: 'In progress', icon: 'i-lucide-circle-dot' },
-  in_review: { label: 'In review', icon: 'i-lucide-circle-arrow-right' },
-  done: { label: 'Done', icon: 'i-lucide-circle-check' },
-  canceled: { label: 'Canceled', icon: 'i-lucide-circle-x' }
+  backlog: { label: taskStatusLabels.backlog, icon: 'i-lucide-circle-dashed' },
+  todo: { label: taskStatusLabels.todo, icon: 'i-lucide-circle' },
+  in_progress: { label: taskStatusLabels.in_progress, icon: 'i-lucide-circle-dot' },
+  in_review: { label: taskStatusLabels.in_review, icon: 'i-lucide-circle-arrow-right' },
+  done: { label: taskStatusLabels.done, icon: 'i-lucide-circle-check' },
+  canceled: { label: taskStatusLabels.canceled, icon: 'i-lucide-circle-x' }
 }
 
 export const priorityMeta: Record<TaskPriority, { label: string, icon: string }> = {
-  none: { label: 'No priority', icon: 'i-lucide-minus' },
-  low: { label: 'Low', icon: 'i-lucide-signal-low' },
-  medium: { label: 'Medium', icon: 'i-lucide-signal-medium' },
-  high: { label: 'High', icon: 'i-lucide-signal-high' },
-  urgent: { label: 'Urgent', icon: 'i-lucide-circle-alert' }
+  none: { label: taskPriorityLabels.none, icon: 'i-lucide-minus' },
+  low: { label: taskPriorityLabels.low, icon: 'i-lucide-signal-low' },
+  medium: { label: taskPriorityLabels.medium, icon: 'i-lucide-signal-medium' },
+  high: { label: taskPriorityLabels.high, icon: 'i-lucide-signal-high' },
+  urgent: { label: taskPriorityLabels.urgent, icon: 'i-lucide-circle-alert' }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { taskPriorities, taskStatuses, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
+import { taskPriorities, taskStatuses, type TaskPriority, type TaskRecurrence, type TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{
   members: MemberItem[]
@@ -11,6 +11,7 @@ const status = defineModel<TaskStatus>('status', { required: true })
 const priority = defineModel<TaskPriority>('priority', { required: true })
 const assigneeId = defineModel<string | null>('assigneeId', { required: true })
 const dueDate = defineModel<string | null>('dueDate', { required: true })
+const recurrence = defineModel<TaskRecurrence | null>('recurrence', { required: true })
 const labelIds = defineModel<string[]>('labelIds', { required: true })
 const milestoneId = defineModel<string | null>('milestoneId', { required: true })
 const cycleId = defineModel<string | null>('cycleId', { required: true })
@@ -23,6 +24,13 @@ const labelItems = computed(() => props.labels.map(l => ({ label: l.name, value:
 const milestoneItems = computed(() => [{ label: 'No milestone', value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
 const cycleItems = computed(() => [{ label: 'No cycle', value: null }, ...props.planning.cycles.map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
 const releaseItems = computed(() => props.planning.releases.map(r => ({ label: r.name, value: r.id })))
+
+const recurrenceItems = [
+  { label: 'Does not repeat', value: null },
+  { label: 'Every day', value: 'daily' },
+  { label: 'Every week', value: 'weekly' },
+  { label: 'Every month', value: 'monthly' }
+]
 
 const due = computed({
   get: () => dueDate.value ?? '',
@@ -43,6 +51,14 @@ const due = computed({
     </UFormField>
     <UFormField label="Due date" name="dueDate">
       <UInput v-model="due" type="date" class="w-full" />
+    </UFormField>
+    <UFormField
+      label="Repeat"
+      name="recurrence"
+      description="A new task is created when this one is done."
+      class="col-span-2"
+    >
+      <USelect v-model="recurrence" :items="recurrenceItems" class="w-full" />
     </UFormField>
     <UFormField label="Milestone" name="milestoneId">
       <USelect v-model="milestoneId" :items="milestoneItems" class="w-full" />

@@ -1,10 +1,17 @@
 import * as z from 'zod'
 
 export const roles = ['owner', 'admin', 'member', 'viewer'] as const
+export type Role = typeof roles[number]
 export const tokenScopes = ['read', 'write'] as const
 
 export const createWorkspaceSchema = z.object({
   name: z.string().trim().min(1).max(100)
+})
+
+export const renameWorkspaceSchema = createWorkspaceSchema
+
+export const transferOwnershipSchema = z.object({
+  userId: z.uuid()
 })
 
 export const addMemberSchema = z.object({
@@ -27,6 +34,10 @@ export const workspaceParamsSchema = z.object({
 
 export const memberParamsSchema = workspaceParamsSchema.extend({
   userId: z.uuid()
+})
+
+export const invitationParamsSchema = workspaceParamsSchema.extend({
+  invitationId: z.uuid()
 })
 
 export const tokenParamsSchema = workspaceParamsSchema.extend({

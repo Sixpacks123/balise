@@ -7,45 +7,25 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ project: ProjectItem, tasks: TaskItem[] }>()
 
-const { current } = useWorkspaces()
 const toast = useToast()
-const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
-const base = computed(() => `/api/workspaces/${current.value?.id}/projects/${props.project.id}`)
-
-type Link = { path: string, webUrl: string, lastSyncedAt: string | null }
-type Item = { id: string, kind: GitlabItemKind, externalId: string, title: string, state: string, url: string, ref: string | null, author: string | null, taskId: string | null, updatedAt: string }
+const { canManage } = usePermissions()
 
 const kind = ref<GitlabItemKind>()
-const { data: linkData, refresh: refreshLink } = useFetch<{ link: Link | null }>(() => `${base.value}/gitlab`)
-const { data: items, refresh: refreshItems, status } = useFetch<Item[]>(() => `${base.value}/gitlab-items`, {
-  query: computed(() => ({ kind: kind.value, limit: 100 })),
-  default: () => []
-})
+const { link, items, status, connect, disconnect } = useProjectGitlab(() => props.project.id, kind)
 
-useActivityEvents((event) => {
-  if (event.entityType === 'gitlab' && event.entityId === props.project.id) {
-    refreshLink()
-    refreshItems()
-  }
-})
+type Item = GitlabItem
 
 const state = reactive({ path: '' })
 const linking = ref(false)
 
-async function link() {
+async function onLink() {
   linking.value = true
   try {
-    await $fetch(`${base.value}/gitlab`, { method: 'PUT', body: state })
-    await Promise.all([refreshLink(), refreshItems()])
+    await connect(state)
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
   linking.value = false
-}
-
-async function unlink() {
-  await $fetch(`${base.value}/gitlab`, { method: 'DELETE' })
-  await Promise.all([refreshLink(), refreshItems()])
 }
 
 const kindLabels: Record<GitlabItemKind, string> = {
@@ -73,8 +53,8 @@ const columns = computed<TableColumn<Item>[]>(() => [
   { id: 'ref', header: 'Ref', cell: ({ row }) => h(ULink, { to: row.original.url, target: '_blank', class: 'text-muted' }, () => externalRef(row.original)) },
   { accessorKey: 'title', header: 'Title', cell: ({ row }) => h('span', { class: 'text-highlighted font-medium' }, row.original.title) },
   { accessorKey: 'state', header: 'State', cell: ({ row }) => h(UBadge, { variant: 'subtle', color: stateColors[row.original.state] ?? 'neutral' }, () => row.original.state) },
-  { id: 'branch', header: 'Branch / tag', cell: ({ row }) => row.original.ref ?? '' },
-  { id: 'task', header: 'Task', cell: ({ row }) => props.tasks.find(t => t.id === row.original.taskId)?.ref ?? '' },
+  { id: 'branch', header: 'Branch / tag', cell: ({ row }) => row.original.ref ?? null },
+  { id: 'task', header: 'Task', cell: ({ row }) => props.tasks.find(t => t.id === row.original.taskId)?.ref ?? null },
   { accessorKey: 'updatedAt', header: 'Updated', cell: ({ row }) => new Date(row.original.updatedAt).toLocaleString() }
 ])
 </script>
@@ -82,7 +62,7 @@ const columns = computed<TableColumn<Item>[]>(() => [
 <template>
   <div class="space-y-4">
     <UPageCard
-      v-if="!linkData?.link"
+      v-if="!link"
       variant="subtle"
       title="GitLab"
       description="Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. Read only."
@@ -92,7 +72,7 @@ const columns = computed<TableColumn<Item>[]>(() => [
         :schema="linkGitlabSchema"
         :state="state"
         class="flex flex-wrap items-end gap-4"
-        @submit="link"
+        @submit="onLink"
       >
         <UFormField label="GitLab project path" name="path">
           <UInput v-model="state.path" placeholder="group/project" class="w-72" />
@@ -112,8 +92,8 @@ const columns = computed<TableColumn<Item>[]>(() => [
     <template v-else>
       <div class="flex flex-wrap items-center justify-between gap-1.5">
         <p class="text-sm text-muted">
-          Linked to <ULink :to="linkData.link.webUrl" target="_blank" class="text-highlighted">{{ linkData.link.path }}</ULink>
-          · {{ linkData.link.lastSyncedAt ? `synced ${new Date(linkData.link.lastSyncedAt).toLocaleString()}` : 'never synced' }}
+          Linked to <ULink :to="link.webUrl" target="_blank" class="text-highlighted">{{ link.path }}</ULink>
+          · {{ link.lastSyncedAt ? `synced ${new Date(link.lastSyncedAt).toLocaleString()}` : 'never synced' }}
         </p>
         <div class="flex items-center gap-1.5">
           <USelect
@@ -127,7 +107,7 @@ const columns = computed<TableColumn<Item>[]>(() => [
             label="Unlink"
             color="error"
             variant="ghost"
-            @click="unlink"
+            @click="disconnect"
           />
         </div>
       </div>

@@ -1,4 +1,5 @@
-import { date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import type { labelColors } from '../../../shared/schemas/tasks'
 import { cycles, milestones, releases } from './planning'
 import { projects } from './projects'
 import { users } from './users'
@@ -6,12 +7,14 @@ import { workspaces } from './workspaces'
 
 export const taskStatus = pgEnum('task_status', ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'])
 export const taskPriority = pgEnum('task_priority', ['none', 'low', 'medium', 'high', 'urgent'])
+export const taskRecurrence = pgEnum('task_recurrence', ['daily', 'weekly', 'monthly'])
 
 export const tasks = pgTable('tasks', {
   id: uuid().primaryKey().defaultRandom(),
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
   number: integer().notNull(),
+  parentId: uuid().references((): AnyPgColumn => tasks.id, { onDelete: 'set null' }),
   title: text().notNull(),
   description: text().notNull().default(''),
   status: taskStatus().notNull().default('todo'),
@@ -20,6 +23,7 @@ export const tasks = pgTable('tasks', {
   milestoneId: uuid().references(() => milestones.id, { onDelete: 'set null' }),
   cycleId: uuid().references(() => cycles.id, { onDelete: 'set null' }),
   dueDate: date(),
+  recurrence: taskRecurrence(),
   position: doublePrecision().notNull().default(0),
   createdById: uuid().references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -27,14 +31,15 @@ export const tasks = pgTable('tasks', {
 }, t => [
   unique().on(t.projectId, t.number),
   index().on(t.workspaceId, t.projectId, t.status),
-  index().on(t.workspaceId, t.assigneeId)
+  index().on(t.workspaceId, t.assigneeId),
+  index().on(t.parentId)
 ])
 
 export const labels = pgTable('labels', {
   id: uuid().primaryKey().defaultRandom(),
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   name: text().notNull(),
-  color: text().notNull(),
+  color: text().$type<typeof labelColors[number]>().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   unique().on(t.workspaceId, t.name)

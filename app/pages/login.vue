@@ -4,7 +4,12 @@ import { loginSchema, type LoginInput } from '#shared/schemas/auth'
 
 definePageMeta({ layout: false })
 
-const { fetch: refreshSession } = useUserSession()
+const route = useRoute()
+const redirect = computed(() => {
+  const target = String(route.query.redirect ?? '')
+  return target.startsWith('/') && !target.startsWith('//') ? target : '/'
+})
+const { login } = useAuth()
 const error = ref('')
 
 const fields: AuthFormField[] = [
@@ -15,11 +20,10 @@ const fields: AuthFormField[] = [
 async function onSubmit(event: FormSubmitEvent<LoginInput>) {
   error.value = ''
   try {
-    await $fetch('/api/auth/login', { method: 'POST', body: event.data })
-    await refreshSession()
-    await navigateTo('/')
-  } catch {
-    error.value = 'Invalid email or password'
+    await login(event.data)
+    await navigateTo(redirect.value)
+  } catch (cause) {
+    error.value = errorMessage(cause)
   }
 }
 </script>
@@ -36,6 +40,11 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
       >
         <template #description>
           No account yet? <ULink to="/register" class="text-primary">Create one</ULink>
+        </template>
+        <template #password-hint>
+          <ULink to="/forgot-password" class="text-primary font-medium" tabindex="-1">
+            Forgot password?
+          </ULink>
         </template>
         <template v-if="error" #validation>
           <UAlert color="error" :title="error" />

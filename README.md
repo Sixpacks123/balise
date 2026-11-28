@@ -12,9 +12,11 @@ pnpm db:migrate
 pnpm dev
 ```
 
+Pour un compte de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
+
 ## API et MCP
 
-- API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`.
+- API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`, documentation interactive (Swagger UI) sur `/api/v1/docs`.
 - Authentification par token (Paramètres > API tokens), scopes `read` et `write`, limité à un workspace.
 - Serveur MCP sur `/mcp` (HTTP). Pour Claude Code :
 
@@ -31,5 +33,33 @@ Dans ce dépôt, `.mcp.json` déclare déjà le serveur : il suffit de définir 
 3. Dans GitLab, ajouter un webhook vers `https://<balise>/api/webhooks/gitlab` avec le secret, pour les événements issues, merge requests, pipelines, tags et releases.
 
 Un job rattrape toutes les 15 minutes ce que les webhooks ont manqué. Une issue, une MR ou un pipeline qui cite `CLE-123` (titre, branche ou description) est rattaché à la tâche.
+
+## Comptes et administration
+
+- Le premier compte créé est administrateur de l'instance (page Administration : utilisateurs, désactivation, mode d'inscription ouvert, sur invitation ou fermé). Une instance sans administrateur actif en retrouve un à la connexion suivante : le compte actif le plus ancien.
+- Un compte désactivé ne peut plus se connecter, ses sessions sont rejetées et ses tokens API ne fonctionnent plus.
+- Mot de passe oublié et invitations envoient un email si `NUXT_SMTP_URL` est renseigné (ex. `smtps://user:pass@smtp.example.com:465`, expéditeur `NUXT_SMTP_FROM`). Sans SMTP, l'email est écrit dans les logs en développement, et le lien d'invitation reste affiché à l'admin qui l'a créé.
+- `NUXT_APP_URL` (adresse publique de Balise) est obligatoire en production : les liens des emails en dépendent, pas de l'en-tête `Host` de la requête.
+
+## Droits
+
+Rôles d'un workspace, du plus faible au plus fort : viewer, member, admin, owner. Chaque rôle a les droits des rôles inférieurs. Le serveur vérifie tout (services) ; l'UI masque ou désactive les actions non permises.
+
+| Action | viewer | member | admin | owner |
+| --- | :-: | :-: | :-: | :-: |
+| Voir projets, tâches, roadmap, activité, membres | ✓ | ✓ | ✓ | ✓ |
+| Filtres sauvegardés (personnels), tokens API (limités à son rôle) | ✓ | ✓ | ✓ | ✓ |
+| Quitter le workspace | ✓ | ✓ | ✓ | ✓ (s'il reste un owner) |
+| Créer, modifier, supprimer des tâches ; commenter | | ✓ | ✓ | ✓ |
+| Créer et modifier labels, jalons, cycles, releases | | ✓ | ✓ | ✓ |
+| Modifier ou supprimer son propre commentaire | | ✓ | ✓ | ✓ |
+| Supprimer le commentaire d'un autre | | | ✓ | ✓ |
+| Supprimer labels, jalons, cycles, releases | | | ✓ | ✓ |
+| Créer, modifier, archiver un projet ; lier un projet GitLab | | | ✓ | ✓ |
+| Inviter, changer le rôle, retirer un membre (hors owners) | | | ✓ | ✓ |
+| Renommer le workspace | | | ✓ | ✓ |
+| Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | ✓ |
+
+L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
 
 Les règles du projet sont dans [CLAUDE.md](./CLAUDE.md).

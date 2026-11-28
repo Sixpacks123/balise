@@ -36,7 +36,7 @@ async function setup() {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
   const project = await createProject(db, owner.id, workspace.id, { key: 'BAL', name: 'Balise', description: '' })
-  const task = await createTask(db, owner.id, workspace.id, { projectId: project.id, title: 'Sync', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] })
+  const task = await createTask(db, owner.id, workspace.id, { projectId: project.id, parentId: null, title: 'Sync', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] })
   const id = randomInt(1, 2 ** 31 - 1)
   return { owner, workspace, project, task, id }
 }

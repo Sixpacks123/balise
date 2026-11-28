@@ -10,6 +10,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import { listGitlabItems } from '../services/gitlab'
+import { createReminder } from '../services/notifications'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
@@ -37,11 +38,13 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
   function compactTask(task: Task): V1Task {
     return {
       ref: task.ref,
+      parent: task.parentRef,
       title: task.title,
       status: task.status,
       priority: task.priority,
       assignee: task.assigneeId ? emailById.get(task.assigneeId) ?? null : null,
       due: task.dueDate,
+      repeat: task.recurrence,
       labels: task.labelIds.flatMap(id => labelById.get(id) ?? []),
       milestone: task.milestoneId ? planningNameById.get(task.milestoneId) ?? null : null,
       cycle: task.cycleId ? planningNameById.get(task.cycleId) ?? null : null,
@@ -139,8 +142,10 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
 export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<V1Task[]> {
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
+  const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, {
     projectId: project?.id,
+    parentId: parent?.id,
     status: query.status,
     assigneeId: directory.assigneeId(query.assignee) ?? undefined,
     labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
@@ -153,14 +158,23 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
   return tasks.map(directory.compactTask)
 }
 
+async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
+  if (ref === undefined || ref === null) {
+    return ref
+  }
+  return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
+}
+
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const [comments, gitlab] = await Promise.all([
+  const [subtasks, comments, gitlab] = await Promise.all([
+    listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
     listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 })
   ])
   return {
     ...directory.compactTask(task),
     description: task.description,
+    subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -179,12 +193,14 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, input.project)
   const task = await createWorkspaceTask(db, auth.userId, auth.workspaceId, {
     projectId: project.id,
+    parentId: await parentId(db, auth, input.parent) ?? null,
     title: input.title,
     description: input.description,
     status: input.status,
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee) ?? null,
     dueDate: input.due,
+    recurrence: input.repeat,
     labelIds: directory.labelIds(input.labels) ?? [],
     milestoneId: directory.planningId('milestone', project.id, input.milestone) ?? null,
     cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
@@ -197,12 +213,14 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
   const directory = await loadDirectory(db, auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const changes: UpdateTaskInput = {
+    parentId: await parentId(db, auth, input.parent),
     title: input.title,
     description: input.description,
     status: input.status,
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee),
     dueDate: input.due,
+    recurrence: input.repeat,
     labelIds: directory.labelIds(input.labels),
     milestoneId: directory.planningId('milestone', task.projectId, input.milestone),
     cycleId: directory.planningId('cycle', task.projectId, input.cycle),
@@ -293,4 +311,10 @@ export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: st
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
   return compactRelease({ ...row, progress: release.progress })
+}
+
+export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const reminder = await createReminder(db, auth.userId, auth.workspaceId, task.id, new Date(at))
+  return { task: task.ref, at: reminder.remindAt.toISOString() }
 }

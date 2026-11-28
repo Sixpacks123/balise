@@ -18,7 +18,8 @@ On avance par phases. On ne commence pas une phase tant que la précédente n'es
 Hors périmètre tant que ce n'est pas décidé : time tracking, champs custom, workflows configurables, import Jira/Plane.
 Ne pas ajouter de fonctionnalité qui n'est pas dans la phase en cours.
 
-Phases en cours : 1 et 2. Aubin a décidé le 2026-11-28 de les démarrer sans attendre l'usage quotidien de la phase 0.
+Phases en cours : 1, 2 et 3. Aubin a décidé le 2026-11-28 de les enchaîner sans attendre l'usage quotidien des précédentes.
+Le reste à faire est dans `docs/backlog.md` (une issue GitHub par point).
 
 ## Stack
 
@@ -37,6 +38,7 @@ docker compose up -d  # PostgreSQL local (bases balise et balise_test)
 pnpm dev            # serveur de dev
 pnpm db:generate    # générer une migration après modif du schéma
 pnpm db:migrate     # appliquer les migrations
+pnpm db:seed        # compte de démo demo@balise.local / demo1234 (serveur de dev lancé)
 pnpm test           # tests (vitest)
 pnpm lint
 pnpm typecheck
@@ -113,6 +115,7 @@ ActivityLog sur toutes les entités
 - Un service prend `(db, actorId, workspaceId, ...)`, commence par `requireRole(...)` et filtre par `workspaceId`.
   Erreurs : `createError({ status, message })`. Un objet d'un autre workspace répond 404, pas 403.
 - Toute écriture passe par une transaction qui appelle `logActivity(tx, ...)` : c'est ce qui déclenche le `NOTIFY`.
+  Exception : les données personnelles (rappels, notifications) ne vont pas dans le journal partagé et notifient avec `publishEvent`.
 - Les routes `server/api/` (session) et `server/api/v1/` (token) appellent les mêmes services. La forme compacte
   de l'API publique est dans `server/v1/operations.ts`, partagée avec le serveur MCP (`server/v1/mcp.ts`, route `/mcp`).
 - Les tâches sont désignées par une référence `CLE-123` (clé du projet + numéro), stable et lisible par un LLM.
@@ -120,12 +123,31 @@ ActivityLog sur toutes les entités
   Un fichier `*.test.ts` à côté du service. Utiliser `createTestUser` et `createTestWorkspace` de `test/db.ts`.
 - Schéma : modifier `server/db/schema/*.ts`, puis `pnpm db:generate`. Ne jamais écrire une migration à la main.
 
+### Front : appels API
+
+Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MCP `nuxt-ui`).
+
+- Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
+  de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useLabels`, `useMembers`,
+  `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`,
+  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`. Les droits côté UI viennent de `usePermissions`.
+- Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent
+  les données après succès. Il s'abonne lui-même aux événements temps réel (`useActivityEvents`) de son domaine.
+- Les URL partent de `useWorkspaceApi().base`. Les listes partagées entre composants ont une `key` explicite
+  (`tasks-<workspace>-<project>`), pour que deux appels du même composable partagent le même cache.
+- Les types de données viennent de l'API, pas d'une copie à la main :
+  `InternalApi['/api/workspaces/:workspaceId/tasks']['get'][number]` (import depuis `nitropack/types`).
+  Les entrées utilisent les types des schémas Zod de `shared/schemas/`.
+- Les mutations lèvent l'erreur ; le composant l'affiche (`toast.add({ title: errorMessage(error), color: 'error' })`).
+- Un nouveau domaine = un nouveau composable `useX.ts`, pas une requête dans un composant.
+
 ## Outils Claude Code
 
 - `.claude/settings.json` : permissions du projet et hooks (eslint sur chaque fichier modifié, typecheck en fin de tour).
 - `/check` : la checklist ci-dessous, exécutée.
 - Agent `reviewer` : relit un diff contre les règles de ce fichier.
-- `.mcp.json` : le serveur MCP de Balise lui-même (variables `BALISE_URL` et `BALISE_TOKEN`).
+- `.mcp.json` : le serveur MCP de Balise lui-même (variables `BALISE_URL` et `BALISE_TOKEN`), et les MCP de documentation
+  `nuxt` (nuxt.com/mcp) et `nuxt-ui` (ui.nuxt.com/mcp). Les consulter avant d'écrire du front.
 
 ## Avant de considérer une tâche finie
 

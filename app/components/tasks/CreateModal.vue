@@ -7,23 +7,25 @@ const props = defineProps<{
   members: MemberItem[]
   labels: LabelItem[]
   planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  defaults?: Partial<CreateTaskInput>
 }>()
 const emit = defineEmits<{ created: [task: TaskItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const { current } = useWorkspaces()
+const { create } = useTasks(() => props.project.id)
 const toast = useToast()
 
 function initial(): CreateTaskInput {
-  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  return Object.assign(task, props.defaults)
 }
 
 const state = reactive(initial())
-watch(() => props.project.id, () => Object.assign(state, initial()))
+watch([() => props.project.id, () => props.defaults], () => Object.assign(state, initial()))
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
   try {
-    const task = await $fetch<TaskItem>(`/api/workspaces/${current.value?.id}/tasks`, { method: 'POST', body: event.data })
+    const task = await create(event.data)
     Object.assign(state, initial())
     open.value = false
     emit('created', task)
@@ -34,7 +36,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="`New task in ${project.name}`">
+  <UModal v-model:open="open" :title="state.parentId ? 'New subtask' : `New task in ${project.name}`">
     <template #body>
       <UForm
         :schema="createTaskSchema"
@@ -53,6 +55,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
           v-model:priority="state.priority"
           v-model:assignee-id="state.assigneeId"
           v-model:due-date="state.dueDate"
+          v-model:recurrence="state.recurrence"
           v-model:label-ids="state.labelIds"
           v-model:milestone-id="state.milestoneId"
           v-model:cycle-id="state.cycleId"

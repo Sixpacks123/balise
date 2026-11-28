@@ -1,12 +1,81 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { users } from '../db/schema'
+import { getRegistrationMode } from './admin'
+import { findInvitation, joinFromInvitation } from './invitations'
 
 export async function findUserByEmail(db: Db, email: string) {
   return db.query.users.findFirst({ where: eq(users.email, email) })
 }
 
+export async function findActiveUser(db: Db, userId: string) {
+  return db.query.users.findFirst({ where: and(eq(users.id, userId), isNull(users.disabledAt)) })
+}
+
 export async function createUser(db: Db, input: { email: string, name: string, passwordHash: string }) {
-  const [user] = await db.insert(users).values(input).onConflictDoNothing({ target: users.email }).returning()
+  const [user] = await db
+    .insert(users)
+    .values({ ...input, isAdmin: sql`not exists (select 1 from ${users})` })
+    .onConflictDoNothing({ target: users.email })
+    .returning()
   return user ?? null
+}
+
+export async function registerUser(db: Db, input: { email: string, name: string, passwordHash: string, invitationToken?: string }) {
+  const invitation = input.invitationToken ? await findInvitation(db, input.invitationToken) : null
+  if (invitation && invitation.email !== input.email) {
+    throw createError({ status: 403, message: 'This invitation is for another email' })
+  }
+  const mode = await getRegistrationMode(db)
+  const hasUsers = (await db.select({ id: users.id }).from(users).limit(1)).length > 0
+  if (hasUsers && mode === 'closed') {
+    throw createError({ status: 403, message: 'Registration is closed' })
+  }
+  if (hasUsers && mode === 'invite' && !invitation) {
+    throw createError({ status: 403, message: 'Registration requires an invitation' })
+  }
+  const user = await createUser(db, { email: input.email, name: input.name, passwordHash: input.passwordHash })
+  if (!user) {
+    throw createError({ status: 409, message: 'Email already registered' })
+  }
+  if (invitation) {
+    await joinFromInvitation(db, user.id, invitation)
+  }
+  return user
+}
+
+export async function ensureInstanceAdmin(db: Db) {
+  await db.execute(sql`
+    update ${users} set is_admin = true
+    where id = (select id from ${users} where disabled_at is null order by created_at limit 1)
+    and not exists (select 1 from ${users} where is_admin and disabled_at is null)`)
+}
+
+export function toProfile(user: typeof users.$inferSelect) {
+  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin }
+}
+
+export async function getProfile(db: Db, userId: string) {
+  const user = await findActiveUser(db, userId)
+  if (!user) {
+    throw createError({ status: 401, message: 'Account not found or disabled' })
+  }
+  return toProfile(user)
+}
+
+export async function updateProfile(db: Db, userId: string, input: { name: string, email: string }) {
+  const taken = await db.query.users.findFirst({ columns: { id: true }, where: and(eq(users.email, input.email), ne(users.id, userId)) })
+  if (taken) {
+    throw createError({ status: 409, message: 'Email already registered' })
+  }
+  const [user] = await db.update(users).set(input).where(and(eq(users.id, userId), isNull(users.disabledAt))).returning()
+  if (!user) {
+    throw createError({ status: 401, message: 'Account not found or disabled' })
+  }
+  return toProfile(user)
+}
+
+export async function setPassword(db: Db, userId: string, passwordHash: string) {
+  await db.update(users).set({ passwordHash }).where(eq(users.id, userId))
 }

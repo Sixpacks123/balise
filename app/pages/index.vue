@@ -10,6 +10,9 @@ const createOpen = ref(false)
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
+        <template v-if="current" #right>
+          <NotificationsButton />
+        </template>
       </UDashboardNavbar>
     </template>
 

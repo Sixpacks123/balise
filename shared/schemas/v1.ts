@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema } from './projects'
-import { labelColors, taskPriorities, taskRefSchema, taskStatuses } from './tasks'
+import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -21,18 +21,21 @@ export const v1TaskQuerySchema = z.object({
   milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
   cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
   release: z.string().trim().min(1).optional().describe('Release name, requires project'),
+  parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
   q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
   limit: z.coerce.number().int().min(1).max(200).default(50)
 })
 
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
+  parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
   title: z.string().trim().min(1).max(300),
   description: z.string().max(20000).default('').describe('Markdown'),
   status: status.default('todo'),
   priority: priority.default('none'),
   assignee: assignee.nullable().default(null).describe('Member email, or "me"'),
   due: z.iso.date().nullable().default(null).describe('Due date, YYYY-MM-DD'),
+  repeat: z.enum(taskRecurrences).nullable().default(null).describe('Create the next occurrence when the task is done'),
   labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names'),
   milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
@@ -40,12 +43,14 @@ export const v1CreateTaskSchema = z.object({
 })
 
 export const v1UpdateTaskSchema = z.object({
+  parent: taskRefSchema.nullable().optional().describe('Parent task in the same project, or null to detach'),
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().max(20000).optional().describe('Markdown, replaces the current description'),
   status: status.optional(),
   priority: priority.optional(),
   assignee: assignee.nullable().optional().describe('Member email, "me", or null to unassign'),
   due: z.iso.date().nullable().optional().describe('YYYY-MM-DD, or null to clear'),
+  repeat: z.enum(taskRecurrences).nullable().optional().describe('daily, weekly, monthly, or null to stop repeating'),
   labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels'),
   milestone: z.string().trim().min(1).nullable().optional().describe('Milestone name, or null to clear'),
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
@@ -69,6 +74,15 @@ export const v1CreateProjectSchema = z.object({
 export const v1CreateLabelSchema = z.object({
   name: z.string().trim().min(1).max(50),
   color: z.enum(labelColors).default('neutral')
+})
+
+export const v1ReminderSchema = z.object({
+  at: z.iso.datetime({ offset: true }).describe('When to remind the token owner, ISO 8601 with time zone, e.g. 2026-12-01T09:00:00+01:00')
+})
+
+export const v1Reminder = z.object({
+  task: z.string(),
+  at: z.string()
 })
 
 export const v1CommentSchema = z.object({
@@ -102,11 +116,13 @@ export const v1Label = z.object({
 
 export const v1Task = z.object({
   ref: z.string(),
+  parent: z.string().nullable().describe('Parent task reference'),
   title: z.string(),
   status,
   priority,
   assignee: z.string().nullable().describe('Member email'),
   due: z.string().nullable(),
+  repeat: z.enum(taskRecurrences).nullable(),
   labels: z.array(z.string()),
   milestone: z.string().nullable(),
   cycle: z.string().nullable(),
@@ -138,6 +154,7 @@ export const v1GitlabQuerySchema = z.object({
 
 export const v1TaskDetail = v1Task.extend({
   description: z.string(),
+  subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true })),
   comments: z.array(v1Comment),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task')
 })

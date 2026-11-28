@@ -3,6 +3,16 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 useDashboard()
 
+const { current, refresh: refreshWorkspaces, ready } = useWorkspaces()
+await ready
+const { profile } = useProfile()
+
+useActivityEvents((event) => {
+  if (event.entityType === 'workspace') {
+    refreshWorkspaces()
+  }
+})
+
 const open = ref(false)
 
 const { projects } = useProjects()
@@ -29,9 +39,16 @@ const links = computed(() => [{
 }, {
   label: 'Settings',
   icon: 'i-lucide-settings',
-  to: '/settings/members',
+  to: '/settings/general',
   onSelect: close
-}] satisfies NavigationMenuItem[])
+}, ...(profile.value?.isAdmin
+  ? [{
+      label: 'Administration',
+      icon: 'i-lucide-shield',
+      to: '/admin',
+      onSelect: close
+    }]
+  : [])] satisfies NavigationMenuItem[])
 
 const groups = computed(() => [{
   id: 'links',
@@ -77,5 +94,7 @@ const groups = computed(() => [{
     <UDashboardSearch :groups="groups" />
 
     <slot />
+
+    <NotificationsSlideover v-if="current" />
   </UDashboardGroup>
 </template>

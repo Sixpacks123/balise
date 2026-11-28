@@ -2,10 +2,29 @@ import * as z from 'zod'
 
 export const taskStatuses = ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'] as const
 export const taskPriorities = ['none', 'low', 'medium', 'high', 'urgent'] as const
+export const taskRecurrences = ['daily', 'weekly', 'monthly'] as const
 export const labelColors = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
 
 export type TaskStatus = typeof taskStatuses[number]
 export type TaskPriority = typeof taskPriorities[number]
+export type TaskRecurrence = typeof taskRecurrences[number]
+
+export const taskStatusLabels: Record<TaskStatus, string> = {
+  backlog: 'Backlog',
+  todo: 'Todo',
+  in_progress: 'In progress',
+  in_review: 'In review',
+  done: 'Done',
+  canceled: 'Canceled'
+}
+
+export const taskPriorityLabels: Record<TaskPriority, string> = {
+  none: 'No priority',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  urgent: 'Urgent'
+}
 
 export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
@@ -17,12 +36,14 @@ const dueDate = z.iso.date().nullable()
 
 export const createTaskSchema = z.object({
   projectId: z.uuid(),
+  parentId: z.uuid().nullable().default(null),
   title,
   description: description.default(''),
   status: z.enum(taskStatuses).default('todo'),
   priority: z.enum(taskPriorities).default('none'),
   assigneeId: z.uuid().nullable().default(null),
   dueDate: dueDate.default(null),
+  recurrence: z.enum(taskRecurrences).nullable().default(null),
   labelIds: z.array(z.uuid()).max(20).default([]),
   milestoneId: z.uuid().nullable().default(null),
   cycleId: z.uuid().nullable().default(null),
@@ -30,12 +51,14 @@ export const createTaskSchema = z.object({
 })
 
 export const updateTaskSchema = z.object({
+  parentId: z.uuid().nullable().optional(),
   title: title.optional(),
   description: description.optional(),
   status: z.enum(taskStatuses).optional(),
   priority: z.enum(taskPriorities).optional(),
   assigneeId: z.uuid().nullable().optional(),
   dueDate: dueDate.optional(),
+  recurrence: z.enum(taskRecurrences).nullable().optional(),
   labelIds: z.array(z.uuid()).max(20).optional(),
   milestoneId: z.uuid().nullable().optional(),
   cycleId: z.uuid().nullable().optional(),
@@ -50,6 +73,7 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
 
 export const taskQuerySchema = z.object({
   projectId: z.uuid().optional(),
+  parentId: z.uuid().optional(),
   status: csv(z.enum(taskStatuses)).optional(),
   assigneeId: z.uuid().optional(),
   labelId: z.uuid().optional(),
@@ -89,3 +113,27 @@ export type CreateTaskInput = z.output<typeof createTaskSchema>
 export type UpdateTaskInput = z.output<typeof updateTaskSchema>
 export type TaskQuery = z.output<typeof taskQuerySchema>
 export type CreateLabelInput = z.output<typeof createLabelSchema>
+
+export const taskExportQuerySchema = taskQuerySchema.omit({ limit: true })
+
+export const roadmapExportQuerySchema = z.object({
+  projectId: z.uuid(),
+  format: z.enum(['md', 'docx']).default('md')
+})
+
+export function nextDueDate(from: string, recurrence: TaskRecurrence) {
+  const [year, month, day] = from.split('-').map(Number) as [number, number, number]
+  if (recurrence === 'monthly') {
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+    return new Date(Date.UTC(year, month, Math.min(day, lastDay))).toISOString().slice(0, 10)
+  }
+  return new Date(Date.UTC(year, month - 1, day + (recurrence === 'daily' ? 1 : 7))).toISOString().slice(0, 10)
+}
+
+export const createReminderSchema = z.object({
+  remindAt: z.iso.datetime({ offset: true }).transform(value => new Date(value))
+})
+
+export const reminderParamsSchema = taskParamsSchema.extend({
+  reminderId: z.uuid()
+})

@@ -3,10 +3,9 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { createLabelSchema, labelColors, type CreateLabelInput } from '#shared/schemas/tasks'
 
 const { current } = useWorkspaces()
-const { labels, refresh } = useLabels()
+const { labels, create, remove: removeLabel } = useLabels()
 const toast = useToast()
-const canCreate = computed(() => current.value?.role !== 'viewer')
-const canDelete = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
+const { canEdit: canCreate, canManage: canDelete } = usePermissions()
 
 const state = reactive<CreateLabelInput>({ name: '', color: 'neutral' })
 
@@ -16,18 +15,17 @@ async function run(request: () => Promise<unknown>) {
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
-  await refresh()
 }
 
 function onSubmit(event: FormSubmitEvent<CreateLabelInput>) {
   return run(async () => {
-    await $fetch(`/api/workspaces/${current.value?.id}/labels`, { method: 'POST', body: event.data })
+    await create(event.data)
     state.name = ''
   })
 }
 
 function remove(id: string) {
-  return run(() => $fetch(`/api/workspaces/${current.value?.id}/labels/${id}`, { method: 'DELETE' }))
+  return run(() => removeLabel(id))
 }
 </script>
 

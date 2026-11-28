@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
@@ -25,6 +27,11 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     databaseUrl: '',
+    appUrl: '',
+    smtp: {
+      url: '',
+      from: 'Balise <balise@localhost>'
+    },
     gitlab: {
       url: '',
       token: '',
@@ -33,7 +40,7 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/settings': { redirect: '/settings/members' }
+    '/settings': { redirect: '/settings/general' }
   },
 
   compatibilityDate: '2026-06-30',
@@ -44,8 +51,12 @@ export default defineNuxtConfig({
       tasks: true
     },
     scheduledTasks: {
-      '*/15 * * * *': ['gitlab:sync']
-    }
+      '*/15 * * * *': ['gitlab:sync'],
+      '* * * * *': ['reminders:send']
+    },
+    publicAssets: [
+      { dir: fileURLToPath(new URL('./node_modules/swagger-ui-dist', import.meta.url)), baseURL: '/swagger-ui', maxAge: 60 * 60 * 24 }
+    ]
   },
 
   eslint: {

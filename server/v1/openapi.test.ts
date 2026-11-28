@@ -4,7 +4,7 @@ import { buildOpenApi } from './openapi'
 
 function routeFiles() {
   return readdirSync('server/api/v1', { recursive: true, encoding: 'utf8' })
-    .filter(file => file.endsWith('.ts') && file !== 'openapi.json.get.ts')
+    .filter(file => file.endsWith('.ts') && !['openapi.json.get.ts', 'docs.get.ts'].includes(file))
     .map((file) => {
       const [, path, method] = /^(.*?)\.(get|post|patch|delete)\.ts$/.exec(file)!
       const route = `/${path}`.replace(/\/index$/, '').replace(/\[(\w+)\]/g, '{$1}')

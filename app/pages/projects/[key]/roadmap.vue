@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { TaskFilter } from '#shared/schemas/planning'
+import type { CreateTaskInput } from '#shared/schemas/tasks'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ project: ProjectItem, planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
-const emit = defineEmits<{ filter: [filter: TaskFilter] }>()
+const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
+const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
-const { current } = useWorkspaces()
-const canEdit = computed(() => current.value?.role !== 'viewer')
+const { canEdit } = usePermissions()
 const createKind = ref<'milestone' | 'release'>()
 const createOpen = computed({
   get: () => !!createKind.value,
@@ -15,6 +16,12 @@ const createOpen = computed({
     if (!open) createKind.value = undefined
   }
 })
+
+const { roadmapUrl } = useExports()
+const exportItems = computed<DropdownMenuItem[]>(() => [
+  { label: 'Markdown', icon: 'i-lucide-file-text', to: roadmapUrl(props.project.id, 'md'), external: true, download: '' },
+  { label: 'Word', icon: 'i-lucide-file-type', to: roadmapUrl(props.project.id, 'docx'), external: true, download: '' }
+])
 
 const today = new Date().toISOString().slice(0, 10)
 
@@ -37,10 +44,26 @@ const months = computed(() => {
   return [...groups.entries()]
 })
 
-async function toggle(entry: Entry) {
-  const url = entry.kind === 'milestone' ? 'milestones' : 'releases'
-  const body = entry.kind === 'milestone' ? { closed: !entry.done } : { released: !entry.done }
-  await $fetch(`/api/workspaces/${current.value?.id}/${url}/${entry.item.id}`, { method: 'PATCH', body })
+const { update } = usePlanning(() => props.project.id)
+
+function toggle(entry: Entry) {
+  return entry.kind === 'milestone'
+    ? update('milestone', entry.item.id, { closed: !entry.done })
+    : update('release', entry.item.id, { released: !entry.done })
+}
+
+const expanded = ref<string[]>([])
+
+function toggleTasks(id: string) {
+  expanded.value = expanded.value.includes(id) ? expanded.value.filter(other => other !== id) : [...expanded.value, id]
+}
+
+function entryTasks(entry: Entry) {
+  return props.tasks.filter(task => entry.kind === 'milestone' ? task.milestoneId === entry.item.id : task.releaseIds.includes(entry.item.id))
+}
+
+function addTask(entry: Entry) {
+  emit('create', entry.kind === 'milestone' ? { milestoneId: entry.item.id } : { releaseIds: [entry.item.id] })
 }
 
 function show(entry: Entry) {
@@ -50,8 +73,18 @@ function show(entry: Entry) {
 
 <template>
   <div class="space-y-6">
-    <div v-if="canEdit" class="flex justify-end gap-1.5">
+    <div class="flex justify-end gap-1.5">
+      <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
+        <UButton
+          label="Export"
+          icon="i-lucide-download"
+          color="neutral"
+          variant="outline"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
       <UButton
+        v-if="canEdit"
         label="New milestone"
         icon="i-lucide-milestone"
         color="neutral"
@@ -59,6 +92,7 @@ function show(entry: Entry) {
         @click="createKind = 'milestone'"
       />
       <UButton
+        v-if="canEdit"
         label="New release"
         icon="i-lucide-package"
         color="neutral"
@@ -80,49 +114,81 @@ function show(entry: Entry) {
       </h2>
       <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
         <ul role="list" class="divide-y divide-default">
-          <li v-for="entry in entries" :key="entry.item.id" class="flex flex-wrap items-center justify-between gap-3 py-3 px-4 sm:px-6">
-            <div class="flex items-center gap-3 min-w-0">
-              <UIcon :name="entry.kind === 'milestone' ? 'i-lucide-milestone' : 'i-lucide-package'" class="size-5 text-muted shrink-0" />
-              <div class="text-sm min-w-0">
-                <p class="text-highlighted font-medium truncate">
-                  {{ entry.item.name }}
-                </p>
-                <p class="text-muted truncate">
-                  {{ entry.date ?? 'No target date' }}
-                  <template v-if="entry.item.description">
-                    · {{ entry.item.description }}
-                  </template>
-                </p>
+          <li v-for="entry in entries" :key="entry.item.id" class="py-3 px-4 sm:px-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <UButton
+                  :icon="expanded.includes(entry.item.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="expanded.includes(entry.item.id) ? 'Hide tasks' : 'Show tasks'"
+                  @click="toggleTasks(entry.item.id)"
+                />
+                <UIcon :name="entry.kind === 'milestone' ? 'i-lucide-milestone' : 'i-lucide-package'" class="size-5 text-muted shrink-0" />
+                <div class="text-sm min-w-0">
+                  <p class="text-highlighted font-medium truncate">
+                    {{ entry.item.name }}
+                  </p>
+                  <p class="text-muted truncate">
+                    {{ entry.date ?? 'No target date' }}
+                    <template v-if="entry.item.description">
+                      · {{ entry.item.description }}
+                    </template>
+                  </p>
+                </div>
+                <UBadge
+                  v-if="entry.done"
+                  :label="entry.kind === 'milestone' ? 'Closed' : 'Released'"
+                  color="success"
+                  variant="subtle"
+                />
+                <UBadge
+                  v-else-if="entry.date && entry.date < today"
+                  label="Late"
+                  color="warning"
+                  variant="subtle"
+                />
               </div>
-              <UBadge
-                v-if="entry.done"
-                :label="entry.kind === 'milestone' ? 'Closed' : 'Released'"
-                color="success"
-                variant="subtle"
-              />
-              <UBadge
-                v-else-if="entry.date && entry.date < today"
-                label="Late"
-                color="warning"
-                variant="subtle"
-              />
+              <div class="flex items-center gap-3">
+                <PlanningProgress :progress="entry.item.progress" />
+                <UButton
+                  label="Tasks"
+                  color="neutral"
+                  variant="ghost"
+                  @click="show(entry)"
+                />
+                <UButton
+                  v-if="canEdit"
+                  :label="entry.done ? 'Reopen' : (entry.kind === 'milestone' ? 'Close' : 'Mark released')"
+                  color="neutral"
+                  variant="outline"
+                  @click="toggle(entry)"
+                />
+              </div>
             </div>
-            <div class="flex items-center gap-3">
-              <PlanningProgress :progress="entry.item.progress" />
-              <UButton
-                label="Tasks"
-                color="neutral"
-                variant="ghost"
-                @click="show(entry)"
-              />
-              <UButton
-                v-if="canEdit"
-                :label="entry.done ? 'Reopen' : (entry.kind === 'milestone' ? 'Close' : 'Mark released')"
-                color="neutral"
-                variant="outline"
-                @click="toggle(entry)"
-              />
-            </div>
+            <ul v-if="expanded.includes(entry.item.id)" role="list" class="mt-2 ms-9 space-y-1">
+              <li v-for="task in entryTasks(entry)" :key="task.id">
+                <button type="button" class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-start hover:bg-elevated" @click="emit('open', task)">
+                  <UIcon :name="statusMeta[task.status].icon" class="size-4 text-muted shrink-0" />
+                  <span class="text-muted shrink-0">{{ task.ref }}</span>
+                  <span class="truncate">{{ task.title }}</span>
+                </button>
+              </li>
+              <li v-if="!entryTasks(entry).length" class="px-2 py-1 text-sm text-muted">
+                No tasks yet.
+              </li>
+              <li v-if="canEdit && !project.archivedAt">
+                <UButton
+                  label="Add task"
+                  icon="i-lucide-plus"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  @click="addTask(entry)"
+                />
+              </li>
+            </ul>
           </li>
         </ul>
       </UPageCard>

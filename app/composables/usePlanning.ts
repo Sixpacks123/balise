@@ -1,20 +1,32 @@
-type Progress = { total: number, done: number }
+import type { InternalApi } from 'nitropack/types'
+import type { CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput } from '#shared/schemas/planning'
 
-export type MilestoneItem = { id: string, projectId: string, name: string, description: string, targetDate: string | null, closedAt: string | null, progress: Progress }
-export type CycleItem = { id: string, projectId: string, name: string, startDate: string, endDate: string, progress: Progress }
-export type ReleaseItem = { id: string, projectId: string, name: string, description: string, targetDate: string | null, releasedAt: string | null, progress: Progress }
+export type MilestoneItem = InternalApi['/api/workspaces/:workspaceId/milestones']['get'][number]
+export type CycleItem = InternalApi['/api/workspaces/:workspaceId/cycles']['get'][number]
+export type ReleaseItem = InternalApi['/api/workspaces/:workspaceId/releases']['get'][number]
+export type PlanningKind = 'milestone' | 'cycle' | 'release'
+
+type PlanningInput = {
+  milestone: { create: CreateMilestoneInput, update: UpdateMilestoneInput }
+  cycle: { create: CreateCycleInput, update: UpdateCycleInput }
+  release: { create: CreateReleaseInput, update: UpdateReleaseInput }
+}
+
+const paths = { milestone: 'milestones', cycle: 'cycles', release: 'releases' } as const
 
 export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
-  const { current } = useWorkspaces()
-  const options = {
+  const { workspaceId, base } = useWorkspaceApi()
+  const options = (kind: PlanningKind) => ({
+    key: computed(() => `${paths[kind]}-${workspaceId.value}-${toValue(projectId)}`),
     query: computed(() => ({ projectId: toValue(projectId) })),
     default: () => [],
     immediate: !!toValue(projectId),
     watch: [() => toValue(projectId)]
-  }
-  const { data: milestones, refresh: refreshMilestones } = useFetch<MilestoneItem[]>(() => `/api/workspaces/${current.value?.id}/milestones`, options)
-  const { data: cycles, refresh: refreshCycles } = useFetch<CycleItem[]>(() => `/api/workspaces/${current.value?.id}/cycles`, options)
-  const { data: releases, refresh: refreshReleases } = useFetch<ReleaseItem[]>(() => `/api/workspaces/${current.value?.id}/releases`, options)
+  })
+  const { data: milestones, refresh: refreshMilestones } = useFetch(() => `${base.value}/milestones`, options('milestone'))
+  const { data: cycles, refresh: refreshCycles } = useFetch(() => `${base.value}/cycles`, options('cycle'))
+  const { data: releases, refresh: refreshReleases } = useFetch(() => `${base.value}/releases`, options('release'))
+  const refreshers = { milestone: refreshMilestones, cycle: refreshCycles, release: refreshReleases }
 
   useActivityEvents((event) => {
     if (['task', 'milestone'].includes(event.entityType)) refreshMilestones()
@@ -22,5 +34,17 @@ export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
     if (['task', 'release'].includes(event.entityType)) refreshReleases()
   })
 
-  return { milestones, cycles, releases, refreshMilestones, refreshCycles, refreshReleases }
+  async function create(kind: PlanningKind, input: PlanningInput[PlanningKind]['create']) {
+    const url: string = `${base.value}/${paths[kind]}`
+    await $fetch(url, { method: 'POST', body: input })
+    await refreshers[kind]()
+  }
+
+  async function update<K extends PlanningKind>(kind: K, id: string, input: PlanningInput[K]['update']) {
+    const url: string = `${base.value}/${paths[kind]}/${id}`
+    await $fetch(url, { method: 'PATCH', body: input })
+    await refreshers[kind]()
+  }
+
+  return { milestones, cycles, releases, create, update }
 }

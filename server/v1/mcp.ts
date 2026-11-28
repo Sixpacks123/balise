@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
+import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -9,7 +9,8 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
-update_task to change status, assignee or labels, and comment_task to report progress. Assignees are member emails, or "me" for the token owner.`
+update_task to change status, assignee or labels, and comment_task to report progress.
+Split a task into subtasks with create_task and parent (one level only). Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.`
 
 type Tool = {
   description: string
@@ -110,6 +111,12 @@ const tools: Record<string, Tool> = {
     input: v1CommentSchema.extend(v1TaskRefParamsSchema.shape),
     readOnly: false,
     run: (db, a, args: { ref: string, body: string }) => ops.addComment(db, a, args.ref, args.body)
+  },
+  remind_task: {
+    description: 'Remind the token owner about a task at a given time. The reminder shows up in Balise notifications.',
+    input: v1ReminderSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, args: { ref: string, at: string }) => ops.remindTask(db, a, args.ref, args.at)
   },
   create_label: {
     description: 'Create a label in the workspace.',

@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { roles } from '#shared/schemas/workspaces'
-
-type Role = typeof roles[number]
+import { roles, type Role } from '#shared/schemas/workspaces'
 
 const props = defineProps<{
-  workspaceId: string
-  members: { userId: string, name: string, email: string, role: Role }[]
+  members: MemberItem[]
   canManage: boolean
 }>()
-const emit = defineEmits<{ changed: [] }>()
 
+const { changeRole: updateRole, remove: removeMember, refresh } = useMembers()
+const { isOwner } = usePermissions()
+const { user } = useUserSession()
+const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value))
+
+function canChange(member: MemberItem) {
+  return isOwner.value || member.role !== 'owner'
+}
 const toast = useToast()
 
 async function run(request: () => Promise<unknown>) {
@@ -17,16 +21,16 @@ async function run(request: () => Promise<unknown>) {
     await request()
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
+    await refresh()
   }
-  emit('changed')
 }
 
 function changeRole(userId: string, role: Role) {
-  return run(() => $fetch(`/api/workspaces/${props.workspaceId}/members/${userId}`, { method: 'PATCH', body: { role } }))
+  return run(() => updateRole(userId, role))
 }
 
 function remove(userId: string) {
-  return run(() => $fetch(`/api/workspaces/${props.workspaceId}/members/${userId}`, { method: 'DELETE' }))
+  return run(() => removeMember(userId))
 }
 </script>
 
@@ -53,15 +57,22 @@ function remove(userId: string) {
       <div class="flex items-center gap-3">
         <USelect
           :model-value="member.role"
-          :items="[...roles]"
-          :disabled="!canManage"
+          :items="roleItems"
+          :disabled="!props.canManage || !canChange(member)"
           color="neutral"
           :ui="{ value: 'capitalize', item: 'capitalize' }"
           @update:model-value="role => changeRole(member.userId, role as Role)"
         />
 
         <UButton
-          v-if="canManage"
+          v-if="member.userId === user?.id"
+          label="Leave"
+          color="neutral"
+          variant="ghost"
+          @click="remove(member.userId)"
+        />
+        <UButton
+          v-else-if="props.canManage && canChange(member)"
           icon="i-lucide-user-minus"
           color="neutral"
           variant="ghost"
