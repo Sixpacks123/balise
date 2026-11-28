@@ -9,6 +9,13 @@ import { twoWayLink } from './gitlab-issues'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
+// The Git rules for a tag name, roughly: no space, no control or special character, no "..", no leading or trailing "/" or ".".
+const tagPattern = /^(?![./-])(?!.*\.\.)(?!.*[./]$)(?!.*\.lock$)[^\s~^:?*[\\]+$/
+
+export function isTagName(name: string) {
+  return tagPattern.test(name) && !name.includes('@{') && [...name].every(char => char.charCodeAt(0) > 0x1F && char.charCodeAt(0) !== 0x7F)
+}
+
 /**
  * A Balise release and a GitLab release are the same when the release name is the tag name.
  * Publishable: the project syncs two-way and GitLab has no release for that tag yet.
@@ -31,7 +38,7 @@ export async function gitlabReleaseLinks(db: Db, workspaceId: string, rows: { pr
   return (row: { projectId: string, name: string }) => {
     const link = links.find(l => l.projectId === row.projectId)
     const url = (link && published.find(item => item.linkId === link.id && item.tag === row.name)?.url) ?? null
-    return { gitlabUrl: url, gitlabPublishable: link?.mode === 'two_way' && !url }
+    return { gitlabUrl: url, gitlabPublishable: link?.mode === 'two_way' && !url && isTagName(row.name) }
   }
 }
 
@@ -44,6 +51,9 @@ export async function publishGitlabRelease(db: Db, client: GitlabClient, actorId
     .where(and(eq(releases.workspaceId, workspaceId), eq(releases.id, releaseId)))
   if (!release) {
     throw createError({ status: 404, message: 'Release not found' })
+  }
+  if (!isTagName(release.name)) {
+    throw createError({ status: 400, message: 'The release name is not a valid Git tag name' })
   }
   const link = await twoWayLink(db, workspaceId, release.projectId)
   const project = await client.getProject(String(link.gitlabProjectId))

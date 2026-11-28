@@ -91,7 +91,7 @@ function issueFields(fields: Partial<GitlabIssueSnapshot>, full: GitlabIssueSnap
   }
 }
 
-type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE', query?: Record<string, string>, body?: Record<string, unknown>, notFound?: string, conflict?: string }
+type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE', query?: Record<string, string>, body?: Record<string, unknown>, notFound?: string, conflict?: { status: number, message: string } }
 
 // Errors carry a status and a fixed message only: never the token, nor GitLab's response body.
 export function createGitlabClient(config: { url: string, token: string }) {
@@ -116,8 +116,8 @@ export function createGitlabClient(config: { url: string, token: string }) {
     if (response.status === 404) {
       throw createError({ status: 404, message: notFound })
     }
-    if (conflict && (response.status === 400 || response.status === 409)) {
-      throw createError({ status: 409, message: conflict })
+    if (conflict && response.status === conflict.status) {
+      throw createError({ status: 409, message: conflict.message })
     }
     if (!response.ok) {
       throw createError({ status: 502, message: `GitLab answered ${response.status}` })
@@ -148,13 +148,13 @@ export function createGitlabClient(config: { url: string, token: string }) {
 
     getIssue: (projectId: number, iid: number) => request<GitlabIssue>(issuePath(projectId, iid), { notFound: 'GitLab issue not found' }),
 
-    createBranch: (projectId: number, branch: string, ref: string) => request<{ name: string }>(`/projects/${projectId}/repository/branches`, { method: 'POST', body: { branch, ref }, conflict: 'This branch already exists in GitLab' }),
+    createBranch: (projectId: number, branch: string, ref: string) => request<{ name: string }>(`/projects/${projectId}/repository/branches`, { method: 'POST', body: { branch, ref }, conflict: { status: 400, message: 'This branch already exists in GitLab' } }),
 
     createMergeRequest: (projectId: number, input: { source_branch: string, target_branch: string, title: string, description: string }) =>
-      request<GitlabMergeRequest>(`/projects/${projectId}/merge_requests`, { method: 'POST', body: input, conflict: 'A merge request already exists for this branch' }),
+      request<GitlabMergeRequest>(`/projects/${projectId}/merge_requests`, { method: 'POST', body: input, conflict: { status: 409, message: 'A merge request already exists for this branch' } }),
 
     createRelease: (projectId: number, input: { tag_name: string, name: string, description: string, ref: string }) =>
-      request<GitlabRelease>(`/projects/${projectId}/releases`, { method: 'POST', body: input, conflict: 'GitLab already has a release for this tag' }),
+      request<GitlabRelease>(`/projects/${projectId}/releases`, { method: 'POST', body: input, conflict: { status: 409, message: 'GitLab already has a release for this tag' } }),
 
     findUser: async (username: string) => (await request<{ id: number, username: string }[]>('/users', { query: { username } }))[0] ?? null,
 
@@ -260,6 +260,12 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
     return 0
   }
   const taskIds = await resolveTaskIds(db, link, items)
+  // The catch-up job reads every release again: only a new state may move a task or a release.
+  const known = await db
+    .select({ kind: gitlabItems.kind, externalId: gitlabItems.externalId, state: gitlabItems.state, title: gitlabItems.title })
+    .from(gitlabItems)
+    .where(and(eq(gitlabItems.workspaceId, link.workspaceId), eq(gitlabItems.linkId, link.id), inArray(gitlabItems.externalId, items.map(item => item.externalId))))
+  const changed = (item: GitlabItemInput) => !known.some(row => row.kind === item.kind && row.externalId === item.externalId && row.state === item.state && row.title === item.title)
   await db.transaction(async (tx) => {
     for (const [index, { text: _text, issue: _issue, draft: _draft, ...item }] of items.entries()) {
       const values = { ...item, workspaceId: link.workspaceId, linkId: link.id, taskId: taskIds[index] }
@@ -270,6 +276,9 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
           target: [gitlabItems.linkId, gitlabItems.kind, gitlabItems.externalId],
           set: { title: values.title, state: values.state, url: values.url, ref: values.ref, author: values.author, taskId: values.taskId, updatedAt: values.updatedAt }
         })
+      if (!changed(items[index]!)) {
+        continue
+      }
       if (link.followMergeRequests && item.kind === 'merge_request' && values.taskId) {
         await followMergeRequest(tx, link, values.taskId, items[index]!)
       }
@@ -343,7 +352,7 @@ export async function linkProject(db: Db, client: GitlabClient, actorId: string,
     const [row] = await tx
       .insert(gitlabLinks)
       .values({ workspaceId, projectId, gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url })
-      .onConflictDoUpdate({ target: gitlabLinks.projectId, set: { gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url, mode: 'read', lastSyncedAt: null } })
+      .onConflictDoUpdate({ target: gitlabLinks.projectId, set: { gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url, mode: 'read', followMergeRequests: false, lastSyncedAt: null } })
       .returning()
     await tx.delete(gitlabItems).where(and(eq(gitlabItems.workspaceId, workspaceId), eq(gitlabItems.linkId, row!.id)))
     const unlinked = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, row!.id))).returning({ id: gitlabTaskIssues.id })

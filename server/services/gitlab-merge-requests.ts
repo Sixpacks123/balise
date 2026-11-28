@@ -37,7 +37,10 @@ export async function createTaskMergeRequest(db: Db, client: GitlabClient, actor
     .from(gitlabTaskIssues)
     .where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.taskId, taskId)))
   const branch = branchName(task.ref, task.title)
-  await client.createBranch(link.gitlabProjectId, branch, project.default_branch)
+  // A branch left by an earlier attempt, or by a merge request closed since, is reused: Balise never deletes it.
+  await client.createBranch(link.gitlabProjectId, branch, project.default_branch).catch((error: { status?: number }) => {
+    if (error.status !== 409) throw error
+  })
   const mergeRequest = await client.createMergeRequest(link.gitlabProjectId, {
     source_branch: branch,
     target_branch: project.default_branch,
