@@ -7,6 +7,7 @@ const props = defineProps<{
   members: MemberItem[]
   labels: LabelItem[]
   planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  defaults?: Partial<CreateTaskInput>
 }>()
 const emit = defineEmits<{ created: [task: TaskItem] }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -15,11 +16,11 @@ const { current } = useWorkspaces()
 const toast = useToast()
 
 function initial(): CreateTaskInput {
-  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [], ...props.defaults }
 }
 
 const state = reactive(initial())
-watch(() => props.project.id, () => Object.assign(state, initial()))
+watch([() => props.project.id, () => props.defaults], () => Object.assign(state, initial()))
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
   try {

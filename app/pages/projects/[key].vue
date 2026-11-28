@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import type { TaskFilter } from '#shared/schemas/planning'
+import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { taskStatuses } from '#shared/schemas/tasks'
 
 const route = useRoute()
@@ -105,6 +106,12 @@ function showTasks(change: TaskFilter) {
 }
 
 const createOpen = ref(false)
+const createDefaults = ref<Partial<CreateTaskInput>>()
+
+function createTask(defaults?: Partial<CreateTaskInput>) {
+  createDefaults.value = defaults
+  createOpen.value = true
+}
 const openRef = computed({
   get: () => typeof route.query.task === 'string' ? route.query.task : undefined,
   set: ref => router.replace({ query: { ...route.query, task: ref } })
@@ -129,7 +136,7 @@ function openTask(task: TaskItem) {
             v-if="project && !project.archivedAt"
             label="New task"
             icon="i-lucide-plus"
-            @click="createOpen = true"
+            @click="createTask()"
           />
         </template>
       </UDashboardNavbar>
@@ -220,13 +227,14 @@ function openTask(task: TaskItem) {
       <NuxtPage
         v-if="project"
         :project="project"
-        :tasks="visibleTasks"
+        :tasks="showFilters ? visibleTasks : tasks"
         :members="members"
         :labels="labels"
         :planning="planning"
         :update="update"
         @open="openTask"
         @filter="showTasks"
+        @create="createTask"
       />
       <TasksCreateModal
         v-if="project"
@@ -235,6 +243,7 @@ function openTask(task: TaskItem) {
         :members="members"
         :labels="labels"
         :planning="planning"
+        :defaults="createDefaults"
         @created="openTask"
       />
       <TasksSlideover
