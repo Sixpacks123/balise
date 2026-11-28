@@ -1,10 +1,10 @@
-import { and, asc, count, eq, inArray, ne, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type {
   CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, CreateSavedFilterInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput
 } from '#shared/schemas/planning'
 import type { Db } from '../db'
-import { cycles, milestones, projects, releases, savedFilters, taskReleases, tasks } from '../db/schema'
+import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
 import { requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
@@ -17,14 +17,14 @@ async function assertProject(db: Db, workspaceId: string, projectId: string, vis
   }
 }
 
-async function progressBy(db: Db, workspaceId: string, column: typeof tasks.milestoneId | typeof tasks.cycleId, ids: string[]) {
+async function progressBy(db: Db, workspaceId: string, column: typeof tasks.milestoneId | typeof tasks.cycleId, ids: string[], visible: ProjectScope) {
   if (!ids.length) {
     return new Map<string, Progress>()
   }
   const rows = await db
     .select({ id: column, status: tasks.status, n: count() })
     .from(tasks)
-    .where(and(eq(tasks.workspaceId, workspaceId), inArray(column, ids), ne(tasks.status, 'canceled')))
+    .where(and(eq(tasks.workspaceId, workspaceId), inArray(column, ids), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
     .groupBy(column, tasks.status)
   return toProgress(rows)
 }
@@ -44,7 +44,7 @@ function withProgress<T extends { id: string }>(rows: T[], progress: Map<string,
   return rows.map(row => ({ ...row, progress: progress.get(row.id) ?? { total: 0, done: 0 } }))
 }
 
-function projectFilter(table: typeof milestones | typeof cycles | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
+function projectFilter(table: typeof milestones | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
   return and(eq(table.workspaceId, workspaceId), visible(table.projectId), projectId ? eq(table.projectId, projectId) : undefined)!
 }
 
@@ -57,7 +57,7 @@ const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, n
 export async function listMilestones(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
-  return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id)))
+  return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible))
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
@@ -98,17 +98,29 @@ export async function deleteMilestone(db: Db, actorId: string, workspaceId: stri
   })
 }
 
+/** Shared cycles (no project) belong to every project. */
+function cycleScope(visible: ProjectScope, projectId?: string) {
+  const own = and(visible(cycles.projectId), projectId ? eq(cycles.projectId, projectId) : undefined)
+  return own ? or(isNull(cycles.projectId), own) : undefined
+}
+
 const cycleColumns = { id: cycles.id, projectId: cycles.projectId, name: cycles.name, startDate: cycles.startDate, endDate: cycles.endDate }
 
 export async function listCycles(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
-  const rows = await db.select(cycleColumns).from(cycles).where(projectFilter(cycles, workspaceId, visible, projectId)).orderBy(asc(cycles.startDate))
-  return withProgress(rows, await progressBy(db, workspaceId, tasks.cycleId, rows.map(r => r.id)))
+  const rows = await db
+    .select(cycleColumns)
+    .from(cycles)
+    .where(and(eq(cycles.workspaceId, workspaceId), cycleScope(visible, projectId)))
+    .orderBy(asc(cycles.startDate))
+  return withProgress(rows, await progressBy(db, workspaceId, tasks.cycleId, rows.map(r => r.id), visible))
 }
 
 export async function createCycle(db: Db, actorId: string, workspaceId: string, input: CreateCycleInput) {
   await requireRole(db, workspaceId, actorId, 'member')
-  await assertProject(db, workspaceId, input.projectId)
+  if (input.projectId) {
+    await assertProject(db, workspaceId, input.projectId)
+  }
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(cycles).values({ workspaceId, ...input }).returning(cycleColumns)
     await logActivity(tx, { workspaceId, actorId, entityType: 'cycle', entityId: row!.id, action: 'created', data: { name: row!.name } })
@@ -195,6 +207,83 @@ export async function deleteRelease(db: Db, actorId: string, workspaceId: string
     }
     await logActivity(tx, { workspaceId, actorId, entityType: 'release', entityId: id, action: 'deleted', data: { name: row.name } })
   })
+}
+
+const DAY = 86400000
+const maxReportDays = 366
+
+function isoDay(date: Date) {
+  return date.toISOString().slice(0, 10)
+}
+
+/** Burnup data of a cycle or milestone: scope and done tasks per day (canceled excluded), and load per assignee. */
+export async function getPlanningReport(db: Db, actorId: string, workspaceId: string, kind: 'cycle' | 'milestone', id: string, now = new Date()) {
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const today = isoDay(now)
+  const [target] = kind === 'cycle'
+    ? await db.select({ name: cycles.name, start: cycles.startDate, end: cycles.endDate }).from(cycles).where(and(eq(cycles.workspaceId, workspaceId), eq(cycles.id, id), cycleScope(visible)))
+    : await db
+        .select({ name: milestones.name, start: sql<string>`to_char(${milestones.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`, end: milestones.targetDate })
+        .from(milestones)
+        .where(and(eq(milestones.workspaceId, workspaceId), eq(milestones.id, id), visible(milestones.projectId)))
+  if (!target) {
+    notFound(kind === 'cycle' ? 'Cycle' : 'Milestone')
+  }
+  const startDate = target.start
+  const endDate = target.end && target.end >= startDate ? target.end : (today > startDate ? today : startDate)
+
+  const column = kind === 'cycle' ? tasks.cycleId : tasks.milestoneId
+  const rows = await db
+    .select({ id: tasks.id, status: tasks.status, assigneeId: tasks.assigneeId, assigneeName: users.name, createdAt: tasks.createdAt, updatedAt: tasks.updatedAt })
+    .from(tasks)
+    .leftJoin(users, eq(users.id, tasks.assigneeId))
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(column, id), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
+  const doneIds = rows.filter(row => row.status === 'done').map(row => row.id)
+  const doneEvents = doneIds.length
+    ? await db
+        .select({ taskId: activityLog.entityId, at: max(activityLog.createdAt) })
+        .from(activityLog)
+        .where(and(
+          eq(activityLog.workspaceId, workspaceId),
+          eq(activityLog.entityType, 'task'),
+          eq(activityLog.action, 'updated'),
+          sql`${activityLog.data}->>'status' = 'done'`,
+          inArray(activityLog.entityId, doneIds)
+        ))
+        .groupBy(activityLog.entityId)
+    : []
+  const doneAt = new Map(doneEvents.map(event => [event.taskId, event.at]))
+  const created = rows.map(row => isoDay(row.createdAt))
+  const completed = rows.filter(row => row.status === 'done').map(row => isoDay(doneAt.get(row.id) ?? row.updatedAt))
+
+  const days: { date: string, scope: number | null, done: number | null }[] = []
+  const first = new Date(`${startDate}T00:00:00Z`).getTime()
+  for (let i = 0; i < maxReportDays; i++) {
+    const date = isoDay(new Date(first + i * DAY))
+    if (date > endDate) {
+      break
+    }
+    days.push(date > today
+      ? { date, scope: null, done: null }
+      : { date, scope: created.filter(day => day <= date).length, done: completed.filter(day => day <= date).length })
+  }
+
+  const load = new Map<string | null, { assigneeId: string | null, name: string | null, open: number, done: number }>()
+  for (const row of rows) {
+    const entry = load.get(row.assigneeId) ?? { assigneeId: row.assigneeId, name: row.assigneeName, open: 0, done: 0 }
+    entry[row.status === 'done' ? 'done' : 'open']++
+    load.set(row.assigneeId, entry)
+  }
+
+  return {
+    name: target.name,
+    startDate,
+    endDate,
+    total: rows.length,
+    done: completed.length,
+    days,
+    load: [...load.values()].sort((a, b) => b.open + b.done - a.open - a.done)
+  }
 }
 
 const filterColumns = { id: savedFilters.id, projectId: savedFilters.projectId, name: savedFilters.name, filter: savedFilters.filter }

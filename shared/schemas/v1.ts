@@ -175,6 +175,7 @@ export const v1Cycle = z.object({
   name: z.string(),
   start: z.string(),
   end: z.string(),
+  shared: z.boolean().describe('Shared by every project of the workspace; done and total count all its tasks'),
   done: z.number(),
   total: z.number()
 })
