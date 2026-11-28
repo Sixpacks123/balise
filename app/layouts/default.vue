@@ -87,8 +87,9 @@ const links = computed(() => [{
 const linkColors: Record<string, string> = {
   '/': 'text-primary',
   '/todos': 'text-accent',
-  '/triage': 'text-pop',
+  '/triage': 'text-success',
   '/tasks': 'text-info',
+  '/merge-requests': 'text-pop',
   '/projects': 'text-warning'
 }
 
