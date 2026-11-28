@@ -33,11 +33,13 @@ function sortable(label: string): TableColumn<TaskItem>['header'] {
   return ({ column }) => {
     const sorted = column.getIsSorted()
     return h(UButton, {
-      color: 'neutral',
-      variant: 'ghost',
+      color: sorted ? 'primary' : 'neutral',
+      variant: 'link',
+      size: 'xs',
       label,
-      icon: sorted ? (sorted === 'asc' ? 'i-lucide-arrow-up-narrow-wide' : 'i-lucide-arrow-down-wide-narrow') : 'i-lucide-arrow-up-down',
-      class: '-mx-2.5',
+      trailingIcon: sorted === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down',
+      class: ['group -mx-0.5 p-0 font-medium tracking-wide uppercase', !sorted && 'text-muted'],
+      ui: { trailingIcon: ['size-3.5', !sorted && 'opacity-0 group-hover:opacity-100'] },
       onClick: () => column.toggleSorting(sorted === 'asc')
     })
   }
@@ -134,14 +136,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :columns="columns"
     :get-row-id="(task: TaskItem) => task.id"
     class="shrink-0 cursor-pointer"
-    :ui="{
-      base: 'table-fixed border-separate border-spacing-0',
-      thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-      tbody: '[&>tr]:last:[&>td]:border-b-0 [&>tr]:transition-colors [&>tr]:hover:bg-elevated/50',
-      th: 'py-2 first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-      td: 'border-b border-default',
-      separator: 'h-0'
-    }"
+    :ui="{ base: 'table-fixed' }"
     @select="(_, row) => emit('open', row.original)"
   />
 </template>
