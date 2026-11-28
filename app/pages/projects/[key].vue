@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import type { TaskFilter } from '#shared/schemas/planning'
+import { hasModule, type ProjectModule } from '#shared/schemas/projects'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { taskStatuses } from '#shared/schemas/tasks'
 
@@ -10,7 +11,7 @@ const key = computed(() => String(route.params.key).toUpperCase())
 
 const toast = useToast()
 const { t } = useI18n()
-const { canEdit } = usePermissions()
+const { canEdit, canManage } = usePermissions()
 const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
@@ -18,7 +19,12 @@ const project = computed(() => projects.value.find(p => p.key === key.value))
 const { tasks, update, updateMany, removeMany } = useTasks(() => project.value?.id)
 const bulk = computed(() => canEdit.value ? { update: updateMany, remove: removeMany } : undefined)
 const { milestones, cycles, releases } = usePlanning(() => project.value?.id)
-const planning = computed(() => ({ milestones: milestones.value, cycles: cycles.value, releases: releases.value }))
+const enabled = (module: ProjectModule) => !project.value || hasModule(project.value, module)
+const planning = computed(() => ({
+  milestones: milestones.value,
+  cycles: enabled('cycles') ? cycles.value : undefined,
+  releases: enabled('releases') ? releases.value : undefined
+}))
 
 const filter = ref<TaskFilter>({})
 const { tasksUrl } = useExports()
@@ -31,9 +37,16 @@ const links = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.views.board'), icon: 'i-lucide-square-kanban', to: `/projects/${key.value}/board` },
   { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
   { label: t('projects.views.roadmap'), icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
-  { label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` },
-  { label: 'GitLab', icon: 'i-lucide-gitlab', to: `/projects/${key.value}/gitlab` }
+  ...(enabled('cycles') ? [{ label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` }] : []),
+  ...(enabled('gitlab') ? [{ label: 'GitLab', icon: 'i-lucide-gitlab', to: `/projects/${key.value}/gitlab` }] : [])
 ])
+
+const moduleViews: Record<string, ProjectModule> = { cycles: 'cycles', gitlab: 'gitlab' }
+const viewOff = computed(() => {
+  const module = moduleViews[route.path.split('/')[3] ?? '']
+  return module ? !enabled(module) : false
+})
+const settingsOpen = ref(false)
 
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
@@ -42,8 +55,8 @@ const statusItems = computed(() => taskStatuses.map(status => ({ ...metaItem(sta
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId })))
 const labelItems = computed(() => labels.value.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => planning.value.milestones.map(m => ({ label: m.name, value: m.id })))
-const cycleItems = computed(() => planning.value.cycles.map(c => ({ label: c.name, value: c.id })))
-const releaseItems = computed(() => planning.value.releases.map(r => ({ label: r.name, value: r.id })))
+const cycleItems = computed(() => (planning.value.cycles ?? []).map(c => ({ label: c.name, value: c.id })))
+const releaseItems = computed(() => (planning.value.releases ?? []).map(r => ({ label: r.name, value: r.id })))
 
 const { savedFilters, save, remove: deleteFilter } = useSavedFilters(() => project.value?.id)
 const saveOpen = ref(false)
@@ -108,6 +121,14 @@ function openTask(task: TaskItem) {
         <template #right>
           <NotificationsButton />
           <UButton
+            v-if="canManage && project"
+            icon="i-lucide-settings"
+            color="neutral"
+            variant="ghost"
+            :aria-label="t('projects.settings.title')"
+            @click="settingsOpen = true"
+          />
+          <UButton
             v-if="canEdit && project && !project.archivedAt"
             :label="t('tasks.new')"
             icon="i-lucide-plus"
@@ -123,6 +144,12 @@ function openTask(task: TaskItem) {
 
     <template #body>
       <UEmpty v-if="!project" icon="i-lucide-folder-x" :title="t('projects.notFound')" />
+      <UEmpty
+        v-else-if="viewOff"
+        icon="i-lucide-puzzle"
+        :title="t('projects.kinds.viewOff')"
+        :description="t('projects.kinds.viewOffDescription')"
+      />
       <div v-else-if="showFilters" class="flex flex-wrap items-center justify-between gap-1.5">
         <UInput
           v-model="filter.q"
@@ -216,7 +243,7 @@ function openTask(task: TaskItem) {
         </div>
       </div>
       <NuxtPage
-        v-if="project"
+        v-if="project && !viewOff"
         :project="project"
         :tasks="showFilters ? visibleTasks : tasks"
         :members="members"
@@ -246,6 +273,7 @@ function openTask(task: TaskItem) {
         :defaults="createDefaults"
         @created="openTask"
       />
+      <ProjectsSettingsModal v-if="project" v-model:open="settingsOpen" :project="project" />
       <UModal v-model:open="saveOpen" :title="t('filters.save')">
         <template #body>
           <form class="flex items-end gap-2" @submit.prevent="saveFilter">

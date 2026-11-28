@@ -5,7 +5,7 @@ const props = defineProps<{
   task?: TaskItem
   members: MemberItem[]
   labels: LabelItem[]
-  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  planning: { milestones: MilestoneItem[], cycles?: CycleItem[], releases?: ReleaseItem[] }
   update: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ close: [] }>()

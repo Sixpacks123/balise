@@ -7,6 +7,7 @@ import { cycles, labels, milestones, projects, releases, taskDependencies, taskL
 import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 import { queueTaskPush } from './gitlab-issues'
+import { requireModule } from './projects'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -179,6 +180,12 @@ async function assertLabels(db: Db, workspaceId: string, labelIds: string[] | un
 }
 
 async function assertPlanning(db: Db, workspaceId: string, projectId: string, input: { milestoneId?: string | null, cycleId?: string | null, releaseIds?: string[] }) {
+  if (input.cycleId) {
+    await requireModule(db, workspaceId, projectId, 'cycles')
+  }
+  if (input.releaseIds?.length) {
+    await requireModule(db, workspaceId, projectId, 'releases')
+  }
   const checks = [
     { table: milestones, ids: input.milestoneId ? [input.milestoneId] : [], name: 'milestone' },
     { table: cycles, ids: input.cycleId ? [input.cycleId] : [], name: 'cycle' },

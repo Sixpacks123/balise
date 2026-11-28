@@ -9,6 +9,7 @@ import { logActivity } from './activity'
 import { applyRemoteIssue, refreshRemoteIssue } from './gitlab-issues'
 import { followMergeRequest } from './gitlab-merge-requests'
 import { followGitlabRelease } from './gitlab-releases'
+import { requireModule } from './projects'
 
 export type GitlabItemInput = {
   kind: GitlabItemKind
@@ -343,10 +344,7 @@ export async function getLink(db: Db, actorId: string, workspaceId: string, proj
 
 export async function linkProject(db: Db, client: GitlabClient, actorId: string, workspaceId: string, projectId: string, path: string) {
   await requireRole(db, workspaceId, actorId, 'admin')
-  const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
-  if (!project) {
-    throw createError({ status: 404, message: 'Project not found' })
-  }
+  await requireModule(db, workspaceId, projectId, 'gitlab')
   const remote = await client.getProject(path)
   const link = await db.transaction(async (tx) => {
     const [row] = await tx

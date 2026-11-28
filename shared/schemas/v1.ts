@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { gitlabItemKinds } from './gitlab'
-import { projectKeySchema } from './projects'
+import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { roles, tokenScopes } from './workspaces'
 
@@ -69,7 +69,8 @@ export const v1ProjectParamsSchema = z.object({
 export const v1CreateProjectSchema = z.object({
   key: projectKeySchema.describe('2 to 10 letters or digits, used in task references'),
   name: z.string().trim().min(1).max(100),
-  description: z.string().max(5000).default('')
+  description: z.string().max(5000).default(''),
+  kind: z.enum(projectKinds).default('development').describe('general turns off cycles, GitLab and releases, for work outside software development')
 })
 
 export const v1CreateLabelSchema = z.object({
@@ -101,6 +102,7 @@ export const v1Project = z.object({
   key: z.string(),
   name: z.string(),
   description: z.string(),
+  kind: z.enum(projectKinds).describe('general: no cycles, GitLab or releases'),
   archived: z.boolean()
 })
 

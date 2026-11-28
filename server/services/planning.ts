@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
 import { requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
 
 type Progress = { total: number, done: number }
@@ -120,7 +121,7 @@ export async function listCycles(db: Db, actorId: string, workspaceId: string, p
 export async function createCycle(db: Db, actorId: string, workspaceId: string, input: CreateCycleInput) {
   await requireRole(db, workspaceId, actorId, 'member')
   if (input.projectId) {
-    await assertProject(db, workspaceId, input.projectId)
+    await requireModule(db, workspaceId, input.projectId, 'cycles')
   }
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(cycles).values({ workspaceId, ...input }).returning(cycleColumns)
@@ -175,7 +176,7 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
 
 export async function createRelease(db: Db, actorId: string, workspaceId: string, input: CreateReleaseInput) {
   await requireRole(db, workspaceId, actorId, 'member')
-  await assertProject(db, workspaceId, input.projectId)
+  await requireModule(db, workspaceId, input.projectId, 'releases')
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(releases).values({ workspaceId, ...input }).returning(releaseColumns)
     await logActivity(tx, { workspaceId, actorId, entityType: 'release', entityId: row!.id, action: 'created', data: { name: row!.name } })

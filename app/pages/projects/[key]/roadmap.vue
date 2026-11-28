@@ -5,7 +5,7 @@ import type { CreateTaskInput } from '#shared/schemas/tasks'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
+const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases?: ReleaseItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
 const { t, locale } = useI18n()
@@ -34,7 +34,7 @@ type Entry
 const months = computed(() => {
   const entries: Entry[] = [
     ...props.planning.milestones.map(item => ({ kind: 'milestone' as const, item, date: item.targetDate, done: !!item.closedAt })),
-    ...props.planning.releases.map(item => ({ kind: 'release' as const, item, date: item.targetDate, done: !!item.releasedAt }))
+    ...(props.planning.releases ?? []).map(item => ({ kind: 'release' as const, item, date: item.targetDate, done: !!item.releasedAt }))
   ].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
   const groups = new Map<string, Entry[]>()
   for (const entry of entries) {
@@ -121,7 +121,7 @@ function show(entry: Entry) {
         @click="createKind = 'milestone'"
       />
       <UButton
-        v-if="canEdit"
+        v-if="canEdit && planning.releases"
         :label="t('planning.newRelease')"
         icon="i-lucide-rocket"
         color="neutral"

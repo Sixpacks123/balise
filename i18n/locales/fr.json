@@ -230,6 +230,20 @@
       "calendar": "Calendrier",
       "roadmap": "Roadmap",
       "cycles": "Cycles"
+    },
+    "kinds": {
+      "label": "Type",
+      "development": "Développement",
+      "developmentDescription": "Tout, y compris les cycles, GitLab et les releases.",
+      "general": "Général",
+      "generalDescription": "Tâches, kanban, calendrier et roadmap avec jalons. Sans cycles, GitLab ni releases.",
+      "viewOff": "Non utilisé dans ce projet",
+      "viewOffDescription": "Ce projet est de type général : cycles, GitLab et releases sont désactivés. Un admin peut changer son type dans les paramètres du projet."
+    },
+    "settings": {
+      "title": "Paramètres du projet",
+      "kindHelp": "Changer le type masque ou affiche des fonctionnalités, sans rien supprimer.",
+      "saved": "Projet enregistré"
     }
   },
   "filters": {

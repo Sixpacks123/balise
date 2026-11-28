@@ -107,7 +107,7 @@ function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[num
 }
 
 function compactProject(project: Project) {
-  return { key: project.key, name: project.name, description: project.description, archived: project.archivedAt !== null }
+  return { key: project.key, name: project.name, description: project.description, kind: project.kind, archived: project.archivedAt !== null }
 }
 
 export async function me(db: Db, auth: ApiAuth) {

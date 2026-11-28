@@ -1,6 +1,9 @@
-import { index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { projectKinds } from '../../../shared/schemas/projects'
 import { users } from './users'
 import { workspaces } from './workspaces'
+
+export const projectKind = pgEnum('project_kind', projectKinds)
 
 export const projects = pgTable('projects', {
   id: uuid().primaryKey().defaultRandom(),
@@ -8,6 +11,7 @@ export const projects = pgTable('projects', {
   key: text().notNull(),
   name: text().notNull(),
   description: text().notNull().default(''),
+  kind: projectKind().notNull().default('development'),
   taskCounter: integer().notNull().default(0),
   archivedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
