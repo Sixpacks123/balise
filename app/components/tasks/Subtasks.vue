@@ -13,7 +13,7 @@ const done = computed(() => subtasks.value.filter(task => task.status === 'done'
 <template>
   <section class="space-y-2">
     <div class="flex items-center justify-between">
-      <h2 class="font-medium text-highlighted">
+      <h2 class="font-display text-lg font-semibold text-highlighted">
         {{ t('tasks.subtasks.title') }}
         <span v-if="subtasks.length" class="text-muted font-normal">{{ done }}/{{ subtasks.length }}</span>
       </h2>

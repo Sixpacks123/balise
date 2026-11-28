@@ -63,7 +63,6 @@ function remove(id: string) {
           type="submit"
           :label="t('settings.labels.add')"
           icon="i-lucide-plus"
-          color="neutral"
         />
       </UForm>
     </UPageCard>

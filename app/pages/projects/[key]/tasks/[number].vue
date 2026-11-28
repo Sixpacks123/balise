@@ -102,7 +102,7 @@ async function removeTask() {
           size="xl"
           variant="ghost"
           class="w-full"
-          :ui="{ base: 'text-2xl font-semibold px-0' }"
+          :ui="{ base: 'font-display text-3xl font-semibold px-0' }"
           :disabled="!canEdit"
           @change="title.trim() && title !== task.title && save({ title: title.trim() })"
         />
@@ -115,7 +115,7 @@ async function removeTask() {
 
       <section class="space-y-2">
         <div class="flex items-center justify-between">
-          <h2 class="font-medium text-highlighted">
+          <h2 class="font-display text-lg font-semibold text-highlighted">
             {{ t('tasks.fields.description') }}
           </h2>
           <UButton

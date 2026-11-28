@@ -67,7 +67,6 @@ function onDelete() {
           v-if="canManage"
           type="submit"
           :label="t('profile.save')"
-          color="neutral"
           class="w-fit lg:ms-auto"
         />
       </UPageCard>
@@ -96,7 +95,6 @@ function onDelete() {
           <UButton
             :label="t('settings.general.transfer')"
             icon="i-lucide-arrow-right-left"
-            color="neutral"
             :disabled="!transferTo"
             @click="onTransfer"
           />
