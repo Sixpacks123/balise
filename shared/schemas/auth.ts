@@ -43,3 +43,7 @@ export type UpdateProfileInput = z.output<typeof updateProfileSchema>
 export type ChangePasswordInput = z.output<typeof changePasswordSchema>
 export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>
 export type ResetPasswordInput = z.output<typeof resetPasswordSchema>
+
+export const sessionParamsSchema = z.object({
+  sessionId: z.uuid()
+})

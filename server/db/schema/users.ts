@@ -27,3 +27,15 @@ export const instanceSettings = pgTable('instance_settings', {
   id: smallint().primaryKey().default(1),
   registration: registrationMode().notNull().default('open')
 })
+
+export const sessions = pgTable('sessions', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  ip: text(),
+  userAgent: text(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp({ withTimezone: true }).notNull()
+}, t => [
+  index().on(t.userId)
+])

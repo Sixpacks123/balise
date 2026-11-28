@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { passwordResets, users } from '../db/schema'
+import { passwordResets, sessions, users } from '../db/schema'
 import { generateToken, hashToken } from './secrets'
 
 const VALIDITY_MS = 3600 * 1000
@@ -33,6 +33,7 @@ export async function resetPassword(db: Db, token: string, passwordHash: string)
     if (!user) {
       throw createError({ status: 400, message: 'Invalid or expired reset link' })
     }
+    await tx.delete(sessions).where(eq(sessions.userId, user.id))
     return user
   })
 }

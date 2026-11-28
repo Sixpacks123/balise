@@ -1,7 +1,8 @@
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { instanceSettings, users } from '../db/schema'
+import { instanceSettings, sessions, users } from '../db/schema'
+import { listSessions, revokeSessions } from './sessions'
 
 export type RegistrationMode = typeof instanceSettings.$inferSelect.registration
 
@@ -42,9 +43,25 @@ export async function updateUser(db: Db, actorId: string, userId: string, input:
   if (input.isAdmin !== undefined) {
     changes.isAdmin = input.isAdmin
   }
-  const [user] = await db.update(users).set(changes).where(and(eq(users.id, userId), ne(users.id, actorId))).returning(userColumns)
+  const user = await db.transaction(async (tx) => {
+    const [row] = await tx.update(users).set(changes).where(and(eq(users.id, userId), ne(users.id, actorId))).returning(userColumns)
+    if (row && input.disabled) {
+      await tx.delete(sessions).where(eq(sessions.userId, userId))
+    }
+    return row
+  })
   if (!user) {
     throw createError({ status: 404, message: 'User not found' })
   }
   return user
+}
+
+export async function listUserSessions(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  return listSessions(db, userId)
+}
+
+export async function revokeUserSessions(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  return { revoked: await revokeSessions(db, userId) }
 }

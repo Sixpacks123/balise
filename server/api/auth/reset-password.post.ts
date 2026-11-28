@@ -5,6 +5,6 @@ import { resetPassword } from '../../services/passwords'
 export default defineEventHandler(async (event) => {
   const input = await readValidatedBody(event, resetPasswordSchema)
   const user = await resetPassword(useDb(), input.token, await hashPassword(input.password))
-  await setUserSession(event, { user: { id: user.id, email: user.email, name: user.name } })
+  await startSession(event, user)
   return { id: user.id }
 })

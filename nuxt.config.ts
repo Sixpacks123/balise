@@ -28,6 +28,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     databaseUrl: '',
     appUrl: '',
+    trustProxy: false,
+    sessionMaxAgeDays: 30,
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'

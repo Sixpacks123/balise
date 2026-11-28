@@ -64,6 +64,13 @@
       "when": 1795888433239,
       "tag": "0008_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795889033297,
+      "tag": "0009_sessions",
+      "breakpoints": true
     }
   ]
 }

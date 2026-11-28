@@ -9,9 +9,26 @@ export function useProfile() {
     await refreshSession()
   }
 
+  return { profile, refresh, update }
+}
+
+export function useSecurity() {
+  const { data: sessions, refresh } = useFetch('/api/me/sessions', { key: 'my-sessions', default: () => [] })
+
   async function changePassword(input: ChangePasswordInput) {
     await $fetch('/api/me/password', { method: 'PUT', body: input })
+    await refresh()
   }
 
-  return { profile, refresh, update, changePassword }
+  async function revokeSession(id: string) {
+    await $fetch(`/api/me/sessions/${id}`, { method: 'DELETE' })
+    await refresh()
+  }
+
+  async function revokeOtherSessions() {
+    await $fetch('/api/me/sessions', { method: 'DELETE' })
+    await refresh()
+  }
+
+  return { sessions, changePassword, revokeSession, revokeOtherSessions }
 }

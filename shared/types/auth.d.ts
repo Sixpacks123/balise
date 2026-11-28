@@ -4,6 +4,10 @@ declare module '#auth-utils' {
     email: string
     name: string
   }
+
+  interface SecureSessionData {
+    sessionId: string
+  }
 }
 
 export {}

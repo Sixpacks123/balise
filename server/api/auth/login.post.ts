@@ -13,6 +13,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 403, message: 'This account is disabled' })
   }
   await ensureInstanceAdmin(db)
-  await setUserSession(event, { user: { id: user.id, email: user.email, name: user.name } })
+  await startSession(event, user)
   return { id: user.id }
 })

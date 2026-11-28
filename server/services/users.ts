@@ -1,7 +1,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { users } from '../db/schema'
+import { sessions, users } from '../db/schema'
 import { getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
 
@@ -76,6 +76,9 @@ export async function updateProfile(db: Db, userId: string, input: { name: strin
   return toProfile(user)
 }
 
-export async function setPassword(db: Db, userId: string, passwordHash: string) {
-  await db.update(users).set({ passwordHash }).where(eq(users.id, userId))
+export async function setPassword(db: Db, userId: string, passwordHash: string, options: { keepSessionId?: string } = {}) {
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ passwordHash }).where(eq(users.id, userId))
+    await tx.delete(sessions).where(and(eq(sessions.userId, userId), options.keepSessionId ? ne(sessions.id, options.keepSessionId) : undefined))
+  })
 }
