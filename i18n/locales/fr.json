@@ -804,10 +804,9 @@
   "planning": {
     "noDate": "Sans date",
     "newMilestone": "Nouveau jalon",
-    "newRelease": "Nouvelle release",
     "newCycle": "Nouveau cycle",
     "roadmapEmpty": "Rien de planifié",
-    "roadmapEmptyDescription": "Ajoutez des jalons et des releases pour voir la roadmap.",
+    "roadmapEmptyDescription": "Ajoutez des jalons, ou des releases pour ce que vous livrez, pour voir la roadmap.",
     "hideTasks": "Masquer les tâches",
     "showTasks": "Afficher les tâches",
     "noTargetDate": "Pas de date cible",
@@ -837,10 +836,9 @@
     "chartDone": "Terminées",
     "chartRemaining": "Restantes",
     "chartIdeal": "Idéal",
-    "burnup": "Burnup",
-    "burndown": "Burndown",
+    "burnup": "Fait et périmètre",
+    "burndown": "Reste à faire",
     "progress": "Avancement",
-    "reportSummary": "{start} → {end} · {done}/{total} terminées",
     "chartHelp": "En nombre de tâches, annulées exclues. Une tâche compte à partir de sa création, et comme terminée à partir du dernier jour où elle a été marquée terminée.",
     "load": "Charge par personne",
     "personLoad": "{open} ouvertes · {done} terminées",
@@ -848,6 +846,19 @@
       "on_track": "En bonne voie",
       "needs_attention": "À surveiller",
       "at_risk": "En danger"
+    },
+    "reportDates": "{start} → {end}",
+    "chartTasks": "Tâches",
+    "chartExplain": {
+      "burndown": "Les tâches qu'il reste à faire chaque jour (burndown). Sous la ligne grise, le rythme régulier qui finit à la date de fin, vous êtes dans les temps ; au-dessus, en retard.",
+      "burnup": "Les tâches terminées chaque jour (burnup), face au périmètre. Les terminées doivent rejoindre le périmètre à la date de fin ; si le périmètre monte, des tâches ont été ajoutées en route."
+    },
+    "pace": {
+      "title": "Rythme",
+      "onTrack": "Dans les temps",
+      "behind": "{n} tâche de retard | {n} tâches de retard",
+      "ahead": "{n} tâche d'avance | {n} tâches d'avance",
+      "finished": "Tout est fait"
     }
   },
   "settings": {
@@ -980,6 +991,38 @@
       "publish": "Publier dans GitLab",
       "confirmTitle": "Publier {name} dans GitLab ?",
       "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
+    },
+    "views": {
+      "summary": "Récap",
+      "months": "Par mois"
+    },
+    "type": "Type",
+    "kind": {
+      "milestone": "Jalon",
+      "release": "Release"
+    },
+    "kindDescription": {
+      "milestone": "Un objectif ou une étape du projet.",
+      "release": "Une version livrée, avec notes de version et tag GitLab."
+    },
+    "summary": {
+      "empty": "Rien ici.",
+      "now": {
+        "title": "Maintenant",
+        "hint": "Prévu dans le mois, en retard, ou commencé sans date."
+      },
+      "next": {
+        "title": "Prochainement",
+        "hint": "Prévu dans un à trois mois."
+      },
+      "later": {
+        "title": "Plus tard",
+        "hint": "Prévu au-delà de trois mois, ou pas encore daté."
+      },
+      "done": {
+        "title": "Terminé",
+        "hint": "Jalons clôturés et releases publiées."
+      }
     }
   },
   "projectSettings": {

@@ -17,6 +17,7 @@ async function open(workspaceId: string, path: string) {
       <UDashboardNavbar :title="t('home.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-house" color="primary" />
         </template>
         <template v-if="current" #right>
           <NotificationsButton />
