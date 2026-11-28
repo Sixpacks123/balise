@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { members } from '../db/schema'
-import { createApiToken, resolveApiToken, scopeForMethod } from './tokens'
+import { createApiToken, listApiTokens, resolveApiToken, revokeApiToken, scopeForMethod } from './tokens'
 
 const db = useTestDb()
 
@@ -10,7 +10,7 @@ describe('api tokens', () => {
   it('resolves a token to its workspace, user and role', async () => {
     const user = await createTestUser(db)
     const workspace = await createTestWorkspace(db, user.id, 'member')
-    const { token } = await createApiToken(db, { workspaceId: workspace.id, userId: user.id, name: 'cli', scopes: ['read'] })
+    const { token } = await createApiToken(db, user.id, workspace.id, { name: 'cli', scopes: ['read'] })
 
     expect(token.startsWith('bal_')).toBe(true)
     expect(await resolveApiToken(db, token)).toMatchObject({ userId: user.id, workspaceId: workspace.id, role: 'member', scopes: ['read'] })
@@ -24,10 +24,32 @@ describe('api tokens', () => {
   it('rejects the token of a user who left the workspace', async () => {
     const user = await createTestUser(db)
     const workspace = await createTestWorkspace(db, user.id)
-    const { token } = await createApiToken(db, { workspaceId: workspace.id, userId: user.id, name: 'cli', scopes: ['read', 'write'] })
+    const { token } = await createApiToken(db, user.id, workspace.id, { name: 'cli', scopes: ['read', 'write'] })
     await db.delete(members).where(and(eq(members.workspaceId, workspace.id), eq(members.userId, user.id)))
 
     expect(await resolveApiToken(db, token)).toBeNull()
+  })
+
+  it('refuses a token for a workspace the user is not in', async () => {
+    const user = await createTestUser(db)
+    const other = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, other.id)
+
+    await expect(createApiToken(db, user.id, workspace.id, { name: 'cli', scopes: ['read'] })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('lists and revokes only the user\'s own tokens', async () => {
+    const user = await createTestUser(db)
+    const other = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, user.id)
+    await db.insert(members).values({ workspaceId: workspace.id, userId: other.id, role: 'member' })
+    const mine = await createApiToken(db, user.id, workspace.id, { name: 'mine', scopes: ['read'] })
+    const theirs = await createApiToken(db, other.id, workspace.id, { name: 'theirs', scopes: ['read'] })
+
+    expect((await listApiTokens(db, user.id, workspace.id)).map(t => t.name)).toEqual(['mine'])
+    await expect(revokeApiToken(db, user.id, workspace.id, theirs.id)).rejects.toMatchObject({ status: 404 })
+    await revokeApiToken(db, user.id, workspace.id, mine.id)
+    expect(await resolveApiToken(db, mine.token)).toBeNull()
   })
 
   it('maps read methods to the read scope and the rest to write', () => {

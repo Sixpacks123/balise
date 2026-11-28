@@ -1,0 +1,43 @@
+import * as z from 'zod'
+
+export const roles = ['owner', 'admin', 'member', 'viewer'] as const
+export const tokenScopes = ['read', 'write'] as const
+
+export const createWorkspaceSchema = z.object({
+  name: z.string().trim().min(1).max(100)
+})
+
+export const addMemberSchema = z.object({
+  email: z.email().trim().toLowerCase(),
+  role: z.enum(roles)
+})
+
+export const updateMemberSchema = z.object({
+  role: z.enum(roles)
+})
+
+export const createTokenSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  scopes: z.array(z.enum(tokenScopes)).min(1)
+})
+
+export const workspaceParamsSchema = z.object({
+  workspaceId: z.uuid()
+})
+
+export const memberParamsSchema = workspaceParamsSchema.extend({
+  userId: z.uuid()
+})
+
+export const tokenParamsSchema = workspaceParamsSchema.extend({
+  tokenId: z.uuid()
+})
+
+export type CreateWorkspaceInput = z.output<typeof createWorkspaceSchema>
+export type AddMemberInput = z.output<typeof addMemberSchema>
+export type CreateTokenInput = z.output<typeof createTokenSchema>
+
+export const activityQuerySchema = z.object({
+  before: z.coerce.date().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50)
+})
