@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { changePasswordSchema, updateProfileSchema, type ChangePasswordInput, type UpdateProfileInput } from '#shared/schemas/auth'
+import { updateProfileSchema, type UpdateProfileInput } from '#shared/schemas/auth'
 
-const { profile, update, changePassword } = useProfile()
+const { profile, update } = useProfile()
 const { logout } = useAuth()
 const toast = useToast()
+const { t, locale, locales, setLocale } = useI18n()
+
+const localeItems = computed(() => locales.value.map(item => ({ label: item.name, value: item.code })))
 
 const state = reactive<UpdateProfileInput>({ name: '', email: '' })
 watch(profile, (value) => {
@@ -13,22 +16,10 @@ watch(profile, (value) => {
   }
 }, { immediate: true })
 
-const password = reactive<ChangePasswordInput>({ currentPassword: '', newPassword: '' })
-
 async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
   try {
     await update(event.data)
-    toast.add({ title: 'Profile updated', color: 'success' })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
-
-async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
-  try {
-    await changePassword(event.data)
-    Object.assign(password, { currentPassword: '', newPassword: '' })
-    toast.add({ title: 'Password changed', color: 'success' })
+    toast.add({ title: t('profile.updated'), color: 'success' })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -39,15 +30,15 @@ async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
   <div class="space-y-6">
     <UForm :schema="updateProfileSchema" :state="state" @submit="onProfile">
       <UPageCard
-        title="Profile"
-        description="Your name and email, visible to the members of your workspaces."
+        :title="t('profile.title')"
+        :description="t('profile.description')"
         variant="naked"
         orientation="horizontal"
         class="mb-4"
       >
         <UButton
           type="submit"
-          label="Save changes"
+          :label="t('profile.save')"
           color="neutral"
           class="w-fit lg:ms-auto"
         />
@@ -56,7 +47,7 @@ async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
       <UPageCard variant="subtle">
         <UFormField
           name="name"
-          label="Name"
+          :label="t('profile.name')"
           required
           class="flex max-sm:flex-col justify-between items-start gap-4"
         >
@@ -65,8 +56,8 @@ async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
         <USeparator />
         <UFormField
           name="email"
-          label="Email"
-          description="Used to sign in."
+          :label="t('profile.email')"
+          :description="t('profile.emailHelp')"
           required
           class="flex max-sm:flex-col justify-between items-start gap-4"
         >
@@ -75,48 +66,28 @@ async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
       </UPageCard>
     </UForm>
 
-    <UPageCard title="Password" description="Confirm your current password before choosing a new one." variant="subtle">
-      <UForm
-        :schema="changePasswordSchema"
-        :state="password"
-        class="flex flex-col gap-4 max-w-xs"
-        @submit="onPassword"
-      >
-        <UFormField name="currentPassword">
-          <UInput
-            v-model="password.currentPassword"
-            type="password"
-            placeholder="Current password"
-            autocomplete="current-password"
-            class="w-full"
-          />
-        </UFormField>
-        <UFormField name="newPassword">
-          <UInput
-            v-model="password.newPassword"
-            type="password"
-            placeholder="New password"
-            autocomplete="new-password"
-            class="w-full"
-          />
-        </UFormField>
-        <UButton
-          type="submit"
-          label="Change password"
-          color="neutral"
-          class="w-fit"
-        />
-      </UForm>
+    <UPageCard
+      :title="t('profile.language.title')"
+      :description="t('profile.language.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelect
+        :model-value="locale"
+        :items="localeItems"
+        class="w-40 lg:ms-auto"
+        @update:model-value="setLocale"
+      />
     </UPageCard>
 
     <UPageCard
-      title="Session"
-      description="Sign out of Balise on this device."
+      :title="t('profile.session.title')"
+      :description="t('profile.session.description')"
       variant="subtle"
       orientation="horizontal"
     >
       <UButton
-        label="Log out"
+        :label="t('profile.session.logout')"
         icon="i-lucide-log-out"
         color="neutral"
         variant="outline"

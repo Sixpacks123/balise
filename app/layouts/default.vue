@@ -7,6 +7,13 @@ const { current, refresh: refreshWorkspaces, ready } = useWorkspaces()
 await ready
 const { profile } = useProfile()
 
+const route = useRoute()
+watchEffect(() => {
+  if (profile.value?.twoFactorSetupRequired && route.path !== '/settings/security') {
+    navigateTo('/settings/security')
+  }
+})
+
 useActivityEvents((event) => {
   if (event.entityType === 'workspace') {
     refreshWorkspaces()
@@ -16,6 +23,8 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
+const { canEdit } = usePermissions()
+const { requests: pendingRequests } = useIntake()
 
 const close = () => {
   open.value = false
@@ -25,6 +34,17 @@ const links = computed(() => [{
   label: 'Home',
   icon: 'i-lucide-house',
   to: '/',
+  onSelect: close
+}, {
+  label: 'My to-dos',
+  icon: 'i-lucide-list-todo',
+  to: '/todos',
+  onSelect: close
+}, {
+  label: 'Triage',
+  icon: 'i-lucide-inbox',
+  to: '/triage',
+  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
   label: 'Tasks',

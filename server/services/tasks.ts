@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, ilike, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { nextDueDate, taskRefPattern, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
@@ -178,7 +178,8 @@ async function assertPlanning(db: Db, workspaceId: string, projectId: string, in
     if (!ids.length) {
       continue
     }
-    const found = await db.select({ id: table.id }).from(table).where(and(eq(table.workspaceId, workspaceId), eq(table.projectId, projectId), inArray(table.id, ids)))
+    const sameProject = table === cycles ? or(eq(table.projectId, projectId), isNull(table.projectId)) : eq(table.projectId, projectId)
+    const found = await db.select({ id: table.id }).from(table).where(and(eq(table.workspaceId, workspaceId), sameProject, inArray(table.id, ids)))
     if (found.length !== ids.length) {
       throw createError({ status: 400, message: `Unknown ${name} for this project` })
     }
@@ -262,19 +263,24 @@ async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: 
   }
 }
 
-export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
+/** Role and references checks of a new task, for services that then call insertTask in their own transaction. */
+export async function assertNewTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
   await requireRole(db, workspaceId, actorId, 'member')
   await assertAssignee(db, workspaceId, input.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, input.projectId, input)
   await assertParent(db, workspaceId, input.projectId, input.parentId)
+}
+
+export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
+  await assertNewTask(db, actorId, workspaceId, input)
   return db.transaction(async (tx) => {
     const id = await insertTask(tx, actorId, workspaceId, input)
     return findTask(tx, workspaceId, eq(tasks.id, id))
   })
 }
 
-async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: CreateTaskInput) {
+export async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: CreateTaskInput) {
   const [project] = await tx
     .update(projects)
     .set({ taskCounter: sql`${projects.taskCounter} + 1` })

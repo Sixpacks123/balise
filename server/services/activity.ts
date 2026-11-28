@@ -3,6 +3,7 @@ import type { Db } from '../db'
 import { activityLog, users } from '../db/schema'
 import { createError } from 'nuxt/server'
 import { requireRole } from './access'
+import { getTask } from './tasks'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -38,9 +39,10 @@ export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id
   await tx.execute(sql`select pg_notify(${workspaceChannel(workspaceId)}, ${JSON.stringify(event)})`)
 }
 
-export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number }) {
-  const role = await requireRole(db, workspaceId, actorId, 'viewer')
-  if (role === 'guest') {
+export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string }) {
+  if (options.taskId) {
+    await getTask(db, actorId, workspaceId, options.taskId)
+  } else if (await requireRole(db, workspaceId, actorId, 'viewer') === 'guest') {
     throw createError({ status: 403, message: 'Guests cannot read the workspace activity' })
   }
   const actor = aliasedTable(users, 'actor')
@@ -59,7 +61,11 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
     .from(activityLog)
     .leftJoin(actor, eq(actor.id, activityLog.actorId))
     .leftJoin(subject, and(eq(activityLog.entityType, 'member'), eq(subject.id, activityLog.entityId)))
-    .where(and(eq(activityLog.workspaceId, workspaceId), options.before ? lt(activityLog.createdAt, options.before) : undefined))
+    .where(and(
+      eq(activityLog.workspaceId, workspaceId),
+      options.before ? lt(activityLog.createdAt, options.before) : undefined,
+      options.taskId ? and(eq(activityLog.entityType, 'task'), eq(activityLog.entityId, options.taskId)) : undefined
+    ))
     .orderBy(desc(activityLog.createdAt))
     .limit(options.limit)
 }

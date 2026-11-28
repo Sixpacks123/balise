@@ -35,6 +35,13 @@ Hors des phases prévues : demandés par Aubin le 2026-11-28.
 
 - **Vue transverse des tâches** (#23) : toutes les tâches du workspace, tous projets confondus, avec les mêmes filtres que la liste d'un projet (projet, statut, assigné, label, échéance) et en vue liste ou kanban.
 
+## Organisation personnelle
+
+Demandé par Aubin le 2026-11-28.
+
+- **To-do perso** (#63) : liste privée de chaque membre, hors projets (en retard, aujourd'hui, à venir, sans date), transformable en tâche de projet. API v1 et MCP.
+- **Boîte de tri** (#64) : demandes déposées sans projet par les membres et les invités, acceptées en tâche dans un projet ou refusées.
+
 ## Mise en production
 
 - **Déploiement** (#24) : Dockerfile, compose de production, liste des variables d'environnement, sauvegarde de la base.
@@ -68,6 +75,20 @@ Demandé par Aubin le 2026-11-28, après l'administration de base (#12 à #17). 
 - **RBAC** (#48) ⚠️ : rôles par projet et projets privés d'abord ; rôles personnalisés proches des « workflows configurables », à décider.
 - **Statistiques d'usage** (#49) ⚠️ phase 4 : compteurs simples sur la page Administration.
 - **Données personnelles** (#50) : export JSON et suppression de son compte.
+
+## GitLab bidirectionnel
+
+Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. Remplace la règle « lecture seule en phase 1 » de CLAUDE.md, à valider avant de coder. Ordre proposé : #66, #67, #68, #69, puis #70 à #74.
+
+- **Socle de l'écriture** (#66) : mode `read` ou `two_way` par projet, token au scope `api` vérifié, file d'écriture avec reprises, correspondance 1:1, anti-boucle et fusion à trois voies par snapshot, jamais de suppression côté GitLab, token absent des logs et erreurs.
+- **Membres ↔ utilisateurs GitLab** (#67) : pour les assignés et les auteurs de commentaires.
+- **Issue GitLab depuis une tâche** (#68) : créer, lier, délier, importer ; API v1 et MCP.
+- **Champs d'une tâche liée** (#69) : titre, description, statut ↔ état, échéance, assigné, labels, jalon, priorité en label scopé.
+- **Labels** (#70), **jalons ↔ milestones** (#71), **commentaires ↔ notes** (#72).
+- **Branche et MR depuis une tâche** (#73), avec statut suivi par la MR en option.
+- **Releases et tags** (#74) : publier une release Balise crée le tag et la release GitLab (admin, avec confirmation).
+
+Non proposés : epics, itérations et liens « blocks » (GitLab Premium), pipelines (restent en lecture).
 
 ## Phase 4 — seulement si le besoin est réel
 

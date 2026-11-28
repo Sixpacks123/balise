@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TaskFilter } from '#shared/schemas/planning'
-import { taskStatuses, type CreateTaskInput } from '#shared/schemas/tasks'
+import { taskStatuses } from '#shared/schemas/tasks'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,15 +40,6 @@ const planning = computed(() => ({ milestones: milestones.value, cycles: cycles.
 
 function openTask(task: TaskItem) {
   openRef.value = task.ref
-}
-
-const openProject = computed(() => projects.value.find(p => p.id === openTaskItem.value?.projectId))
-const createOpen = ref(false)
-const createDefaults = ref<Partial<CreateTaskInput>>()
-
-function createSubtask(defaults: Partial<CreateTaskInput>) {
-  createDefaults.value = defaults
-  createOpen.value = true
 }
 </script>
 
@@ -148,24 +139,11 @@ function createSubtask(defaults: Partial<CreateTaskInput>) {
 
       <TasksSlideover
         :task="openTaskItem"
-        :tasks="tasks"
         :members="members"
         :labels="labels"
         :planning="planning"
         :update="update"
         @close="openRef = undefined"
-        @open="openTask"
-        @create="createSubtask"
-      />
-      <TasksCreateModal
-        v-if="openProject"
-        v-model:open="createOpen"
-        :project="openProject"
-        :members="members"
-        :labels="labels"
-        :planning="planning"
-        :defaults="createDefaults"
-        @created="openTask"
       />
     </template>
   </UDashboardPanel>

@@ -1,12 +1,34 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { createTokenSchema, tokenScopes, type CreateTokenInput } from '#shared/schemas/workspaces'
+import { createTokenSchema, tokenExpirations, tokenScopes, type CreateTokenInput } from '#shared/schemas/workspaces'
 
 const { current } = useWorkspaces()
-const { tokens, create, revoke } = useTokens()
+const { user } = useUserSession()
+const { canManage } = usePermissions()
+const showAll = ref(false)
+const { tokens, create, revoke } = useTokens(showAll)
 const toast = useToast()
 
-const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'] })
+const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'], expiresInDays: 90 })
+const expirationItems = [...tokenExpirations.map(days => ({ label: `${days} days`, value: days })), { label: 'Never', value: null }]
+const STALE_MS = 90 * 24 * 3600 * 1000
+
+function tokenStatus(token: typeof tokens.value[number]) {
+  const now = Date.now()
+  if (token.expiresAt && new Date(token.expiresAt).getTime() < now) {
+    return 'expired'
+  }
+  const lastActivity = new Date(token.lastUsedAt ?? token.createdAt).getTime()
+  return now - lastActivity > STALE_MS ? 'unused for 90 days' : null
+}
+
+async function onRevoke(id: string) {
+  try {
+    await revoke(id)
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
 const createdToken = ref('')
 const mcpCommand = computed(() => `claude mcp add --transport http balise ${useRequestURL().origin}/mcp --header "Authorization: Bearer ${createdToken.value}"`)
 
@@ -54,6 +76,9 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
         <UFormField label="Scopes" name="scopes">
           <UCheckboxGroup v-model="state.scopes" :items="[...tokenScopes]" orientation="horizontal" />
         </UFormField>
+        <UFormField label="Expires after" name="expiresInDays">
+          <USelect v-model="state.expiresInDays" :items="expirationItems" class="w-32" />
+        </UFormField>
         <UButton type="submit" label="Create token" color="neutral" />
       </UForm>
 
@@ -79,6 +104,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
       </UAlert>
     </UPageCard>
 
+    <USwitch
+      v-if="canManage"
+      v-model="showAll"
+      label="Show the tokens of all members"
+    />
+
     <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
       <p v-if="!tokens.length" class="p-4 text-sm text-muted">
         No tokens yet.
@@ -88,16 +119,24 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
           <div class="text-sm min-w-0">
             <p class="text-highlighted font-medium truncate">
               {{ token.name }}
+              <span v-if="token.userId !== user?.id" class="text-muted font-normal">· {{ token.userName }}</span>
+              <UBadge
+                v-if="tokenStatus(token)"
+                :label="tokenStatus(token)!"
+                color="warning"
+                variant="subtle"
+                size="sm"
+              />
             </p>
             <p class="text-muted">
-              {{ token.scopes.join(', ') }} · {{ token.lastUsedAt ? `last used ${new Date(token.lastUsedAt).toLocaleString()}` : 'never used' }}
+              {{ token.scopes.join(', ') }} · {{ token.lastUsedAt ? `last used ${new Date(token.lastUsedAt).toLocaleString()}` : 'never used' }} · {{ token.expiresAt ? `expires ${new Date(token.expiresAt).toLocaleDateString()}` : 'no expiry' }}
             </p>
           </div>
           <UButton
             label="Revoke"
             color="error"
             variant="ghost"
-            @click="revoke(token.id)"
+            @click="onRevoke(token.id)"
           />
         </li>
       </ul>

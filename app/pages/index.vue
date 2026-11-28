@@ -2,6 +2,7 @@
 const { current, select } = useWorkspaces()
 const { canSeeActivity } = usePermissions()
 const { overview } = useOverview()
+const { t } = useI18n()
 const createOpen = ref(false)
 
 async function open(workspaceId: string, path: string) {
@@ -13,7 +14,7 @@ async function open(workspaceId: string, path: string) {
 <template>
   <UDashboardPanel id="home">
     <template #header>
-      <UDashboardNavbar title="Home">
+      <UDashboardNavbar :title="t('home.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -27,9 +28,9 @@ async function open(workspaceId: string, path: string) {
       <UEmpty
         v-if="!current"
         icon="i-lucide-briefcase"
-        title="No workspace yet"
-        description="Create a workspace to start working with your team."
-        :actions="[{ label: 'New workspace', icon: 'i-lucide-plus', onClick: () => { createOpen = true } }]"
+        :title="t('home.noWorkspace.title')"
+        :description="t('home.noWorkspace.description')"
+        :actions="[{ label: t('home.noWorkspace.action'), icon: 'i-lucide-plus', onClick: () => { createOpen = true } }]"
       />
       <div v-else-if="overview" class="space-y-4 sm:space-y-6">
         <HomeSummary :overview="overview" />

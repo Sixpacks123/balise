@@ -1,8 +1,11 @@
+import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { activityLog, tasks } from '../db/schema'
+import { setGuestProjects } from './members'
 import {
-  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
+  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
 } from './planning'
 import { createProject } from './projects'
 import { createTask, listTasks, updateTask } from './tasks'
@@ -71,5 +74,57 @@ describe('planning', () => {
     expect(await listSavedFilters(db, viewer.id, workspace.id, project.id)).toEqual([filter])
     expect(await listSavedFilters(db, owner.id, workspace.id, project.id)).toEqual([])
     await expect(deleteSavedFilter(db, owner.id, workspace.id, filter.id)).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('shared cycles and reports', () => {
+  it('shares a workspace cycle between projects', async () => {
+    const { owner, workspace, project } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'OTH', name: 'Other', description: '' })
+    const own = await createCycle(db, owner.id, workspace.id, { projectId: other.id, name: 'Other sprint', startDate: '2026-12-01', endDate: '2026-12-14' })
+    const shared = await createCycle(db, owner.id, workspace.id, { projectId: null, name: 'Sprint 1', startDate: '2026-12-01', endDate: '2026-12-14' })
+
+    await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'A', cycleId: shared.id })
+    await createTask(db, owner.id, workspace.id, { ...base, projectId: other.id, title: 'B', cycleId: shared.id })
+    await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'C', cycleId: own.id })).rejects.toMatchObject({ status: 400 })
+
+    expect((await listCycles(db, owner.id, workspace.id, project.id)).map(c => [c.name, c.progress.total])).toEqual([['Sprint 1', 2]])
+    expect(await listCycles(db, owner.id, workspace.id)).toHaveLength(2)
+
+    const guest = await addTestMember(db, workspace.id, 'guest')
+    await setGuestProjects(db, owner.id, workspace.id, guest.id, [project.id])
+    expect((await listCycles(db, guest.id, workspace.id)).map(c => [c.name, c.progress.total])).toEqual([['Sprint 1', 1]])
+  })
+
+  it('reports scope, done tasks per day and load per assignee', async () => {
+    const { owner, workspace, project } = await setup()
+    const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
+    const cycle = await createCycle(db, owner.id, workspace.id, { projectId: project.id, name: 'Sprint', startDate: day(-3), endDate: day(2) })
+    const planned = { ...base, projectId: project.id, cycleId: cycle.id }
+    const a = await createTask(db, owner.id, workspace.id, { ...planned, title: 'A', assigneeId: owner.id })
+    await createTask(db, owner.id, workspace.id, { ...planned, title: 'B', assigneeId: owner.id })
+    await createTask(db, owner.id, workspace.id, { ...planned, title: 'C' })
+    await createTask(db, owner.id, workspace.id, { ...planned, title: 'D', status: 'canceled' })
+    await updateTask(db, owner.id, workspace.id, a.id, { status: 'done' })
+    await db.update(tasks).set({ createdAt: new Date(`${day(-3)}T09:00:00Z`) }).where(eq(tasks.cycleId, cycle.id))
+    await db.update(activityLog).set({ createdAt: new Date(`${day(-1)}T09:00:00Z`) }).where(and(eq(activityLog.entityId, a.id), sql`${activityLog.data}->>'status' = 'done'`))
+
+    const report = await getPlanningReport(db, owner.id, workspace.id, 'cycle', cycle.id)
+    expect(report).toMatchObject({ name: 'Sprint', startDate: day(-3), endDate: day(2), total: 3, done: 1 })
+    expect(report.days.map(d => [d.scope, d.done])).toEqual([[3, 0], [3, 0], [3, 1], [3, 1], [null, null], [null, null]])
+    expect(report.load).toEqual([
+      { assigneeId: owner.id, name: 'Test', open: 1, done: 1 },
+      { assigneeId: null, name: null, open: 1, done: 0 }
+    ])
+  })
+
+  it('reports a milestone until its target date and hides other projects from guests', async () => {
+    const { owner, workspace, project } = await setup()
+    const milestone = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'MVP', description: '', targetDate: null })
+    const report = await getPlanningReport(db, owner.id, workspace.id, 'milestone', milestone.id)
+    expect(report.days).toHaveLength(1)
+
+    const guest = await addTestMember(db, workspace.id, 'guest')
+    await expect(getPlanningReport(db, guest.id, workspace.id, 'milestone', milestone.id)).rejects.toMatchObject({ status: 404 })
   })
 })

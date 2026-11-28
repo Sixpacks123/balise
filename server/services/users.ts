@@ -1,8 +1,8 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { users } from '../db/schema'
-import { getRegistrationMode } from './admin'
+import { sessions, users } from '../db/schema'
+import { getPasswordLoginPolicy, getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
 
 export async function findUserByEmail(db: Db, email: string) {
@@ -35,6 +35,9 @@ export async function registerUser(db: Db, input: { email: string, name: string,
   if (hasUsers && mode === 'invite' && !invitation) {
     throw createError({ status: 403, message: 'Registration requires an invitation' })
   }
+  if (hasUsers && await getPasswordLoginPolicy(db) === 'admins') {
+    throw createError({ status: 403, message: 'Sign up with single sign-on' })
+  }
   const user = await createUser(db, { email: input.email, name: input.name, passwordHash: input.passwordHash })
   if (!user) {
     throw createError({ status: 409, message: 'Email already registered' })
@@ -53,7 +56,7 @@ export async function ensureInstanceAdmin(db: Db) {
 }
 
 export function toProfile(user: typeof users.$inferSelect) {
-  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin }
+  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, twoFactorEnabled: !!user.totpEnabledAt }
 }
 
 export async function getProfile(db: Db, userId: string) {
@@ -76,6 +79,13 @@ export async function updateProfile(db: Db, userId: string, input: { name: strin
   return toProfile(user)
 }
 
-export async function setPassword(db: Db, userId: string, passwordHash: string) {
-  await db.update(users).set({ passwordHash }).where(eq(users.id, userId))
+export async function recordLogin(db: Db, userId: string) {
+  await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId))
+}
+
+export async function setPassword(db: Db, userId: string, passwordHash: string, options: { keepSessionId?: string } = {}) {
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ passwordHash }).where(eq(users.id, userId))
+    await tx.delete(sessions).where(and(eq(sessions.userId, userId), options.keepSessionId ? ne(sessions.id, options.keepSessionId) : undefined))
+  })
 }

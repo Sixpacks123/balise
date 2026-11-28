@@ -1,0 +1,1 @@
+ALTER TABLE "cycles" ALTER COLUMN "project_id" DROP NOT NULL;

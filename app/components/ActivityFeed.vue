@@ -32,6 +32,9 @@ function describe(entry: typeof entries.value[number]) {
     case 'cycle.created': return `${actor} created cycle ${entry.data.name}`
     case 'release.created': return `${actor} planned release ${entry.data.name}`
     case 'release.released': return `${actor} released ${entry.data.name}`
+    case 'intake.created': return `${actor} sent the request ${entry.data.title}`
+    case 'intake.accepted': return `${actor} accepted the request ${entry.data.title}`
+    case 'intake.declined': return `${actor} declined the request ${entry.data.title}`
     case 'gitlab.linked': return `${actor} linked GitLab project ${entry.data.path}`
     case 'gitlab.synced': return `GitLab sync: ${entry.data.count} update(s) from ${entry.data.path}`
     default: return `${actor} ${entry.action} ${entry.entityType}`

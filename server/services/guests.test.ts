@@ -63,6 +63,12 @@ describe('guests', () => {
     await expect(listActivity(db, guest.id, workspace.id, { limit: 10 })).rejects.toMatchObject({ status: 403 })
   })
 
+  it('read the history of visible tasks only', async () => {
+    const { workspace, sharedTask, hiddenTask, guest } = await setup()
+    expect((await listActivity(db, guest.id, workspace.id, { limit: 10, taskId: sharedTask.id })).map(e => e.action)).toEqual(['created'])
+    await expect(listActivity(db, guest.id, workspace.id, { limit: 10, taskId: hiddenTask.id })).rejects.toMatchObject({ status: 404 })
+  })
+
   it('can only be assigned to tasks of their projects', async () => {
     const { owner, workspace, sharedTask, hiddenTask, guest } = await setup()
 

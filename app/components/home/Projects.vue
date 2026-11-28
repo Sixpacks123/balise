@@ -1,17 +1,18 @@
 <script setup lang="ts">
 defineProps<{ projects: Overview['byProject'] }>()
+const { t } = useI18n()
 const emit = defineEmits<{ open: [workspaceId: string, path: string] }>()
 </script>
 
 <template>
   <UPageCard
-    title="My projects"
-    description="Progress of the tasks assigned to me."
+    :title="t('home.projects.title')"
+    :description="t('home.projects.description')"
     variant="subtle"
     :ui="{ container: 'gap-y-3' }"
   >
     <p v-if="!projects.length" class="text-sm text-muted">
-      No task assigned yet.
+      {{ t('home.projects.empty') }}
     </p>
     <ul v-else role="list" class="space-y-3">
       <li v-for="project in projects" :key="`${project.workspaceId}-${project.key}`">

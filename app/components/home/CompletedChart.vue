@@ -1,15 +1,17 @@
 <script setup lang="ts">
 const props = defineProps<{ weeks: Overview['completedPerWeek'] }>()
 
+const { t, locale } = useI18n()
+
 const total = computed(() => props.weeks.reduce((sum, week) => sum + week.count, 0))
-const data = computed(() => props.weeks.map(week => ({ week: shortDate(week.week), done: week.count })))
+const data = computed(() => props.weeks.map(week => ({ week: shortDate(week.week, locale.value), done: week.count })))
 </script>
 
 <template>
   <UPageCard variant="subtle" :ui="{ container: 'gap-y-4' }">
     <div>
       <p class="text-sm text-muted">
-        Completed in the last 8 weeks
+        {{ t('home.completed.title') }}
       </p>
       <BitsCounter
         :value="total"
@@ -22,11 +24,11 @@ const data = computed(() => props.weeks.map(week => ({ week: shortDate(week.week
       type="area"
       :data="data"
       index="week"
-      :categories="[{ key: 'done', label: 'Done' }]"
+      :categories="[{ key: 'done', label: t('home.completed.done') }]"
       curve="monotone"
       :height="200"
       :y-axis="false"
-      aria-label="Tasks I completed per week"
+      :aria-label="t('home.completed.aria')"
     />
   </UPageCard>
 </template>

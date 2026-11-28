@@ -7,18 +7,19 @@ definePageMeta({ layout: false })
 const route = useRoute()
 const token = String(route.query.token ?? '')
 const schema = resetPasswordSchema.omit({ token: true })
+const { t } = useI18n()
 const { resetPassword } = useAuth()
 const error = ref('')
 
-const fields: AuthFormField[] = [
-  { name: 'password', type: 'password', label: 'New password', description: 'At least 8 characters', required: true }
-]
+const fields = computed<AuthFormField[]>(() => [
+  { name: 'password', type: 'password', label: t('auth.reset.password'), description: t('auth.passwordRule'), required: true }
+])
 
 async function onSubmit(event: FormSubmitEvent<{ password: string }>) {
   error.value = ''
   try {
-    await resetPassword({ token, password: event.data.password })
-    await navigateTo('/')
+    const { signIn } = await resetPassword({ token, password: event.data.password })
+    await navigateTo(signIn ? '/login' : '/')
   } catch (cause) {
     error.value = errorMessage(cause)
   }
@@ -29,17 +30,17 @@ async function onSubmit(event: FormSubmitEvent<{ password: string }>) {
   <div class="flex min-h-screen items-center justify-center p-4">
     <UPageCard class="w-full max-w-sm">
       <UAuthForm
-        title="Choose a new password"
+        :title="t('auth.reset.title')"
         :schema="schema"
         :fields="fields"
-        :submit="{ label: 'Save password' }"
+        :submit="{ label: t('auth.reset.submit') }"
         @submit="onSubmit"
       >
         <template v-if="error" #validation>
           <UAlert color="error" :title="error">
             <template #description>
               <ULink to="/forgot-password" class="underline">
-                Ask for a new link
+                {{ t('auth.reset.newLink') }}
               </ULink>
             </template>
           </UAlert>

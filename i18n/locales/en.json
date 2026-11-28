@@ -1,0 +1,155 @@
+{
+  "profile": {
+    "title": "Profile",
+    "description": "Your name and email, visible to the members of your workspaces.",
+    "save": "Save changes",
+    "name": "Name",
+    "email": "Email",
+    "emailHelp": "Used to sign in.",
+    "updated": "Profile updated",
+    "language": {
+      "title": "Language",
+      "description": "Language of the interface on this device."
+    },
+    "session": {
+      "title": "Session",
+      "description": "Sign out of Balise on this device.",
+      "logout": "Log out"
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong"
+  },
+  "common": {
+    "name": "Name",
+    "email": "Email",
+    "password": "Password"
+  },
+  "roles": {
+    "owner": "owner",
+    "admin": "admin",
+    "member": "member",
+    "viewer": "viewer",
+    "guest": "guest"
+  },
+  "auth": {
+    "backToSignIn": "Back to sign in",
+    "passwordRule": "At least 8 characters",
+    "login": {
+      "title": "Sign in to Balise",
+      "submit": "Sign in",
+      "or": "or",
+      "orAdmins": "or, for administrators",
+      "continueWith": "Continue with {provider}",
+      "noAccount": "No account yet?",
+      "createOne": "Create one",
+      "forgot": "Forgot password?",
+      "tagline": "Projects, tasks and releases, in real time."
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Enter the code from your authenticator app, or one of your recovery codes.",
+      "code": "Code",
+      "placeholder": "123456 or a recovery code",
+      "submit": "Verify"
+    },
+    "register": {
+      "title": "Create your account",
+      "submit": "Create account",
+      "already": "Already registered?",
+      "signIn": "Sign in",
+      "closed": "Registration is closed",
+      "closedSso": "Sign in with single sign-on to create your account.",
+      "closedInvite": "Ask a workspace admin for an invitation.",
+      "closedAdmin": "Ask the administrator of this instance for an account."
+    },
+    "forgot": {
+      "title": "Forgot your password?",
+      "description": "We will email you a link to choose a new one.",
+      "submit": "Send reset link",
+      "sentTitle": "Check your inbox",
+      "sentDescription": "If an account exists for this email, we sent a link to reset the password. It expires in one hour."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "password": "New password",
+      "submit": "Save password",
+      "newLink": "Ask for a new link"
+    },
+    "invite": {
+      "invalid": "This invitation is not valid",
+      "invalidDescription": "It may have expired or been canceled. Ask for a new one.",
+      "title": "Join {workspace}",
+      "description": "You are invited as {role} with {email}.",
+      "join": "Join workspace",
+      "otherAccount": "You are signed in as {email}",
+      "otherAccountDescription": "Sign out, then open this link again with the invited account.",
+      "signIn": "Sign in to join"
+    }
+  },
+  "errorPage": {
+    "title": "Page not found",
+    "description": "We are sorry but this page could not be found."
+  },
+  "home": {
+    "title": "Home",
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}"
+    },
+    "summary": {
+      "none": "No open task assigned to you.",
+      "open": "{n} open task | {n} open tasks",
+      "dueThisWeek": "{n} due this week",
+      "overdue": "{n} overdue"
+    },
+    "completed": {
+      "title": "Completed in the last 8 weeks",
+      "done": "Done",
+      "aria": "Tasks I completed per week"
+    },
+    "status": {
+      "title": "By status",
+      "description": "My open tasks.",
+      "empty": "Nothing open.",
+      "open": "open",
+      "aria": "My open tasks by status"
+    },
+    "workload": {
+      "title": "Workload",
+      "description": "Open tasks by due week.",
+      "late": "Late",
+      "overdue": "Overdue",
+      "due": "Due",
+      "aria": "My open tasks by due week"
+    },
+    "tasks": {
+      "title": "My open tasks",
+      "description": "Assigned to me in every workspace.",
+      "empty": "Nothing left. Well done.",
+      "overdue": "Overdue",
+      "nextWeek": "Next 7 days",
+      "later": "Later",
+      "noDate": "No due date"
+    },
+    "projects": {
+      "title": "My projects",
+      "description": "Progress of the tasks assigned to me.",
+      "empty": "No task assigned yet."
+    },
+    "noWorkspace": {
+      "title": "No workspace yet",
+      "description": "Create a workspace to start working with your team.",
+      "action": "New workspace"
+    }
+  },
+  "planning": {
+    "burn": {
+      "scope": "Scope",
+      "done": "Done",
+      "remaining": "Remaining",
+      "ideal": "Ideal"
+    }
+  }
+}

@@ -3,6 +3,8 @@ import { taskStatuses } from '#shared/schemas/tasks'
 
 const props = defineProps<{ byStatus: Overview['byStatus'] }>()
 
+const { t } = useI18n()
+
 const data = computed(() => taskStatuses
   .filter(status => status !== 'done' && status !== 'canceled')
   .map(status => ({ status: statusMeta[status].label, count: props.byStatus.find(row => row.status === status)?.count ?? 0 }))
@@ -12,9 +14,9 @@ const open = computed(() => data.value.reduce((sum, row) => sum + row.count, 0))
 </script>
 
 <template>
-  <UPageCard title="By status" description="My open tasks." variant="subtle">
+  <UPageCard :title="t('home.status.title')" :description="t('home.status.description')" variant="subtle">
     <p v-if="!open" class="text-sm text-muted">
-      Nothing open.
+      {{ t('home.status.empty') }}
     </p>
     <UChart
       v-else
@@ -24,7 +26,7 @@ const open = computed(() => data.value.reduce((sum, row) => sum + row.count, 0))
       :categories="['count']"
       :height="220"
       :thickness="20"
-      aria-label="My open tasks by status"
+      :aria-label="t('home.status.aria')"
     >
       <template #center>
         <BitsCounter
@@ -33,7 +35,7 @@ const open = computed(() => data.value.reduce((sum, row) => sum + row.count, 0))
           :font-weight="600"
           class="text-highlighted"
         />
-        <span class="text-xs text-muted">open</span>
+        <span class="text-xs text-muted">{{ t('home.status.open') }}</span>
       </template>
     </UChart>
   </UPageCard>

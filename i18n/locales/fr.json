@@ -1,0 +1,155 @@
+{
+  "profile": {
+    "title": "Profil",
+    "description": "Votre nom et votre e-mail, visibles par les membres de vos espaces de travail.",
+    "save": "Enregistrer",
+    "name": "Nom",
+    "email": "E-mail",
+    "emailHelp": "Utilisé pour se connecter.",
+    "updated": "Profil mis à jour",
+    "language": {
+      "title": "Langue",
+      "description": "Langue de l'interface sur cet appareil."
+    },
+    "session": {
+      "title": "Session",
+      "description": "Se déconnecter de Balise sur cet appareil.",
+      "logout": "Se déconnecter"
+    }
+  },
+  "errors": {
+    "generic": "Une erreur est survenue"
+  },
+  "common": {
+    "name": "Nom",
+    "email": "E-mail",
+    "password": "Mot de passe"
+  },
+  "roles": {
+    "owner": "propriétaire",
+    "admin": "admin",
+    "member": "membre",
+    "viewer": "lecteur",
+    "guest": "invité"
+  },
+  "auth": {
+    "backToSignIn": "Retour à la connexion",
+    "passwordRule": "Au moins 8 caractères",
+    "login": {
+      "title": "Se connecter à Balise",
+      "submit": "Se connecter",
+      "or": "ou",
+      "orAdmins": "ou, pour les administrateurs",
+      "continueWith": "Continuer avec {provider}",
+      "noAccount": "Pas encore de compte ?",
+      "createOne": "En créer un",
+      "forgot": "Mot de passe oublié ?",
+      "tagline": "Projets, tâches et releases, en temps réel."
+    },
+    "twoFactor": {
+      "title": "Double authentification",
+      "description": "Saisissez le code de votre application d'authentification, ou un de vos codes de secours.",
+      "code": "Code",
+      "placeholder": "123456 ou un code de secours",
+      "submit": "Vérifier"
+    },
+    "register": {
+      "title": "Créer votre compte",
+      "submit": "Créer le compte",
+      "already": "Déjà inscrit ?",
+      "signIn": "Se connecter",
+      "closed": "Les inscriptions sont fermées",
+      "closedSso": "Connectez-vous avec l'authentification unique pour créer votre compte.",
+      "closedInvite": "Demandez une invitation à un admin d'espace de travail.",
+      "closedAdmin": "Demandez un compte à l'administrateur de cette instance."
+    },
+    "forgot": {
+      "title": "Mot de passe oublié ?",
+      "description": "Nous vous enverrons par e-mail un lien pour en choisir un nouveau.",
+      "submit": "Envoyer le lien",
+      "sentTitle": "Consultez votre boîte de réception",
+      "sentDescription": "Si un compte existe pour cet e-mail, nous avons envoyé un lien de réinitialisation. Il expire dans une heure."
+    },
+    "reset": {
+      "title": "Choisir un nouveau mot de passe",
+      "password": "Nouveau mot de passe",
+      "submit": "Enregistrer",
+      "newLink": "Demander un nouveau lien"
+    },
+    "invite": {
+      "invalid": "Cette invitation n'est pas valide",
+      "invalidDescription": "Elle a peut-être expiré ou été annulée. Demandez-en une nouvelle.",
+      "title": "Rejoindre {workspace}",
+      "description": "Vous êtes invité en tant que {role} avec {email}.",
+      "join": "Rejoindre l'espace de travail",
+      "otherAccount": "Vous êtes connecté en tant que {email}",
+      "otherAccountDescription": "Déconnectez-vous, puis rouvrez ce lien avec le compte invité.",
+      "signIn": "Se connecter pour rejoindre"
+    }
+  },
+  "errorPage": {
+    "title": "Page introuvable",
+    "description": "Désolé, cette page est introuvable."
+  },
+  "home": {
+    "title": "Accueil",
+    "greeting": {
+      "morning": "Bonjour, {name}",
+      "afternoon": "Bon après-midi, {name}",
+      "evening": "Bonsoir, {name}"
+    },
+    "summary": {
+      "none": "Aucune tâche ouverte ne vous est assignée.",
+      "open": "{n} tâche ouverte | {n} tâches ouvertes",
+      "dueThisWeek": "{n} à faire cette semaine",
+      "overdue": "{n} en retard"
+    },
+    "completed": {
+      "title": "Terminées ces 8 dernières semaines",
+      "done": "Terminées",
+      "aria": "Tâches que j'ai terminées par semaine"
+    },
+    "status": {
+      "title": "Par statut",
+      "description": "Mes tâches ouvertes.",
+      "empty": "Rien d'ouvert.",
+      "open": "ouvertes",
+      "aria": "Mes tâches ouvertes par statut"
+    },
+    "workload": {
+      "title": "Charge",
+      "description": "Tâches ouvertes par semaine d'échéance.",
+      "late": "Retard",
+      "overdue": "En retard",
+      "due": "À faire",
+      "aria": "Mes tâches ouvertes par semaine d'échéance"
+    },
+    "tasks": {
+      "title": "Mes tâches ouvertes",
+      "description": "Qui me sont assignées, dans tous mes workspaces.",
+      "empty": "Plus rien. Bravo.",
+      "overdue": "En retard",
+      "nextWeek": "7 prochains jours",
+      "later": "Plus tard",
+      "noDate": "Sans échéance"
+    },
+    "projects": {
+      "title": "Mes projets",
+      "description": "Avancement des tâches qui me sont assignées.",
+      "empty": "Aucune tâche assignée pour l'instant."
+    },
+    "noWorkspace": {
+      "title": "Pas encore de workspace",
+      "description": "Créez un workspace pour travailler avec votre équipe.",
+      "action": "Nouveau workspace"
+    }
+  },
+  "planning": {
+    "burn": {
+      "scope": "Périmètre",
+      "done": "Terminées",
+      "remaining": "Restantes",
+      "ideal": "Idéal"
+    }
+  }
+}

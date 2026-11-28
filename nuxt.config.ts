@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
     '@nuxt/ui',
+    '@nuxtjs/i18n',
     '@vueuse/nuxt',
     'nuxt-auth-utils'
   ],
@@ -28,6 +29,12 @@ export default defineNuxtConfig({
   runtimeConfig: {
     databaseUrl: '',
     appUrl: '',
+    trustProxy: false,
+    sessionMaxAgeDays: 30,
+    auditRetentionDays: 365,
+    loginMaxAttempts: 10,
+    passwordMinLength: 8,
+    ssoOidcLabel: 'SSO',
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'
@@ -40,7 +47,8 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/settings': { redirect: '/settings/general' }
+    '/settings': { redirect: '/settings/general' },
+    '/admin': { redirect: '/admin/users' }
   },
 
   compatibilityDate: '2026-06-30',
@@ -52,6 +60,7 @@ export default defineNuxtConfig({
     },
     scheduledTasks: {
       '*/15 * * * *': ['gitlab:sync'],
+      '0 3 * * *': ['maintenance:purge'],
       '* * * * *': ['reminders:send']
     },
     publicAssets: [
@@ -65,6 +74,20 @@ export default defineNuxtConfig({
         commaDangle: 'never',
         braceStyle: '1tbs'
       }
+    }
+  },
+
+  i18n: {
+    locales: [
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },
+      { code: 'fr', language: 'fr-FR', name: 'Français', file: 'fr.json' }
+    ],
+    defaultLocale: 'en',
+    strategy: 'no_prefix',
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'balise_locale',
+      fallbackLocale: 'en'
     }
   }
 })
