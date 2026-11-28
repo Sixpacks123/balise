@@ -104,7 +104,12 @@ async function onRemove(id: string) {
         </div>
       </template>
     </UTimeline>
-    <form v-if="canComment" class="space-y-2" @submit.prevent="onComment">
+    <form
+      v-if="canComment"
+      id="task-comment"
+      class="space-y-2"
+      @submit.prevent="onComment"
+    >
       <TasksEditor v-model="newComment" :placeholder="t('tasks.comments.placeholder')" />
       <UButton type="submit" :label="t('tasks.comments.submit')" :disabled="!newComment.trim()" />
     </form>

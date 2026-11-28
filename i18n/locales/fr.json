@@ -1183,5 +1183,38 @@
     "recents": "Récents",
     "add": "Ajouter aux favoris",
     "remove": "Retirer des favoris"
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "description": "Raccourcis de la page en cours. Ils sont désactivés pendant la saisie dans un champ ou l’éditeur.",
+    "then": "puis",
+    "groups": {
+      "global": "Partout",
+      "project": "Projet",
+      "list": "Liste des tâches",
+      "board": "Kanban",
+      "task": "Tâche"
+    },
+    "search": "Rechercher",
+    "goHome": "Aller à l’accueil",
+    "goTasks": "Aller à mes tâches",
+    "goInbox": "Aller aux demandes à trier",
+    "goProjects": "Aller aux projets",
+    "goSettings": "Aller aux paramètres",
+    "notifications": "Afficher les notifications",
+    "help": "Afficher les raccourcis clavier",
+    "createTask": "Créer une tâche",
+    "next": "Tâche suivante",
+    "previous": "Tâche précédente",
+    "open": "Ouvrir la tâche",
+    "select": "Sélectionner la tâche",
+    "editTitle": "Modifier le titre",
+    "assign": "Assigner",
+    "assignMe": "M’assigner",
+    "status": "Changer le statut",
+    "priority": "Changer la priorité",
+    "labels": "Changer les labels",
+    "dueDate": "Changer l’échéance",
+    "comment": "Commenter"
   }
 }

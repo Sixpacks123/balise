@@ -71,6 +71,42 @@ function cancelDescription() {
   editingDescription.value = false
 }
 
+const openField = ref<'status' | 'priority' | 'assigneeId' | 'dueDate' | 'labelIds'>()
+const titleInput = useTemplateRef('titleInput')
+const { user } = useUserSession()
+
+function focusTitle() {
+  titleInput.value?.inputRef?.focus()
+  titleInput.value?.inputRef?.select()
+}
+
+// A list or the board opens the task with ?edit=title to rename it.
+watch([task, () => route.query.edit], ([value, edit]) => {
+  if (value && edit === 'title' && import.meta.client) {
+    nextTick(focusTitle)
+    navigateTo({ query: { ...route.query, edit: undefined } }, { replace: true })
+  }
+}, { immediate: true })
+
+useShortcuts('shortcuts.groups.task', () => task.value && canEdit.value
+  ? [
+      { keys: 'e', label: 'shortcuts.editTitle', run: focusTitle },
+      { keys: 'a', label: 'shortcuts.assign', run: () => openField.value = 'assigneeId' },
+      { keys: 'i', label: 'shortcuts.assignMe', run: () => user.value && save({ assigneeId: user.value.id }) },
+      { keys: 's', label: 'shortcuts.status', run: () => openField.value = 'status' },
+      { keys: 'p', label: 'shortcuts.priority', run: () => openField.value = 'priority' },
+      { keys: 'l', label: 'shortcuts.labels', run: () => openField.value = 'labelIds' },
+      { keys: 'd', label: 'shortcuts.dueDate', run: () => openField.value = 'dueDate' },
+      { keys: 'm', label: 'shortcuts.comment', run: focusComment }
+    ]
+  : [])
+
+function focusComment() {
+  const editor = document.querySelector<HTMLElement>('#task-comment [contenteditable]')
+  editor?.scrollIntoView({ block: 'center' })
+  editor?.focus()
+}
+
 async function removeTask() {
   if (!task.value) {
     return
@@ -99,6 +135,7 @@ async function removeTask() {
       <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-2">
         <div class="space-y-2">
           <UInput
+            ref="titleInput"
             v-model="title"
             size="xl"
             variant="ghost"
@@ -164,6 +201,7 @@ async function removeTask() {
 
       <aside class="space-y-6 lg:overflow-y-auto lg:border-s lg:border-default lg:ps-6">
         <TasksFields
+          v-model:open-field="openField"
           :status="task.status"
           :priority="task.priority"
           :assignee-id="task.assigneeId"
