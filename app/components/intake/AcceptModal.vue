@@ -28,7 +28,7 @@ async function onSubmit(event: FormSubmitEvent<AcceptIntakeRequestInput>) {
   try {
     const request = await accept(props.request!.id, event.data)
     emit('close')
-    toast.add({ title: t('common.taskCreated', { ref: request.taskRef }), color: 'success', actions: [{ label: t('common.open'), to: { path: '/tasks', query: { task: request.taskRef } } }] })
+    toast.add({ title: t('common.taskCreated', { ref: request.taskRef }), color: 'success', actions: request.taskRef ? [{ label: t('common.open'), to: taskPath(request.taskRef) }] : undefined })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }

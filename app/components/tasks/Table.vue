@@ -19,6 +19,7 @@ const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
 const UIcon = resolveComponent('UIcon')
+const ULink = resolveComponent('ULink')
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
@@ -82,7 +83,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'title',
     header: 'Title',
     cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [
-      h('span', { class: 'text-highlighted font-medium' }, row.original.title),
+      h(ULink, { to: taskPath(row.original.ref), class: 'text-highlighted font-medium', onClick: (event: MouseEvent) => event.stopPropagation() }, () => row.original.title),
       openBlockers(row.original).length ? h(UBadge, { label: 'Blocked', color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null
     ])
   },

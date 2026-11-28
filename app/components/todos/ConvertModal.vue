@@ -26,7 +26,7 @@ async function onSubmit(event: FormSubmitEvent<ConvertTodoInput>) {
   try {
     const task = await convert(props.todo!.id, event.data)
     emit('close')
-    toast.add({ title: t('common.taskCreated', { ref: task.ref }), color: 'success', actions: [{ label: t('common.open'), to: { path: '/tasks', query: { task: task.ref } } }] })
+    toast.add({ title: t('common.taskCreated', { ref: task.ref }), color: 'success', actions: [{ label: t('common.open'), to: taskPath(task.ref) }] })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }

@@ -65,7 +65,14 @@ function assigneeName(task: TaskItem) {
       >
         <p class="text-sm text-highlighted">
           <UIcon v-if="openBlockers(task).length" name="i-lucide-lock" class="size-3.5 text-warning align-middle" />
-          {{ task.title }}
+          <ULink
+            :to="taskPath(task.ref)"
+            draggable="false"
+            class="text-highlighted"
+            @click.stop
+          >
+            {{ task.title }}
+          </ULink>
         </p>
         <TasksLabels :label-ids="task.labelIds" :labels="labels" />
         <div class="flex items-center justify-between text-xs text-muted">

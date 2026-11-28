@@ -91,7 +91,7 @@ const groups = computed(() => [{
         label: task.title,
         suffix: task.ref,
         icon: statusMeta[task.status].icon,
-        to: `/projects/${task.projectKey}?task=${task.ref}`
+        to: taskPath(task.ref)
       }))
     }, {
       id: 'projects',
