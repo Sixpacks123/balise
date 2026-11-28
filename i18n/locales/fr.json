@@ -36,6 +36,9 @@
     "name": "Nom",
     "email": "E-mail",
     "password": "Mot de passe",
+    "create": "Créer",
+    "save": "Enregistrer",
+    "export": "Exporter",
     "taskCreated": "{ref} créée",
     "open": "Ouvrir",
     "cancel": "Annuler"
@@ -106,8 +109,161 @@
     "description": "Désolé, cette page est introuvable."
   },
   "nav": {
-    "todos": "Mes to-do",
+    "home": "Accueil",
+    "tasks": "Tâches",
+    "projects": "Projets",
+    "settings": "Paramètres",
+    "admin": "Administration",
+    "goTo": "Aller à",
+    "todos": "Mes to-dos",
     "triage": "Boîte de tri"
+  },
+  "workspaces": {
+    "new": "Nouvel espace de travail",
+    "none": "Aucun espace de travail"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Aucune notification",
+    "emptyDescription": "Les rappels et les échéances proches apparaissent ici.",
+    "due": "Échéance le {date}",
+    "reminder": "Rappel"
+  },
+  "userMenu": {
+    "theme": "Thème",
+    "primary": "Principale",
+    "neutral": "Neutre",
+    "appearance": "Apparence",
+    "light": "Clair",
+    "dark": "Sombre",
+    "language": "Langue",
+    "logout": "Se déconnecter"
+  },
+  "activity": {
+    "title": "Activité",
+    "empty": "Aucune activité pour l'instant.",
+    "someone": "Quelqu'un",
+    "formerUser": "un ancien utilisateur",
+    "workspace": {
+      "created": "{actor} a créé l'espace de travail",
+      "renamed": "{actor} a renommé l'espace de travail en {name}"
+    },
+    "member": {
+      "joined": "{member} a rejoint en tant que {role}",
+      "ownership_transferred": "{actor} a transféré la propriété à {member}",
+      "added": "{actor} a ajouté {member} en tant que {role}",
+      "role_changed": "{actor} a changé le rôle de {member} en {role}",
+      "projects_changed": "{actor} a modifié les projets de l'invité {member}",
+      "left": "{member} a quitté l'espace de travail",
+      "removed": "{actor} a retiré {member}"
+    },
+    "invitation": {
+      "created": "{actor} a invité {email} en tant que {role}",
+      "canceled": "{actor} a annulé l'invitation de {email}"
+    },
+    "project": {
+      "created": "{actor} a créé le projet {name}",
+      "updated": "{actor} a modifié le projet {key}"
+    },
+    "task": {
+      "created": "{actor} a créé {ref} {title}",
+      "moved": "{actor} a passé {ref} en {status}",
+      "updated": "{actor} a modifié {ref}",
+      "deleted": "{actor} a supprimé {ref} {title}"
+    },
+    "comment": {
+      "created": "{actor} a commenté {ref}"
+    },
+    "label": {
+      "created": "{actor} a créé le label {name}",
+      "deleted": "{actor} a supprimé le label {name}"
+    },
+    "milestone": {
+      "created": "{actor} a créé le jalon {name}",
+      "closed": "{actor} a clôturé le jalon {name}"
+    },
+    "cycle": {
+      "created": "{actor} a créé le cycle {name}"
+    },
+    "release": {
+      "created": "{actor} a planifié la release {name}",
+      "released": "{actor} a publié {name}"
+    },
+    "gitlab": {
+      "linked": "{actor} a lié le projet GitLab {path}",
+      "synced": "Synchro GitLab : {count} mise(s) à jour depuis {path}"
+    },
+    "intake": {
+      "created": "{actor} a envoyé la demande {title}",
+      "accepted": "{actor} a accepté la demande {title}",
+      "declined": "{actor} a refusé la demande {title}"
+    }
+  },
+  "projects": {
+    "new": "Nouveau projet",
+    "key": "Clé",
+    "keyHelp": "Préfixe des références de tâches, par exemple BAL-12",
+    "description": "Description",
+    "state": "État",
+    "active": "Actif",
+    "archived": "Archivé",
+    "empty": "Aucun projet pour l'instant",
+    "emptyCreate": "Créez un projet pour commencer à ajouter des tâches.",
+    "emptyAsk": "Un admin peut créer le premier projet.",
+    "notFound": "Projet introuvable",
+    "views": {
+      "list": "Liste",
+      "board": "Kanban",
+      "calendar": "Calendrier",
+      "roadmap": "Roadmap",
+      "cycles": "Cycles"
+    }
+  },
+  "filters": {
+    "search": "Filtrer les tâches...",
+    "clear": "Effacer",
+    "saved": "Filtres sauvegardés",
+    "saveCurrent": "Sauvegarder le filtre actuel",
+    "save": "Sauvegarder le filtre",
+    "delete": "Supprimer le filtre"
+  },
+  "tasks": {
+    "new": "Nouvelle tâche",
+    "fields": {
+      "status": "Statut",
+      "assignee": "Assigné",
+      "label": "Label",
+      "milestone": "Jalon",
+      "cycle": "Cycle",
+      "release": "Release"
+    }
+  },
+  "gitlab": {
+    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Lecture seule.",
+    "path": "Chemin du projet GitLab",
+    "link": "Lier",
+    "askAdmin": "Un admin peut lier ce projet à GitLab.",
+    "linkedTo": "Lié à {path}",
+    "synced": "synchronisé le {date}",
+    "neverSynced": "jamais synchronisé",
+    "allTypes": "Tous les types",
+    "unlink": "Délier",
+    "kinds": {
+      "issue": "Issue",
+      "merge_request": "Merge request",
+      "pipeline": "Pipeline",
+      "tag": "Tag",
+      "release": "Release"
+    },
+    "columns": {
+      "type": "Type",
+      "ref": "Réf.",
+      "title": "Titre",
+      "state": "État",
+      "branch": "Branche / tag",
+      "task": "Tâche",
+      "updated": "Mis à jour"
+    }
   },
   "todos": {
     "title": "Mes to-do",
@@ -190,13 +346,6 @@
       "assignee": "Assigné",
       "unassigned": "Non assignée",
       "submit": "Créer la tâche"
-    }
-  },
-  "activity": {
-    "intake": {
-      "created": "{actor} a envoyé la demande {title}",
-      "accepted": "{actor} a accepté la demande {title}",
-      "declined": "{actor} a refusé la demande {title}"
     }
   },
   "search": {
