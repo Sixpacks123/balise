@@ -5,41 +5,27 @@ defineProps<{
   collapsed?: boolean
 }>()
 
-const teams = ref([{
-  label: 'Nuxt',
-  avatar: {
-    src: 'https://github.com/nuxt.png',
-    alt: 'Nuxt'
-  }
-}, {
-  label: 'NuxtHub',
-  avatar: {
-    src: 'https://github.com/nuxt-hub.png',
-    alt: 'NuxtHub'
-  }
-}, {
-  label: 'NuxtLabs',
-  avatar: {
-    src: 'https://github.com/nuxtlabs.png',
-    alt: 'NuxtLabs'
-  }
-}])
-const selectedTeam = ref(teams.value[0])
+const { workspaces, current, select } = useWorkspaces()
+const createOpen = ref(false)
 
-const items = computed<DropdownMenuItem[][]>(() => {
-  return [teams.value.map(team => ({
-    ...team,
+const items = computed<DropdownMenuItem[][]>(() => [
+  workspaces.value.map(workspace => ({
+    label: workspace.name,
+    avatar: { alt: workspace.name },
+    type: 'checkbox' as const,
+    checked: workspace.id === current.value?.id,
     onSelect() {
-      selectedTeam.value = team
+      select(workspace.id)
     }
-  })), [{
-    label: 'Create team',
-    icon: 'i-lucide-circle-plus'
-  }, {
-    label: 'Manage teams',
-    icon: 'i-lucide-cog'
-  }]]
-})
+  })),
+  [{
+    label: 'New workspace',
+    icon: 'i-lucide-circle-plus',
+    onSelect() {
+      createOpen.value = true
+    }
+  }]
+])
 </script>
 
 <template>
@@ -49,11 +35,9 @@ const items = computed<DropdownMenuItem[][]>(() => {
     :ui="{ content: collapsed ? 'w-40' : 'w-(--reka-dropdown-menu-trigger-width)' }"
   >
     <UButton
-      v-bind="{
-        ...selectedTeam,
-        label: collapsed ? undefined : selectedTeam?.label,
-        trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down'
-      }"
+      :avatar="{ alt: current?.name ?? 'Balise' }"
+      :label="collapsed ? undefined : (current?.name ?? 'No workspace')"
+      :trailing-icon="collapsed ? undefined : 'i-lucide-chevrons-up-down'"
       color="neutral"
       variant="ghost"
       block
@@ -65,4 +49,6 @@ const items = computed<DropdownMenuItem[][]>(() => {
       }"
     />
   </UDropdownMenu>
+
+  <WorkspacesCreateModal v-model:open="createOpen" />
 </template>

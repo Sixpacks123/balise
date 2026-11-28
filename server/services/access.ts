@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { members } from '../db/schema'
 
@@ -16,4 +17,15 @@ export async function getMemberRole(db: Db, workspaceId: string, userId: string)
     where: and(eq(members.workspaceId, workspaceId), eq(members.userId, userId))
   })
   return member?.role ?? null
+}
+
+export async function requireRole(db: Db, workspaceId: string, userId: string, minimum: Role) {
+  const role = await getMemberRole(db, workspaceId, userId)
+  if (!role) {
+    throw createError({ status: 404, message: 'Workspace not found' })
+  }
+  if (!hasRole(role, minimum)) {
+    throw createError({ status: 403, message: `Requires role ${minimum}` })
+  }
+  return role
 }

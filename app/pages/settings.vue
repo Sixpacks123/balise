@@ -5,6 +5,10 @@ const links = [{
   label: 'Members',
   icon: 'i-lucide-users',
   to: '/settings/members'
+}, {
+  label: 'API tokens',
+  icon: 'i-lucide-key-round',
+  to: '/settings/tokens'
 }] satisfies NavigationMenuItem[]
 </script>
 
