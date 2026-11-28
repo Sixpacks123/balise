@@ -40,8 +40,8 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     ])
   },
   { accessorKey: 'title', header: 'Title', cell: ({ row }) => h('span', { class: 'text-highlighted font-medium' }, row.original.title) },
-  { accessorKey: 'priority', header: sortable('Priority'), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? '' : priorityMeta[row.original.priority].label },
-  { id: 'assignee', header: 'Assignee', cell: ({ row }) => props.members.find(m => m.userId === row.original.assigneeId)?.name ?? '' },
+  { accessorKey: 'priority', header: sortable('Priority'), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : priorityMeta[row.original.priority].label },
+  { id: 'assignee', header: 'Assignee', cell: ({ row }) => props.members.find(m => m.userId === row.original.assigneeId)?.name ?? null },
   { id: 'labels', header: 'Labels', cell: ({ row }) => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels }) },
   { accessorKey: 'dueDate', header: sortable('Due'), sortUndefined: 'last' }
 ])

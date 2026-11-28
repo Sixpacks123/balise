@@ -73,8 +73,8 @@ const columns = computed<TableColumn<Item>[]>(() => [
   { id: 'ref', header: 'Ref', cell: ({ row }) => h(ULink, { to: row.original.url, target: '_blank', class: 'text-muted' }, () => externalRef(row.original)) },
   { accessorKey: 'title', header: 'Title', cell: ({ row }) => h('span', { class: 'text-highlighted font-medium' }, row.original.title) },
   { accessorKey: 'state', header: 'State', cell: ({ row }) => h(UBadge, { variant: 'subtle', color: stateColors[row.original.state] ?? 'neutral' }, () => row.original.state) },
-  { id: 'branch', header: 'Branch / tag', cell: ({ row }) => row.original.ref ?? '' },
-  { id: 'task', header: 'Task', cell: ({ row }) => props.tasks.find(t => t.id === row.original.taskId)?.ref ?? '' },
+  { id: 'branch', header: 'Branch / tag', cell: ({ row }) => row.original.ref ?? null },
+  { id: 'task', header: 'Task', cell: ({ row }) => props.tasks.find(t => t.id === row.original.taskId)?.ref ?? null },
   { accessorKey: 'updatedAt', header: 'Updated', cell: ({ row }) => new Date(row.original.updatedAt).toLocaleString() }
 ])
 </script>

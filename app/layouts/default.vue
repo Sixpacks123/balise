@@ -3,6 +3,8 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 useDashboard()
 
+await useWorkspaces().ready
+
 const open = ref(false)
 
 const { projects } = useProjects()
