@@ -1,8 +1,8 @@
-import type { Role } from './services/access'
+import type { ApiAuth } from './services/tokens'
 
 declare module 'nuxt/schema' {
   interface RequestEventContext {
-    auth?: { userId: string, workspaceId: string, role: Role }
+    auth?: ApiAuth
   }
 }
 

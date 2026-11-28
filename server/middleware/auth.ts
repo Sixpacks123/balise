@@ -1,18 +1,16 @@
-import { createError, defineEventHandler, getRequestHeader } from 'nuxt/server'
-import { resolveApiToken, scopeForMethod } from '../services/tokens'
+import { createError, defineEventHandler } from 'nuxt/server'
+import { scopeForMethod } from '../services/tokens'
+
+const publicPaths = ['/api/v1/openapi.json']
 
 export default defineEventHandler(async (event) => {
-  if (!event.url.pathname.startsWith('/api/v1/')) {
+  const path = event.url.pathname
+  if (!path.startsWith('/api/v1/') || publicPaths.includes(path)) {
     return
   }
-  const header = getRequestHeader(event, 'authorization') ?? ''
-  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
-  const auth = token ? await resolveApiToken(useDb(), token) : null
-  if (!auth) {
-    throw createError({ status: 401, message: 'Invalid API token' })
-  }
+  const auth = await authenticateToken(event)
   if (!auth.scopes.includes(scopeForMethod(event.req.method))) {
     throw createError({ status: 403, message: 'Token scope does not allow this method' })
   }
-  event.context.auth = { userId: auth.userId, workspaceId: auth.workspaceId, role: auth.role }
+  event.context.auth = auth
 })

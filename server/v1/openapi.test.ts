@@ -1,0 +1,23 @@
+import { readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { buildOpenApi } from './openapi'
+
+function routeFiles() {
+  return readdirSync('server/api/v1', { recursive: true, encoding: 'utf8' })
+    .filter(file => file.endsWith('.ts') && file !== 'openapi.json.get.ts')
+    .map((file) => {
+      const [, path, method] = /^(.*?)\.(get|post|patch|delete)\.ts$/.exec(file)!
+      const route = `/${path}`.replace(/\/index$/, '').replace(/\[(\w+)\]/g, '{$1}')
+      return `${method} ${route}`
+    })
+    .sort()
+}
+
+describe('openapi', () => {
+  it('documents every route of server/api/v1 and nothing else', () => {
+    const spec = buildOpenApi()
+    const documented = Object.entries(spec.paths).flatMap(([path, methods]) => Object.keys(methods).map(method => `${method} ${path}`)).sort()
+
+    expect(documented).toEqual(routeFiles())
+  })
+})

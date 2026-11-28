@@ -3,9 +3,11 @@ import { and, desc, eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { apiTokens, members } from '../db/schema'
-import { requireRole } from './access'
+import { requireRole, type Role } from './access'
 
 export type TokenScope = typeof apiTokens.$inferSelect.scopes[number]
+
+export type ApiAuth = { userId: string, workspaceId: string, role: Role, scopes: TokenScope[] }
 
 const PREFIX = 'bal_'
 
