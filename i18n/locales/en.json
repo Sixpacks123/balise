@@ -795,10 +795,9 @@
   "planning": {
     "noDate": "No date",
     "newMilestone": "New milestone",
-    "newRelease": "New release",
     "newCycle": "New cycle",
     "roadmapEmpty": "Nothing planned",
-    "roadmapEmptyDescription": "Add milestones and releases to see the roadmap.",
+    "roadmapEmptyDescription": "Add milestones, or releases for what you ship, to see the roadmap.",
     "hideTasks": "Hide tasks",
     "showTasks": "Show tasks",
     "noTargetDate": "No target date",
@@ -983,6 +982,38 @@
       "publish": "Publish to GitLab",
       "confirmTitle": "Publish {name} to GitLab?",
       "confirmDescription": "GitLab gets a tag with this name from the default branch, if it does not exist yet, and a release with this description. Balise never deletes them afterwards."
+    },
+    "views": {
+      "summary": "Overview",
+      "months": "By month"
+    },
+    "type": "Type",
+    "kind": {
+      "milestone": "Milestone",
+      "release": "Release"
+    },
+    "kindDescription": {
+      "milestone": "A goal or a step of the project.",
+      "release": "A version you ship, with release notes and a GitLab tag."
+    },
+    "summary": {
+      "empty": "Nothing here.",
+      "now": {
+        "title": "Now",
+        "hint": "Due within a month, late, or started without a date."
+      },
+      "next": {
+        "title": "Next",
+        "hint": "Due in one to three months."
+      },
+      "later": {
+        "title": "Later",
+        "hint": "Due beyond three months, or not dated yet."
+      },
+      "done": {
+        "title": "Done",
+        "hint": "Closed milestones and shipped releases."
+      }
     }
   },
   "projectSettings": {

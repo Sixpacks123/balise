@@ -78,6 +78,23 @@ export function healthOf(item: { createdAt: Date, targetDate: string | null, fin
   return gap <= 0.15 ? 'on_track' : gap <= 0.35 ? 'needs_attention' : 'at_risk'
 }
 
+export type Horizon = 'now' | 'next' | 'later' | 'done'
+
+/**
+ * Where an item sits on a roadmap that is not drawn month by month: due within a month (or late) is now,
+ * within three months is next, beyond is later. Without a date, a started item is now and the others later.
+ */
+export function horizonOf(item: { targetDate: string | null, finished: boolean, progress: Progress }, now = new Date()): Horizon {
+  if (item.finished) {
+    return 'done'
+  }
+  if (!item.targetDate) {
+    return item.progress.done ? 'now' : 'later'
+  }
+  const days = (new Date(`${item.targetDate}T00:00:00Z`).getTime() - new Date(`${isoDay(now)}T00:00:00Z`).getTime()) / DAY
+  return days <= 31 ? 'now' : days <= 92 ? 'next' : 'later'
+}
+
 function projectFilter(table: typeof milestones | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
   return and(eq(table.workspaceId, workspaceId), visible(table.projectId), projectId ? eq(table.projectId, projectId) : undefined)!
 }
@@ -92,7 +109,10 @@ export async function listMilestones(db: Db, actorId: string, workspaceId: strin
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
   return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible))
-    .map(row => ({ ...row, health: healthOf({ ...row, finished: row.closedAt !== null }) }))
+    .map((row) => {
+      const finished = row.closedAt !== null
+      return { ...row, health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
+    })
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
@@ -204,7 +224,10 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
   const gitlab = await gitlabReleaseLinks(db, workspaceId, rows)
-  return withProgress(rows, toProgress(counts)).map(row => ({ ...row, ...gitlab(row), health: healthOf({ ...row, finished: row.releasedAt !== null }) }))
+  return withProgress(rows, toProgress(counts)).map((row) => {
+    const finished = row.releasedAt !== null
+    return { ...row, ...gitlab(row), health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
+  })
 }
 
 export async function createRelease(db: Db, actorId: string, workspaceId: string, input: CreateReleaseInput) {

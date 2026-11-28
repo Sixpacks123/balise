@@ -5,7 +5,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { activityLog, tasks } from '../db/schema'
 import { setGuestProjects } from './members'
 import {
-  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
+  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, horizonOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
 } from './planning'
 import { createProject } from './projects'
 import { createTask, listTasks, updateTask } from './tasks'
@@ -148,5 +148,23 @@ describe('health', () => {
     expect(healthOf(item(0, 0), at('2026-11-15'))).toBeNull()
     expect(healthOf(item(10), at('2026-12-15'))).toBeNull()
     expect(healthOf({ ...item(1), finished: true }, at('2026-12-15'))).toBeNull()
+  })
+})
+
+describe('horizon', () => {
+  const now = new Date('2026-11-28T12:00:00Z')
+  const item = (targetDate: string | null, done = 0) => ({ targetDate, finished: false, progress: { done, total: 4 } })
+
+  it('places an item by its target date', () => {
+    expect(horizonOf(item('2026-11-01'), now)).toBe('now')
+    expect(horizonOf(item('2026-12-29'), now)).toBe('now')
+    expect(horizonOf(item('2027-01-15'), now)).toBe('next')
+    expect(horizonOf(item('2027-06-01'), now)).toBe('later')
+  })
+
+  it('places an undated item by whether it started, and a finished one apart', () => {
+    expect(horizonOf(item(null, 1), now)).toBe('now')
+    expect(horizonOf(item(null), now)).toBe('later')
+    expect(horizonOf({ ...item('2026-12-01'), finished: true }, now)).toBe('done')
   })
 })

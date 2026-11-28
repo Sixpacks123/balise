@@ -795,10 +795,9 @@
   "planning": {
     "noDate": "Sans date",
     "newMilestone": "Nouveau jalon",
-    "newRelease": "Nouvelle release",
     "newCycle": "Nouveau cycle",
     "roadmapEmpty": "Rien de planifié",
-    "roadmapEmptyDescription": "Ajoutez des jalons et des releases pour voir la roadmap.",
+    "roadmapEmptyDescription": "Ajoutez des jalons, ou des releases pour ce que vous livrez, pour voir la roadmap.",
     "hideTasks": "Masquer les tâches",
     "showTasks": "Afficher les tâches",
     "noTargetDate": "Pas de date cible",
@@ -983,6 +982,38 @@
       "publish": "Publier dans GitLab",
       "confirmTitle": "Publier {name} dans GitLab ?",
       "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
+    },
+    "views": {
+      "summary": "Récap",
+      "months": "Par mois"
+    },
+    "type": "Type",
+    "kind": {
+      "milestone": "Jalon",
+      "release": "Release"
+    },
+    "kindDescription": {
+      "milestone": "Un objectif ou une étape du projet.",
+      "release": "Une version livrée, avec notes de version et tag GitLab."
+    },
+    "summary": {
+      "empty": "Rien ici.",
+      "now": {
+        "title": "Maintenant",
+        "hint": "Prévu dans le mois, en retard, ou commencé sans date."
+      },
+      "next": {
+        "title": "Prochainement",
+        "hint": "Prévu dans un à trois mois."
+      },
+      "later": {
+        "title": "Plus tard",
+        "hint": "Prévu au-delà de trois mois, ou pas encore daté."
+      },
+      "done": {
+        "title": "Terminé",
+        "hint": "Jalons clôturés et releases publiées."
+      }
     }
   },
   "projectSettings": {
