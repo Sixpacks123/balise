@@ -146,7 +146,6 @@ function onAction() {
       v-else
       :label="t('settings.twoFactor.setup')"
       icon="i-lucide-shield-plus"
-      color="neutral"
       class="w-fit"
       @click="onStart"
     />

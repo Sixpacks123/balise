@@ -57,7 +57,6 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
       <UButton
         :label="t('admin.users.new')"
         icon="i-lucide-user-plus"
-        color="neutral"
         class="w-fit lg:ms-auto"
         @click="createOpen = true"
       />

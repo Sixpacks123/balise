@@ -107,7 +107,7 @@ async function add() {
           :disabled="sections.length >= 20"
           @click="sections.push({ title: '' })"
         />
-        <UButton :label="t('projectSettings.sections.save')" color="neutral" @click="saveSections" />
+        <UButton :label="t('projectSettings.sections.save')" @click="saveSections" />
       </div>
     </UPageCard>
 

@@ -127,7 +127,6 @@ const columns = computed<TableColumn<Item>[]>(() => [
         <UButton
           type="submit"
           :label="t('gitlab.link')"
-          color="neutral"
           :loading="linking"
         />
       </UForm>

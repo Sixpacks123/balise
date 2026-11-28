@@ -54,7 +54,7 @@ async function saveAnnouncement() {
     >
       <form class="flex gap-2 w-72 lg:ms-auto" @submit.prevent="saveName">
         <UInput v-model="name" :maxlength="60" class="flex-1" />
-        <UButton type="submit" :label="t('common.save')" color="neutral" />
+        <UButton type="submit" :label="t('common.save')" />
       </form>
     </UPageCard>
 
@@ -142,7 +142,6 @@ async function saveAnnouncement() {
       />
       <UButton
         :label="t('admin.settings.announcement.save')"
-        color="neutral"
         class="w-fit"
         @click="saveAnnouncement"
       />

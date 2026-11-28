@@ -14,7 +14,7 @@ const others = computed(() => props.items.filter(item => item.kind !== 'merge_re
 
 <template>
   <section class="space-y-2">
-    <h2 class="font-medium text-highlighted">
+    <h2 class="font-display text-lg font-semibold text-highlighted">
       GitLab
     </h2>
     <GitlabMergeRequest v-for="item in mergeRequests" :key="item.id" :merge-request="item" />
