@@ -1,9 +1,19 @@
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { instanceSettingsSchema } from '#shared/schemas/admin'
-import { setRegistrationMode } from '../../services/admin'
+import { updateInstanceSettings } from '../../services/admin'
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
-  const { registration } = await readValidatedBody(event, instanceSettingsSchema)
-  return setRegistrationMode(useDb(), user.id, registration)
+  const input = await readValidatedBody(event, instanceSettingsSchema)
+  const settings = await updateInstanceSettings(useDb(), user.id, input, { ssoEnabled: ssoProviders().length > 0 })
+  if (input.registration) {
+    await audit(event, { actorId: user.id, action: 'instance.registration_changed', data: { registration: settings.registration } })
+  }
+  if (input.twoFactor) {
+    await audit(event, { actorId: user.id, action: 'instance.two_factor_policy_changed', data: { twoFactor: settings.twoFactor } })
+  }
+  if (input.passwordLogin) {
+    await audit(event, { actorId: user.id, action: 'instance.password_login_changed', data: { passwordLogin: settings.passwordLogin } })
+  }
+  return settings
 })
