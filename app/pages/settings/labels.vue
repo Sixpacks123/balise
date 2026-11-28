@@ -9,6 +9,7 @@ const { t } = useI18n()
 const { canEdit: canCreate, canManage: canDelete } = usePermissions()
 
 const state = reactive<CreateLabelInput>({ name: '', color: 'neutral' })
+const colorItems = labelColors.map(color => ({ label: color, value: color, chip: { color } }))
 
 async function run(request: () => Promise<unknown>) {
   try {
@@ -49,9 +50,21 @@ function remove(id: string) {
           <UInput v-model="state.name" placeholder="bug" />
         </UFormField>
         <UFormField :label="t('settings.labels.color')" name="color">
-          <USelect v-model="state.color" :items="[...labelColors]" class="w-32" />
+          <USelect v-model="state.color" :items="colorItems" class="w-36" />
         </UFormField>
-        <UButton type="submit" :label="t('settings.labels.add')" color="neutral" />
+        <UBadge
+          :label="state.name || 'bug'"
+          :color="state.color"
+          icon="i-lucide-tag"
+          variant="soft"
+          class="rounded-full mb-1.5"
+        />
+        <UButton
+          type="submit"
+          :label="t('settings.labels.add')"
+          icon="i-lucide-plus"
+          color="neutral"
+        />
       </UForm>
     </UPageCard>
 
@@ -61,10 +74,17 @@ function remove(id: string) {
       </p>
       <ul v-else role="list" class="divide-y divide-default">
         <li v-for="label in labels" :key="label.id" class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6">
-          <UBadge :label="label.name" :color="label.color" variant="subtle" />
+          <UBadge
+            :label="label.name"
+            :color="label.color"
+            icon="i-lucide-tag"
+            variant="soft"
+            class="rounded-full"
+          />
           <UButton
             v-if="canDelete"
             :label="t('common.delete')"
+            icon="i-lucide-trash"
             color="error"
             variant="ghost"
             @click="remove(label.id)"

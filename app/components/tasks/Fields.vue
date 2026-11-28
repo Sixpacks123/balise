@@ -19,10 +19,14 @@ const milestoneId = defineModel<string | null>('milestoneId', { required: true }
 const cycleId = defineModel<string | null>('cycleId', { required: true })
 const releaseIds = defineModel<string[]>('releaseIds', { required: true })
 
-const statusItems = computed(() => taskStatuses.map(value => ({ label: statusMeta[value].label, icon: statusMeta[value].icon, value })))
-const priorityItems = computed(() => taskPriorities.map(value => ({ label: priorityMeta[value].label, icon: priorityMeta[value].icon, value })))
-const memberItems = computed(() => [{ label: t('tasks.unassigned'), value: null }, ...props.members.map(m => ({ label: m.name, value: m.userId }))])
-const labelItems = computed(() => props.labels.map(l => ({ label: l.name, value: l.id })))
+const statusItems = computed(() => taskStatuses.map(value => ({ ...metaItem(statusMeta[value]), value })))
+const priorityItems = computed(() => taskPriorities.map(value => ({ ...metaItem(priorityMeta[value]), value })))
+const memberItems = computed(() => [
+  { label: t('tasks.unassigned'), icon: 'i-lucide-user-x', value: null },
+  ...props.members.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId }))
+])
+const assignee = computed(() => props.members.find(m => m.userId === assigneeId.value))
+const labelItems = computed(() => props.labels.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => [{ label: t('tasks.noMilestone'), value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
 const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...props.planning.cycles.map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
 const releaseItems = computed(() => props.planning.releases.map(r => ({ label: r.name, value: r.id })))
@@ -44,16 +48,39 @@ const due = computed({
   <div class="@container">
     <div class="grid grid-cols-1 @sm:grid-cols-2 gap-4">
       <UFormField :label="t('tasks.fields.status')" name="status">
-        <USelect v-model="status" :items="statusItems" class="w-full" />
+        <USelect
+          v-model="status"
+          :items="statusItems"
+          :icon="statusMeta[status].icon"
+          :ui="{ leadingIcon: statusMeta[status].iconClass }"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.priority')" name="priority">
-        <USelect v-model="priority" :items="priorityItems" class="w-full" />
+        <USelect
+          v-model="priority"
+          :items="priorityItems"
+          :icon="priorityMeta[priority].icon"
+          :ui="{ leadingIcon: priorityMeta[priority].iconClass }"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.assignee')" name="assigneeId">
-        <USelect v-model="assigneeId" :items="memberItems" class="w-full" />
+        <USelect
+          v-model="assigneeId"
+          :items="memberItems"
+          :avatar="assignee ? { alt: assignee.name, color: avatarColor(assignee.name) } : undefined"
+          :icon="assignee ? undefined : 'i-lucide-user-x'"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.dueDate')" name="dueDate">
-        <UInput v-model="due" type="date" class="w-full" />
+        <UInput
+          v-model="due"
+          type="date"
+          icon="i-lucide-calendar"
+          class="w-full"
+        />
       </UFormField>
       <UFormField
         :label="t('tasks.fields.repeat')"
@@ -61,18 +88,34 @@ const due = computed({
         :description="t('tasks.recurrence.help')"
         class="@sm:col-span-2"
       >
-        <USelect v-model="recurrence" :items="recurrenceItems" class="w-full" />
+        <USelect
+          v-model="recurrence"
+          :items="recurrenceItems"
+          icon="i-lucide-repeat"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.milestone')" name="milestoneId">
-        <USelect v-model="milestoneId" :items="milestoneItems" class="w-full" />
+        <USelect
+          v-model="milestoneId"
+          :items="milestoneItems"
+          icon="i-lucide-milestone"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.cycle')" name="cycleId">
-        <USelect v-model="cycleId" :items="cycleItems" class="w-full" />
+        <USelect
+          v-model="cycleId"
+          :items="cycleItems"
+          icon="i-lucide-refresh-cw"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.releases')" name="releaseIds" class="@sm:col-span-2">
         <USelect
           v-model="releaseIds"
           :items="releaseItems"
+          icon="i-lucide-rocket"
           multiple
           :placeholder="t('tasks.noRelease')"
           class="w-full"
@@ -82,6 +125,7 @@ const due = computed({
         <USelect
           v-model="labelIds"
           :items="labelItems"
+          icon="i-lucide-tag"
           multiple
           :placeholder="t('tasks.noLabel')"
           class="w-full"

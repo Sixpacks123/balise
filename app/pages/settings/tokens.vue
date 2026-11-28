@@ -124,6 +124,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
               <UBadge
                 v-if="tokenStatus(token)"
                 :label="tokenStatus(token)!"
+                icon="i-lucide-clock-alert"
                 color="warning"
                 variant="subtle"
                 size="sm"
@@ -135,6 +136,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
           </div>
           <UButton
             :label="t('settings.tokens.revoke')"
+            icon="i-lucide-ban"
             color="error"
             variant="ghost"
             @click="onRevoke(token.id)"

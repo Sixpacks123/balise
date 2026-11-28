@@ -98,12 +98,8 @@ async function removeTask() {
           @change="title.trim() && title !== task.title && save({ title: title.trim() })"
         />
         <div class="flex items-center gap-2 text-sm text-muted">
-          <UBadge
-            :label="statusMeta[task.status].label"
-            :icon="statusMeta[task.status].icon"
-            color="neutral"
-            variant="subtle"
-          />
+          <TasksStatusBadge :status="task.status" />
+          <TasksPriorityBadge v-if="task.priority !== 'none'" :priority="task.priority" />
           <span>{{ t('tasks.createdOn', { date: new Date(task.createdAt).toLocaleDateString(locale) }) }}</span>
         </div>
       </div>

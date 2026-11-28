@@ -79,7 +79,7 @@ function shift(delta: number) {
           :label="`${task.ref} ${task.title}`"
           :icon="statusMeta[task.status].icon"
           size="xs"
-          color="neutral"
+          :color="statusMeta[task.status].color"
           variant="soft"
           block
           class="justify-start truncate"

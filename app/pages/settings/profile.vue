@@ -98,7 +98,7 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
     >
       <div v-if="profile?.gitlabLinked" class="flex flex-wrap items-center justify-end gap-2 lg:ms-auto">
         <UBadge
-          icon="i-simple-icons-gitlab"
+          icon="i-lucide-gitlab"
           :label="profile.gitlabUsername ? `@${profile.gitlabUsername}` : t('profile.gitlab.linked')"
           color="neutral"
           variant="subtle"
@@ -116,6 +116,7 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
         </UButton>
         <UButton
           :label="t('profile.gitlab.unlink')"
+          icon="i-lucide-unlink"
           color="neutral"
           variant="ghost"
           @click="onGitlab(unlinkGitlab)"
@@ -191,6 +192,7 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
     >
       <UButton
         :label="t('profile.delete.button')"
+        icon="i-lucide-trash"
         color="error"
         class="w-fit lg:ms-auto"
         @click="deleteOpen = true"
@@ -227,6 +229,7 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
             type="submit"
             form="delete-account"
             :label="t('profile.delete.button')"
+            icon="i-lucide-trash"
             color="error"
             :disabled="deleteState.email.trim().toLowerCase() !== profile?.email"
           />

@@ -77,6 +77,7 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
         <UButton
           v-if="hasOthers"
           :label="t('settings.security.signOutOthers')"
+          icon="i-lucide-log-out"
           color="neutral"
           variant="outline"
           class="w-fit lg:ms-auto"
@@ -92,6 +93,7 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
                 <UBadge
                   v-if="session.current"
                   :label="t('settings.security.thisDevice')"
+                  icon="i-lucide-monitor-check"
                   variant="subtle"
                   size="sm"
                 />
@@ -103,6 +105,7 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
             <UButton
               v-if="!session.current"
               :label="t('settings.security.signOut')"
+              icon="i-lucide-log-out"
               color="neutral"
               variant="ghost"
               @click="run(() => revokeSession(session.id))"

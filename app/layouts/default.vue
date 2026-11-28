@@ -99,6 +99,7 @@ const groups = computed(() => [{
         label: task.title,
         suffix: task.ref,
         icon: statusMeta[task.status].icon,
+        ui: { itemLeadingIcon: statusMeta[task.status].iconClass },
         to: taskPath(task.ref)
       }))
     }, {

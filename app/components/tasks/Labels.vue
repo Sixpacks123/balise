@@ -17,8 +17,10 @@ const items = computed(() => props.labels
       v-for="label in items"
       :key="label.id"
       :color="label.color"
-      variant="subtle"
+      icon="i-lucide-tag"
+      variant="soft"
       size="sm"
+      class="rounded-full"
     >
       <span v-if="label.scope" class="opacity-70">{{ label.scope }} ·</span>
       {{ label.value }}

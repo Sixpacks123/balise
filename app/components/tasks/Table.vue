@@ -19,11 +19,14 @@ const { t } = useI18n()
 const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
-const UIcon = resolveComponent('UIcon')
 const ULink = resolveComponent('ULink')
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
+const TasksStatusBadge = resolveComponent('TasksStatusBadge')
+const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
+const TasksAssignee = resolveComponent('TasksAssignee')
+const TasksDueDate = resolveComponent('TasksDueDate')
 const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
 
 function sortable(label: string): TableColumn<TaskItem>['header'] {
@@ -76,10 +79,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'status',
     header: sortable(t('tasks.fields.status')),
     sortingFn: (a, b) => taskStatuses.indexOf(a.original.status) - taskStatuses.indexOf(b.original.status),
-    cell: ({ row }) => h('span', { class: 'flex items-center gap-1.5' }, [
-      h(UIcon, { name: statusMeta[row.original.status].icon, class: 'size-4' }),
-      statusMeta[row.original.status].label
-    ])
+    cell: ({ row }) => h(TasksStatusBadge, { status: row.original.status })
   },
   {
     accessorKey: 'title',
@@ -90,10 +90,22 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
       props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
     ])
   },
-  { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : priorityMeta[row.original.priority].label },
-  { id: 'assignee', header: t('tasks.fields.assignee'), cell: ({ row }) => props.members.find(m => m.userId === row.original.assigneeId)?.name ?? null },
+  { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : h(TasksPriorityBadge, { priority: row.original.priority }) },
+  {
+    id: 'assignee',
+    header: t('tasks.fields.assignee'),
+    cell: ({ row }) => {
+      const name = props.members.find(m => m.userId === row.original.assigneeId)?.name
+      return name ? h(TasksAssignee, { name }) : null
+    }
+  },
   { id: 'labels', header: t('tasks.fields.labels'), cell: ({ row }) => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels }) },
-  { accessorKey: 'dueDate', header: sortable(t('tasks.fields.due')), sortUndefined: 'last' }
+  {
+    accessorKey: 'dueDate',
+    header: sortable(t('tasks.fields.due')),
+    sortUndefined: 'last',
+    cell: ({ row }) => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null
+  }
 ])
 </script>
 
@@ -125,7 +137,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :ui="{
       base: 'table-fixed border-separate border-spacing-0',
       thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-      tbody: '[&>tr]:last:[&>td]:border-b-0',
+      tbody: '[&>tr]:last:[&>td]:border-b-0 [&>tr]:transition-colors [&>tr]:hover:bg-elevated/50',
       th: 'py-2 first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
       td: 'border-b border-default',
       separator: 'h-0'

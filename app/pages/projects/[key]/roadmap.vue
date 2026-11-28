@@ -128,7 +128,7 @@ const healthMeta = {
       <UButton
         v-if="canEdit"
         :label="t('planning.newRelease')"
-        icon="i-lucide-package"
+        icon="i-lucide-rocket"
         color="neutral"
         variant="outline"
         @click="createKind = 'release'"
@@ -159,7 +159,11 @@ const healthMeta = {
                   :aria-label="expanded.includes(entry.item.id) ? t('planning.hideTasks') : t('planning.showTasks')"
                   @click="toggleTasks(entry.item.id)"
                 />
-                <UIcon :name="entry.kind === 'milestone' ? 'i-lucide-milestone' : 'i-lucide-package'" class="size-5 text-muted shrink-0" />
+                <UAvatar
+                  :icon="entry.kind === 'milestone' ? 'i-lucide-milestone' : 'i-lucide-rocket'"
+                  :color="entry.done ? 'success' : entry.kind === 'milestone' ? 'info' : 'secondary'"
+                  size="md"
+                />
                 <div class="text-sm min-w-0">
                   <p class="text-highlighted font-medium truncate">
                     {{ entry.item.name }}
@@ -174,14 +178,18 @@ const healthMeta = {
                 <UBadge
                   v-if="entry.done"
                   :label="entry.kind === 'milestone' ? t('planning.closed') : t('planning.released')"
+                  :icon="entry.kind === 'milestone' ? 'i-lucide-flag' : 'i-lucide-party-popper'"
                   color="success"
-                  variant="subtle"
+                  variant="soft"
+                  class="rounded-full"
                 />
                 <UBadge
                   v-else-if="entry.date && entry.date < today"
                   :label="t('planning.late')"
+                  icon="i-lucide-clock-alert"
                   color="warning"
-                  variant="subtle"
+                  variant="soft"
+                  class="rounded-full"
                 />
                 <UBadge
                   v-else-if="entry.item.health"
@@ -203,6 +211,7 @@ const healthMeta = {
                 />
                 <UButton
                   :label="t('nav.tasks')"
+                  icon="i-lucide-list-checks"
                   color="neutral"
                   variant="ghost"
                   @click="show(entry)"
@@ -213,14 +222,14 @@ const healthMeta = {
                     :to="entry.item.gitlabUrl"
                     target="_blank"
                     :label="t('roadmap.gitlabRelease.open')"
-                    icon="i-simple-icons-gitlab"
+                    icon="i-lucide-gitlab"
                     color="neutral"
                     variant="ghost"
                   />
                   <UButton
                     v-else-if="canManage && entry.item.gitlabPublishable"
                     :label="t('roadmap.gitlabRelease.publish')"
-                    icon="i-simple-icons-gitlab"
+                    icon="i-lucide-gitlab"
                     color="neutral"
                     variant="outline"
                     @click="publishing = entry.item"
@@ -229,6 +238,7 @@ const healthMeta = {
                 <UButton
                   v-if="canEdit"
                   :label="entry.done ? t('planning.reopen') : (entry.kind === 'milestone' ? t('planning.close') : t('planning.markReleased'))"
+                  :icon="entry.done ? 'i-lucide-rotate-ccw' : (entry.kind === 'milestone' ? 'i-lucide-flag' : 'i-lucide-rocket')"
                   color="neutral"
                   variant="outline"
                   @click="toggle(entry)"
@@ -238,7 +248,7 @@ const healthMeta = {
             <ul v-if="expanded.includes(entry.item.id)" role="list" class="mt-2 ms-9 space-y-1">
               <li v-for="task in entryTasks(entry)" :key="task.id">
                 <button type="button" class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-start hover:bg-elevated" @click="emit('open', task)">
-                  <UIcon :name="statusMeta[task.status].icon" class="size-4 text-muted shrink-0" />
+                  <UIcon :name="statusMeta[task.status].icon" class="size-4 shrink-0" :class="statusMeta[task.status].iconClass" />
                   <span class="text-muted shrink-0">{{ task.ref }}</span>
                   <span class="truncate">{{ task.title }}</span>
                 </button>
@@ -271,7 +281,12 @@ const healthMeta = {
             variant="ghost"
             @click="publishOpen = false"
           />
-          <UButton :label="t('roadmap.gitlabRelease.publish')" :loading="publishBusy" @click="onPublish" />
+          <UButton
+            :label="t('roadmap.gitlabRelease.publish')"
+            icon="i-lucide-gitlab"
+            :loading="publishBusy"
+            @click="onPublish"
+          />
         </div>
       </template>
     </UModal>

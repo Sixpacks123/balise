@@ -95,6 +95,7 @@ function onDelete() {
           />
           <UButton
             :label="t('settings.general.transfer')"
+            icon="i-lucide-arrow-right-left"
             color="neutral"
             :disabled="!transferTo"
             @click="onTransfer"
@@ -110,6 +111,7 @@ function onDelete() {
       >
         <UButton
           :label="t('settings.general.deleteTitle')"
+          icon="i-lucide-trash"
           color="error"
           class="w-fit lg:ms-auto"
           @click="deleteOpen = true"
@@ -122,6 +124,7 @@ function onDelete() {
             <UInput v-model="confirmName" :placeholder="current.name" class="w-full" />
             <UButton
               :label="t('settings.general.deleteForever')"
+              icon="i-lucide-trash"
               color="error"
               :disabled="confirmName !== current.name"
               @click="onDelete"

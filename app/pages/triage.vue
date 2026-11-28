@@ -96,6 +96,7 @@ function triaged(request: IntakeRequestItem) {
           <div v-if="request.status === 'pending' && canEdit" class="flex gap-2">
             <UButton
               :label="t('triage.decline')"
+              icon="i-lucide-x"
               color="neutral"
               variant="ghost"
               @click="onDecline(request)"

@@ -32,15 +32,15 @@ const links = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
   { label: t('projects.views.roadmap'), icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
   { label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` },
-  { label: 'GitLab', icon: 'i-simple-icons-gitlab', to: `/projects/${key.value}/gitlab` }
+  { label: 'GitLab', icon: 'i-lucide-gitlab', to: `/projects/${key.value}/gitlab` }
 ])
 
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
 
-const statusItems = computed(() => taskStatuses.map(status => ({ label: statusMeta[status].label, value: status })))
-const memberItems = computed(() => members.value.map(m => ({ label: m.name, value: m.userId })))
-const labelItems = computed(() => labels.value.map(l => ({ label: l.name, value: l.id })))
+const statusItems = computed(() => taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), value: status })))
+const memberItems = computed(() => members.value.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId })))
+const labelItems = computed(() => labels.value.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => planning.value.milestones.map(m => ({ label: m.name, value: m.id })))
 const cycleItems = computed(() => planning.value.cycles.map(c => ({ label: c.name, value: c.id })))
 const releaseItems = computed(() => planning.value.releases.map(r => ({ label: r.name, value: r.id })))
@@ -139,6 +139,7 @@ if (typeof route.query.task === 'string') {
           />
           <USelect
             v-model="filter.status"
+            icon="i-lucide-circle-dot"
             :items="statusItems"
             multiple
             :placeholder="t('tasks.fields.status')"
@@ -146,12 +147,14 @@ if (typeof route.query.task === 'string') {
           />
           <USelect
             v-model="filter.assigneeId"
+            icon="i-lucide-user"
             :items="memberItems"
             :placeholder="t('tasks.fields.assignee')"
             class="min-w-28"
           />
           <USelect
             v-model="filter.labelId"
+            icon="i-lucide-tag"
             :items="labelItems"
             :placeholder="t('tasks.fields.label')"
             class="min-w-24"
@@ -159,6 +162,7 @@ if (typeof route.query.task === 'string') {
           <USelect
             v-if="milestoneItems.length"
             v-model="filter.milestoneId"
+            icon="i-lucide-milestone"
             :items="milestoneItems"
             :placeholder="t('tasks.fields.milestone')"
             class="min-w-28"
@@ -166,6 +170,7 @@ if (typeof route.query.task === 'string') {
           <USelect
             v-if="cycleItems.length"
             v-model="filter.cycleId"
+            icon="i-lucide-refresh-cw"
             :items="cycleItems"
             :placeholder="t('tasks.fields.cycle')"
             class="min-w-24"
@@ -173,6 +178,7 @@ if (typeof route.query.task === 'string') {
           <USelect
             v-if="releaseItems.length"
             v-model="filter.releaseId"
+            icon="i-lucide-rocket"
             :items="releaseItems"
             :placeholder="t('tasks.fields.release')"
             class="min-w-24"
@@ -189,6 +195,7 @@ if (typeof route.query.task === 'string') {
           <UDropdownMenu :items="savedFilterItems" :content="{ align: 'end' }">
             <UButton
               :label="t('filters.saved')"
+              icon="i-lucide-bookmark"
               color="neutral"
               variant="outline"
               trailing-icon="i-lucide-chevron-down"

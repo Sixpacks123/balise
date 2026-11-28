@@ -19,9 +19,9 @@ const reportOpen = computed({
 const today = new Date().toISOString().slice(0, 10)
 
 function state(cycle: CycleItem) {
-  if (cycle.endDate < today) return { label: t('planning.past'), color: 'neutral' as const }
-  if (cycle.startDate > today) return { label: t('planning.upcoming'), color: 'info' as const }
-  return { label: t('planning.current'), color: 'success' as const }
+  if (cycle.endDate < today) return { label: t('planning.past'), color: 'neutral' as const, icon: 'i-lucide-history' }
+  if (cycle.startDate > today) return { label: t('planning.upcoming'), color: 'info' as const, icon: 'i-lucide-calendar-clock' }
+  return { label: t('planning.current'), color: 'success' as const, icon: 'i-lucide-play' }
 }
 </script>
 
@@ -47,6 +47,7 @@ function state(cycle: CycleItem) {
       <ul role="list" class="divide-y divide-default">
         <li v-for="cycle in [...planning.cycles].reverse()" :key="cycle.id" class="flex flex-wrap items-center justify-between gap-3 py-3 px-4 sm:px-6">
           <div class="flex items-center gap-3 text-sm">
+            <UAvatar icon="i-lucide-refresh-cw" :color="state(cycle).color" size="md" />
             <div>
               <p class="text-highlighted font-medium">
                 {{ cycle.name }}
@@ -55,12 +56,20 @@ function state(cycle: CycleItem) {
                 {{ cycle.startDate }} → {{ cycle.endDate }}
               </p>
             </div>
-            <UBadge :label="state(cycle).label" :color="state(cycle).color" variant="subtle" />
+            <UBadge
+              :label="state(cycle).label"
+              :icon="state(cycle).icon"
+              :color="state(cycle).color"
+              variant="soft"
+              class="rounded-full"
+            />
             <UBadge
               v-if="!cycle.projectId"
               :label="t('planning.allProjects')"
+              icon="i-lucide-layers"
               color="neutral"
               variant="outline"
+              class="rounded-full"
             />
           </div>
           <div class="flex items-center gap-3">
@@ -74,6 +83,7 @@ function state(cycle: CycleItem) {
             />
             <UButton
               :label="t('nav.tasks')"
+              icon="i-lucide-list-checks"
               color="neutral"
               variant="ghost"
               @click="emit('filter', { cycleId: cycle.id })"

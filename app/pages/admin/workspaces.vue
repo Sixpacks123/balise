@@ -94,6 +94,7 @@ async function onDelete() {
               <UBadge
                 v-if="!workspace.owners.length"
                 :label="t('admin.workspaces.noOwner')"
+                icon="i-lucide-user-x"
                 color="warning"
                 variant="subtle"
                 size="sm"
@@ -101,6 +102,7 @@ async function onDelete() {
               <UBadge
                 v-if="workspace.myRole"
                 :label="t(`roles.${workspace.myRole}`)"
+                icon="i-lucide-user-check"
                 variant="subtle"
                 size="sm"
               />
@@ -173,6 +175,7 @@ async function onDelete() {
           />
           <UButton
             :label="t('admin.workspaces.delete')"
+            icon="i-lucide-trash"
             color="error"
             :disabled="deleteConfirm !== deleteTarget?.name"
             @click="onDelete"
