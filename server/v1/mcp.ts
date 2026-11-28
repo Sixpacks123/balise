@@ -59,6 +59,12 @@ const tools: Record<string, Tool> = {
     readOnly: true,
     run: (db, a, args: { ref: string }) => ops.getTask(db, a, args.ref)
   },
+  list_my_merge_requests: {
+    description: 'Open GitLab merge requests waiting on the user: to review, assigned, or written by them, with pipeline and merge status.',
+    input: none,
+    readOnly: true,
+    run: (db, a) => ops.listMyMergeRequests(db, a)
+  },
   list_gitlab: {
     description: 'Recent GitLab issues, merge requests, pipelines, tags and releases of a project, with the task each one mentions.',
     input: v1GitlabQuerySchema.extend(v1ProjectParamsSchema.shape),

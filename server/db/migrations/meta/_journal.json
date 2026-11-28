@@ -145,8 +145,22 @@
     {
       "idx": 20,
       "version": "7",
-      "when": 1795900483929,
-      "tag": "0020_slim_black_bolt",
+      "when": 1795898705725,
+      "tag": "0020_ancient_wonder_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795900549817,
+      "tag": "0021_jittery_the_fallen",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795901035463,
+      "tag": "0022_large_beast",
       "breakpoints": true
     }
   ]

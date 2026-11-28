@@ -12,7 +12,8 @@ export const gitlabItemsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50)
 })
 
-const user = z.object({ username: z.string() }).partial().optional()
+const user = z.object({ id: z.number().int(), username: z.string() }).partial().optional()
+const people = z.array(z.object({ id: z.number().int(), username: z.string(), name: z.string().nullish() })).nullish()
 const project = z.object({ id: z.number().int(), web_url: z.string() })
 
 export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
@@ -34,6 +35,8 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
     object_kind: z.literal('merge_request'),
     project,
     user,
+    reviewers: people,
+    assignees: people,
     object_attributes: z.object({
       iid: z.number().int(),
       title: z.string(),
@@ -41,7 +44,11 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
       state: z.string(),
       url: z.string(),
       source_branch: z.string(),
+      target_branch: z.string().nullish(),
+      author_id: z.number().int().nullish(),
       draft: z.boolean().nullish(),
+      detailed_merge_status: z.string().nullish(),
+      created_at: z.string().nullish(),
       updated_at: z.string()
     })
   }),
@@ -88,10 +95,19 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
 export const gitlabSyncModes = ['read', 'two_way'] as const
 export type GitlabSyncMode = typeof gitlabSyncModes[number]
 
+export const gitlabImportStates = ['none', 'opened', 'all'] as const
+
+export const gitlabImportFilterSchema = z.object({
+  importState: z.enum(gitlabImportStates).describe('In two-way mode, GitLab issues that become tasks on their own: none, open ones, or all'),
+  importLabels: z.array(z.string().trim().min(1).max(255)).max(20).describe('Only issues with all these labels become tasks')
+})
+export type GitlabImportFilter = z.infer<typeof gitlabImportFilterSchema>
+
 export const gitlabSyncModeSchema = z.object({
   mode: z.enum(gitlabSyncModes).optional().describe('read: follow GitLab. two_way: also write task changes to linked GitLab issues'),
-  followMergeRequests: z.boolean().optional().describe('Task status advances with the merge requests that cite it')
-}).refine(value => value.mode !== undefined || value.followMergeRequests !== undefined, { message: 'Nothing to update' })
+  followMergeRequests: z.boolean().optional().describe('Task status advances with the merge requests that cite it'),
+  ...gitlabImportFilterSchema.partial().shape
+}).refine(value => Object.values(value).some(field => field !== undefined), { message: 'Nothing to update' })
 
 export const gitlabIssueSchema = z.object({
   iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')

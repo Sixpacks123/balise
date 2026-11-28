@@ -148,6 +148,28 @@ export const v1GitlabItem = z.object({
   ref: z.string().nullable().describe('Branch or tag'),
   task: z.string().nullable().describe('Linked task reference, found in the title, branch or description'),
   url: z.string(),
+  updated: z.string(),
+  draft: z.boolean().optional().describe('Merge requests only'),
+  reviewers: z.array(z.string()).optional().describe('Merge requests only: GitLab usernames'),
+  pipeline: z.string().nullable().optional().describe('Merge requests only: status of the latest pipeline'),
+  mergeStatus: z.string().nullable().optional().describe('Merge requests only: GitLab detailed merge status, e.g. mergeable, conflict')
+})
+
+export const v1MyMergeRequest = z.object({
+  id: z.string().describe('Merge request iid'),
+  project: z.string().describe('Project key'),
+  title: z.string(),
+  draft: z.boolean(),
+  branch: z.string().nullable().describe('Source branch'),
+  target: z.string().nullable().describe('Target branch'),
+  author: z.string().nullable().describe('GitLab username'),
+  reviewers: z.array(z.string()).describe('GitLab usernames'),
+  pipeline: z.string().nullable().describe('Status of the latest pipeline'),
+  mergeStatus: z.string().nullable().describe('GitLab detailed merge status, e.g. mergeable, conflict, not_approved'),
+  roles: z.array(z.enum(['reviewer', 'assignee', 'author'])).describe('Why it is yours'),
+  task: z.string().nullable(),
+  url: z.string(),
+  opened: z.string().nullable().describe('When the merge request was opened'),
   updated: z.string()
 })
 
@@ -188,7 +210,8 @@ export const v1Milestone = z.object({
   target: z.string().nullable().describe('Target date'),
   closed: z.boolean(),
   done: z.number().describe('Tasks done'),
-  total: z.number().describe('Tasks, canceled excluded')
+  total: z.number().describe('Tasks, canceled excluded'),
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished')
 })
 
 export const v1Cycle = z.object({
@@ -207,7 +230,8 @@ export const v1Release = z.object({
   released: z.string().nullable().describe('Release time, null while planned'),
   gitlab: z.string().nullable().describe('GitLab release whose tag is the release name'),
   done: z.number(),
-  total: z.number()
+  total: z.number(),
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished')
 })
 
 export const v1Roadmap = z.object({

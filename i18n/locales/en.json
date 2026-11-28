@@ -73,7 +73,32 @@
       "continueWith": "Continue with {provider}",
       "noAccount": "No account yet?",
       "createOne": "Create one",
-      "forgot": "Forgot password?"
+      "forgot": "Forgot password?",
+      "landing": {
+        "kicker": "Project management, self-hosted",
+        "hero": {
+          "plan": "Plan.",
+          "ship": "Ship.",
+          "repeat": "Repeat."
+        },
+        "lines": {
+          "one": "Projects, tasks and releases, in real time.",
+          "two": "Synced with GitLab, readable by Claude.",
+          "three": "Lists, boards, roadmap and cycles."
+        },
+        "features": {
+          "projects": "Projects",
+          "tasks": "Tasks",
+          "releases": "Releases",
+          "gitlab": "GitLab"
+        },
+        "stickers": {
+          "task": "BAL-42 · In progress",
+          "release": "v1.4 shipped",
+          "mr": "MR !128 merged",
+          "cycle": "Cycle 12 · 80%"
+        }
+      }
     },
     "twoFactor": {
       "title": "Two-factor authentication",
@@ -128,7 +153,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "todos": "My to-dos",
-    "triage": "Triage"
+    "triage": "Triage",
+    "mergeRequests": "Merge requests"
   },
   "workspaces": {
     "new": "New workspace",
@@ -139,7 +165,9 @@
     "empty": "No notification",
     "emptyDescription": "Reminders and upcoming due dates show up here.",
     "due": "Due {date}",
-    "reminder": "Reminder"
+    "reminder": "Reminder",
+    "review_requested": "Your review is requested",
+    "pipeline_failed": "The pipeline of your merge request failed"
   },
   "userMenu": {
     "theme": "Theme",
@@ -204,7 +232,8 @@
     },
     "gitlab": {
       "linked": "{actor} linked GitLab project {path}",
-      "synced": "GitLab sync: {count} update(s) from {path}"
+      "synced": "GitLab sync: {count} update(s) from {path}",
+      "imported": "GitLab import: {count} task(s) from {path}"
     },
     "intake": {
       "created": "{actor} sent the request {title}",
@@ -306,8 +335,6 @@
     "blocked": "Blocked",
     "empty": "No task",
     "emptyDescription": "Create a task or change the filters.",
-    "open": "Open",
-    "openFull": "Open the task for subtasks, dependencies and comments",
     "noDescription": "No description.",
     "myOpen": "My open tasks",
     "loading": "Loading task",
@@ -379,11 +406,12 @@
       "error": "Sync error",
       "none": "No linked issue.",
       "createMergeRequest": "Create branch and merge request",
-      "mergeRequestCreated": "Branch {branch} and its draft merge request were created"
+      "mergeRequestCreated": "Branch {branch} and its draft merge request were created",
+      "creating": "Creating the GitLab issue…"
     }
   },
   "gitlab": {
-    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. Read only.",
+    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. An admin can then turn on two-way sync.",
     "path": "GitLab project path",
     "link": "Link",
     "askAdmin": "An admin can link this project to GitLab.",
@@ -417,7 +445,70 @@
       "description": "A task moves to in progress, in review, then done with the merge requests that cite it."
     },
     "import": "Import",
-    "imported": "Task {ref} created from the issue"
+    "imported": "Task {ref} created from the issue",
+    "autoImport": {
+      "label": "GitLab issues become tasks",
+      "description": "Existing issues are imported once, then each new one. New tasks get their GitLab issue.",
+      "labels": "Only with the labels",
+      "labelsHelp": "An issue needs all these labels. Empty: every issue.",
+      "labelsPlaceholder": "Add a label",
+      "pending": "Import in progress",
+      "states": {
+        "none": "None, import by hand",
+        "opened": "Open issues",
+        "all": "All issues"
+      }
+    },
+    "states": {
+      "opened": "Open",
+      "draft": "Draft",
+      "merged": "Merged",
+      "closed": "Closed",
+      "locked": "Locked",
+      "success": "Passed",
+      "failed": "Failed",
+      "running": "Running",
+      "pending": "Pending",
+      "canceled": "Canceled",
+      "skipped": "Skipped",
+      "manual": "Manual",
+      "created": "Created",
+      "released": "Released",
+      "deleted": "Deleted"
+    },
+    "pipelineStatus": {
+      "success": "passed",
+      "failed": "failed",
+      "running": "running",
+      "pending": "pending",
+      "created": "created",
+      "waiting_for_resource": "waiting",
+      "preparing": "preparing",
+      "scheduled": "scheduled",
+      "manual": "waiting for a manual job",
+      "canceled": "canceled",
+      "skipped": "skipped"
+    },
+    "mergeStatus": {
+      "mergeable": "Ready to merge",
+      "conflict": "Conflicts",
+      "need_rebase": "Needs a rebase",
+      "ci_must_pass": "Pipeline must pass",
+      "ci_still_running": "Pipeline running",
+      "discussions_not_resolved": "Unresolved threads",
+      "not_approved": "Approval required",
+      "requested_changes": "Changes requested",
+      "blocked_status": "Blocked by another merge request"
+    },
+    "mergeRequest": {
+      "pipeline": "Pipeline {status}",
+      "reviewers": "Reviewers",
+      "noReviewer": "No reviewer",
+      "copyBranch": "Copy branch name",
+      "branchCopied": "Branch {branch} copied",
+      "opened": "opened {when}",
+      "stale": "Waiting for {days} days"
+    }
   },
   "todos": {
     "title": "My to-dos",
@@ -694,7 +785,12 @@
     "reportSummary": "{start} → {end} · {done}/{total} done",
     "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
     "load": "Load per person",
-    "personLoad": "{open} open · {done} done"
+    "personLoad": "{open} open · {done} done",
+    "health": {
+      "on_track": "On track",
+      "needs_attention": "Needs attention",
+      "at_risk": "At risk"
+    }
   },
   "settings": {
     "nav": {
@@ -804,5 +900,78 @@
       "confirmTitle": "Publish {name} to GitLab?",
       "confirmDescription": "GitLab gets a tag with this name from the default branch, if it does not exist yet, and a release with this description. Balise never deletes them afterwards."
     }
+  },
+  "home": {
+    "title": "Home",
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}"
+    },
+    "summary": {
+      "none": "No open task assigned to you.",
+      "open": "{n} open task | {n} open tasks",
+      "dueThisWeek": "{n} due this week",
+      "overdue": "{n} overdue"
+    },
+    "completed": {
+      "title": "Completed in the last 8 weeks",
+      "done": "Done",
+      "aria": "Tasks I completed per week"
+    },
+    "status": {
+      "title": "By status",
+      "description": "My open tasks.",
+      "empty": "Nothing open.",
+      "open": "open",
+      "aria": "My open tasks by status"
+    },
+    "workload": {
+      "title": "Workload",
+      "description": "Open tasks by due week.",
+      "late": "Late",
+      "overdue": "Overdue",
+      "due": "Due",
+      "aria": "My open tasks by due week"
+    },
+    "tasks": {
+      "title": "My open tasks",
+      "description": "Assigned to me in every workspace.",
+      "empty": "Nothing left. Well done.",
+      "overdue": "Overdue",
+      "nextWeek": "Next 7 days",
+      "later": "Later",
+      "noDate": "No due date"
+    },
+    "projects": {
+      "title": "My projects",
+      "description": "Progress of the tasks assigned to me.",
+      "empty": "No task assigned yet."
+    },
+    "noWorkspace": {
+      "title": "No workspace yet",
+      "description": "Create a workspace to start working with your team.",
+      "action": "New workspace"
+    }
+  },
+  "mergeRequests": {
+    "title": "Merge requests",
+    "tabs": {
+      "review": "To review",
+      "assigned": "Assigned to me",
+      "authored": "Created by me"
+    },
+    "empty": {
+      "review": "Nothing to review",
+      "assigned": "No merge request assigned to you",
+      "authored": "No open merge request from you",
+      "description": "Open merge requests of the projects linked to GitLab in this workspace."
+    },
+    "notLinked": {
+      "title": "Link your GitLab account",
+      "description": "Balise finds your merge requests through your GitLab username.",
+      "action": "Open my profile"
+    },
+    "oldestFirst": "Oldest first"
   }
 }

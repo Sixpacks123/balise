@@ -49,6 +49,16 @@ describe('tasks', () => {
     expect(await listTasks(db, owner.id, workspace.id, { ...query, q: '%' })).toHaveLength(0)
   })
 
+  it('keeps one label per scope, the last one given', async () => {
+    const { owner, workspace, project } = await setup()
+    const [front, back, bug, high] = await Promise.all(['area::front', 'area::back', 'bug', 'level::high'].map(name => createLabel(db, owner.id, workspace.id, { name, color: 'neutral' })))
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Scoped', labelIds: [front!.id, bug!.id, back!.id] })
+    expect(task.labelIds.sort()).toEqual([bug!.id, back!.id].sort())
+
+    await updateTasks(db, owner.id, workspace.id, { taskIds: [task.id], addLabelIds: [front!.id, high!.id], removeLabelIds: [] })
+    expect((await getTaskByRef(db, owner.id, workspace.id, task.ref)).labelIds.sort()).toEqual([bug!.id, front!.id, high!.id].sort())
+  })
+
   it('refuses an assignee or a label from another workspace', async () => {
     const { owner, workspace, project } = await setup()
     const outsider = await createTestUser(db)

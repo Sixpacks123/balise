@@ -73,7 +73,32 @@
       "continueWith": "Continuer avec {provider}",
       "noAccount": "Pas encore de compte ?",
       "createOne": "En créer un",
-      "forgot": "Mot de passe oublié ?"
+      "forgot": "Mot de passe oublié ?",
+      "landing": {
+        "kicker": "Gestion de projet, auto-hébergée",
+        "hero": {
+          "plan": "Planifier.",
+          "ship": "Livrer.",
+          "repeat": "Itérer."
+        },
+        "lines": {
+          "one": "Projets, tâches et releases, en temps réel.",
+          "two": "Synchronisé avec GitLab, lisible par Claude.",
+          "three": "Listes, tableaux, roadmap et cycles."
+        },
+        "features": {
+          "projects": "Projets",
+          "tasks": "Tâches",
+          "releases": "Releases",
+          "gitlab": "GitLab"
+        },
+        "stickers": {
+          "task": "BAL-42 · En cours",
+          "release": "v1.4 livrée",
+          "mr": "MR !128 fusionnée",
+          "cycle": "Cycle 12 · 80 %"
+        }
+      }
     },
     "twoFactor": {
       "title": "Double authentification",
@@ -128,7 +153,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "todos": "Mes to-dos",
-    "triage": "Boîte de tri"
+    "triage": "Boîte de tri",
+    "mergeRequests": "Merge requests"
   },
   "workspaces": {
     "new": "Nouvel espace de travail",
@@ -139,7 +165,9 @@
     "empty": "Aucune notification",
     "emptyDescription": "Les rappels et les échéances proches apparaissent ici.",
     "due": "Échéance le {date}",
-    "reminder": "Rappel"
+    "reminder": "Rappel",
+    "review_requested": "On vous demande une relecture",
+    "pipeline_failed": "Le pipeline de votre merge request a échoué"
   },
   "userMenu": {
     "theme": "Thème",
@@ -204,7 +232,8 @@
     },
     "gitlab": {
       "linked": "{actor} a lié le projet GitLab {path}",
-      "synced": "Synchro GitLab : {count} mise(s) à jour depuis {path}"
+      "synced": "Synchro GitLab : {count} mise(s) à jour depuis {path}",
+      "imported": "Import GitLab : {count} tâche(s) depuis {path}"
     },
     "intake": {
       "created": "{actor} a envoyé la demande {title}",
@@ -306,8 +335,6 @@
     "blocked": "Bloquée",
     "empty": "Aucune tâche",
     "emptyDescription": "Créez une tâche ou modifiez les filtres.",
-    "open": "Ouvrir",
-    "openFull": "Ouvrir la tâche pour les sous-tâches, dépendances et commentaires",
     "noDescription": "Pas de description.",
     "myOpen": "Mes tâches ouvertes",
     "loading": "Chargement de la tâche",
@@ -379,11 +406,12 @@
       "error": "Erreur de synchro",
       "none": "Aucune issue liée.",
       "createMergeRequest": "Créer une branche et une merge request",
-      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées"
+      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées",
+      "creating": "Création de l'issue GitLab…"
     }
   },
   "gitlab": {
-    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Lecture seule.",
+    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",
     "path": "Chemin du projet GitLab",
     "link": "Lier",
     "askAdmin": "Un admin peut lier ce projet à GitLab.",
@@ -417,7 +445,70 @@
       "description": "Une tâche passe en cours, en revue, puis terminée avec les merge requests qui la citent."
     },
     "import": "Importer",
-    "imported": "Tâche {ref} créée depuis l'issue"
+    "imported": "Tâche {ref} créée depuis l'issue",
+    "autoImport": {
+      "label": "Les issues GitLab deviennent des tâches",
+      "description": "Les issues existantes sont importées une fois, puis chaque nouvelle. Les nouvelles tâches ont leur issue GitLab.",
+      "labels": "Seulement avec les labels",
+      "labelsHelp": "Une issue doit avoir tous ces labels. Vide : toutes les issues.",
+      "labelsPlaceholder": "Ajouter un label",
+      "pending": "Import en cours",
+      "states": {
+        "none": "Aucune, import à la main",
+        "opened": "Issues ouvertes",
+        "all": "Toutes les issues"
+      }
+    },
+    "states": {
+      "opened": "Ouverte",
+      "draft": "Brouillon",
+      "merged": "Fusionnée",
+      "closed": "Fermée",
+      "locked": "Verrouillée",
+      "success": "Réussi",
+      "failed": "Échoué",
+      "running": "En cours",
+      "pending": "En attente",
+      "canceled": "Annulé",
+      "skipped": "Ignoré",
+      "manual": "Manuel",
+      "created": "Créé",
+      "released": "Publiée",
+      "deleted": "Supprimé"
+    },
+    "pipelineStatus": {
+      "success": "réussi",
+      "failed": "échoué",
+      "running": "en cours",
+      "pending": "en attente",
+      "created": "créé",
+      "waiting_for_resource": "en attente de ressource",
+      "preparing": "en préparation",
+      "scheduled": "planifié",
+      "manual": "en attente d'un job manuel",
+      "canceled": "annulé",
+      "skipped": "ignoré"
+    },
+    "mergeStatus": {
+      "mergeable": "Prête à fusionner",
+      "conflict": "Conflits",
+      "need_rebase": "Rebase nécessaire",
+      "ci_must_pass": "Le pipeline doit réussir",
+      "ci_still_running": "Pipeline en cours",
+      "discussions_not_resolved": "Discussions non résolues",
+      "not_approved": "Approbation requise",
+      "requested_changes": "Modifications demandées",
+      "blocked_status": "Bloquée par une autre merge request"
+    },
+    "mergeRequest": {
+      "pipeline": "Pipeline {status}",
+      "reviewers": "Reviewers",
+      "noReviewer": "Aucun reviewer",
+      "copyBranch": "Copier le nom de la branche",
+      "branchCopied": "Branche {branch} copiée",
+      "opened": "ouverte {when}",
+      "stale": "En attente depuis {days} j"
+    }
   },
   "todos": {
     "title": "Mes to-do",
@@ -694,7 +785,12 @@
     "reportSummary": "{start} → {end} · {done}/{total} terminées",
     "chartHelp": "En nombre de tâches, annulées exclues. Une tâche compte à partir de sa création, et comme terminée à partir du dernier jour où elle a été marquée terminée.",
     "load": "Charge par personne",
-    "personLoad": "{open} ouvertes · {done} terminées"
+    "personLoad": "{open} ouvertes · {done} terminées",
+    "health": {
+      "on_track": "En bonne voie",
+      "needs_attention": "À surveiller",
+      "at_risk": "En danger"
+    }
   },
   "settings": {
     "nav": {
@@ -804,5 +900,78 @@
       "confirmTitle": "Publier {name} dans GitLab ?",
       "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
     }
+  },
+  "home": {
+    "title": "Accueil",
+    "greeting": {
+      "morning": "Bonjour, {name}",
+      "afternoon": "Bon après-midi, {name}",
+      "evening": "Bonsoir, {name}"
+    },
+    "summary": {
+      "none": "Aucune tâche ouverte ne vous est assignée.",
+      "open": "{n} tâche ouverte | {n} tâches ouvertes",
+      "dueThisWeek": "{n} à faire cette semaine",
+      "overdue": "{n} en retard"
+    },
+    "completed": {
+      "title": "Terminées ces 8 dernières semaines",
+      "done": "Terminées",
+      "aria": "Tâches que j'ai terminées par semaine"
+    },
+    "status": {
+      "title": "Par statut",
+      "description": "Mes tâches ouvertes.",
+      "empty": "Rien d'ouvert.",
+      "open": "ouvertes",
+      "aria": "Mes tâches ouvertes par statut"
+    },
+    "workload": {
+      "title": "Charge",
+      "description": "Tâches ouvertes par semaine d'échéance.",
+      "late": "Retard",
+      "overdue": "En retard",
+      "due": "À faire",
+      "aria": "Mes tâches ouvertes par semaine d'échéance"
+    },
+    "tasks": {
+      "title": "Mes tâches ouvertes",
+      "description": "Qui me sont assignées, dans tous mes workspaces.",
+      "empty": "Plus rien. Bravo.",
+      "overdue": "En retard",
+      "nextWeek": "7 prochains jours",
+      "later": "Plus tard",
+      "noDate": "Sans échéance"
+    },
+    "projects": {
+      "title": "Mes projets",
+      "description": "Avancement des tâches qui me sont assignées.",
+      "empty": "Aucune tâche assignée pour l'instant."
+    },
+    "noWorkspace": {
+      "title": "Pas encore de workspace",
+      "description": "Créez un workspace pour travailler avec votre équipe.",
+      "action": "Nouveau workspace"
+    }
+  },
+  "mergeRequests": {
+    "title": "Merge requests",
+    "tabs": {
+      "review": "À relire",
+      "assigned": "Assignées à moi",
+      "authored": "Créées par moi"
+    },
+    "empty": {
+      "review": "Rien à relire",
+      "assigned": "Aucune merge request assignée",
+      "authored": "Aucune merge request ouverte de votre part",
+      "description": "Les merge requests ouvertes des projets liés à GitLab dans ce workspace."
+    },
+    "notLinked": {
+      "title": "Liez votre compte GitLab",
+      "description": "Balise retrouve vos merge requests grâce à votre nom d'utilisateur GitLab.",
+      "action": "Ouvrir mon profil"
+    },
+    "oldestFirst": "Plus anciennes d'abord"
   }
 }

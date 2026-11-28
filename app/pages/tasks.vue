@@ -4,7 +4,6 @@ import { taskStatuses } from '#shared/schemas/tasks'
 
 const { t } = useI18n()
 const route = useRoute()
-const router = useRouter()
 
 const { projects } = useProjects()
 const { members } = useMembers()
@@ -32,16 +31,13 @@ function onlyMine() {
   filter.value = { ...filter.value, assigneeId: user.value?.id, status: taskStatuses.filter(status => status !== 'done' && status !== 'canceled') }
 }
 
-const openRef = computed({
-  get: () => typeof route.query.task === 'string' ? route.query.task : undefined,
-  set: ref => router.replace({ query: { ...route.query, task: ref } })
-})
-const openTaskItem = computed(() => tasks.value.find(task => task.ref === openRef.value))
-const { milestones, cycles, releases } = usePlanning(() => openTaskItem.value?.projectId)
-const planning = computed(() => ({ milestones: milestones.value, cycles: cycles.value, releases: releases.value }))
-
 function openTask(task: TaskItem) {
-  openRef.value = task.ref
+  return navigateTo(taskPath(task.ref))
+}
+
+// Older links open the task through ?task=REF.
+if (typeof route.query.task === 'string') {
+  await navigateTo(taskPath(route.query.task), { replace: true })
 }
 </script>
 
@@ -142,15 +138,6 @@ function openTask(task: TaskItem) {
         :labels="labels"
         :update="update"
         @open="openTask"
-      />
-
-      <TasksSlideover
-        :task="openTaskItem"
-        :members="members"
-        :labels="labels"
-        :planning="planning"
-        :update="update"
-        @close="openRef = undefined"
       />
     </template>
   </UDashboardPanel>

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNull, notExists, notInArray, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, isNull, lt, notExists, notInArray, sql } from 'drizzle-orm'
 import type { Db } from '../db'
 import { activityLog, guestProjects, members, projects, tasks, workspaces } from '../db/schema'
 
@@ -79,11 +79,32 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
     return { week, count: completed.find(row => row.week === week)?.count ?? 0 }
   })
 
+  const today = now.toISOString().slice(0, 10)
+  const thisWeek = startOfWeek(now)
+  const dueWeeks = 6
+  const horizon = new Date(thisWeek.getTime() + dueWeeks * 7 * 86400000).toISOString().slice(0, 10)
+  const due = await db
+    .select({ dueDate: sql<string>`${tasks.dueDate}::text`, count: count() })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .where(and(mine, notInArray(tasks.status, finished), lt(tasks.dueDate, horizon)))
+    .groupBy(tasks.dueDate)
+  /** Open tasks by due week: overdue first (`week: null`), then this week and the next ones. */
+  const workload: { week: string | null, count: number }[] = [
+    { week: null, count: due.filter(row => row.dueDate < today).reduce((sum, row) => sum + row.count, 0) },
+    ...Array.from({ length: dueWeeks }, (_, i) => {
+      const from = new Date(thisWeek.getTime() + i * 7 * 86400000).toISOString().slice(0, 10)
+      const to = new Date(thisWeek.getTime() + (i + 1) * 7 * 86400000).toISOString().slice(0, 10)
+      return { week: from, count: due.filter(row => row.dueDate >= today && row.dueDate >= from && row.dueDate < to).reduce((sum, row) => sum + row.count, 0) }
+    })
+  ]
+
   return {
     openTasks: openTasks.map(({ projectKey, number, ...task }) => ({ ...task, projectKey, ref: `${projectKey}-${number}` })),
     byStatus,
     byProject,
-    completedPerWeek
+    completedPerWeek,
+    workload
   }
 }
 

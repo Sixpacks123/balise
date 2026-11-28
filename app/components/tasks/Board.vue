@@ -6,6 +6,7 @@ const props = defineProps<{
   members: MemberItem[]
   labels: LabelItem[]
   update: (task: TaskItem, changes: TaskChanges) => Promise<void>
+  mergeRequests?: Record<string, TaskMergeRequest>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -71,7 +72,14 @@ function assigneeName(task: TaskItem) {
       >
         <p class="text-sm text-highlighted">
           <UIcon v-if="openBlockers(task).length" name="i-lucide-lock" class="size-3.5 text-warning align-middle" />
-          {{ task.title }}
+          <ULink
+            :to="taskPath(task.ref)"
+            draggable="false"
+            class="text-highlighted"
+            @click.stop
+          >
+            {{ task.title }}
+          </ULink>
         </p>
         <TasksLabels :label-ids="task.labelIds" :labels="labels" />
         <div class="flex items-center justify-between gap-2 text-xs text-muted">
@@ -84,6 +92,7 @@ function assigneeName(task: TaskItem) {
               :title="priorityMeta[task.priority].label"
             />
             {{ task.ref }}
+            <GitlabMergeRequestBadge v-if="mergeRequests?.[task.id]" :merge-request="mergeRequests[task.id]!" />
           </span>
           <span class="flex items-center gap-2">
             <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="status === 'done'" />

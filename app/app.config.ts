@@ -3,6 +3,8 @@ export default defineAppConfig({
     colors: {
       primary: 'green',
       secondary: 'violet',
+      accent: 'orange',
+      pop: 'pink',
       info: 'sky',
       warning: 'amber',
       neutral: 'zinc'
