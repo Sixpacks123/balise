@@ -20,6 +20,37 @@ export default defineAppConfig({
         }
       }
     },
+    button: {
+      slots: {
+        base: 'rounded-full'
+      }
+    },
+    input: {
+      slots: {
+        base: 'rounded-full'
+      }
+    },
+    select: {
+      slots: {
+        base: 'rounded-full'
+      }
+    },
+    selectMenu: {
+      slots: {
+        base: 'rounded-full'
+      }
+    },
+    table: {
+      slots: {
+        base: 'border-separate border-spacing-0',
+        thead: '[&>tr]:after:content-none',
+        tbody: 'divide-y-0 [&>tr]:transition-colors [&>tr]:data-[selectable=true]:hover:bg-primary/5 [&>tr]:last:[&>td]:border-b-0',
+        tr: 'data-[selected=true]:bg-primary/10',
+        th: 'py-2.5 text-xs font-medium tracking-wide text-muted uppercase border-b border-default',
+        td: 'py-3.5 text-default border-b border-default/60',
+        separator: 'hidden'
+      }
+    },
     checkbox: {
       slots: {
         base: 'rounded-[0.3rem]'
