@@ -24,9 +24,9 @@ const hasFilter = computed(() => Object.values(filter.value).some(value => Array
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
 
 const projectItems = computed(() => projects.value.filter(p => !p.archivedAt).map(p => ({ label: `${p.key} · ${p.name}`, value: p.id })))
-const statusItems = computed(() => taskStatuses.map(status => ({ label: statusMeta[status].label, value: status })))
-const memberItems = computed(() => members.value.map(m => ({ label: m.name, value: m.userId })))
-const labelItems = computed(() => labels.value.map(l => ({ label: l.name, value: l.id })))
+const statusItems = computed(() => taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), value: status })))
+const memberItems = computed(() => members.value.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId })))
+const labelItems = computed(() => labels.value.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 
 function onlyMine() {
   filter.value = { ...filter.value, assigneeId: user.value?.id, status: taskStatuses.filter(status => status !== 'done' && status !== 'canceled') }
@@ -97,12 +97,14 @@ function openTask(task: TaskItem) {
           />
           <USelect
             v-model="filter.projectId"
+            icon="i-lucide-folder"
             :items="projectItems"
             :placeholder="t('tasks.fields.project')"
             class="min-w-32"
           />
           <USelect
             v-model="filter.status"
+            icon="i-lucide-circle-dot"
             :items="statusItems"
             multiple
             :placeholder="t('tasks.fields.status')"
@@ -110,12 +112,14 @@ function openTask(task: TaskItem) {
           />
           <USelect
             v-model="filter.assigneeId"
+            icon="i-lucide-user"
             :items="memberItems"
             :placeholder="t('tasks.fields.assignee')"
             class="min-w-28"
           />
           <USelect
             v-model="filter.labelId"
+            icon="i-lucide-tag"
             :items="labelItems"
             :placeholder="t('tasks.fields.label')"
             class="min-w-24"

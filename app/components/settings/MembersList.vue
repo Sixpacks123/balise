@@ -11,7 +11,14 @@ const { projects } = useProjects()
 const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
 const { isOwner } = usePermissions()
 const { user } = useUserSession()
-const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value).map(role => ({ label: t(`roles.${role}`), value: role })))
+const roleIcons: Record<Role, string> = {
+  owner: 'i-lucide-crown',
+  admin: 'i-lucide-shield',
+  member: 'i-lucide-user',
+  guest: 'i-lucide-user-round-search',
+  viewer: 'i-lucide-eye'
+}
+const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value).map(role => ({ label: t(`roles.${role}`), icon: roleIcons[role], value: role })))
 
 function canChange(member: MemberItem) {
   return isOwner.value || member.role !== 'owner'
@@ -49,7 +56,7 @@ function remove(userId: string) {
       class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6"
     >
       <div class="flex items-center gap-3 min-w-0">
-        <UAvatar :alt="member.name" size="md" />
+        <UAvatar :alt="member.name" :color="avatarColor(member.name)" size="md" />
 
         <div class="text-sm min-w-0">
           <p class="text-highlighted font-medium truncate">
@@ -78,6 +85,7 @@ function remove(userId: string) {
         <USelect
           :model-value="member.role"
           :items="roleItems"
+          :icon="roleIcons[member.role]"
           :disabled="!props.canManage || !canChange(member)"
           color="neutral"
           :ui="{ value: 'capitalize', item: 'capitalize' }"
@@ -87,6 +95,7 @@ function remove(userId: string) {
         <UButton
           v-if="member.userId === user?.id"
           :label="t('settings.members.leave')"
+          icon="i-lucide-log-out"
           color="neutral"
           variant="ghost"
           @click="remove(member.userId)"
