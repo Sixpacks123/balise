@@ -6,6 +6,10 @@ const links = [{
   icon: 'i-lucide-users',
   to: '/settings/members'
 }, {
+  label: 'Labels',
+  icon: 'i-lucide-tag',
+  to: '/settings/labels'
+}, {
   label: 'API tokens',
   icon: 'i-lucide-key-round',
   to: '/settings/tokens'

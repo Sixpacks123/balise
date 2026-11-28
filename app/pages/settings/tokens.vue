@@ -14,6 +14,7 @@ const { data: tokens, refresh } = useFetch(() => `/api/workspaces/${workspaceId.
 
 const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'] })
 const createdToken = ref('')
+const mcpCommand = computed(() => `claude mcp add --transport http balise ${useRequestURL().origin}/mcp --header "Authorization: Bearer ${createdToken.value}"`)
 
 async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
   try {
@@ -61,10 +62,21 @@ async function revoke(id: string) {
         color="success"
         variant="subtle"
         title="Copy this token now, it will not be shown again."
-        :description="createdToken"
         :close="true"
         @update:open="createdToken = ''"
-      />
+      >
+        <template #description>
+          <p class="font-mono break-all">
+            {{ createdToken }}
+          </p>
+          <p class="mt-2">
+            Connect Claude Code to this workspace:
+          </p>
+          <p class="font-mono break-all">
+            {{ mcpCommand }}
+          </p>
+        </template>
+      </UAlert>
     </UPageCard>
 
     <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">

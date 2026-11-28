@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { TaskStatus } from '#shared/schemas/tasks'
+
 const props = defineProps<{ workspaceId: string }>()
 
 const { data: entries, refresh } = useFetch(() => `/api/workspaces/${props.workspaceId}/activity`, { default: () => [] })
@@ -13,6 +15,21 @@ function describe(entry: typeof entries.value[number]) {
     case 'member.added': return `${actor} added ${member} as ${entry.data.role}`
     case 'member.role_changed': return `${actor} changed ${member}'s role to ${entry.data.to}`
     case 'member.removed': return entry.actorName === entry.memberName ? `${member} left the workspace` : `${actor} removed ${member}`
+    case 'project.created': return `${actor} created project ${entry.data.name}`
+    case 'project.updated': return `${actor} updated project ${entry.data.key}`
+    case 'task.created': return `${actor} created ${entry.data.ref} ${entry.data.title}`
+    case 'task.updated': return entry.data.status ? `${actor} moved ${entry.data.ref} to ${statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status}` : `${actor} updated ${entry.data.ref}`
+    case 'task.deleted': return `${actor} deleted ${entry.data.ref} ${entry.data.title}`
+    case 'comment.created': return `${actor} commented on ${entry.data.ref}`
+    case 'label.created': return `${actor} created label ${entry.data.name}`
+    case 'label.deleted': return `${actor} deleted label ${entry.data.name}`
+    case 'milestone.created': return `${actor} created milestone ${entry.data.name}`
+    case 'milestone.closed': return `${actor} closed milestone ${entry.data.name}`
+    case 'cycle.created': return `${actor} created cycle ${entry.data.name}`
+    case 'release.created': return `${actor} planned release ${entry.data.name}`
+    case 'release.released': return `${actor} released ${entry.data.name}`
+    case 'gitlab.linked': return `${actor} linked GitLab project ${entry.data.path}`
+    case 'gitlab.synced': return `GitLab sync: ${entry.data.count} update(s) from ${entry.data.path}`
     default: return `${actor} ${entry.action} ${entry.entityType}`
   }
 }

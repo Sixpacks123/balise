@@ -1,0 +1,215 @@
+import * as z from 'zod'
+import { taskStatuses } from '#shared/schemas/tasks'
+import { v1CommentSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
+import type { Db } from '../db'
+import type { ApiAuth } from '../services/tokens'
+import * as ops from './operations'
+
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+
+const INSTRUCTIONS = `Balise is the project management tool of this workspace.
+Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
+update_task to change status, assignee or labels, and comment_task to report progress. Assignees are member emails, or "me" for the token owner.`
+
+type Tool = {
+  description: string
+  input: z.ZodObject
+  readOnly: boolean
+  run: (db: Db, auth: ApiAuth, args: never) => Promise<unknown>
+}
+
+const none = z.object({})
+
+const tools: Record<string, Tool> = {
+  whoami: {
+    description: 'Workspace, user, role and scopes of the current token.',
+    input: none,
+    readOnly: true,
+    run: (db, a) => ops.me(db, a)
+  },
+  list_projects: {
+    description: 'Active projects of the workspace, with their keys.',
+    input: none,
+    readOnly: true,
+    run: (db, a) => ops.listProjects(db, a)
+  },
+  list_members: {
+    description: 'Members of the workspace, with their emails and roles.',
+    input: none,
+    readOnly: true,
+    run: (db, a) => ops.listMembers(db, a)
+  },
+  list_labels: {
+    description: 'Labels available in the workspace.',
+    input: none,
+    readOnly: true,
+    run: (db, a) => ops.listLabels(db, a)
+  },
+  search_tasks: {
+    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description.',
+    input: v1TaskQuerySchema.extend({ status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses') }),
+    readOnly: true,
+    run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
+  },
+  get_task: {
+    description: 'A task with its description and comments.',
+    input: v1TaskRefParamsSchema,
+    readOnly: true,
+    run: (db, a, args: { ref: string }) => ops.getTask(db, a, args.ref)
+  },
+  list_gitlab: {
+    description: 'Recent GitLab issues, merge requests, pipelines, tags and releases of a project, with the task each one mentions.',
+    input: v1GitlabQuerySchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: true,
+    run: (db, a, { key, ...query }: z.output<typeof v1GitlabQuerySchema> & { key: string }) => ops.listProjectGitlab(db, a, key, query)
+  },
+  get_roadmap: {
+    description: 'Milestones, cycles and releases of a project, with how many of their tasks are done.',
+    input: v1ProjectParamsSchema,
+    readOnly: true,
+    run: (db, a, { key }: { key: string }) => ops.getRoadmap(db, a, key)
+  },
+  create_milestone: {
+    description: 'Create a milestone in a project.',
+    input: v1CreateMilestoneSchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, ...input }: z.output<typeof v1CreateMilestoneSchema> & { key: string }) => ops.createMilestone(db, a, key, input)
+  },
+  create_cycle: {
+    description: 'Create a cycle (time-boxed iteration) in a project.',
+    input: v1CreateCycleSchema.safeExtend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, ...input }: z.output<typeof v1CreateCycleSchema> & { key: string }) => ops.createCycle(db, a, key, input)
+  },
+  create_release: {
+    description: 'Plan a release in a project. Attach tasks with update_task releases.',
+    input: v1CreateReleaseSchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, ...input }: z.output<typeof v1CreateReleaseSchema> & { key: string }) => ops.createRelease(db, a, key, input)
+  },
+  update_release: {
+    description: 'Update a release, or mark it released with released: true.',
+    input: v1UpdateReleaseFields.extend(v1PlanningParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
+  },
+  create_task: {
+    description: 'Create a task in a project. Labels must already exist.',
+    input: v1CreateTaskSchema,
+    readOnly: false,
+    run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => ops.createTask(db, a, args)
+  },
+  update_task: {
+    description: 'Update a task. Only the given fields change; labels replaces all labels.',
+    input: v1UpdateTaskSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => ops.updateTask(db, a, ref, args)
+  },
+  comment_task: {
+    description: 'Add a Markdown comment to a task, for example to report progress.',
+    input: v1CommentSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, args: { ref: string, body: string }) => ops.addComment(db, a, args.ref, args.body)
+  },
+  create_label: {
+    description: 'Create a label in the workspace.',
+    input: v1CreateLabelSchema,
+    readOnly: false,
+    run: (db, a, args: z.output<typeof v1CreateLabelSchema>) => ops.createLabel(db, a, args)
+  }
+}
+
+const requestSchema = z.object({
+  jsonrpc: z.literal('2.0'),
+  id: z.union([z.string(), z.number()]).optional(),
+  method: z.string(),
+  params: z.record(z.string(), z.unknown()).optional()
+})
+
+const callSchema = z.object({
+  name: z.string(),
+  arguments: z.record(z.string(), z.unknown()).default({})
+})
+
+type JsonRpcId = string | number | null
+
+function result(id: JsonRpcId, value: unknown) {
+  return { jsonrpc: '2.0' as const, id, result: value }
+}
+
+function failure(id: JsonRpcId, code: number, message: string) {
+  return { jsonrpc: '2.0' as const, id, error: { code, message } }
+}
+
+function toolText(value: unknown) {
+  return { content: [{ type: 'text', text: value === undefined ? 'OK' : JSON.stringify(value) }] }
+}
+
+function toolError(message: string) {
+  return { content: [{ type: 'text', text: message }], isError: true }
+}
+
+function errorMessage(error: unknown) {
+  if (error instanceof z.ZodError) {
+    return `Invalid arguments: ${z.prettifyError(error)}`
+  }
+  const { status, message } = error as { status?: number, message?: string }
+  return status && status < 500 && message ? message : 'Internal error'
+}
+
+async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
+  const tool = tools[call.name]
+  if (!tool) {
+    return toolError(`Unknown tool ${call.name}`)
+  }
+  if (!auth.scopes.includes(tool.readOnly ? 'read' : 'write')) {
+    return toolError(`This token lacks the ${tool.readOnly ? 'read' : 'write'} scope`)
+  }
+  try {
+    const args = tool.input.parse(call.arguments)
+    return toolText(await tool.run(db, auth, args as never))
+  } catch (error) {
+    return toolError(errorMessage(error))
+  }
+}
+
+export function listTools() {
+  return Object.entries(tools).map(([name, tool]) => ({
+    name,
+    description: tool.description,
+    inputSchema: z.toJSONSchema(tool.input, { io: 'input', unrepresentable: 'any' }),
+    annotations: { readOnlyHint: tool.readOnly }
+  }))
+}
+
+export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) {
+  const parsed = requestSchema.safeParse(message)
+  if (!parsed.success) {
+    return failure(null, -32600, 'Invalid request')
+  }
+  const { id, method, params } = parsed.data
+  if (id === undefined) {
+    return null
+  }
+  switch (method) {
+    case 'initialize': {
+      const requested = String(params?.protocolVersion ?? '')
+      return result(id, {
+        protocolVersion: PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0],
+        capabilities: { tools: {} },
+        serverInfo: { name: 'balise', version: '1.0.0' },
+        instructions: INSTRUCTIONS
+      })
+    }
+    case 'ping':
+      return result(id, {})
+    case 'tools/list':
+      return result(id, { tools: listTools() })
+    case 'tools/call': {
+      const call = callSchema.safeParse(params)
+      return call.success ? result(id, await callTool(db, auth, call.data)) : failure(id, -32602, 'Invalid params')
+    }
+    default:
+      return failure(id, -32601, `Method not found: ${method}`)
+  }
+}

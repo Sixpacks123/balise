@@ -1,8 +1,14 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 process.env.TEST_DATABASE_URL ??= 'postgres://balise:balise@localhost:5432/balise_test'
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '#shared': fileURLToPath(new URL('./shared', import.meta.url))
+    }
+  },
   test: {
     include: ['server/**/*.test.ts'],
     globalSetup: ['./test/setup-db.ts']

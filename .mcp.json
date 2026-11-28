@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "balise": {
+      "type": "http",
+      "url": "${BALISE_URL:-http://localhost:3000}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${BALISE_TOKEN}"
+      }
+    }
+  }
+}

@@ -24,7 +24,12 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    databaseUrl: ''
+    databaseUrl: '',
+    gitlab: {
+      url: '',
+      token: '',
+      webhookSecret: ''
+    }
   },
 
   routeRules: {
@@ -35,7 +40,11 @@ export default defineNuxtConfig({
 
   nitro: {
     experimental: {
-      websocket: true
+      websocket: true,
+      tasks: true
+    },
+    scheduledTasks: {
+      '*/15 * * * *': ['gitlab:sync']
     }
   },
 

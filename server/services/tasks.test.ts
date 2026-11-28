@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import type { CreateTaskInput } from '#shared/schemas/tasks'
+import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { addComment, deleteComment, listComments, updateComment } from './comments'
+import { createLabel } from './labels'
+import { createProject } from './projects'
+import { createTask, deleteTask, getTaskByRef, listTasks, updateTask } from './tasks'
+
+const db = useTestDb()
+
+async function setup() {
+  const owner = await createTestUser(db)
+  const workspace = await createTestWorkspace(db, owner.id)
+  const project = await createProject(db, owner.id, workspace.id, { key: 'BAL', name: 'Balise', description: '' })
+  return { owner, workspace, project }
+}
+
+const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+
+describe('tasks', () => {
+  it('numbers tasks per project and finds them by reference', async () => {
+    const { owner, workspace, project } = await setup()
+
+    const first = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'First' })
+    const second = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Second' })
+
+    expect([first.ref, second.ref]).toEqual(['BAL-1', 'BAL-2'])
+    expect((await getTaskByRef(db, owner.id, workspace.id, 'bal-2')).id).toBe(second.id)
+    await expect(getTaskByRef(db, owner.id, workspace.id, 'BAL-99')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('updates status, assignee, due date and labels, and filters on them', async () => {
+    const { owner, workspace, project } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const bug = await createLabel(db, member.id, workspace.id, { name: 'bug', color: 'error' })
+    const task = await createTask(db, member.id, workspace.id, { ...base, projectId: project.id, title: 'Fix login' })
+
+    const updated = await updateTask(db, member.id, workspace.id, task.id, { status: 'in_progress', assigneeId: member.id, dueDate: '2026-12-01', labelIds: [bug.id] })
+    expect(updated).toMatchObject({ status: 'in_progress', assigneeId: member.id, dueDate: '2026-12-01', labelIds: [bug.id] })
+
+    const query = { limit: 50 }
+    expect(await listTasks(db, owner.id, workspace.id, { ...query, status: ['in_progress'] })).toHaveLength(1)
+    expect(await listTasks(db, owner.id, workspace.id, { ...query, status: ['done'] })).toHaveLength(0)
+    expect(await listTasks(db, owner.id, workspace.id, { ...query, labelId: bug.id })).toHaveLength(1)
+    expect(await listTasks(db, owner.id, workspace.id, { ...query, assigneeId: owner.id })).toHaveLength(0)
+    expect(await listTasks(db, owner.id, workspace.id, { ...query, q: 'LOGIN' })).toHaveLength(1)
+    expect(await listTasks(db, owner.id, workspace.id, { ...query, q: '%' })).toHaveLength(0)
+  })
+
+  it('refuses an assignee or a label from another workspace', async () => {
+    const { owner, workspace, project } = await setup()
+    const outsider = await createTestUser(db)
+    const other = await createTestWorkspace(db, outsider.id)
+    const foreign = await createLabel(db, outsider.id, other.id, { name: 'foreign', color: 'neutral' })
+
+    await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'x', assigneeId: outsider.id })).rejects.toMatchObject({ status: 400 })
+    await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'x', labelIds: [foreign.id] })).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('keeps tasks inside their workspace', async () => {
+    const { owner, workspace, project } = await setup()
+    const outsider = await createTestUser(db)
+    const other = await createTestWorkspace(db, outsider.id)
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Secret' })
+
+    await expect(createTask(db, outsider.id, other.id, { ...base, projectId: project.id, title: 'x' })).rejects.toMatchObject({ status: 404 })
+    await expect(updateTask(db, outsider.id, other.id, task.id, { title: 'Stolen' })).rejects.toMatchObject({ status: 404 })
+    await expect(listTasks(db, outsider.id, workspace.id, { limit: 10 })).rejects.toMatchObject({ status: 404 })
+    expect(await listTasks(db, outsider.id, other.id, { limit: 10 })).toEqual([])
+  })
+
+  it('lets a viewer read but not write', async () => {
+    const { owner, workspace, project } = await setup()
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Read only' })
+
+    expect(await listTasks(db, viewer.id, workspace.id, { limit: 10 })).toHaveLength(1)
+    await expect(updateTask(db, viewer.id, workspace.id, task.id, { title: 'No' })).rejects.toMatchObject({ status: 403 })
+    await expect(deleteTask(db, viewer.id, workspace.id, task.id)).rejects.toMatchObject({ status: 403 })
+    await expect(addComment(db, viewer.id, workspace.id, task.id, 'Hi')).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('comments', () => {
+  it('lets the author edit and an admin delete', async () => {
+    const { owner, workspace, project } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const other = await addTestMember(db, workspace.id, 'member')
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Discuss' })
+
+    const comment = await addComment(db, member.id, workspace.id, task.id, 'First draft')
+    expect(comment).toMatchObject({ body: 'First draft', authorId: member.id })
+    await expect(updateComment(db, other.id, workspace.id, task.id, comment.id, 'Mine now')).rejects.toMatchObject({ status: 403 })
+    expect((await updateComment(db, member.id, workspace.id, task.id, comment.id, 'Final')).body).toBe('Final')
+    await expect(deleteComment(db, other.id, workspace.id, task.id, comment.id)).rejects.toMatchObject({ status: 403 })
+    await deleteComment(db, owner.id, workspace.id, task.id, comment.id)
+    expect(await listComments(db, owner.id, workspace.id, task.id)).toEqual([])
+  })
+})

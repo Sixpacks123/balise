@@ -18,6 +18,8 @@ On avance par phases. On ne commence pas une phase tant que la précédente n'es
 Hors périmètre tant que ce n'est pas décidé : time tracking, champs custom, workflows configurables, import Jira/Plane.
 Ne pas ajouter de fonctionnalité qui n'est pas dans la phase en cours.
 
+Phases en cours : 1 et 2. Aubin a décidé le 2026-11-28 de les démarrer sans attendre l'usage quotidien de la phase 0.
+
 ## Stack
 
 - Nuxt 4, Nuxt UI v4, TypeScript strict
@@ -31,6 +33,7 @@ Ne pas ajouter de fonctionnalité qui n'est pas dans la phase en cours.
 ## Commandes
 
 ```
+docker compose up -d  # PostgreSQL local (bases balise et balise_test)
 pnpm dev            # serveur de dev
 pnpm db:generate    # générer une migration après modif du schéma
 pnpm db:migrate     # appliquer les migrations
@@ -51,6 +54,7 @@ server/
   middleware/         # auth + résolution du workspace
   services/           # logique métier (tasks, releases, gitlab…)
   tasks/              # jobs planifiés (synchro GitLab)
+  v1/                 # forme compacte de l'API publique, spec OpenAPI, serveur MCP
   ws/                 # handlers WebSocket
 shared/               # schémas Zod et types partagés
 ```
@@ -100,6 +104,28 @@ ActivityLog sur toutes les entités
 - Simple et lisible. Pas d'abstraction tant qu'il n'y a pas deux usages réels.
 - Scripts et CI : commandes natives des outils, pas de bash alambiqué ni d'echo décoratifs.
 - Pas de commentaires qui répètent le code.
+
+## Conventions
+
+- Langue : code, UI et messages d'erreur API en anglais. Docs, commits et PR en français.
+- Imports serveur depuis `nuxt/server` (`defineEventHandler`, `readValidatedBody`, `getValidatedQuery`, `createError`).
+- Paramètres de route validés avec `readValidatedParams(event, schema)` (`server/utils/params.ts`).
+- Un service prend `(db, actorId, workspaceId, ...)`, commence par `requireRole(...)` et filtre par `workspaceId`.
+  Erreurs : `createError({ status, message })`. Un objet d'un autre workspace répond 404, pas 403.
+- Toute écriture passe par une transaction qui appelle `logActivity(tx, ...)` : c'est ce qui déclenche le `NOTIFY`.
+- Les routes `server/api/` (session) et `server/api/v1/` (token) appellent les mêmes services. La forme compacte
+  de l'API publique est dans `server/v1/operations.ts`, partagée avec le serveur MCP (`server/v1/mcp.ts`, route `/mcp`).
+- Les tâches sont désignées par une référence `CLE-123` (clé du projet + numéro), stable et lisible par un LLM.
+- Tests : vitest contre une vraie base PostgreSQL (`balise_test`, migrée par `test/setup-db.ts`).
+  Un fichier `*.test.ts` à côté du service. Utiliser `createTestUser` et `createTestWorkspace` de `test/db.ts`.
+- Schéma : modifier `server/db/schema/*.ts`, puis `pnpm db:generate`. Ne jamais écrire une migration à la main.
+
+## Outils Claude Code
+
+- `.claude/settings.json` : permissions du projet et hooks (eslint sur chaque fichier modifié, typecheck en fin de tour).
+- `/check` : la checklist ci-dessous, exécutée.
+- Agent `reviewer` : relit un diff contre les règles de ce fichier.
+- `.mcp.json` : le serveur MCP de Balise lui-même (variables `BALISE_URL` et `BALISE_TOKEN`).
 
 ## Avant de considérer une tâche finie
 

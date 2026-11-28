@@ -22,3 +22,9 @@ export async function createTestWorkspace(db: TestDb, userId: string, role: Role
   await db.insert(members).values({ workspaceId: workspace!.id, userId, role })
   return workspace!
 }
+
+export async function addTestMember(db: TestDb, workspaceId: string, role: Role) {
+  const user = await createTestUser(db)
+  await db.insert(members).values({ workspaceId, userId: user.id, role })
+  return user
+}

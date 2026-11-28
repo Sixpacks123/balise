@@ -5,27 +5,43 @@ useDashboard()
 
 const open = ref(false)
 
-const links = [{
+const { projects } = useProjects()
+
+const close = () => {
+  open.value = false
+}
+
+const links = computed(() => [{
   label: 'Home',
   icon: 'i-lucide-house',
   to: '/',
-  onSelect: () => {
-    open.value = false
-  }
+  onSelect: close
+}, {
+  label: 'Projects',
+  icon: 'i-lucide-folder-kanban',
+  to: '/projects',
+  defaultOpen: true,
+  children: projects.value.filter(p => !p.archivedAt).map(project => ({
+    label: project.name,
+    to: `/projects/${project.key}`,
+    onSelect: close
+  }))
 }, {
   label: 'Settings',
   icon: 'i-lucide-settings',
   to: '/settings/members',
-  onSelect: () => {
-    open.value = false
-  }
-}] satisfies NavigationMenuItem[]
+  onSelect: close
+}] satisfies NavigationMenuItem[])
 
-const groups = [{
+const groups = computed(() => [{
   id: 'links',
   label: 'Go to',
-  items: links
-}]
+  items: links.value
+}, {
+  id: 'projects',
+  label: 'Projects',
+  items: projects.value.map(project => ({ label: `${project.key} · ${project.name}`, to: `/projects/${project.key}` }))
+}])
 </script>
 
 <template>

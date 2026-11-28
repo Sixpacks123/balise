@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
+
+const props = defineProps<{
+  task?: TaskItem
+  members: MemberItem[]
+  labels: LabelItem[]
+  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  update: (task: TaskItem, changes: TaskChanges) => Promise<void>
+}>()
+const emit = defineEmits<{ close: [] }>()
+
+const { current } = useWorkspaces()
+const toast = useToast()
+const base = computed(() => `/api/workspaces/${current.value?.id}/tasks/${props.task?.id}`)
+const canEdit = computed(() => current.value?.role !== 'viewer')
+
+type CommentItem = { id: string, authorId: string | null, authorName: string | null, body: string, createdAt: string }
+
+const { data: comments, refresh: refreshComments } = useFetch<CommentItem[]>(() => `${base.value}/comments`, {
+  default: () => [],
+  immediate: false,
+  watch: false
+})
+watch(() => props.task?.id, (id) => {
+  if (id) {
+    refreshComments()
+  }
+}, { immediate: true })
+
+type GitlabItem = { id: string, kind: 'issue' | 'merge_request' | 'pipeline' | 'tag' | 'release', externalId: string, title: string, state: string, url: string }
+
+const { data: gitlabItems, refresh: refreshGitlab } = useFetch<GitlabItem[]>(() => `${base.value}/gitlab`, {
+  default: () => [],
+  immediate: false,
+  watch: false
+})
+watch(() => props.task?.id, (id) => {
+  if (id) {
+    refreshGitlab()
+  }
+}, { immediate: true })
+
+useActivityEvents((event) => {
+  if (event.entityType === 'comment' && props.task) {
+    refreshComments()
+  }
+  if (event.entityType === 'gitlab' && props.task) {
+    refreshGitlab()
+  }
+})
+
+const title = ref('')
+const description = ref('')
+watch(() => props.task, (task) => {
+  title.value = task?.title ?? ''
+  description.value = task?.description ?? ''
+}, { immediate: true })
+
+function save(changes: TaskChanges) {
+  if (props.task) {
+    props.update(props.task, changes)
+  }
+}
+
+const newComment = ref('')
+
+async function addComment() {
+  try {
+    await $fetch(`${base.value}/comments`, { method: 'POST', body: { body: newComment.value } })
+    newComment.value = ''
+    await refreshComments()
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+
+async function removeComment(id: string) {
+  await $fetch(`${base.value}/comments/${id}`, { method: 'DELETE' })
+  await refreshComments()
+}
+
+async function removeTask() {
+  await $fetch(base.value, { method: 'DELETE' })
+  emit('close')
+}
+</script>
+
+<template>
+  <USlideover
+    :open="!!task"
+    :title="task?.ref"
+    :ui="{ content: 'sm:max-w-xl' }"
+    @update:open="open => !open && emit('close')"
+  >
+    <template #body>
+      <div v-if="task" class="space-y-6">
+        <UInput
+          v-model="title"
+          size="xl"
+          variant="ghost"
+          class="w-full"
+          :disabled="!canEdit"
+          @change="title.trim() && title !== task.title && save({ title: title.trim() })"
+        />
+
+        <TasksFields
+          :status="task.status"
+          :priority="task.priority"
+          :assignee-id="task.assigneeId"
+          :due-date="task.dueDate"
+          :label-ids="task.labelIds"
+          :milestone-id="task.milestoneId"
+          :cycle-id="task.cycleId"
+          :release-ids="task.releaseIds"
+          :members="members"
+          :labels="labels"
+          :planning="planning"
+          :class="{ 'pointer-events-none opacity-75': !canEdit }"
+          @update:status="(status: TaskStatus) => save({ status })"
+          @update:priority="(priority: TaskPriority) => save({ priority })"
+          @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
+          @update:due-date="(dueDate: string | null) => save({ dueDate })"
+          @update:label-ids="(labelIds: string[]) => save({ labelIds })"
+          @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
+          @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
+          @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
+        />
+
+        <UFormField label="Description">
+          <UTextarea
+            v-model="description"
+            :rows="6"
+            autoresize
+            class="w-full"
+            :disabled="!canEdit"
+          />
+          <UButton
+            v-if="description !== task.description"
+            label="Save description"
+            size="sm"
+            class="mt-2"
+            @click="save({ description })"
+          />
+        </UFormField>
+
+        <section v-if="gitlabItems.length" class="space-y-2">
+          <h3 class="text-sm font-medium text-highlighted">
+            GitLab
+          </h3>
+          <ul role="list" class="space-y-1 text-sm">
+            <li v-for="item in gitlabItems" :key="item.id" class="flex items-center gap-2">
+              <UIcon :name="item.kind === 'merge_request' ? 'i-lucide-git-pull-request' : 'i-lucide-circle-dot'" class="size-4 text-muted" />
+              <ULink :to="item.url" target="_blank" class="truncate">
+                {{ item.kind === 'merge_request' ? '!' : '#' }}{{ item.externalId }} {{ item.title }}
+              </ULink>
+              <UBadge
+                :label="item.state"
+                variant="subtle"
+                color="neutral"
+                size="sm"
+              />
+            </li>
+          </ul>
+        </section>
+
+        <section class="space-y-3">
+          <h3 class="text-sm font-medium text-highlighted">
+            Comments
+          </h3>
+          <p v-if="!comments.length" class="text-sm text-muted">
+            No comment yet.
+          </p>
+          <ul v-else role="list" class="space-y-3">
+            <li v-for="comment in comments" :key="comment.id" class="text-sm">
+              <div class="flex items-center justify-between text-muted">
+                <span><span class="text-highlighted font-medium">{{ comment.authorName ?? 'Former member' }}</span> · {{ new Date(comment.createdAt).toLocaleString() }}</span>
+                <UButton
+                  v-if="canEdit"
+                  icon="i-lucide-trash"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  aria-label="Delete comment"
+                  @click="removeComment(comment.id)"
+                />
+              </div>
+              <p class="whitespace-pre-wrap">
+                {{ comment.body }}
+              </p>
+            </li>
+          </ul>
+          <form v-if="canEdit" class="space-y-2" @submit.prevent="addComment">
+            <UTextarea v-model="newComment" placeholder="Write a comment" class="w-full" />
+            <UButton type="submit" label="Comment" :disabled="!newComment.trim()" />
+          </form>
+        </section>
+      </div>
+    </template>
+
+    <template v-if="task && canEdit" #footer>
+      <UButton
+        label="Delete task"
+        color="error"
+        variant="ghost"
+        icon="i-lucide-trash"
+        @click="removeTask"
+      />
+    </template>
+  </USlideover>
+</template>
