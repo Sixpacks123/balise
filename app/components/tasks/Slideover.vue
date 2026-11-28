@@ -5,6 +5,7 @@ const props = defineProps<{
   task?: TaskItem
   members: MemberItem[]
   labels: LabelItem[]
+  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
   update: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ close: [] }>()
@@ -109,14 +110,21 @@ async function removeTask() {
           :assignee-id="task.assigneeId"
           :due-date="task.dueDate"
           :label-ids="task.labelIds"
+          :milestone-id="task.milestoneId"
+          :cycle-id="task.cycleId"
+          :release-ids="task.releaseIds"
           :members="members"
           :labels="labels"
+          :planning="planning"
           :class="{ 'pointer-events-none opacity-75': !canEdit }"
           @update:status="(status: TaskStatus) => save({ status })"
           @update:priority="(priority: TaskPriority) => save({ priority })"
           @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
           @update:due-date="(dueDate: string | null) => save({ dueDate })"
           @update:label-ids="(labelIds: string[]) => save({ labelIds })"
+          @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
+          @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
+          @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
         />
 
         <UFormField label="Description">

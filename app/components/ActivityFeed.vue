@@ -23,6 +23,13 @@ function describe(entry: typeof entries.value[number]) {
     case 'comment.created': return `${actor} commented on ${entry.data.ref}`
     case 'label.created': return `${actor} created label ${entry.data.name}`
     case 'label.deleted': return `${actor} deleted label ${entry.data.name}`
+    case 'milestone.created': return `${actor} created milestone ${entry.data.name}`
+    case 'milestone.closed': return `${actor} closed milestone ${entry.data.name}`
+    case 'cycle.created': return `${actor} created cycle ${entry.data.name}`
+    case 'release.created': return `${actor} planned release ${entry.data.name}`
+    case 'release.released': return `${actor} released ${entry.data.name}`
+    case 'gitlab.linked': return `${actor} linked GitLab project ${entry.data.path}`
+    case 'gitlab.synced': return `GitLab sync: ${entry.data.count} update(s) from ${entry.data.path}`
     default: return `${actor} ${entry.action} ${entry.entityType}`
   }
 }

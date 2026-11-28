@@ -2,7 +2,12 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { createTaskSchema, type CreateTaskInput } from '#shared/schemas/tasks'
 
-const props = defineProps<{ project: ProjectItem, members: MemberItem[], labels: LabelItem[] }>()
+const props = defineProps<{
+  project: ProjectItem
+  members: MemberItem[]
+  labels: LabelItem[]
+  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+}>()
 const emit = defineEmits<{ created: [task: TaskItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -49,8 +54,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
           v-model:assignee-id="state.assigneeId"
           v-model:due-date="state.dueDate"
           v-model:label-ids="state.labelIds"
+          v-model:milestone-id="state.milestoneId"
+          v-model:cycle-id="state.cycleId"
+          v-model:release-ids="state.releaseIds"
           :members="members"
           :labels="labels"
+          :planning="planning"
         />
         <UButton type="submit" label="Create" />
       </UForm>

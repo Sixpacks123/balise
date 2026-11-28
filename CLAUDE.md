@@ -54,6 +54,7 @@ server/
   middleware/         # auth + résolution du workspace
   services/           # logique métier (tasks, releases, gitlab…)
   tasks/              # jobs planifiés (synchro GitLab)
+  v1/                 # forme compacte de l'API publique, spec OpenAPI, serveur MCP
   ws/                 # handlers WebSocket
 shared/               # schémas Zod et types partagés
 ```

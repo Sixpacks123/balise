@@ -10,13 +10,16 @@ export type TaskItem = {
   status: TaskStatus
   priority: TaskPriority
   assigneeId: string | null
+  milestoneId: string | null
+  cycleId: string | null
   dueDate: string | null
   position: number
   labelIds: string[]
+  releaseIds: string[]
   updatedAt: string
 }
 
-export type TaskChanges = Partial<Pick<TaskItem, 'title' | 'description' | 'status' | 'priority' | 'assigneeId' | 'dueDate' | 'labelIds' | 'position'>>
+export type TaskChanges = Partial<Pick<TaskItem, 'title' | 'description' | 'status' | 'priority' | 'assigneeId' | 'dueDate' | 'labelIds' | 'milestoneId' | 'cycleId' | 'releaseIds' | 'position'>>
 
 export function useTasks(projectId: MaybeRefOrGetter<string | undefined>) {
   const { current } = useWorkspaces()
