@@ -10,7 +10,7 @@ const lateBlockers = computed(() => {
 
 <template>
   <section v-if="task.blockedBy.length || task.blocks.length" class="space-y-3">
-    <h2 class="font-medium text-highlighted">
+    <h2 class="font-display text-lg font-semibold text-highlighted">
       {{ t('tasks.dependencies.title') }}
     </h2>
     <UAlert

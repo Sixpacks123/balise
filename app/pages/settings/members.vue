@@ -25,7 +25,6 @@ const filteredMembers = computed(() => {
         v-if="canManage"
         :label="t('settings.members.add')"
         icon="i-lucide-user-plus"
-        color="neutral"
         class="w-fit lg:ms-auto"
         @click="addOpen = true"
       />

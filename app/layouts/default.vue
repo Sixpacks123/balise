@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-useDashboard()
+const { isSearchOpen } = useDashboard()
 const { t } = useI18n()
 
 const { current, refresh: refreshWorkspaces, ready } = useWorkspaces()
@@ -182,6 +182,7 @@ const groups = computed(() => [...!term.value && recents.value.length
     </UDashboardSidebar>
 
     <UDashboardSearch
+      v-model:open="isSearchOpen"
       v-model:search-term="term"
       :groups="groups"
       :loading="loading"
@@ -191,5 +192,6 @@ const groups = computed(() => [...!term.value && recents.value.length
     <slot />
 
     <NotificationsSlideover v-if="current" />
+    <ShortcutsHelpModal />
   </UDashboardGroup>
 </template>

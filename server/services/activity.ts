@@ -1,11 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { aliasedTable, and, desc, eq, inArray, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { activityLog, cycles, milestones, projects, releases, tasks, users } from '../db/schema'
 import { createError } from 'nuxt/server'
 import { hasRole, memberProjectIds, requireRole, type Role } from './access'
 import { getTask } from './tasks'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export type ActivityInput = {
   workspaceId: string
@@ -34,9 +33,14 @@ export async function logActivity(tx: Db | Tx, input: ActivityInput) {
   return entry!
 }
 
-// For personal data (reminders, notifications) that has no place in the shared activity log.
+/** Relays an event to the WebSocket clients of the workspace. */
 export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id: string, entityType: string, entityId: string, action: string, actorId: string | null, createdAt: Date }) {
   await tx.execute(sql`select pg_notify(${workspaceChannel(workspaceId)}, ${JSON.stringify(event)})`)
+}
+
+/** Personal data (to-dos, favorites, notifications) stays out of the shared log: the event only tells the owner's tabs to refresh. */
+export function publishPersonalEvent(tx: Db | Tx, workspaceId: string, entityType: string, userId: string, action: string, actorId: string | null = userId) {
+  return publishEvent(tx, workspaceId, { id: randomUUID(), entityType, entityId: userId, action, actorId, createdAt: new Date() })
 }
 
 export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string }) {

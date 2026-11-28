@@ -1,0 +1,20 @@
+/* Fredoka, SIL Open Font License 1.1, self-hosted (latin subset, variable 300 to 700) */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fredoka.woff2') format('woff2');
+}
+
+@theme {
+  --font-display: 'Fredoka', sans-serif;
+}
+
+:root {
+  --ui-radius: 0.5rem;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+}

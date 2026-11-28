@@ -75,7 +75,7 @@ async function onRemove(id: string) {
 
 <template>
   <section class="space-y-4">
-    <h2 class="font-medium text-highlighted">
+    <h2 class="font-display text-lg font-semibold text-highlighted">
       {{ t('activity.title') }}
     </h2>
     <UTimeline
@@ -104,7 +104,12 @@ async function onRemove(id: string) {
         </div>
       </template>
     </UTimeline>
-    <form v-if="canComment" class="space-y-2" @submit.prevent="onComment">
+    <form
+      v-if="canComment"
+      id="task-comment"
+      class="space-y-2"
+      @submit.prevent="onComment"
+    >
       <TasksEditor v-model="newComment" :placeholder="t('tasks.comments.placeholder')" />
       <UButton type="submit" :label="t('tasks.comments.submit')" :disabled="!newComment.trim()" />
     </form>
