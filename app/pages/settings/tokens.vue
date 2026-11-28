@@ -39,7 +39,19 @@ async function revoke(id: string) {
       title="API tokens"
       description="Tokens for the CLI and the MCP server, limited to this workspace and to your role."
       variant="naked"
-    />
+      orientation="horizontal"
+    >
+      <UButton
+        label="API documentation"
+        to="/api/v1/docs"
+        target="_blank"
+        external
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-book-open"
+        class="w-fit lg:ms-auto"
+      />
+    </UPageCard>
 
     <UPageCard variant="subtle">
       <UForm
