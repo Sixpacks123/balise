@@ -1,0 +1,23 @@
+{
+  "profile": {
+    "title": "Profil",
+    "description": "Votre nom et votre e-mail, visibles par les membres de vos espaces de travail.",
+    "save": "Enregistrer",
+    "name": "Nom",
+    "email": "E-mail",
+    "emailHelp": "Utilisé pour se connecter.",
+    "updated": "Profil mis à jour",
+    "language": {
+      "title": "Langue",
+      "description": "Langue de l'interface sur cet appareil."
+    },
+    "session": {
+      "title": "Session",
+      "description": "Se déconnecter de Balise sur cet appareil.",
+      "logout": "Se déconnecter"
+    }
+  },
+  "errors": {
+    "generic": "Une erreur est survenue"
+  }
+}
