@@ -48,6 +48,7 @@ function details(entry: typeof entries.value[number]) {
     <div v-if="hasMore" class="flex justify-center mt-4">
       <UButton
         :label="t('admin.audit.loadMore')"
+        icon="i-lucide-chevrons-down"
         color="neutral"
         variant="outline"
         @click="loadMore"

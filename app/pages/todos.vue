@@ -34,10 +34,10 @@ async function add() {
 const today = new Date().toLocaleDateString('en-CA')
 
 const sections = computed(() => [
-  { id: 'overdue', items: todos.value.filter(t => t.dueDate && t.dueDate < today) },
-  { id: 'today', items: todos.value.filter(t => t.dueDate === today) },
-  { id: 'upcoming', items: todos.value.filter(t => t.dueDate && t.dueDate > today) },
-  { id: 'someday', items: todos.value.filter(t => !t.dueDate) }
+  { id: 'overdue', icon: 'i-lucide-alarm-clock', class: 'text-error', items: todos.value.filter(t => t.dueDate && t.dueDate < today) },
+  { id: 'today', icon: 'i-lucide-sun', class: 'text-warning', items: todos.value.filter(t => t.dueDate === today) },
+  { id: 'upcoming', icon: 'i-lucide-calendar-days', class: 'text-info', items: todos.value.filter(t => t.dueDate && t.dueDate > today) },
+  { id: 'someday', icon: 'i-lucide-cloud', class: 'text-secondary', items: todos.value.filter(t => !t.dueDate) }
 ].filter(section => section.items.length))
 
 async function setDone(todo: TodoItem, done: boolean) {
@@ -98,7 +98,7 @@ function formatDate(value: string) {
             class="min-w-64 flex-1"
             autofocus
           />
-          <UInput v-model="draftDue" type="date" />
+          <UInput v-model="draftDue" type="date" icon="i-lucide-calendar" />
           <UButton type="submit" :label="t('todos.add')" :disabled="!draft.title.trim()" />
         </form>
 
@@ -110,14 +110,16 @@ function formatDate(value: string) {
         />
 
         <section v-for="section in sections" :key="section.id">
-          <h2 class="mb-2 text-sm font-medium" :class="section.id === 'overdue' ? 'text-error' : 'text-muted'">
+          <h2 class="mb-2 flex items-center gap-1.5 text-sm font-medium text-highlighted">
+            <UIcon :name="section.icon" class="size-4" :class="section.class" />
             {{ t(`todos.sections.${section.id}`) }}
+            <span class="text-muted font-normal">{{ section.items.length }}</span>
           </h2>
           <ul class="divide-y divide-default rounded-md border border-default">
             <li
               v-for="todo in section.items"
               :key="todo.id"
-              class="flex items-center gap-3 px-3 py-2"
+              class="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-elevated/50"
             >
               <UCheckbox :model-value="false" :aria-label="t('todos.markDone', { title: todo.title })" @update:model-value="setDone(todo, true)" />
               <button type="button" class="min-w-0 flex-1 text-left" @click="editing = todo">
@@ -127,8 +129,10 @@ function formatDate(value: string) {
               <UBadge
                 v-if="todo.dueDate && section.id !== 'today'"
                 :label="formatDate(todo.dueDate)"
+                icon="i-lucide-calendar"
                 :color="section.id === 'overdue' ? 'error' : 'neutral'"
-                variant="subtle"
+                :variant="section.id === 'overdue' ? 'soft' : 'outline'"
+                class="rounded-full"
               />
               <UDropdownMenu :items="actions(todo)">
                 <UButton

@@ -33,7 +33,7 @@ const done = computed(() => subtasks.value.filter(task => task.status === 'done'
     <ul v-else role="list" class="divide-y divide-default rounded-md border border-default">
       <li v-for="subtask in subtasks" :key="subtask.id">
         <NuxtLink :to="taskPath(subtask.ref)" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-elevated/50">
-          <UIcon :name="statusMeta[subtask.status].icon" class="size-4 text-muted shrink-0" />
+          <UIcon :name="statusMeta[subtask.status].icon" class="size-4 shrink-0" :class="statusMeta[subtask.status].iconClass" />
           <span class="text-muted shrink-0">{{ subtask.ref }}</span>
           <span class="truncate" :class="{ 'line-through text-muted': subtask.status === 'done' || subtask.status === 'canceled' }">{{ subtask.title }}</span>
         </NuxtLink>

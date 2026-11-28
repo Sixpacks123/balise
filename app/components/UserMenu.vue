@@ -17,7 +17,8 @@ const { user: sessionUser, clear } = useUserSession()
 const user = computed(() => ({
   name: sessionUser.value?.name,
   avatar: {
-    alt: sessionUser.value?.name
+    alt: sessionUser.value?.name,
+    color: avatarColor(sessionUser.value?.name ?? '')
   }
 }))
 

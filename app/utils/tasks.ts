@@ -1,28 +1,64 @@
 import type { TaskFilter } from '#shared/schemas/planning'
 import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
 
+type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
+
+export interface Meta {
+  label: string
+  icon: string
+  color: BadgeColor
+  /** Text color class for a bare icon. */
+  iconClass: string
+}
+
 // The label getter reads the current locale, so labels follow a language change.
-function meta(key: string, icon: string) {
-  return { icon, get label() {
+function meta(key: string, icon: string, color: BadgeColor, iconClass: string): Meta {
+  return { icon, color, iconClass, get label() {
     return useNuxtApp().$i18n.t(key)
   } }
 }
 
-export const statusMeta: Record<TaskStatus, { label: string, icon: string }> = {
-  backlog: meta('tasks.status.backlog', 'i-lucide-circle-dashed'),
-  todo: meta('tasks.status.todo', 'i-lucide-circle'),
-  in_progress: meta('tasks.status.in_progress', 'i-lucide-circle-dot'),
-  in_review: meta('tasks.status.in_review', 'i-lucide-circle-arrow-right'),
-  done: meta('tasks.status.done', 'i-lucide-circle-check'),
-  canceled: meta('tasks.status.canceled', 'i-lucide-circle-x')
+export const statusMeta: Record<TaskStatus, Meta> = {
+  backlog: meta('tasks.status.backlog', 'i-lucide-circle-dashed', 'neutral', 'text-dimmed'),
+  todo: meta('tasks.status.todo', 'i-lucide-circle', 'info', 'text-info'),
+  in_progress: meta('tasks.status.in_progress', 'i-lucide-circle-dot', 'warning', 'text-warning'),
+  in_review: meta('tasks.status.in_review', 'i-lucide-circle-arrow-right', 'secondary', 'text-secondary'),
+  done: meta('tasks.status.done', 'i-lucide-circle-check', 'success', 'text-success'),
+  canceled: meta('tasks.status.canceled', 'i-lucide-circle-x', 'neutral', 'text-muted')
 }
 
-export const priorityMeta: Record<TaskPriority, { label: string, icon: string }> = {
-  none: meta('tasks.priority.none', 'i-lucide-minus'),
-  low: meta('tasks.priority.low', 'i-lucide-signal-low'),
-  medium: meta('tasks.priority.medium', 'i-lucide-signal-medium'),
-  high: meta('tasks.priority.high', 'i-lucide-signal-high'),
-  urgent: meta('tasks.priority.urgent', 'i-lucide-circle-alert')
+export const priorityMeta: Record<TaskPriority, Meta> = {
+  none: meta('tasks.priority.none', 'i-lucide-minus', 'neutral', 'text-dimmed'),
+  low: meta('tasks.priority.low', 'i-lucide-signal-low', 'info', 'text-info'),
+  medium: meta('tasks.priority.medium', 'i-lucide-signal-medium', 'secondary', 'text-secondary'),
+  high: meta('tasks.priority.high', 'i-lucide-signal-high', 'warning', 'text-warning'),
+  urgent: meta('tasks.priority.urgent', 'i-lucide-flame', 'error', 'text-error')
+}
+
+/** A select or menu item with the colored icon of a status or priority. */
+export function metaItem(meta: Meta) {
+  return { label: meta.label, icon: meta.icon, ui: { itemLeadingIcon: meta.iconClass } }
+}
+
+const avatarColors: BadgeColor[] = ['primary', 'secondary', 'info', 'warning']
+
+/** A stable color per person, so the same member always has the same avatar. */
+export function avatarColor(name: string): BadgeColor {
+  let hash = 0
+  for (const char of name) {
+    hash = (hash * 31 + char.charCodeAt(0)) | 0
+  }
+  return avatarColors[Math.abs(hash) % avatarColors.length]!
+}
+
+/** Color of a due date: past is late, today and tomorrow are close. */
+export function dueColor(dueDate: string, done = false): BadgeColor {
+  if (done) {
+    return 'neutral'
+  }
+  const today = new Date().toISOString().slice(0, 10)
+  const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  return dueDate < today ? 'error' : dueDate <= soon ? 'warning' : 'neutral'
 }
 
 export function taskPath(ref: string) {
