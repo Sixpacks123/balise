@@ -18,6 +18,9 @@ export const v1TaskQuerySchema = z.object({
   status: csv(status).optional().describe('One or more statuses, comma separated in a query string'),
   assignee: assignee.optional().describe('Member email, or "me"'),
   label: z.string().trim().min(1).optional().describe('Label name'),
+  milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
+  cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
+  release: z.string().trim().min(1).optional().describe('Release name, requires project'),
   q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
   limit: z.coerce.number().int().min(1).max(200).default(50)
 })
@@ -30,7 +33,10 @@ export const v1CreateTaskSchema = z.object({
   priority: priority.default('none'),
   assignee: assignee.nullable().default(null).describe('Member email, or "me"'),
   due: z.iso.date().nullable().default(null).describe('Due date, YYYY-MM-DD'),
-  labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names')
+  labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names'),
+  milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
+  cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
+  releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project')
 })
 
 export const v1UpdateTaskSchema = z.object({
@@ -40,7 +46,10 @@ export const v1UpdateTaskSchema = z.object({
   priority: priority.optional(),
   assignee: assignee.nullable().optional().describe('Member email, "me", or null to unassign'),
   due: z.iso.date().nullable().optional().describe('YYYY-MM-DD, or null to clear'),
-  labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels')
+  labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels'),
+  milestone: z.string().trim().min(1).nullable().optional().describe('Milestone name, or null to clear'),
+  cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
+  releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases')
 })
 
 export const v1TaskRefParamsSchema = z.object({
@@ -99,6 +108,9 @@ export const v1Task = z.object({
   assignee: z.string().nullable().describe('Member email'),
   due: z.string().nullable(),
   labels: z.array(z.string()),
+  milestone: z.string().nullable(),
+  cycle: z.string().nullable(),
+  releases: z.array(z.string()),
   updated: z.string()
 })
 
@@ -128,6 +140,77 @@ export const v1TaskDetail = v1Task.extend({
   description: z.string(),
   comments: z.array(v1Comment),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task')
+})
+
+export const v1Milestone = z.object({
+  name: z.string(),
+  description: z.string(),
+  target: z.string().nullable().describe('Target date'),
+  closed: z.boolean(),
+  done: z.number().describe('Tasks done'),
+  total: z.number().describe('Tasks, canceled excluded')
+})
+
+export const v1Cycle = z.object({
+  name: z.string(),
+  start: z.string(),
+  end: z.string(),
+  done: z.number(),
+  total: z.number()
+})
+
+export const v1Release = z.object({
+  name: z.string(),
+  description: z.string(),
+  target: z.string().nullable(),
+  released: z.string().nullable().describe('Release time, null while planned'),
+  done: z.number(),
+  total: z.number()
+})
+
+export const v1Roadmap = z.object({
+  milestones: z.array(v1Milestone),
+  cycles: z.array(v1Cycle),
+  releases: z.array(v1Release)
+})
+
+export const v1CreateMilestoneSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(5000).default(''),
+  target: z.iso.date().nullable().default(null).describe('YYYY-MM-DD')
+})
+
+export const v1UpdateMilestoneFields = z.object({
+  description: z.string().max(5000).optional(),
+  target: z.iso.date().nullable().optional(),
+  closed: z.boolean().optional()
+})
+
+export const v1UpdateMilestoneSchema = v1UpdateMilestoneFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1CreateCycleSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  start: z.iso.date().describe('YYYY-MM-DD'),
+  end: z.iso.date().describe('YYYY-MM-DD')
+}).refine(value => value.start <= value.end, { message: 'A cycle ends after it starts', path: ['end'] })
+
+export const v1CreateReleaseSchema = z.object({
+  name: z.string().trim().min(1).max(100).describe('Version, e.g. v1.2.0'),
+  description: z.string().max(5000).default(''),
+  target: z.iso.date().nullable().default(null).describe('YYYY-MM-DD')
+})
+
+export const v1UpdateReleaseFields = z.object({
+  description: z.string().max(5000).optional(),
+  target: z.iso.date().nullable().optional(),
+  released: z.boolean().optional().describe('true marks the release as shipped now')
+})
+
+export const v1UpdateReleaseSchema = v1UpdateReleaseFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1PlanningParamsSchema = z.object({
+  key: projectKeySchema,
+  name: z.string().trim().min(1).max(100)
 })
 
 export const v1Error = z.object({

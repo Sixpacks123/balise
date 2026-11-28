@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { v1CreateTaskSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { addComment, createLabel, createProject, createTask, getTask, listTasks, me, updateTask, type ApiAuth } from './operations'
+import { addComment, createCycle, createLabel, createMilestone, createProject, createRelease, createTask, getRoadmap, getTask, listTasks, me, updateRelease, updateTask, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -27,6 +27,9 @@ describe('api v1', () => {
       assignee: owner.email,
       due: '2026-12-24',
       labels: ['bug'],
+      milestone: null,
+      cycle: null,
+      releases: [],
       updated: expect.any(String),
       description: '',
       comments: [],
@@ -40,6 +43,27 @@ describe('api v1', () => {
 
     expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).toEqual([])
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
+  })
+
+  it('plans tasks with milestones, cycles and releases by name', async () => {
+    const { auth } = await setup()
+    await createMilestone(db, auth, 'BAL', { name: 'MVP', description: '', target: '2026-12-31' })
+    await createCycle(db, auth, 'BAL', { name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14' })
+    await createRelease(db, auth, 'BAL', { name: 'v1.0.0', description: '', target: null })
+
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Ship', milestone: 'mvp', cycle: 'Sprint 1', releases: ['v1.0.0'] }))
+    expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ milestone: 'MVP', cycle: 'Sprint 1', releases: ['v1.0.0'] })
+    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', release: 'v1.0.0' }))).toHaveLength(1)
+    await expect(listTasks(db, auth, v1TaskQuerySchema.parse({ release: 'v1.0.0' }))).rejects.toMatchObject({ status: 400 })
+    await expect(updateTask(db, auth, 'BAL-1', { milestone: 'Nope' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Available: MVP') })
+
+    await updateTask(db, auth, 'BAL-1', { status: 'done' })
+    await updateRelease(db, auth, 'BAL', 'v1.0.0', { released: true })
+    expect(await getRoadmap(db, auth, 'BAL')).toMatchObject({
+      milestones: [{ name: 'MVP', target: '2026-12-31', closed: false, done: 1, total: 1 }],
+      cycles: [{ name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14', done: 1, total: 1 }],
+      releases: [{ name: 'v1.0.0', released: expect.any(String), done: 1, total: 1 }]
+    })
   })
 
   it('explains unknown members and labels', async () => {

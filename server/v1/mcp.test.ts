@@ -39,6 +39,11 @@ describe('mcp', () => {
     await call(auth, 'update_task', { ref: 'BAL-1', status: 'in_review' })
     await call(auth, 'comment_task', { ref: 'BAL-1', body: 'Ready for review' })
 
+    await call(auth, 'create_release', { key: 'BAL', name: 'v1.0.0' })
+    await call(auth, 'update_task', { ref: 'BAL-1', releases: ['v1.0.0'] })
+    const roadmap = await call(auth, 'get_roadmap', { key: 'BAL' }) as { result: { content: { text: string }[] } }
+    expect(JSON.parse(roadmap.result.content[0]!.text)).toMatchObject({ releases: [{ name: 'v1.0.0', total: 1 }] })
+
     const response = await call(auth, 'get_task', { ref: 'BAL-1' }) as { result: { content: { text: string }[] } }
     expect(JSON.parse(response.result.content[0]!.text)).toMatchObject({ ref: 'BAL-1', status: 'in_review', comments: [{ body: 'Ready for review' }] })
   })

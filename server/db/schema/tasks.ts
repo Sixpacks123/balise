@@ -1,4 +1,5 @@
 import { date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { cycles, milestones, releases } from './planning'
 import { projects } from './projects'
 import { users } from './users'
 import { workspaces } from './workspaces'
@@ -16,6 +17,8 @@ export const tasks = pgTable('tasks', {
   status: taskStatus().notNull().default('todo'),
   priority: taskPriority().notNull().default('none'),
   assigneeId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  milestoneId: uuid().references(() => milestones.id, { onDelete: 'set null' }),
+  cycleId: uuid().references(() => cycles.id, { onDelete: 'set null' }),
   dueDate: date(),
   position: doublePrecision().notNull().default(0),
   createdById: uuid().references(() => users.id, { onDelete: 'set null' }),
@@ -44,6 +47,15 @@ export const taskLabels = pgTable('task_labels', {
 }, t => [
   primaryKey({ columns: [t.taskId, t.labelId] }),
   index().on(t.labelId)
+])
+
+export const taskReleases = pgTable('task_releases', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  releaseId: uuid().notNull().references(() => releases.id, { onDelete: 'cascade' })
+}, t => [
+  primaryKey({ columns: [t.taskId, t.releaseId] }),
+  index().on(t.releaseId)
 ])
 
 export const comments = pgTable('comments', {

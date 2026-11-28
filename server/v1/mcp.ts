@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1CreateLabelSchema, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
+import { v1CommentSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -62,6 +62,36 @@ const tools: Record<string, Tool> = {
     input: v1GitlabQuerySchema.extend(v1ProjectParamsSchema.shape),
     readOnly: true,
     run: (db, a, { key, ...query }: z.output<typeof v1GitlabQuerySchema> & { key: string }) => ops.listProjectGitlab(db, a, key, query)
+  },
+  get_roadmap: {
+    description: 'Milestones, cycles and releases of a project, with how many of their tasks are done.',
+    input: v1ProjectParamsSchema,
+    readOnly: true,
+    run: (db, a, { key }: { key: string }) => ops.getRoadmap(db, a, key)
+  },
+  create_milestone: {
+    description: 'Create a milestone in a project.',
+    input: v1CreateMilestoneSchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, ...input }: z.output<typeof v1CreateMilestoneSchema> & { key: string }) => ops.createMilestone(db, a, key, input)
+  },
+  create_cycle: {
+    description: 'Create a cycle (time-boxed iteration) in a project.',
+    input: v1CreateCycleSchema.safeExtend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, ...input }: z.output<typeof v1CreateCycleSchema> & { key: string }) => ops.createCycle(db, a, key, input)
+  },
+  create_release: {
+    description: 'Plan a release in a project. Attach tasks with update_task releases.',
+    input: v1CreateReleaseSchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, ...input }: z.output<typeof v1CreateReleaseSchema> & { key: string }) => ops.createRelease(db, a, key, input)
+  },
+  update_release: {
+    description: 'Update a release, or mark it released with released: true.',
+    input: v1UpdateReleaseFields.extend(v1PlanningParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',

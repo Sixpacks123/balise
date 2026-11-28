@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import {
-  v1CommentSchema, v1Comment, v1CreateLabelSchema, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
+  v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema
 } from '#shared/schemas/v1'
 
@@ -16,7 +16,8 @@ type Operation = {
 
 const pathParameters = {
   ref: { name: 'ref', in: 'path', required: true, description: 'Task reference, e.g. BAL-12', schema: { type: 'string' } },
-  key: { name: 'key', in: 'path', required: true, description: 'Project key, e.g. BAL', schema: { type: 'string' } }
+  key: { name: 'key', in: 'path', required: true, description: 'Project key, e.g. BAL', schema: { type: 'string' } },
+  name: { name: 'name', in: 'path', required: true, description: 'Milestone or release name', schema: { type: 'string' } }
 }
 
 export const operations: Operation[] = [
@@ -25,6 +26,12 @@ export const operations: Operation[] = [
   { method: 'get', path: '/projects', summary: 'Active projects', response: z.array(v1Project) },
   { method: 'post', path: '/projects', summary: 'Create a project (admin)', body: v1CreateProjectSchema, response: v1Project, status: 201 },
   { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
+  { method: 'get', path: '/projects/{key}/roadmap', summary: 'Milestones, cycles and releases of a project, with task progress', response: v1Roadmap },
+  { method: 'post', path: '/projects/{key}/milestones', summary: 'Create a milestone', body: v1CreateMilestoneSchema, response: v1Milestone, status: 201 },
+  { method: 'patch', path: '/projects/{key}/milestones/{name}', summary: 'Update or close a milestone', body: v1UpdateMilestoneSchema, response: v1Milestone },
+  { method: 'post', path: '/projects/{key}/cycles', summary: 'Create a cycle', body: v1CreateCycleSchema, response: v1Cycle, status: 201 },
+  { method: 'post', path: '/projects/{key}/releases', summary: 'Create a planned release', body: v1CreateReleaseSchema, response: v1Release, status: 201 },
+  { method: 'patch', path: '/projects/{key}/releases/{name}', summary: 'Update a release, or mark it released', body: v1UpdateReleaseSchema, response: v1Release },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks', query: v1TaskQuerySchema, response: z.array(v1Task) },

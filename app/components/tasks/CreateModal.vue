@@ -10,7 +10,7 @@ const { current } = useWorkspaces()
 const toast = useToast()
 
 function initial(): CreateTaskInput {
-  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [] }
+  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 }
 
 const state = reactive(initial())

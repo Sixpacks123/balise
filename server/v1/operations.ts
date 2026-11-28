@@ -2,13 +2,17 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
-import type { v1CreateLabelSchema, v1CreateProjectSchema, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail, V1TaskQuery, V1UpdateTask } from '#shared/schemas/v1'
+import type {
+  v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  V1TaskQuery, V1UpdateTask, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
+} from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import { listGitlabItems } from '../services/gitlab'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
+import * as planning from '../services/planning'
 import { createProject as createWorkspaceProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import type { ApiAuth } from '../services/tokens'
@@ -18,12 +22,17 @@ export type { ApiAuth }
 type Directory = Awaited<ReturnType<typeof loadDirectory>>
 
 async function loadDirectory(db: Db, auth: ApiAuth) {
-  const [members, labels] = await Promise.all([
+  const [members, labels, milestones, cycles, releases] = await Promise.all([
     listWorkspaceMembers(db, auth.userId, auth.workspaceId),
-    listWorkspaceLabels(db, auth.userId, auth.workspaceId)
+    listWorkspaceLabels(db, auth.userId, auth.workspaceId),
+    planning.listMilestones(db, auth.userId, auth.workspaceId),
+    planning.listCycles(db, auth.userId, auth.workspaceId),
+    planning.listReleases(db, auth.userId, auth.workspaceId)
   ])
   const emailById = new Map(members.map(m => [m.userId, m.email]))
   const labelById = new Map(labels.map(l => [l.id, l.name]))
+  const planningNameById = new Map([...milestones, ...cycles, ...releases].map(item => [item.id, item.name]))
+  const planningItems = { milestone: milestones, cycle: cycles, release: releases }
 
   function compactTask(task: Task): V1Task {
     return {
@@ -34,6 +43,9 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       assignee: task.assigneeId ? emailById.get(task.assigneeId) ?? null : null,
       due: task.dueDate,
       labels: task.labelIds.flatMap(id => labelById.get(id) ?? []),
+      milestone: task.milestoneId ? planningNameById.get(task.milestoneId) ?? null : null,
+      cycle: task.cycleId ? planningNameById.get(task.cycleId) ?? null : null,
+      releases: task.releaseIds.flatMap(id => planningNameById.get(id) ?? []),
       updated: task.updatedAt.toISOString()
     }
   }
@@ -62,7 +74,24 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
     })
   }
 
-  return { members, labels, compactTask, assigneeId, labelIds }
+  function planningId(kind: keyof typeof planningItems, projectId: string | undefined, name: string): string
+  function planningId(kind: keyof typeof planningItems, projectId: string | undefined, name: string | null | undefined): string | null | undefined
+  function planningId(kind: keyof typeof planningItems, projectId: string | undefined, name: string | null | undefined) {
+    if (name === undefined || name === null) {
+      return name
+    }
+    if (!projectId) {
+      throw createError({ status: 400, message: `Filtering by ${kind} requires a project` })
+    }
+    const candidates = planningItems[kind].filter(item => item.projectId === projectId)
+    const item = candidates.find(c => c.name.toLowerCase() === name.toLowerCase())
+    if (!item) {
+      throw createError({ status: 400, message: `Unknown ${kind} ${name}. Available: ${candidates.map(c => c.name).join(', ') || 'none'}` })
+    }
+    return item.id
+  }
+
+  return { members, labels, compactTask, assigneeId, labelIds, planningId }
 }
 
 function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[number], taskRef: string | null = null) {
@@ -115,6 +144,9 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     status: query.status,
     assigneeId: directory.assigneeId(query.assignee) ?? undefined,
     labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
+    milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
+    cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
+    releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
     q: query.q,
     limit: query.limit
   })
@@ -153,7 +185,10 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee) ?? null,
     dueDate: input.due,
-    labelIds: directory.labelIds(input.labels) ?? []
+    labelIds: directory.labelIds(input.labels) ?? [],
+    milestoneId: directory.planningId('milestone', project.id, input.milestone) ?? null,
+    cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
+    releaseIds: input.releases.map(name => directory.planningId('release', project.id, name))
   })
   return detail(db, auth, task, directory)
 }
@@ -168,7 +203,10 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee),
     dueDate: input.due,
-    labelIds: directory.labelIds(input.labels)
+    labelIds: directory.labelIds(input.labels),
+    milestoneId: directory.planningId('milestone', task.projectId, input.milestone),
+    cycleId: directory.planningId('cycle', task.projectId, input.cycle),
+    releaseIds: input.releases?.map(name => directory.planningId('release', task.projectId, name))
   }
   const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
   return detail(db, auth, await updateWorkspaceTask(db, auth.userId, auth.workspaceId, task.id, defined), directory)
@@ -191,4 +229,68 @@ export async function listProjectGitlab(db: Db, auth: ApiAuth, key: string, quer
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, { projectId: project.id, limit: 500 })
   const refById = new Map(tasks.map(t => [t.id, t.ref]))
   return items.map(item => compactGitlabItem(item, item.taskId ? refById.get(item.taskId) ?? null : null))
+}
+
+type PlanningItem = { id: string, projectId: string, name: string }
+
+function findByName<T extends PlanningItem>(items: T[], kind: string, name: string) {
+  const item = items.find(i => i.name.toLowerCase() === name.toLowerCase())
+  if (!item) {
+    throw createError({ status: 404, message: `Unknown ${kind} ${name}. Available: ${items.map(i => i.name).join(', ') || 'none'}` })
+  }
+  return item
+}
+
+function compactMilestone(m: Awaited<ReturnType<typeof planning.listMilestones>>[number]) {
+  return { name: m.name, description: m.description, target: m.targetDate, closed: m.closedAt !== null, ...m.progress }
+}
+
+function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]) {
+  return { name: c.name, start: c.startDate, end: c.endDate, ...c.progress }
+}
+
+function compactRelease(r: Awaited<ReturnType<typeof planning.listReleases>>[number]) {
+  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, ...r.progress }
+}
+
+export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const [milestones, cycles, releases] = await Promise.all([
+    planning.listMilestones(db, auth.userId, auth.workspaceId, project.id),
+    planning.listCycles(db, auth.userId, auth.workspaceId, project.id),
+    planning.listReleases(db, auth.userId, auth.workspaceId, project.id)
+  ])
+  return { milestones: milestones.map(compactMilestone), cycles: cycles.map(compactCycle), releases: releases.map(compactRelease) }
+}
+
+export async function createMilestone(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateMilestoneSchema>) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const row = await planning.createMilestone(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
+  return compactMilestone({ ...row, progress: { total: 0, done: 0 } })
+}
+
+export async function updateMilestone(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateMilestoneSchema>) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const milestone = findByName(await planning.listMilestones(db, auth.userId, auth.workspaceId, project.id), 'milestone', name)
+  const row = await planning.updateMilestone(db, auth.userId, auth.workspaceId, milestone.id, { description: input.description, targetDate: input.target, closed: input.closed })
+  return compactMilestone({ ...row, progress: milestone.progress })
+}
+
+export async function createCycle(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateCycleSchema>) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const row = await planning.createCycle(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, startDate: input.start, endDate: input.end })
+  return compactCycle({ ...row, progress: { total: 0, done: 0 } })
+}
+
+export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateReleaseSchema>) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const row = await planning.createRelease(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
+  return compactRelease({ ...row, progress: { total: 0, done: 0 } })
+}
+
+export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateReleaseSchema>) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
+  const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
+  return compactRelease({ ...row, progress: release.progress })
 }

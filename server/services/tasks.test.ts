@@ -15,7 +15,7 @@ async function setup() {
   return { owner, workspace, project }
 }
 
-const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [] }
+const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 describe('tasks', () => {
   it('numbers tasks per project and finds them by reference', async () => {

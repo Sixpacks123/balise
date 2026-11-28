@@ -23,7 +23,10 @@ export const createTaskSchema = z.object({
   priority: z.enum(taskPriorities).default('none'),
   assigneeId: z.uuid().nullable().default(null),
   dueDate: dueDate.default(null),
-  labelIds: z.array(z.uuid()).max(20).default([])
+  labelIds: z.array(z.uuid()).max(20).default([]),
+  milestoneId: z.uuid().nullable().default(null),
+  cycleId: z.uuid().nullable().default(null),
+  releaseIds: z.array(z.uuid()).max(20).default([])
 })
 
 export const updateTaskSchema = z.object({
@@ -34,6 +37,9 @@ export const updateTaskSchema = z.object({
   assigneeId: z.uuid().nullable().optional(),
   dueDate: dueDate.optional(),
   labelIds: z.array(z.uuid()).max(20).optional(),
+  milestoneId: z.uuid().nullable().optional(),
+  cycleId: z.uuid().nullable().optional(),
+  releaseIds: z.array(z.uuid()).max(20).optional(),
   position: z.number().finite().optional()
 })
 
@@ -47,6 +53,11 @@ export const taskQuerySchema = z.object({
   status: csv(z.enum(taskStatuses)).optional(),
   assigneeId: z.uuid().optional(),
   labelId: z.uuid().optional(),
+  milestoneId: z.uuid().optional(),
+  cycleId: z.uuid().optional(),
+  releaseId: z.uuid().optional(),
+  dueFrom: z.iso.date().optional(),
+  dueTo: z.iso.date().optional(),
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200)
 })

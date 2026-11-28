@@ -1,8 +1,8 @@
-import { and, asc, eq, ilike, inArray, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskRefPattern, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { labels, projects, taskLabels, tasks } from '../db/schema'
+import { cycles, labels, milestones, projects, releases, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, requireRole } from './access'
 import { logActivity } from './activity'
 
@@ -18,6 +18,8 @@ const columns = {
   status: tasks.status,
   priority: tasks.priority,
   assigneeId: tasks.assigneeId,
+  milestoneId: tasks.milestoneId,
+  cycleId: tasks.cycleId,
   dueDate: tasks.dueDate,
   position: tasks.position,
   createdAt: tasks.createdAt,
@@ -36,16 +38,17 @@ type TaskRow = Awaited<ReturnType<typeof selectTasks>>[number]
 
 async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[]) {
   const ids = rows.map(row => row.id)
-  const links = ids.length
-    ? await db
-        .select({ taskId: taskLabels.taskId, labelId: taskLabels.labelId })
-        .from(taskLabels)
-        .where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids)))
-    : []
+  const [labelLinks, releaseLinks] = ids.length
+    ? await Promise.all([
+        db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids))),
+        db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids)))
+      ])
+    : [[], []]
   return rows.map(row => ({
     ...row,
     ref: `${row.projectKey}-${row.number}`,
-    labelIds: links.filter(link => link.taskId === row.id).map(link => link.labelId)
+    labelIds: labelLinks.filter(link => link.taskId === row.id).map(link => link.id),
+    releaseIds: releaseLinks.filter(link => link.taskId === row.id).map(link => link.id)
   }))
 }
 
@@ -65,6 +68,13 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
     query.labelId
       ? inArray(tasks.id, db.select({ id: taskLabels.taskId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.labelId, query.labelId))))
       : undefined,
+    query.milestoneId ? eq(tasks.milestoneId, query.milestoneId) : undefined,
+    query.cycleId ? eq(tasks.cycleId, query.cycleId) : undefined,
+    query.releaseId
+      ? inArray(tasks.id, db.select({ id: taskReleases.taskId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), eq(taskReleases.releaseId, query.releaseId))))
+      : undefined,
+    query.dueFrom ? gte(tasks.dueDate, query.dueFrom) : undefined,
+    query.dueTo ? lte(tasks.dueDate, query.dueTo) : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ))
     .orderBy(asc(tasks.position), asc(tasks.number))
@@ -116,6 +126,31 @@ async function assertLabels(db: Db, workspaceId: string, labelIds: string[] | un
   }
 }
 
+async function assertPlanning(db: Db, workspaceId: string, projectId: string, input: { milestoneId?: string | null, cycleId?: string | null, releaseIds?: string[] }) {
+  const checks = [
+    { table: milestones, ids: input.milestoneId ? [input.milestoneId] : [], name: 'milestone' },
+    { table: cycles, ids: input.cycleId ? [input.cycleId] : [], name: 'cycle' },
+    { table: releases, ids: [...new Set(input.releaseIds ?? [])], name: 'release' }
+  ]
+  for (const { table, ids, name } of checks) {
+    if (!ids.length) {
+      continue
+    }
+    const found = await db.select({ id: table.id }).from(table).where(and(eq(table.workspaceId, workspaceId), eq(table.projectId, projectId), inArray(table.id, ids)))
+    if (found.length !== ids.length) {
+      throw createError({ status: 400, message: `Unknown ${name} for this project` })
+    }
+  }
+}
+
+async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseIds: string[]) {
+  await tx.delete(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), eq(taskReleases.taskId, taskId)))
+  const unique = [...new Set(releaseIds)]
+  if (unique.length) {
+    await tx.insert(taskReleases).values(unique.map(releaseId => ({ workspaceId, taskId, releaseId })))
+  }
+}
+
 async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
   await tx.delete(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.taskId, taskId)))
   const unique = [...new Set(labelIds)]
@@ -128,6 +163,7 @@ export async function createTask(db: Db, actorId: string, workspaceId: string, i
   await requireRole(db, workspaceId, actorId, 'member')
   await assertAssignee(db, workspaceId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
+  await assertPlanning(db, workspaceId, input.projectId, input)
   return db.transaction(async (tx) => {
     const [project] = await tx
       .update(projects)
@@ -137,12 +173,13 @@ export async function createTask(db: Db, actorId: string, workspaceId: string, i
     if (!project) {
       throw createError({ status: 404, message: 'Project not found' })
     }
-    const { labelIds, ...fields } = input
+    const { labelIds, releaseIds, ...fields } = input
     const [row] = await tx
       .insert(tasks)
       .values({ ...fields, workspaceId, number: project.number, position: project.number, createdById: actorId })
       .returning({ id: tasks.id })
     await setLabels(tx, workspaceId, row!.id, labelIds)
+    await setReleases(tx, workspaceId, row!.id, releaseIds)
     const ref = `${project.key}-${project.number}`
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row!.id, action: 'created', data: { ref, title: input.title } })
     return findTask(tx, workspaceId, eq(tasks.id, row!.id))
@@ -154,7 +191,8 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
   await assertAssignee(db, workspaceId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
-  const { labelIds, ...fields } = input
+  await assertPlanning(db, workspaceId, before.projectId, input)
+  const { labelIds, releaseIds, ...fields } = input
   return db.transaction(async (tx) => {
     await tx
       .update(tasks)
@@ -162,6 +200,9 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
       .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
     if (labelIds) {
       await setLabels(tx, workspaceId, taskId, labelIds)
+    }
+    if (releaseIds) {
+      await setReleases(tx, workspaceId, taskId, releaseIds)
     }
     const data: Record<string, unknown> = { ref: before.ref, title: input.title ?? before.title, fields: Object.keys(input) }
     if (input.status && input.status !== before.status) {
