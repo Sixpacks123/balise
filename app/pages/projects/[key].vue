@@ -22,19 +22,7 @@ const filter = ref<TaskFilter>({})
 const { tasksUrl } = useExports()
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 
-const visibleTasks = computed(() => {
-  const f = filter.value
-  const q = f.q?.toLowerCase()
-  return tasks.value.filter(task =>
-    (!q || task.title.toLowerCase().includes(q) || task.ref.toLowerCase() === q)
-    && (!f.status?.length || f.status.includes(task.status))
-    && (!f.assigneeId || task.assigneeId === f.assigneeId)
-    && (!f.labelId || task.labelIds.includes(f.labelId))
-    && (!f.milestoneId || task.milestoneId === f.milestoneId)
-    && (!f.cycleId || task.cycleId === f.cycleId)
-    && (!f.releaseId || task.releaseIds.includes(f.releaseId))
-  )
-})
+const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
 
 const links = computed<NavigationMenuItem[]>(() => [
   { label: 'List', icon: 'i-lucide-list', to: `/projects/${key.value}`, exact: true },
