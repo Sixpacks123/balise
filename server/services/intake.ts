@@ -1,10 +1,13 @@
-import { aliasedTable, and, desc, eq } from 'drizzle-orm'
+import { aliasedTable, and, desc, eq, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { AcceptIntakeRequestInput, CreateIntakeRequestInput, IntakeStatus } from '#shared/schemas/intake'
+import type {
+  AcceptIntakeRequestInput, CreateIntakeFormInput, CreateIntakeRequestInput, IntakeStatus, PublicIntakeInput, UpdateIntakeFormInput
+} from '#shared/schemas/intake'
 import type { Db } from '../db'
-import { intakeRequests, projects, tasks, users } from '../db/schema'
-import { requireRole } from './access'
+import { intakeForms, intakeRequests, projects, tasks, users, workspaces } from '../db/schema'
+import { requireProjectRole, requireRole } from './access'
 import { logActivity } from './activity'
+import { generateToken } from './secrets'
 import { assertNewTask, insertTask } from './tasks'
 
 const author = aliasedTable(users, 'author')
@@ -19,6 +22,11 @@ function selectRequests(db: Db, workspaceId: string) {
       status: intakeRequests.status,
       createdById: intakeRequests.createdById,
       authorName: author.name,
+      kind: intakeRequests.kind,
+      contactEmail: intakeRequests.contactEmail,
+      formId: intakeRequests.formId,
+      formTitle: intakeForms.title,
+      formProjectId: intakeForms.projectId,
       triagedByName: triager.name,
       triagedAt: intakeRequests.triagedAt,
       projectKey: projects.key,
@@ -27,6 +35,7 @@ function selectRequests(db: Db, workspaceId: string) {
     })
     .from(intakeRequests)
     .leftJoin(author, eq(author.id, intakeRequests.createdById))
+    .leftJoin(intakeForms, eq(intakeForms.id, intakeRequests.formId))
     .leftJoin(triager, eq(triager.id, intakeRequests.triagedById))
     .leftJoin(tasks, and(eq(tasks.id, intakeRequests.taskId), eq(tasks.workspaceId, workspaceId)))
     .leftJoin(projects, eq(projects.id, tasks.projectId))
@@ -130,4 +139,116 @@ export async function declineIntakeRequest(db: Db, actorId: string, workspaceId:
     await logActivity(tx, { workspaceId, actorId, entityType: 'intake', entityId: requestId, action: 'declined', data: { title: request.title } })
   })
   return findRequest(db, workspaceId, requestId)
+}
+
+const formColumns = {
+  id: intakeForms.id,
+  projectId: intakeForms.projectId,
+  token: intakeForms.token,
+  title: intakeForms.title,
+  intro: intakeForms.intro,
+  enabled: intakeForms.enabled,
+  createdAt: intakeForms.createdAt
+}
+
+/** The form of a project is managed by its admins, the workspace form by the workspace admins. */
+function requireFormAdmin(db: Db, actorId: string, workspaceId: string, projectId: string | null) {
+  return projectId ? requireProjectRole(db, workspaceId, projectId, actorId, 'admin') : requireRole(db, workspaceId, actorId, 'admin')
+}
+
+async function findForm(db: Db, actorId: string, workspaceId: string, formId: string) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  const [form] = await db.select(formColumns).from(intakeForms).where(and(eq(intakeForms.workspaceId, workspaceId), eq(intakeForms.id, formId)))
+  if (!form) {
+    throw createError({ status: 404, message: 'Form not found' })
+  }
+  await requireFormAdmin(db, actorId, workspaceId, form.projectId)
+  return form
+}
+
+/** The public form of the workspace (no project) or of a project, if there is one. */
+export async function getIntakeForm(db: Db, actorId: string, workspaceId: string, projectId: string | null) {
+  await requireFormAdmin(db, actorId, workspaceId, projectId)
+  const [form] = await db.select(formColumns).from(intakeForms)
+    .where(and(eq(intakeForms.workspaceId, workspaceId), projectId ? eq(intakeForms.projectId, projectId) : isNull(intakeForms.projectId)))
+  return form ?? null
+}
+
+export async function createIntakeForm(db: Db, actorId: string, workspaceId: string, input: CreateIntakeFormInput) {
+  await requireFormAdmin(db, actorId, workspaceId, input.projectId)
+  const existing = await getIntakeForm(db, actorId, workspaceId, input.projectId)
+  if (existing) {
+    return existing
+  }
+  const [owner] = input.projectId
+    ? await db.select({ name: projects.name }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, input.projectId)))
+    : await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId))
+  return db.transaction(async (tx) => {
+    const [form] = await tx.insert(intakeForms)
+      .values({ workspaceId, projectId: input.projectId, token: generateToken('form_'), title: owner!.name, createdById: actorId })
+      .returning(formColumns)
+    await logActivity(tx, { workspaceId, actorId, entityType: 'intake_form', entityId: form!.id, action: 'created', data: { title: form!.title } })
+    return form!
+  })
+}
+
+export async function updateIntakeForm(db: Db, actorId: string, workspaceId: string, formId: string, input: UpdateIntakeFormInput) {
+  await findForm(db, actorId, workspaceId, formId)
+  return db.transaction(async (tx) => {
+    const [form] = await tx.update(intakeForms).set(input).where(and(eq(intakeForms.workspaceId, workspaceId), eq(intakeForms.id, formId))).returning(formColumns)
+    await logActivity(tx, { workspaceId, actorId, entityType: 'intake_form', entityId: formId, action: 'updated', data: { title: form!.title, fields: Object.keys(input) } })
+    return form!
+  })
+}
+
+/** A new link: the previous one stops working. */
+export async function renewIntakeFormToken(db: Db, actorId: string, workspaceId: string, formId: string) {
+  await findForm(db, actorId, workspaceId, formId)
+  return db.transaction(async (tx) => {
+    const [form] = await tx.update(intakeForms).set({ token: generateToken('form_') }).where(and(eq(intakeForms.workspaceId, workspaceId), eq(intakeForms.id, formId))).returning(formColumns)
+    await logActivity(tx, { workspaceId, actorId, entityType: 'intake_form', entityId: formId, action: 'renewed', data: { title: form!.title } })
+    return form!
+  })
+}
+
+export async function deleteIntakeForm(db: Db, actorId: string, workspaceId: string, formId: string) {
+  const form = await findForm(db, actorId, workspaceId, formId)
+  await db.transaction(async (tx) => {
+    await tx.delete(intakeForms).where(and(eq(intakeForms.workspaceId, workspaceId), eq(intakeForms.id, formId)))
+    await logActivity(tx, { workspaceId, actorId, entityType: 'intake_form', entityId: formId, action: 'deleted', data: { title: form.title } })
+  })
+}
+
+async function enabledForm(db: Db, token: string) {
+  const [form] = await db.select({ id: intakeForms.id, workspaceId: intakeForms.workspaceId, title: intakeForms.title, intro: intakeForms.intro })
+    .from(intakeForms).where(and(eq(intakeForms.token, token), eq(intakeForms.enabled, true)))
+  if (!form) {
+    throw createError({ status: 404, message: 'Form not found' })
+  }
+  return form
+}
+
+/** What the public page shows: only the title and introduction the admins wrote. */
+export async function getPublicIntakeForm(db: Db, token: string) {
+  const { title, intro } = await enabledForm(db, token)
+  return { title, intro }
+}
+
+/**
+ * A request from someone without an account. Returns null when the trap field is filled:
+ * the bot gets the same answer as a person, and nothing is stored.
+ */
+export async function submitPublicIntake(db: Db, token: string, input: PublicIntakeInput) {
+  const form = await enabledForm(db, token)
+  if (input.website) {
+    return null
+  }
+  const contactEmail = input.email || null
+  await db.transaction(async (tx) => {
+    const [row] = await tx.insert(intakeRequests)
+      .values({ workspaceId: form.workspaceId, formId: form.id, kind: input.kind, title: input.title, description: input.description, contactEmail })
+      .returning({ id: intakeRequests.id })
+    await logActivity(tx, { workspaceId: form.workspaceId, actorId: null, entityType: 'intake', entityId: row!.id, action: 'created', data: { title: input.title, form: form.title } })
+  })
+  return { formTitle: form.title, contactEmail }
 }

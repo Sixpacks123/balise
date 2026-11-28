@@ -70,14 +70,29 @@ function triaged(request: IntakeRequestItem) {
         class="flex flex-wrap items-start gap-3 px-4 py-3"
       >
         <div class="min-w-0 flex-1">
-          <p class="font-medium text-highlighted">
+          <p class="flex flex-wrap items-center gap-2 font-medium text-highlighted">
             {{ request.title }}
+            <UBadge
+              v-if="request.kind"
+              :label="t(`triage.kinds.${request.kind}`)"
+              :color="request.kind === 'bug' ? 'error' : request.kind === 'question' ? 'info' : 'secondary'"
+              variant="subtle"
+              size="sm"
+            />
           </p>
           <p v-if="request.description" class="mt-1 line-clamp-3 whitespace-pre-line text-sm text-muted">
             {{ request.description }}
           </p>
           <p class="mt-1 text-xs text-dimmed">
-            {{ request.authorName ?? t('triage.formerUser') }} · {{ d(new Date(request.createdAt)) }}
+            <template v-if="request.formId">
+              {{ t('triage.fromForm', { form: request.formTitle }) }}<template v-if="request.contactEmail">
+                · {{ request.contactEmail }}
+              </template>
+            </template>
+            <template v-else>
+              {{ request.authorName ?? t('triage.formerUser') }}
+            </template>
+            · {{ d(new Date(request.createdAt)) }}
             <template v-if="request.triagedAt">
               · {{ triaged(request) }}
             </template>
