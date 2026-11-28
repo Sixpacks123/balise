@@ -25,7 +25,7 @@ function describe(notification: NotificationItem) {
       <NuxtLink
         v-for="notification in notifications"
         :key="notification.id"
-        :to="`/projects/${notification.ref.split('-')[0]}?task=${notification.ref}`"
+        :to="taskPath(notification.ref)"
         class="px-3 py-2.5 rounded-md hover:bg-elevated/50 flex items-center gap-3 relative -mx-3 first:-mt-3 last:-mb-3"
         @click="isNotificationsSlideoverOpen = false"
       >

@@ -37,7 +37,7 @@ export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id
   await tx.execute(sql`select pg_notify(${workspaceChannel(workspaceId)}, ${JSON.stringify(event)})`)
 }
 
-export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number }) {
+export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string }) {
   await requireRole(db, workspaceId, actorId, 'viewer')
   const actor = aliasedTable(users, 'actor')
   const subject = aliasedTable(users, 'subject')
@@ -55,7 +55,11 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
     .from(activityLog)
     .leftJoin(actor, eq(actor.id, activityLog.actorId))
     .leftJoin(subject, and(eq(activityLog.entityType, 'member'), eq(subject.id, activityLog.entityId)))
-    .where(and(eq(activityLog.workspaceId, workspaceId), options.before ? lt(activityLog.createdAt, options.before) : undefined))
+    .where(and(
+      eq(activityLog.workspaceId, workspaceId),
+      options.before ? lt(activityLog.createdAt, options.before) : undefined,
+      options.taskId ? and(eq(activityLog.entityType, 'task'), eq(activityLog.entityId, options.taskId)) : undefined
+    ))
     .orderBy(desc(activityLog.createdAt))
     .limit(options.limit)
 }

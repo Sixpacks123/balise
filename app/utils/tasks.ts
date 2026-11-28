@@ -18,9 +18,14 @@ export const priorityMeta: Record<TaskPriority, { label: string, icon: string }>
   urgent: { label: taskPriorityLabels.urgent, icon: 'i-lucide-circle-alert' }
 }
 
+export function taskPath(ref: string) {
+  const [key, number] = ref.split('-')
+  return `/projects/${key}/tasks/${number}`
+}
+
 const finished: TaskStatus[] = ['done', 'canceled']
 
-export function openBlockers(task: { blockedBy: { status: TaskStatus }[] }) {
+export function openBlockers<T extends { status: TaskStatus }>(task: { blockedBy: T[] }) {
   return task.blockedBy.filter(blocker => !finished.includes(blocker.status))
 }
 
