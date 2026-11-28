@@ -178,5 +178,12 @@
       "unassigned": "Unassigned",
       "submit": "Create task"
     }
+  },
+  "activity": {
+    "intake": {
+      "created": "{actor} sent the request {title}",
+      "accepted": "{actor} accepted the request {title}",
+      "declined": "{actor} declined the request {title}"
+    }
   }
 }
