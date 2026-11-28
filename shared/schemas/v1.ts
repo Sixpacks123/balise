@@ -21,12 +21,14 @@ export const v1TaskQuerySchema = z.object({
   milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
   cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
   release: z.string().trim().min(1).optional().describe('Release name, requires project'),
+  parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
   q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
   limit: z.coerce.number().int().min(1).max(200).default(50)
 })
 
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
+  parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
   title: z.string().trim().min(1).max(300),
   description: z.string().max(20000).default('').describe('Markdown'),
   status: status.default('todo'),
@@ -40,6 +42,7 @@ export const v1CreateTaskSchema = z.object({
 })
 
 export const v1UpdateTaskSchema = z.object({
+  parent: taskRefSchema.nullable().optional().describe('Parent task in the same project, or null to detach'),
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().max(20000).optional().describe('Markdown, replaces the current description'),
   status: status.optional(),
@@ -102,6 +105,7 @@ export const v1Label = z.object({
 
 export const v1Task = z.object({
   ref: z.string(),
+  parent: z.string().nullable().describe('Parent task reference'),
   title: z.string(),
   status,
   priority,
@@ -138,6 +142,7 @@ export const v1GitlabQuerySchema = z.object({
 
 export const v1TaskDetail = v1Task.extend({
   description: z.string(),
+  subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true })),
   comments: z.array(v1Comment),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task')
 })

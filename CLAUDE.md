@@ -121,12 +121,30 @@ ActivityLog sur toutes les entités
   Un fichier `*.test.ts` à côté du service. Utiliser `createTestUser` et `createTestWorkspace` de `test/db.ts`.
 - Schéma : modifier `server/db/schema/*.ts`, puis `pnpm db:generate`. Ne jamais écrire une migration à la main.
 
+### Front : appels API
+
+Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MCP `nuxt-ui`).
+
+- Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
+  de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useLabels`, `useMembers`,
+  `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`.
+- Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent
+  les données après succès. Il s'abonne lui-même aux événements temps réel (`useActivityEvents`) de son domaine.
+- Les URL partent de `useWorkspaceApi().base`. Les listes partagées entre composants ont une `key` explicite
+  (`tasks-<workspace>-<project>`), pour que deux appels du même composable partagent le même cache.
+- Les types de données viennent de l'API, pas d'une copie à la main :
+  `InternalApi['/api/workspaces/:workspaceId/tasks']['get'][number]` (import depuis `nitropack/types`).
+  Les entrées utilisent les types des schémas Zod de `shared/schemas/`.
+- Les mutations lèvent l'erreur ; le composant l'affiche (`toast.add({ title: errorMessage(error), color: 'error' })`).
+- Un nouveau domaine = un nouveau composable `useX.ts`, pas une requête dans un composant.
+
 ## Outils Claude Code
 
 - `.claude/settings.json` : permissions du projet et hooks (eslint sur chaque fichier modifié, typecheck en fin de tour).
 - `/check` : la checklist ci-dessous, exécutée.
 - Agent `reviewer` : relit un diff contre les règles de ce fichier.
-- `.mcp.json` : le serveur MCP de Balise lui-même (variables `BALISE_URL` et `BALISE_TOKEN`).
+- `.mcp.json` : le serveur MCP de Balise lui-même (variables `BALISE_URL` et `BALISE_TOKEN`), et les MCP de documentation
+  `nuxt` (nuxt.com/mcp) et `nuxt-ui` (ui.nuxt.com/mcp). Les consulter avant d'écrire du front.
 
 ## Avant de considérer une tâche finie
 

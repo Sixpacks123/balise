@@ -12,11 +12,12 @@ const props = defineProps<{
 const emit = defineEmits<{ created: [task: TaskItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const { current } = useWorkspaces()
+const { create } = useTasks(() => props.project.id)
 const toast = useToast()
 
 function initial(): CreateTaskInput {
-  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [], ...props.defaults }
+  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  return Object.assign(task, props.defaults)
 }
 
 const state = reactive(initial())
@@ -24,7 +25,7 @@ watch([() => props.project.id, () => props.defaults], () => Object.assign(state,
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
   try {
-    const task = await $fetch<TaskItem>(`/api/workspaces/${current.value?.id}/tasks`, { method: 'POST', body: event.data })
+    const task = await create(event.data)
     Object.assign(state, initial())
     open.value = false
     emit('created', task)
@@ -35,7 +36,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="`New task in ${project.name}`">
+  <UModal v-model:open="open" :title="state.parentId ? 'New subtask' : `New task in ${project.name}`">
     <template #body>
       <UForm
         :schema="createTaskSchema"

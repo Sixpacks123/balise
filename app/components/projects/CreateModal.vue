@@ -4,14 +4,13 @@ import { createProjectSchema, type CreateProjectInput } from '#shared/schemas/pr
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { workspaceId, refresh } = useProjects()
+const { create } = useProjects()
 const toast = useToast()
 const state = reactive<CreateProjectInput>({ key: '', name: '', description: '' })
 
 async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
   try {
-    const project = await $fetch(`/api/workspaces/${workspaceId.value}/projects`, { method: 'POST', body: event.data })
-    await refresh()
+    const project = await create(event.data)
     Object.assign(state, { key: '', name: '', description: '' })
     open.value = false
     await navigateTo(`/projects/${project.key}`)

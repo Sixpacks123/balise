@@ -1,3 +1,5 @@
+import type { CreateWorkspaceInput } from '#shared/schemas/workspaces'
+
 export function useWorkspaces() {
   const request = useFetch('/api/workspaces', { key: 'workspaces', default: () => [] })
   const { data: workspaces, refresh } = request
@@ -8,5 +10,19 @@ export function useWorkspaces() {
     currentId.value = id
   }
 
-  return { workspaces, current, select, refresh, ready: request }
+  async function create(input: CreateWorkspaceInput) {
+    const workspace = await $fetch('/api/workspaces', { method: 'POST', body: input })
+    await refresh()
+    select(workspace.id)
+    return workspace
+  }
+
+  return { workspaces, current, select, create, refresh, ready: request }
+}
+
+export function useWorkspaceApi() {
+  const { current } = useWorkspaces()
+  const workspaceId = computed(() => current.value?.id)
+  const base = computed((): `/api/workspaces/${string}` => `/api/workspaces/${workspaceId.value}`)
+  return { workspaceId, base }
 }

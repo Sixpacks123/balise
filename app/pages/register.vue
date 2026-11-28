@@ -4,7 +4,7 @@ import { registerSchema, type RegisterInput } from '#shared/schemas/auth'
 
 definePageMeta({ layout: false })
 
-const { fetch: refreshSession } = useUserSession()
+const { register } = useAuth()
 const error = ref('')
 
 const fields: AuthFormField[] = [
@@ -16,8 +16,7 @@ const fields: AuthFormField[] = [
 async function onSubmit(event: FormSubmitEvent<RegisterInput>) {
   error.value = ''
   try {
-    await $fetch('/api/auth/register', { method: 'POST', body: event.data })
-    await refreshSession()
+    await register(event.data)
     await navigateTo('/')
   } catch (cause) {
     error.value = errorMessage(cause)

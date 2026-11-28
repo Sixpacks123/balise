@@ -3,9 +3,7 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{ workspaceId: string }>()
 
-const { data: entries, refresh } = useFetch(() => `/api/workspaces/${props.workspaceId}/activity`, { default: () => [] })
-
-useActivityEvents(() => refresh())
+const { entries } = useActivity(() => props.workspaceId)
 
 function describe(entry: typeof entries.value[number]) {
   const actor = entry.actorName ?? 'Someone'

@@ -37,6 +37,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
   function compactTask(task: Task): V1Task {
     return {
       ref: task.ref,
+      parent: task.parentRef,
       title: task.title,
       status: task.status,
       priority: task.priority,
@@ -139,8 +140,10 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
 export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<V1Task[]> {
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
+  const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, {
     projectId: project?.id,
+    parentId: parent?.id,
     status: query.status,
     assigneeId: directory.assigneeId(query.assignee) ?? undefined,
     labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
@@ -153,14 +156,23 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
   return tasks.map(directory.compactTask)
 }
 
+async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
+  if (ref === undefined || ref === null) {
+    return ref
+  }
+  return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
+}
+
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const [comments, gitlab] = await Promise.all([
+  const [subtasks, comments, gitlab] = await Promise.all([
+    listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
     listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 })
   ])
   return {
     ...directory.compactTask(task),
     description: task.description,
+    subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -179,6 +191,7 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, input.project)
   const task = await createWorkspaceTask(db, auth.userId, auth.workspaceId, {
     projectId: project.id,
+    parentId: await parentId(db, auth, input.parent) ?? null,
     title: input.title,
     description: input.description,
     status: input.status,
@@ -197,6 +210,7 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
   const directory = await loadDirectory(db, auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const changes: UpdateTaskInput = {
+    parentId: await parentId(db, auth, input.parent),
     title: input.title,
     description: input.description,
     status: input.status,

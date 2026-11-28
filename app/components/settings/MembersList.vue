@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { roles } from '#shared/schemas/workspaces'
+import { roles, type Role } from '#shared/schemas/workspaces'
 
-type Role = typeof roles[number]
-
-const props = defineProps<{
-  workspaceId: string
-  members: { userId: string, name: string, email: string, role: Role }[]
+defineProps<{
+  members: MemberItem[]
   canManage: boolean
 }>()
-const emit = defineEmits<{ changed: [] }>()
 
+const { changeRole: updateRole, remove: removeMember, refresh } = useMembers()
 const toast = useToast()
 
 async function run(request: () => Promise<unknown>) {
@@ -17,16 +14,16 @@ async function run(request: () => Promise<unknown>) {
     await request()
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
+    await refresh()
   }
-  emit('changed')
 }
 
 function changeRole(userId: string, role: Role) {
-  return run(() => $fetch(`/api/workspaces/${props.workspaceId}/members/${userId}`, { method: 'PATCH', body: { role } }))
+  return run(() => updateRole(userId, role))
 }
 
 function remove(userId: string) {
-  return run(() => $fetch(`/api/workspaces/${props.workspaceId}/members/${userId}`, { method: 'DELETE' }))
+  return run(() => removeMember(userId))
 }
 </script>
 

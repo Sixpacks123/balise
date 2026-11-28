@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
@@ -50,7 +52,10 @@ export default defineNuxtConfig({
     },
     scheduledTasks: {
       '*/15 * * * *': ['gitlab:sync']
-    }
+    },
+    publicAssets: [
+      { dir: fileURLToPath(new URL('./node_modules/swagger-ui-dist', import.meta.url)), baseURL: '/swagger-ui', maxAge: 60 * 60 * 24 }
+    ]
   },
 
   eslint: {

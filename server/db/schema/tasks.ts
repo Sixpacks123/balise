@@ -1,4 +1,5 @@
-import { date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import type { labelColors } from '../../../shared/schemas/tasks'
 import { cycles, milestones, releases } from './planning'
 import { projects } from './projects'
 import { users } from './users'
@@ -12,6 +13,7 @@ export const tasks = pgTable('tasks', {
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
   number: integer().notNull(),
+  parentId: uuid().references((): AnyPgColumn => tasks.id, { onDelete: 'set null' }),
   title: text().notNull(),
   description: text().notNull().default(''),
   status: taskStatus().notNull().default('todo'),
@@ -27,14 +29,15 @@ export const tasks = pgTable('tasks', {
 }, t => [
   unique().on(t.projectId, t.number),
   index().on(t.workspaceId, t.projectId, t.status),
-  index().on(t.workspaceId, t.assigneeId)
+  index().on(t.workspaceId, t.assigneeId),
+  index().on(t.parentId)
 ])
 
 export const labels = pgTable('labels', {
   id: uuid().primaryKey().defaultRandom(),
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   name: text().notNull(),
-  color: text().notNull(),
+  color: text().$type<typeof labelColors[number]>().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   unique().on(t.workspaceId, t.name)

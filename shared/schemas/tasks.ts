@@ -17,6 +17,7 @@ const dueDate = z.iso.date().nullable()
 
 export const createTaskSchema = z.object({
   projectId: z.uuid(),
+  parentId: z.uuid().nullable().default(null),
   title,
   description: description.default(''),
   status: z.enum(taskStatuses).default('todo'),
@@ -30,6 +31,7 @@ export const createTaskSchema = z.object({
 })
 
 export const updateTaskSchema = z.object({
+  parentId: z.uuid().nullable().optional(),
   title: title.optional(),
   description: description.optional(),
   status: z.enum(taskStatuses).optional(),
@@ -50,6 +52,7 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
 
 export const taskQuerySchema = z.object({
   projectId: z.uuid().optional(),
+  parentId: z.uuid().optional(),
   status: csv(z.enum(taskStatuses)).optional(),
   assigneeId: z.uuid().optional(),
   labelId: z.uuid().optional(),
