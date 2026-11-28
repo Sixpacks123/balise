@@ -192,6 +192,32 @@
       "declined": "{actor} a refusé la demande {title}"
     }
   },
+  "search": {
+    "placeholder": "Rechercher des tâches, projets, jalons, membres...",
+    "tasks": "Tâches",
+    "projects": "Projets",
+    "milestones": "Jalons",
+    "members": "Membres"
+  },
+  "bulk": {
+    "selected": "{count} sélectionnée(s)",
+    "status": "Statut",
+    "priority": "Priorité",
+    "assignee": "Assigné",
+    "unassigned": "Non assignée",
+    "labels": "Labels",
+    "addLabel": "Ajouter un label",
+    "removeLabel": "Retirer un label",
+    "milestone": "Jalon",
+    "noMilestone": "Aucun jalon",
+    "delete": "Supprimer",
+    "clear": "Vider la sélection",
+    "selectAll": "Tout sélectionner",
+    "selectTask": "Sélectionner la tâche",
+    "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
+    "confirmDescription": "Cette action est définitive.",
+    "cancel": "Annuler"
+  },
   "home": {
     "title": "Accueil",
     "greeting": {

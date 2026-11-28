@@ -192,6 +192,32 @@
       "declined": "{actor} declined the request {title}"
     }
   },
+  "search": {
+    "placeholder": "Search tasks, projects, milestones, members...",
+    "tasks": "Tasks",
+    "projects": "Projects",
+    "milestones": "Milestones",
+    "members": "Members"
+  },
+  "bulk": {
+    "selected": "{count} selected",
+    "status": "Status",
+    "priority": "Priority",
+    "assignee": "Assignee",
+    "unassigned": "Unassigned",
+    "labels": "Labels",
+    "addLabel": "Add label",
+    "removeLabel": "Remove label",
+    "milestone": "Milestone",
+    "noMilestone": "No milestone",
+    "delete": "Delete",
+    "clear": "Clear selection",
+    "selectAll": "Select all",
+    "selectTask": "Select task",
+    "confirmTitle": "Delete {count} task? | Delete {count} tasks?",
+    "confirmDescription": "This cannot be undone.",
+    "cancel": "Cancel"
+  },
   "home": {
     "title": "Home",
     "greeting": {
