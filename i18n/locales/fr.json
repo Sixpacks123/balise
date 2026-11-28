@@ -20,6 +20,198 @@
   "errors": {
     "generic": "Une erreur est survenue"
   },
+  "common": {
+    "name": "Nom",
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "taskCreated": "{ref} créée",
+    "open": "Ouvrir"
+  },
+  "roles": {
+    "owner": "propriétaire",
+    "admin": "admin",
+    "member": "membre",
+    "viewer": "lecteur",
+    "guest": "invité"
+  },
+  "auth": {
+    "backToSignIn": "Retour à la connexion",
+    "passwordRule": "Au moins 8 caractères",
+    "login": {
+      "title": "Se connecter à Balise",
+      "submit": "Se connecter",
+      "or": "ou",
+      "orAdmins": "ou, pour les administrateurs",
+      "continueWith": "Continuer avec {provider}",
+      "noAccount": "Pas encore de compte ?",
+      "createOne": "En créer un",
+      "forgot": "Mot de passe oublié ?"
+    },
+    "twoFactor": {
+      "title": "Double authentification",
+      "description": "Saisissez le code de votre application d'authentification, ou un de vos codes de secours.",
+      "code": "Code",
+      "placeholder": "123456 ou un code de secours",
+      "submit": "Vérifier"
+    },
+    "register": {
+      "title": "Créer votre compte",
+      "submit": "Créer le compte",
+      "already": "Déjà inscrit ?",
+      "signIn": "Se connecter",
+      "closed": "Les inscriptions sont fermées",
+      "closedSso": "Connectez-vous avec l'authentification unique pour créer votre compte.",
+      "closedInvite": "Demandez une invitation à un admin d'espace de travail.",
+      "closedAdmin": "Demandez un compte à l'administrateur de cette instance."
+    },
+    "forgot": {
+      "title": "Mot de passe oublié ?",
+      "description": "Nous vous enverrons par e-mail un lien pour en choisir un nouveau.",
+      "submit": "Envoyer le lien",
+      "sentTitle": "Consultez votre boîte de réception",
+      "sentDescription": "Si un compte existe pour cet e-mail, nous avons envoyé un lien de réinitialisation. Il expire dans une heure."
+    },
+    "reset": {
+      "title": "Choisir un nouveau mot de passe",
+      "password": "Nouveau mot de passe",
+      "submit": "Enregistrer",
+      "newLink": "Demander un nouveau lien"
+    },
+    "invite": {
+      "invalid": "Cette invitation n'est pas valide",
+      "invalidDescription": "Elle a peut-être expiré ou été annulée. Demandez-en une nouvelle.",
+      "title": "Rejoindre {workspace}",
+      "description": "Vous êtes invité en tant que {role} avec {email}.",
+      "join": "Rejoindre l'espace de travail",
+      "otherAccount": "Vous êtes connecté en tant que {email}",
+      "otherAccountDescription": "Déconnectez-vous, puis rouvrez ce lien avec le compte invité.",
+      "signIn": "Se connecter pour rejoindre"
+    }
+  },
+  "errorPage": {
+    "title": "Page introuvable",
+    "description": "Désolé, cette page est introuvable."
+  },
+  "nav": {
+    "todos": "Mes to-do",
+    "triage": "Boîte de tri"
+  },
+  "todos": {
+    "title": "Mes to-do",
+    "tabs": {
+      "open": "À faire",
+      "done": "Terminées"
+    },
+    "addPlaceholder": "Ajouter une to-do et appuyer sur Entrée",
+    "add": "Ajouter",
+    "empty": {
+      "title": "Rien à faire",
+      "description": "Vos to-do sont privées : les petites choses du quotidien qui ne relèvent d'aucun projet."
+    },
+    "emptyDone": "Rien de terminé pour l'instant",
+    "sections": {
+      "overdue": "En retard",
+      "today": "Aujourd'hui",
+      "upcoming": "À venir",
+      "someday": "Sans date"
+    },
+    "markDone": "Marquer {title} comme terminée",
+    "markOpen": "Marquer {title} comme à faire",
+    "actions": {
+      "label": "Actions",
+      "edit": "Modifier",
+      "convert": "Déplacer dans un projet",
+      "delete": "Supprimer"
+    },
+    "edit": {
+      "title": "Modifier la to-do",
+      "name": "Titre",
+      "notes": "Notes",
+      "dueDate": "Échéance",
+      "save": "Enregistrer"
+    },
+    "convert": {
+      "title": "Déplacer dans un projet",
+      "description": "La to-do devient une tâche qui vous est assignée, avec ses notes et son échéance.",
+      "project": "Projet",
+      "projectPlaceholder": "Choisir un projet",
+      "status": "Statut",
+      "priority": "Priorité",
+      "submit": "Créer la tâche"
+    }
+  },
+  "triage": {
+    "title": "Boîte de tri",
+    "newRequest": "Nouvelle demande",
+    "tabs": {
+      "pending": "En attente",
+      "accepted": "Acceptées",
+      "declined": "Refusées"
+    },
+    "empty": {
+      "pending": "Rien à trier",
+      "accepted": "Aucune demande acceptée",
+      "declined": "Aucune demande refusée",
+      "member": "Les demandes des membres et des invités arrivent ici, jusqu'à ce que quelqu'un en fasse des tâches.",
+      "guest": "Envoyez une demande : un membre en fera une tâche dans le bon projet."
+    },
+    "formerUser": "Un ancien utilisateur",
+    "triagedAccepted": "acceptée par {name} le {date}",
+    "triagedDeclined": "refusée par {name} le {date}",
+    "decline": "Refuser",
+    "accept": "Accepter",
+    "create": {
+      "title": "Nouvelle demande",
+      "description": "Un membre en fera une tâche dans le bon projet, ou la refusera.",
+      "name": "Titre",
+      "details": "Description",
+      "submit": "Envoyer"
+    },
+    "acceptModal": {
+      "title": "Accepter la demande",
+      "description": "Crée la tâche « {title} » avec la description de la demande.",
+      "project": "Projet",
+      "projectPlaceholder": "Choisir un projet",
+      "status": "Statut",
+      "priority": "Priorité",
+      "assignee": "Assigné",
+      "unassigned": "Non assignée",
+      "submit": "Créer la tâche"
+    }
+  },
+  "activity": {
+    "intake": {
+      "created": "{actor} a envoyé la demande {title}",
+      "accepted": "{actor} a accepté la demande {title}",
+      "declined": "{actor} a refusé la demande {title}"
+    }
+  },
+  "search": {
+    "placeholder": "Rechercher des tâches, projets, jalons, membres...",
+    "tasks": "Tâches",
+    "projects": "Projets",
+    "milestones": "Jalons",
+    "members": "Membres"
+  },
+  "bulk": {
+    "selected": "{count} sélectionnée(s)",
+    "status": "Statut",
+    "priority": "Priorité",
+    "assignee": "Assigné",
+    "unassigned": "Non assignée",
+    "labels": "Labels",
+    "addLabel": "Ajouter un label",
+    "removeLabel": "Retirer un label",
+    "milestone": "Jalon",
+    "noMilestone": "Aucun jalon",
+    "delete": "Supprimer",
+    "clear": "Vider la sélection",
+    "selectAll": "Tout sélectionner",
+    "selectTask": "Sélectionner la tâche",
+    "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
+    "confirmDescription": "Cette action est définitive.",
+    "cancel": "Annuler"
+  },
   "gitlab": {
     "linkDescription": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",
     "mode": {

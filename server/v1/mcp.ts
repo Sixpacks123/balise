@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
+import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -10,7 +10,8 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
-Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.`
+Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
+Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
 type Tool = {
   description: string
@@ -135,6 +136,24 @@ const tools: Record<string, Tool> = {
     input: v1GitlabIssueSchema.extend(v1ProjectParamsSchema.shape),
     readOnly: false,
     run: (db, a, { key, iid }: { key: string, iid: number }) => ops.importGitlabIssue(db, useGitlabClient(), a, key, iid)
+  },
+  list_todos: {
+    description: 'Personal to-dos of the token owner, outside projects: open ones by due date, or recently done ones with done: true.',
+    input: v1TodoQuerySchema.extend({ done: z.boolean().default(false) }),
+    readOnly: true,
+    run: (db, a, args: { done: boolean }) => ops.listTodos(db, a, args.done)
+  },
+  add_todo: {
+    description: 'Add a personal to-do for the token owner, outside projects. Only they can see it.',
+    input: v1CreateTodoSchema,
+    readOnly: false,
+    run: (db, a, args: z.output<typeof v1CreateTodoSchema>) => ops.createTodo(db, a, args)
+  },
+  update_todo: {
+    description: 'Update a personal to-do, or check it with done: true.',
+    input: v1UpdateTodoSchema.extend(v1TodoParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { id, ...args }: z.output<typeof v1UpdateTodoSchema> & { id: string }) => ops.updateTodo(db, a, id, args)
   },
   create_label: {
     description: 'Create a label in the workspace.',

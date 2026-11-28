@@ -5,7 +5,8 @@ import { addComment, deleteComment, listComments, updateComment } from './commen
 import { createLabel } from './labels'
 import { createProject } from './projects'
 import { nextDueDate } from '#shared/schemas/tasks'
-import { createTask, deleteTask, getTaskByRef, listTasks, updateTask } from './tasks'
+import { createMilestone } from './planning'
+import { createTask, deleteTask, deleteTasks, getTaskByRef, listTasks, updateTask, updateTasks } from './tasks'
 
 const db = useTestDb()
 
@@ -157,6 +158,62 @@ describe('dependencies', () => {
     const foreign = await createTask(db, outsider.owner.id, outsider.workspace.id, { ...base, projectId: outsider.project.id, title: 'Foreign' })
     const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Task' })
     await expect(updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [foreign.id] })).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe('bulk edit', () => {
+  it('changes several tasks and adds or removes labels without replacing them', async () => {
+    const { owner, workspace, project } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const bug = await createLabel(db, owner.id, workspace.id, { name: 'bug', color: 'error' })
+    const ui = await createLabel(db, owner.id, workspace.id, { name: 'ui', color: 'info' })
+    const first = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'First', labelIds: [ui.id] })
+    const second = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Second', labelIds: [bug.id] })
+
+    const updated = await updateTasks(db, member.id, workspace.id, { taskIds: [first.id, second.id], status: 'in_progress', priority: 'high', assigneeId: member.id, addLabelIds: [bug.id], removeLabelIds: [ui.id] })
+    expect(updated).toMatchObject([
+      { id: first.id, status: 'in_progress', priority: 'high', assigneeId: member.id, labelIds: [bug.id] },
+      { id: second.id, status: 'in_progress', priority: 'high', assigneeId: member.id, labelIds: [bug.id] }
+    ])
+    const activity = await db.query.activityLog.findMany({ where: (log, { and, eq }) => and(eq(log.workspaceId, workspace.id), eq(log.action, 'updated')) })
+    expect(activity).toHaveLength(2)
+  })
+
+  it('sets a milestone only on tasks of one project', async () => {
+    const { owner, workspace, project } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'API', name: 'API', description: '' })
+    const milestone = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'Beta', description: '', targetDate: null })
+    const first = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'First' })
+    const second = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Second' })
+    const foreign = await createTask(db, owner.id, workspace.id, { ...base, projectId: other.id, title: 'Foreign' })
+
+    expect(await updateTasks(db, owner.id, workspace.id, { taskIds: [first.id, second.id], milestoneId: milestone.id, addLabelIds: [], removeLabelIds: [] })).toMatchObject([{ milestoneId: milestone.id }, { milestoneId: milestone.id }])
+    await expect(updateTasks(db, owner.id, workspace.id, { taskIds: [first.id, foreign.id], milestoneId: milestone.id, addLabelIds: [], removeLabelIds: [] })).rejects.toMatchObject({ status: 400 })
+    await expect(updateTasks(db, owner.id, workspace.id, { taskIds: [foreign.id], milestoneId: milestone.id, addLabelIds: [], removeLabelIds: [] })).rejects.toMatchObject({ status: 400 })
+    expect(await updateTasks(db, owner.id, workspace.id, { taskIds: [first.id, foreign.id], milestoneId: null, addLabelIds: [], removeLabelIds: [] })).toMatchObject([{ milestoneId: null }, { milestoneId: null }])
+  })
+
+  it('refuses tasks of another workspace and viewers, and changes nothing then', async () => {
+    const { owner, workspace, project } = await setup()
+    const outsider = await setup()
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Mine' })
+    const foreign = await createTask(db, outsider.owner.id, outsider.workspace.id, { ...base, projectId: outsider.project.id, title: 'Foreign' })
+
+    await expect(updateTasks(db, owner.id, workspace.id, { taskIds: [task.id, foreign.id], status: 'done', addLabelIds: [], removeLabelIds: [] })).rejects.toMatchObject({ status: 404 })
+    await expect(updateTasks(db, viewer.id, workspace.id, { taskIds: [task.id], status: 'done', addLabelIds: [], removeLabelIds: [] })).rejects.toMatchObject({ status: 403 })
+    await expect(deleteTasks(db, owner.id, workspace.id, [task.id, foreign.id])).rejects.toMatchObject({ status: 404 })
+    expect(await getTaskByRef(db, owner.id, workspace.id, 'BAL-1')).toMatchObject({ status: 'todo' })
+  })
+
+  it('deletes several tasks', async () => {
+    const { owner, workspace, project } = await setup()
+    const first = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'First' })
+    const second = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Second' })
+    await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Kept' })
+
+    await deleteTasks(db, owner.id, workspace.id, [first.id, second.id])
+    expect((await listTasks(db, owner.id, workspace.id, { limit: 50 })).map(task => task.title)).toEqual(['Kept'])
   })
 })
 

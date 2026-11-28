@@ -4,7 +4,7 @@ import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
-  V1TaskQuery, V1UpdateTask, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
+  V1TaskQuery, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -17,6 +17,7 @@ import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
 import { createProject as createWorkspaceProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import * as todos from '../services/todos'
 import type { ApiAuth } from '../services/tokens'
 
 export type { ApiAuth }
@@ -348,4 +349,20 @@ export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const reminder = await createReminder(db, auth.userId, auth.workspaceId, task.id, new Date(at))
   return { task: task.ref, at: reminder.remindAt.toISOString() }
+}
+
+function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {
+  return { id: todo.id, title: todo.title, notes: todo.notes, due: todo.dueDate, done: todo.doneAt !== null }
+}
+
+export async function listTodos(db: Db, auth: ApiAuth, done: boolean) {
+  return (await todos.listTodos(db, auth.userId, auth.workspaceId, { done })).map(compactTodo)
+}
+
+export async function createTodo(db: Db, auth: ApiAuth, input: V1CreateTodo) {
+  return compactTodo(await todos.createTodo(db, auth.userId, auth.workspaceId, { title: input.title, notes: input.notes, dueDate: input.due }))
+}
+
+export async function updateTodo(db: Db, auth: ApiAuth, id: string, input: V1UpdateTodo) {
+  return compactTodo(await todos.updateTodo(db, auth.userId, auth.workspaceId, id, { title: input.title, notes: input.notes, dueDate: input.due, done: input.done }))
 }

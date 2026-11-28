@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { v1CreateTaskSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
+import { v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
-import { addComment, createCycle, createLabel, createMilestone, createProject, createRelease, createTask, getRoadmap, getTask, listTasks, me, updateRelease, updateTask, type ApiAuth } from './operations'
+import { addComment, createCycle, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -109,5 +109,15 @@ describe('api v1', () => {
 
     expect(await me(db, auth)).toEqual({ workspace: 'Test', user: viewer.email, role: 'viewer', scopes: ['read', 'write'] })
     await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x' }))).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('manages the personal to-dos of the token owner', async () => {
+    const { auth } = await setup()
+
+    const todo = await createTodo(db, auth, v1CreateTodoSchema.parse({ title: 'Renew the domain', due: '2026-12-15' }))
+    expect(todo).toEqual({ id: expect.any(String), title: 'Renew the domain', notes: '', due: '2026-12-15', done: false })
+    expect(await updateTodo(db, auth, todo.id, { done: true })).toMatchObject({ done: true, due: '2026-12-15' })
+    expect(await listTodos(db, auth, false)).toEqual([])
+    expect(await listTodos(db, auth, true)).toMatchObject([{ title: 'Renew the domain', done: true }])
   })
 })

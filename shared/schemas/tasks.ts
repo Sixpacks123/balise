@@ -67,6 +67,20 @@ export const updateTaskSchema = z.object({
   position: z.number().finite().optional()
 })
 
+const taskIds = z.array(z.uuid()).min(1).max(200)
+
+export const bulkUpdateTasksSchema = z.object({
+  taskIds,
+  status: z.enum(taskStatuses).optional(),
+  priority: z.enum(taskPriorities).optional(),
+  assigneeId: z.uuid().nullable().optional(),
+  milestoneId: z.uuid().nullable().optional(),
+  addLabelIds: z.array(z.uuid()).max(20).default([]),
+  removeLabelIds: z.array(z.uuid()).max(20).default([])
+})
+
+export const bulkDeleteTasksSchema = z.object({ taskIds })
+
 const csv = <T extends z.ZodType>(item: T) => z.preprocess(
   value => typeof value === 'string' ? value.split(',').filter(Boolean) : value,
   z.array(item)
@@ -112,6 +126,8 @@ export const commentParamsSchema = taskParamsSchema.extend({
 
 export type CreateTaskInput = z.output<typeof createTaskSchema>
 export type UpdateTaskInput = z.output<typeof updateTaskSchema>
+export type BulkUpdateTasksInput = z.output<typeof bulkUpdateTasksSchema>
+export type BulkTaskChanges = Omit<z.input<typeof bulkUpdateTasksSchema>, 'taskIds'>
 export type TaskQuery = z.output<typeof taskQuerySchema>
 export type CreateLabelInput = z.output<typeof createLabelSchema>
 

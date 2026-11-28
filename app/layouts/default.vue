@@ -23,6 +23,9 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
+const { canEdit } = usePermissions()
+const { t } = useI18n()
+const { requests: pendingRequests } = useIntake()
 
 const close = () => {
   open.value = false
@@ -32,6 +35,17 @@ const links = computed(() => [{
   label: 'Home',
   icon: 'i-lucide-house',
   to: '/',
+  onSelect: close
+}, {
+  label: t('nav.todos'),
+  icon: 'i-lucide-list-todo',
+  to: '/todos',
+  onSelect: close
+}, {
+  label: t('nav.triage'),
+  icon: 'i-lucide-inbox',
+  to: '/triage',
+  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
   label: 'Tasks',
@@ -62,15 +76,40 @@ const links = computed(() => [{
     }]
   : [])] satisfies NavigationMenuItem[])
 
+const { term, results, loading } = useSearch()
+
 const groups = computed(() => [{
   id: 'links',
   label: 'Go to',
   items: links.value
-}, {
-  id: 'projects',
-  label: 'Projects',
-  items: projects.value.map(project => ({ label: `${project.key} · ${project.name}`, to: `/projects/${project.key}` }))
-}])
+}, ...results.value
+  ? [{
+      id: 'tasks',
+      label: t('search.tasks'),
+      ignoreFilter: true,
+      items: results.value.tasks.map(task => ({
+        label: task.title,
+        suffix: task.ref,
+        icon: statusMeta[task.status].icon,
+        to: `/projects/${task.projectKey}?task=${task.ref}`
+      }))
+    }, {
+      id: 'projects',
+      label: t('search.projects'),
+      ignoreFilter: true,
+      items: results.value.projects.map(project => ({ label: project.name, suffix: project.key, icon: 'i-lucide-folder', to: `/projects/${project.key}` }))
+    }, {
+      id: 'milestones',
+      label: t('search.milestones'),
+      ignoreFilter: true,
+      items: results.value.milestones.map(milestone => ({ label: milestone.name, suffix: milestone.projectKey, icon: 'i-lucide-milestone', to: `/projects/${milestone.projectKey}/roadmap` }))
+    }, {
+      id: 'members',
+      label: t('search.members'),
+      ignoreFilter: true,
+      items: results.value.members.map(member => ({ label: member.name, suffix: member.email, icon: 'i-lucide-user', to: '/settings/members' }))
+    }]
+  : []])
 </script>
 
 <template>
@@ -103,7 +142,12 @@ const groups = computed(() => [{
       </template>
     </UDashboardSidebar>
 
-    <UDashboardSearch :groups="groups" />
+    <UDashboardSearch
+      v-model:search-term="term"
+      :groups="groups"
+      :loading="loading"
+      :placeholder="$t('search.placeholder')"
+    />
 
     <slot />
 

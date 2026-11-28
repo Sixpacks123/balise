@@ -14,7 +14,8 @@ const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
 const project = computed(() => projects.value.find(p => p.key === key.value))
-const { tasks, update } = useTasks(() => project.value?.id)
+const { tasks, update, updateMany, removeMany } = useTasks(() => project.value?.id)
+const bulk = computed(() => canEdit.value ? { update: updateMany, remove: removeMany } : undefined)
 const { milestones, cycles, releases } = usePlanning(() => project.value?.id)
 const planning = computed(() => ({ milestones: milestones.value, cycles: cycles.value, releases: releases.value }))
 
@@ -214,6 +215,7 @@ function openTask(task: TaskItem) {
         :labels="labels"
         :planning="planning"
         :update="update"
+        :bulk="bulk"
         @open="openTask"
         @filter="showTasks"
         @create="createTask"

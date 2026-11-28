@@ -246,6 +246,35 @@ export const v1PlanningParamsSchema = z.object({
   name: z.string().trim().min(1).max(100)
 })
 
+export const v1TodoQuerySchema = z.object({
+  done: z.stringbool().default(false).describe('true lists the 100 most recently done to-dos instead of the open ones')
+})
+
+export const v1CreateTodoSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  notes: z.string().max(20000).default(''),
+  due: z.iso.date().nullable().default(null).describe('YYYY-MM-DD')
+})
+
+export const v1UpdateTodoSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  notes: z.string().max(20000).optional(),
+  due: z.iso.date().nullable().optional().describe('YYYY-MM-DD, or null to clear'),
+  done: z.boolean().optional()
+})
+
+export const v1TodoParamsSchema = z.object({
+  id: z.uuid().describe('To-do id')
+})
+
+export const v1Todo = z.object({
+  id: z.string(),
+  title: z.string(),
+  notes: z.string(),
+  due: z.string().nullable(),
+  done: z.boolean()
+})
+
 export const v1Error = z.object({
   status: z.number(),
   message: z.string()
@@ -257,3 +286,5 @@ export type V1UpdateTask = z.output<typeof v1UpdateTaskSchema>
 export type V1Task = z.output<typeof v1Task>
 export type V1TaskDetail = z.output<typeof v1TaskDetail>
 export type V1GitlabQuery = z.output<typeof v1GitlabQuerySchema>
+export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
+export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
