@@ -48,3 +48,48 @@ jobs:
         run: pnpm run test
         env:
           TEST_DATABASE_URL: postgres://balise:balise@localhost:5432/balise_test
+
+  docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Start
+        run: docker compose -f docker-compose.prod.yml up --build --wait
+        env:
+          POSTGRES_PASSWORD: ci
+          NUXT_APP_SECRET: ci-secret-at-least-32-characters-long
+          NUXT_APP_URL: http://localhost:3000
+
+  docs:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: docs-site
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: docs-site/package.json
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: docs-site/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Generate
+        run: pnpm generate
+        env:
+          NUXT_SITE_URL: https://docs.balise.example

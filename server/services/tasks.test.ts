@@ -133,6 +133,33 @@ describe('recurring tasks', () => {
   })
 })
 
+describe('dependencies', () => {
+  it('links blockers across projects and refuses cycles', async () => {
+    const { owner, workspace, project } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'API', name: 'API', description: '' })
+    const api = await createTask(db, owner.id, workspace.id, { ...base, projectId: other.id, title: 'Expose endpoint' })
+    const ui = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Call endpoint' })
+    const release = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Release' })
+
+    expect(await updateTask(db, owner.id, workspace.id, ui.id, { blockedByIds: [api.id] })).toMatchObject({ blockedBy: [{ id: api.id, ref: 'API-1', status: 'todo' }] })
+    await updateTask(db, owner.id, workspace.id, release.id, { blockedByIds: [ui.id] })
+    expect(await getTaskByRef(db, owner.id, workspace.id, 'API-1')).toMatchObject({ blocks: [{ ref: 'BAL-1' }] })
+
+    await expect(updateTask(db, owner.id, workspace.id, api.id, { blockedByIds: [release.id] })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('cycle') })
+    await expect(updateTask(db, owner.id, workspace.id, api.id, { blockedByIds: [api.id] })).rejects.toMatchObject({ status: 400 })
+
+    expect(await updateTask(db, owner.id, workspace.id, ui.id, { blockedByIds: [] })).toMatchObject({ blockedBy: [] })
+  })
+
+  it('refuses a blocker from another workspace', async () => {
+    const { owner, workspace, project } = await setup()
+    const outsider = await setup()
+    const foreign = await createTask(db, outsider.owner.id, outsider.workspace.id, { ...base, projectId: outsider.project.id, title: 'Foreign' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Task' })
+    await expect(updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [foreign.id] })).rejects.toMatchObject({ status: 400 })
+  })
+})
+
 describe('comments', () => {
   it('lets the author edit and an admin delete', async () => {
     const { owner, workspace, project } = await setup()

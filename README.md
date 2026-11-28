@@ -12,7 +12,15 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Pour un compte de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
+Pour des données de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
+Le seed crée deux workspaces (« Acme Software », dont demo est owner, et « Northwind Studio », dont demo est admin), 7 projets dont un archivé,
+des tâches, sous-tâches, tâches récurrentes, commentaires, jalons, releases, sprints, filtres sauvegardés et rappels. Les dates sont relatives au jour du seed.
+Autres comptes, même mot de passe : `alice`, `bruno`, `chloe`, `david`, `emma`, `farid`, `gael`, `hugo` (`@balise.local`).
+Relancer le seed recrée ces deux workspaces : les modifications faites dedans sont perdues.
+
+## Production
+
+`docker compose -f docker-compose.prod.yml up -d --build`, après avoir copié `.env.production.example` en `.env` et l'avoir rempli. Migrations au démarrage, healthcheck sur `/api/health`. Détails, reverse proxy et sauvegardes : page Déploiement de la doc (`docs-site/content/3.administration/0.deploiement.md`).
 
 ## API et MCP
 
@@ -52,23 +60,26 @@ Un job rattrape toutes les 15 minutes ce que les webhooks ont manqué. Une issue
 
 ## Droits
 
-Rôles d'un workspace, du plus faible au plus fort : viewer, member, admin, owner. Chaque rôle a les droits des rôles inférieurs. Le serveur vérifie tout (services) ; l'UI masque ou désactive les actions non permises.
+Rôles d'un workspace, du plus faible au plus fort : viewer, guest, member, admin, owner. Chaque rôle a les droits des rôles inférieurs, sauf la limite par projet du guest : il ne voit que les projets qu'un admin lui ouvre, et pas le journal d'activité. Le serveur vérifie tout (services) ; l'UI masque ou désactive les actions non permises.
 
-| Action | viewer | member | admin | owner |
-| --- | :-: | :-: | :-: | :-: |
-| Voir projets, tâches, roadmap, activité, membres | ✓ | ✓ | ✓ | ✓ |
-| Filtres sauvegardés (personnels), tokens API (limités à son rôle) | ✓ | ✓ | ✓ | ✓ |
-| Quitter le workspace | ✓ | ✓ | ✓ | ✓ (s'il reste un owner) |
-| Créer, modifier, supprimer des tâches ; commenter | | ✓ | ✓ | ✓ |
-| Créer et modifier labels, jalons, cycles, releases | | ✓ | ✓ | ✓ |
-| Modifier ou supprimer son propre commentaire | | ✓ | ✓ | ✓ |
-| Supprimer le commentaire d'un autre | | | ✓ | ✓ |
-| Supprimer labels, jalons, cycles, releases | | | ✓ | ✓ |
-| Créer, modifier, archiver un projet ; lier un projet GitLab | | | ✓ | ✓ |
-| Inviter, changer le rôle, retirer un membre (hors owners) | | | ✓ | ✓ |
-| Renommer le workspace | | | ✓ | ✓ |
-| Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | ✓ |
+| Action | viewer | guest | member | admin | owner |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| Voir projets, tâches, roadmap, membres | ✓ | ✓ (ses projets) | ✓ | ✓ | ✓ |
+| Voir l'activité du workspace | ✓ | | ✓ | ✓ | ✓ |
+| Filtres sauvegardés et rappels (personnels), tokens API (limités à son rôle) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Quitter le workspace | ✓ | ✓ | ✓ | ✓ | ✓ (s'il reste un owner) |
+| Commenter ; modifier ou supprimer son propre commentaire | | ✓ | ✓ | ✓ | ✓ |
+| Créer, modifier, supprimer des tâches | | | ✓ | ✓ | ✓ |
+| Créer et modifier labels, jalons, cycles, releases | | | ✓ | ✓ | ✓ |
+| Supprimer le commentaire d'un autre | | | | ✓ | ✓ |
+| Supprimer labels, jalons, cycles, releases | | | | ✓ | ✓ |
+| Créer, modifier, archiver un projet ; lier un projet GitLab | | | | ✓ | ✓ |
+| Inviter, changer le rôle, retirer un membre (hors owners) ; choisir les projets d'un guest | | | | ✓ | ✓ |
+| Renommer le workspace | | | | ✓ | ✓ |
+| Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | | ✓ |
 
 L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
+
+La documentation utilisateur (site Docus) est dans [docs-site](./docs-site).
 
 Les règles du projet sont dans [CLAUDE.md](./CLAUDE.md).

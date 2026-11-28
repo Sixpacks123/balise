@@ -1,3 +1,4 @@
+import type { TaskFilter } from '#shared/schemas/planning'
 import { taskPriorityLabels, taskStatusLabels, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
 
 export const statusMeta: Record<TaskStatus, { label: string, icon: string }> = {
@@ -15,4 +16,24 @@ export const priorityMeta: Record<TaskPriority, { label: string, icon: string }>
   medium: { label: taskPriorityLabels.medium, icon: 'i-lucide-signal-medium' },
   high: { label: taskPriorityLabels.high, icon: 'i-lucide-signal-high' },
   urgent: { label: taskPriorityLabels.urgent, icon: 'i-lucide-circle-alert' }
+}
+
+const finished: TaskStatus[] = ['done', 'canceled']
+
+export function openBlockers(task: { blockedBy: { status: TaskStatus }[] }) {
+  return task.blockedBy.filter(blocker => !finished.includes(blocker.status))
+}
+
+export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter & { projectId?: string }) {
+  const q = filter.q?.toLowerCase()
+  return tasks.filter(task =>
+    (!q || task.title.toLowerCase().includes(q) || task.ref.toLowerCase() === q)
+    && (!filter.projectId || task.projectId === filter.projectId)
+    && (!filter.status?.length || filter.status.includes(task.status))
+    && (!filter.assigneeId || task.assigneeId === filter.assigneeId)
+    && (!filter.labelId || task.labelIds.includes(filter.labelId))
+    && (!filter.milestoneId || task.milestoneId === filter.milestoneId)
+    && (!filter.cycleId || task.cycleId === filter.cycleId)
+    && (!filter.releaseId || task.releaseIds.includes(filter.releaseId))
+  )
 }

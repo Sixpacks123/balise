@@ -4,7 +4,7 @@ import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
 import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, projects, tasks } from '../db/schema'
-import { requireRole } from './access'
+import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
 
 export type GitlabItemInput = {
@@ -167,11 +167,11 @@ export async function handleWebhook(db: Db, payload: GitlabWebhook) {
 }
 
 export async function getLink(db: Db, actorId: string, workspaceId: string, projectId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   const [link] = await db
     .select({ path: gitlabLinks.path, webUrl: gitlabLinks.webUrl, lastSyncedAt: gitlabLinks.lastSyncedAt })
     .from(gitlabLinks)
-    .where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId)))
+    .where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId), visible(gitlabLinks.projectId)))
   return link ?? null
 }
 
@@ -208,9 +208,10 @@ export async function unlinkProject(db: Db, actorId: string, workspaceId: string
 }
 
 export async function listGitlabItems(db: Db, actorId: string, workspaceId: string, filter: { projectId?: string, taskId?: string, kind?: GitlabItemKind, limit: number }) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   const conditions: (SQL | undefined)[] = [
     eq(gitlabItems.workspaceId, workspaceId),
+    visible(gitlabLinks.projectId),
     filter.projectId ? eq(gitlabLinks.projectId, filter.projectId) : undefined,
     filter.taskId ? eq(gitlabItems.taskId, filter.taskId) : undefined,
     filter.kind ? eq(gitlabItems.kind, filter.kind) : undefined

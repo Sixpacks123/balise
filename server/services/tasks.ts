@@ -3,8 +3,8 @@ import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { nextDueDate, taskRefPattern, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { cycles, labels, milestones, projects, releases, taskLabels, taskReleases, tasks } from '../db/schema'
-import { getMemberRole, requireRole } from './access'
+import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -32,31 +32,54 @@ const columns = {
   updatedAt: tasks.updatedAt
 }
 
-function selectTasks(db: Db | Tx, workspaceId: string, where: SQL | undefined) {
+function selectTasks(db: Db | Tx, workspaceId: string, where: SQL | undefined, visible?: ProjectScope) {
   return db
     .select(columns)
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
     .leftJoin(parents, and(eq(parents.id, tasks.parentId), eq(parents.workspaceId, workspaceId)))
-    .where(and(eq(tasks.workspaceId, workspaceId), where))
+    .where(and(eq(tasks.workspaceId, workspaceId), visible?.(tasks.projectId), where))
 }
 
 type TaskRow = Awaited<ReturnType<typeof selectTasks>>[number]
 
-async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[]) {
+const linked = alias(tasks, 'linked')
+const linkedProjects = alias(projects, 'linked_projects')
+
+function selectDependencies(db: Db | Tx, workspaceId: string, side: 'blockedBy' | 'blocks', ids: string[], visible?: ProjectScope) {
+  const [own, other] = side === 'blockedBy' ? [taskDependencies.blockedId, taskDependencies.blockerId] : [taskDependencies.blockerId, taskDependencies.blockedId]
+  return db
+    .select({ taskId: own, id: linked.id, projectKey: linkedProjects.key, number: linked.number, title: linked.title, status: linked.status, dueDate: linked.dueDate })
+    .from(taskDependencies)
+    .innerJoin(linked, and(eq(linked.id, other), eq(linked.workspaceId, workspaceId)))
+    .innerJoin(linkedProjects, eq(linkedProjects.id, linked.projectId))
+    .where(and(eq(taskDependencies.workspaceId, workspaceId), inArray(own, ids), visible?.(linked.projectId)))
+}
+
+type DependencyRow = Awaited<ReturnType<typeof selectDependencies>>[number]
+
+function linkedTasks(rows: DependencyRow[], taskId: string) {
+  return rows.filter(row => row.taskId === taskId).map(({ taskId: _taskId, projectKey, number, ...row }) => ({ ...row, ref: `${projectKey}-${number}` }))
+}
+
+async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], visible?: ProjectScope) {
   const ids = rows.map(row => row.id)
-  const [labelLinks, releaseLinks] = ids.length
+  const [labelLinks, releaseLinks, blockedBy, blocks] = ids.length
     ? await Promise.all([
         db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids))),
-        db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids)))
+        db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids))),
+        selectDependencies(db, workspaceId, 'blockedBy', ids, visible),
+        selectDependencies(db, workspaceId, 'blocks', ids, visible)
       ])
-    : [[], []]
+    : [[], [], [], []]
   return rows.map(({ parentNumber, ...row }) => ({
     ...row,
     ref: `${row.projectKey}-${row.number}`,
     parentRef: parentNumber === null ? null : `${row.projectKey}-${parentNumber}`,
     labelIds: labelLinks.filter(link => link.taskId === row.id).map(link => link.id),
-    releaseIds: releaseLinks.filter(link => link.taskId === row.id).map(link => link.id)
+    releaseIds: releaseLinks.filter(link => link.taskId === row.id).map(link => link.id),
+    blockedBy: linkedTasks(blockedBy, row.id),
+    blocks: linkedTasks(blocks, row.id)
   }))
 }
 
@@ -67,7 +90,7 @@ function escapeLike(value: string) {
 }
 
 export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await selectTasks(db, workspaceId, and(
     isNull(projects.archivedAt),
     query.projectId ? eq(tasks.projectId, query.projectId) : undefined,
@@ -85,24 +108,24 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
     query.dueFrom ? gte(tasks.dueDate, query.dueFrom) : undefined,
     query.dueTo ? lte(tasks.dueDate, query.dueTo) : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
-  ))
+  ), visible)
     .orderBy(asc(tasks.position), asc(tasks.number))
     .limit(query.limit)
-  return withLabels(db, workspaceId, rows)
+  return withLabels(db, workspaceId, rows, visible)
 }
 
-async function findTask(db: Db | Tx, workspaceId: string, where: SQL) {
-  const [row] = await selectTasks(db, workspaceId, where)
+async function findTask(db: Db | Tx, workspaceId: string, where: SQL, visible?: ProjectScope) {
+  const [row] = await selectTasks(db, workspaceId, where, visible)
   if (!row) {
     throw createError({ status: 404, message: 'Task not found' })
   }
-  const [task] = await withLabels(db, workspaceId, [row])
+  const [task] = await withLabels(db, workspaceId, [row], visible)
   return task!
 }
 
 export async function getTask(db: Db, actorId: string, workspaceId: string, taskId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  return findTask(db, workspaceId, eq(tasks.id, taskId))
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  return findTask(db, workspaceId, eq(tasks.id, taskId), visible)
 }
 
 export function parseTaskRef(ref: string) {
@@ -114,14 +137,24 @@ export function parseTaskRef(ref: string) {
 }
 
 export async function getTaskByRef(db: Db, actorId: string, workspaceId: string, ref: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   const { key, number } = parseTaskRef(ref)
-  return findTask(db, workspaceId, and(eq(projects.key, key), eq(tasks.number, number))!)
+  return findTask(db, workspaceId, and(eq(projects.key, key), eq(tasks.number, number))!, visible)
 }
 
-async function assertAssignee(db: Db, workspaceId: string, assigneeId: string | null | undefined) {
-  if (assigneeId && !(await getMemberRole(db, workspaceId, assigneeId))) {
+async function assertAssignee(db: Db, workspaceId: string, projectId: string, assigneeId: string | null | undefined) {
+  if (!assigneeId) {
+    return
+  }
+  const role = await getMemberRole(db, workspaceId, assigneeId)
+  if (!role) {
     throw createError({ status: 400, message: 'Assignee is not a member of this workspace' })
+  }
+  if (role === 'guest') {
+    const [access] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectScope(db, workspaceId, assigneeId, role)(projects.id)))
+    if (!access) {
+      throw createError({ status: 400, message: 'Assignee is a guest without access to this project' })
+    }
   }
 }
 
@@ -177,6 +210,42 @@ async function assertParent(db: Db, workspaceId: string, projectId: string, pare
   }
 }
 
+async function setBlockers(tx: Tx, workspaceId: string, taskId: string, blockerIds: string[]) {
+  const unique = [...new Set(blockerIds)]
+  if (unique.includes(taskId)) {
+    throw createError({ status: 400, message: 'A task cannot block itself' })
+  }
+  if (unique.length) {
+    const found = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, unique)))
+    if (found.length !== unique.length) {
+      throw createError({ status: 400, message: 'Unknown blocking task' })
+    }
+    const edges = await tx.select({ blockerId: taskDependencies.blockerId, blockedId: taskDependencies.blockedId }).from(taskDependencies).where(eq(taskDependencies.workspaceId, workspaceId))
+    const blockersOf = new Map<string, string[]>()
+    for (const edge of edges) {
+      if (edge.blockedId !== taskId) {
+        blockersOf.set(edge.blockedId, [...blockersOf.get(edge.blockedId) ?? [], edge.blockerId])
+      }
+    }
+    const seen = new Set<string>()
+    const queue = [...unique]
+    while (queue.length) {
+      const id = queue.pop()!
+      if (id === taskId) {
+        throw createError({ status: 400, message: 'This dependency would create a cycle' })
+      }
+      if (!seen.has(id)) {
+        seen.add(id)
+        queue.push(...blockersOf.get(id) ?? [])
+      }
+    }
+  }
+  await tx.delete(taskDependencies).where(and(eq(taskDependencies.workspaceId, workspaceId), eq(taskDependencies.blockedId, taskId)))
+  if (unique.length) {
+    await tx.insert(taskDependencies).values(unique.map(blockerId => ({ workspaceId, blockerId, blockedId: taskId })))
+  }
+}
+
 async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseIds: string[]) {
   await tx.delete(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), eq(taskReleases.taskId, taskId)))
   const unique = [...new Set(releaseIds)]
@@ -195,7 +264,7 @@ async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: 
 
 export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
   await requireRole(db, workspaceId, actorId, 'member')
-  await assertAssignee(db, workspaceId, input.assigneeId)
+  await assertAssignee(db, workspaceId, input.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, input.projectId, input)
   await assertParent(db, workspaceId, input.projectId, input.parentId)
@@ -251,11 +320,11 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string, workspaceId: stri
 export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput) {
   await requireRole(db, workspaceId, actorId, 'member')
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
-  await assertAssignee(db, workspaceId, input.assigneeId)
+  await assertAssignee(db, workspaceId, before.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
-  const { labelIds, releaseIds, ...fields } = input
+  const { labelIds, releaseIds, blockedByIds, ...fields } = input
   return db.transaction(async (tx) => {
     await tx
       .update(tasks)
@@ -266,6 +335,9 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
     }
     if (releaseIds) {
       await setReleases(tx, workspaceId, taskId, releaseIds)
+    }
+    if (blockedByIds) {
+      await setBlockers(tx, workspaceId, taskId, blockedByIds)
     }
     if (input.status === 'done' && before.status !== 'done') {
       await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))

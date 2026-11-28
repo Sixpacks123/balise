@@ -6,7 +6,9 @@ const props = defineProps<{
   canManage: boolean
 }>()
 
-const { changeRole: updateRole, remove: removeMember, refresh } = useMembers()
+const { changeRole: updateRole, setProjects: updateProjects, remove: removeMember, refresh } = useMembers()
+const { projects } = useProjects()
+const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
 const { isOwner } = usePermissions()
 const { user } = useUserSession()
 const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value))
@@ -27,6 +29,10 @@ async function run(request: () => Promise<unknown>) {
 
 function changeRole(userId: string, role: Role) {
   return run(() => updateRole(userId, role))
+}
+
+function setProjects(userId: string, projectIds: string[]) {
+  return run(() => updateProjects(userId, projectIds))
 }
 
 function remove(userId: string) {
@@ -55,6 +61,19 @@ function remove(userId: string) {
       </div>
 
       <div class="flex items-center gap-3">
+        <USelectMenu
+          v-if="member.role === 'guest'"
+          :model-value="member.projectIds"
+          :items="projectItems"
+          value-key="value"
+          multiple
+          placeholder="No project"
+          :disabled="!props.canManage"
+          color="neutral"
+          class="w-48"
+          aria-label="Projects visible to this guest"
+          @update:model-value="projectIds => setProjects(member.userId, projectIds)"
+        />
         <USelect
           :model-value="member.role"
           :items="roleItems"

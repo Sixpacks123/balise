@@ -34,6 +34,11 @@ const links = computed(() => [{
   to: '/',
   onSelect: close
 }, {
+  label: 'Tasks',
+  icon: 'i-lucide-list-checks',
+  to: '/tasks',
+  onSelect: close
+}, {
   label: 'Projects',
   icon: 'i-lucide-folder-kanban',
   to: '/projects',

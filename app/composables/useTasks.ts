@@ -4,15 +4,19 @@ import type { CreateTaskInput, UpdateTaskInput } from '#shared/schemas/tasks'
 export type TaskItem = InternalApi['/api/workspaces/:workspaceId/tasks']['get'][number]
 export type TaskChanges = UpdateTaskInput
 
-export function useTasks(projectId: MaybeRefOrGetter<string | undefined>) {
+/**
+ * Tasks of a project, or of every project of the workspace with `'all'`.
+ * Nothing is fetched while the project id is still undefined.
+ */
+export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>) {
   const { workspaceId, base } = useWorkspaceApi()
   const toast = useToast()
   const { data: tasks, refresh, status } = useFetch(() => `${base.value}/tasks`, {
     key: computed(() => `tasks-${workspaceId.value}-${toValue(projectId)}`),
-    query: computed(() => ({ projectId: toValue(projectId), limit: 500 })),
+    query: computed(() => ({ projectId: toValue(projectId) === 'all' ? undefined : toValue(projectId), limit: 500 })),
     default: () => [],
-    immediate: !!toValue(projectId),
-    watch: [() => toValue(projectId)]
+    immediate: !!toValue(projectId) && !!workspaceId.value,
+    watch: [() => toValue(projectId), workspaceId]
   })
 
   useActivityEvents((event) => {

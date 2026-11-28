@@ -1,6 +1,7 @@
 import { aliasedTable, and, desc, eq, lt, sql } from 'drizzle-orm'
 import type { Db } from '../db'
 import { activityLog, users } from '../db/schema'
+import { createError } from 'nuxt/server'
 import { requireRole } from './access'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -38,7 +39,10 @@ export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id
 }
 
 export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number }) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const role = await requireRole(db, workspaceId, actorId, 'viewer')
+  if (role === 'guest') {
+    throw createError({ status: 403, message: 'Guests cannot read the workspace activity' })
+  }
   const actor = aliasedTable(users, 'actor')
   const subject = aliasedTable(users, 'subject')
   return db

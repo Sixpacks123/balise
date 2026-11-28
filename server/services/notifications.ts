@@ -3,20 +3,14 @@ import { and, asc, desc, eq, inArray, isNull, lte, notInArray } from 'drizzle-or
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { members, notifications, projects, reminders, tasks } from '../db/schema'
-import { requireRole } from './access'
+import { requireReader, requireRole } from './access'
 import { publishEvent } from './activity'
+import { getTask } from './tasks'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
   return publishEvent(tx, workspaceId, { id: randomUUID(), entityType: 'notification', entityId: userId, action: 'created', actorId: null, createdAt: new Date() })
-}
-
-async function assertTask(db: Db, workspaceId: string, taskId: string) {
-  const task = await db.query.tasks.findFirst({ columns: { id: true }, where: and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)) })
-  if (!task) {
-    throw createError({ status: 404, message: 'Task not found' })
-  }
 }
 
 export async function listReminders(db: Db, actorId: string, workspaceId: string, taskId: string) {
@@ -29,8 +23,7 @@ export async function listReminders(db: Db, actorId: string, workspaceId: string
 }
 
 export async function createReminder(db: Db, actorId: string, workspaceId: string, taskId: string, remindAt: Date) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  await assertTask(db, workspaceId, taskId)
+  await getTask(db, actorId, workspaceId, taskId)
   const [reminder] = await db
     .insert(reminders)
     .values({ workspaceId, taskId, userId: actorId, remindAt })
@@ -50,7 +43,7 @@ export async function deleteReminder(db: Db, actorId: string, workspaceId: strin
 }
 
 export async function listNotifications(db: Db, actorId: string, workspaceId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db
     .select({
       id: notifications.id,
@@ -66,7 +59,7 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .from(notifications)
     .innerJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, workspaceId)))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(eq(notifications.workspaceId, workspaceId), eq(notifications.userId, actorId)))
+    .where(and(eq(notifications.workspaceId, workspaceId), eq(notifications.userId, actorId), visible(tasks.projectId)))
     .orderBy(desc(notifications.createdAt))
     .limit(50)
   return rows.map(({ projectKey, number, ...row }) => ({ ...row, ref: `${projectKey}-${number}` }))

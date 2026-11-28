@@ -68,43 +68,15 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1795889033297,
-      "tag": "0009_sessions",
+      "when": 1795889038903,
+      "tag": "0009_task_dependencies",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1795889178840,
-      "tag": "0010_audit",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1795889270931,
-      "tag": "0011_users_and_tokens",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1795889502451,
-      "tag": "0012_rate_limits",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1795889635310,
-      "tag": "0013_two_factor",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1795889991161,
-      "tag": "0014_sso",
+      "when": 1795889861242,
+      "tag": "0010_guest_role",
       "breakpoints": true
     }
   ]
