@@ -74,9 +74,22 @@ export function useAdminSettings() {
     if (settings.value) {
       settings.value = { ...settings.value, ...updated }
     }
+    if (input.announcement !== undefined) {
+      await refreshNuxtData('announcement')
+    }
   }
 
   return { settings, update }
+}
+
+export function useAdminStatus() {
+  const { data: status, refresh } = useFetch('/api/admin/status', { key: 'admin-status' })
+
+  function sendTestEmail() {
+    return $fetch('/api/admin/test-email', { method: 'POST' })
+  }
+
+  return { status, refresh, sendTestEmail }
 }
 
 export function useAuditLog(filters: Ref<{ action?: AuditAction, actorId?: string }>) {

@@ -19,6 +19,10 @@ const links = [{
   icon: 'i-lucide-scroll-text',
   to: '/admin/audit'
 }, {
+  label: 'Status',
+  icon: 'i-lucide-activity',
+  to: '/admin/status'
+}, {
   label: 'Settings',
   icon: 'i-lucide-sliders-horizontal',
   to: '/admin/settings'

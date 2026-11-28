@@ -11,7 +11,9 @@ export const identityProviders = ['gitlab', 'oidc'] as const
 export const instanceSettingsSchema = z.object({
   registration: z.enum(registrationModes).optional(),
   twoFactor: z.enum(twoFactorPolicies).optional(),
-  passwordLogin: z.enum(passwordLoginPolicies).optional()
+  passwordLogin: z.enum(passwordLoginPolicies).optional(),
+  announcement: z.string().trim().max(500).optional(),
+  allowedEmailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Invalid domain')).max(50).optional()
 })
 
 export const updateUserSchema = z.object({
@@ -77,6 +79,9 @@ export const auditActions = [
   'instance.registration_changed',
   'instance.two_factor_policy_changed',
   'instance.password_login_changed',
+  'instance.announcement_changed',
+  'instance.email_domains_changed',
+  'instance.test_email_sent',
   'auth.sso_linked',
   'user.identity_removed',
   'auth.two_factor_enabled',

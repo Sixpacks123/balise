@@ -2,7 +2,7 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { sessions, users } from '../db/schema'
-import { getPasswordLoginPolicy, getRegistrationMode } from './admin'
+import { assertEmailDomainAllowed, getPasswordLoginPolicy, getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
 
 export async function findUserByEmail(db: Db, email: string) {
@@ -34,6 +34,9 @@ export async function registerUser(db: Db, input: { email: string, name: string,
   }
   if (hasUsers && mode === 'invite' && !invitation) {
     throw createError({ status: 403, message: 'Registration requires an invitation' })
+  }
+  if (hasUsers && !invitation) {
+    await assertEmailDomainAllowed(db, input.email)
   }
   if (hasUsers && await getPasswordLoginPolicy(db) === 'admins') {
     throw createError({ status: 403, message: 'Sign up with single sign-on' })

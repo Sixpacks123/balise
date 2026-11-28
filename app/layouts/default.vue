@@ -24,6 +24,7 @@ const open = ref(false)
 
 const { projects } = useProjects()
 const { canEdit, role } = usePermissions()
+const { announcement } = useAnnouncement()
 const { t } = useI18n()
 const { requests: pendingRequests } = useIntake()
 
@@ -134,6 +135,13 @@ const groups = computed(() => [{
       </template>
 
       <template #default="{ collapsed }">
+        <UAlert
+          v-if="announcement && !collapsed"
+          :description="announcement"
+          icon="i-lucide-megaphone"
+          color="warning"
+          variant="subtle"
+        />
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
         <UNavigationMenu

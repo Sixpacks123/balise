@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { users } from '../db/schema'
 import { getMemberRole } from './access'
-import { createResetLinkForUser, createUserByAdmin, deleteUser, getUserDetail, listUsers, updateInstanceSettings, updateUser } from './admin'
+import { createResetLinkForUser, createUserByAdmin, deleteUser, getInstanceStatus, getUserDetail, isEmailDomainAllowed, listUsers, updateInstanceSettings, updateUser } from './admin'
 import { resetPassword } from './passwords'
 import { createApiToken, resolveApiToken } from './tokens'
 
@@ -90,5 +90,23 @@ describe('instance administration', () => {
     await deleteUser(db, admin.id, owner.id)
     expect(await db.query.users.findFirst({ where: eq(users.id, owner.id) })).toBeUndefined()
     expect(await getMemberRole(db, workspace.id, coOwner.id)).toBe('owner')
+  })
+
+  it('limits self sign-up to the allowed email domains', () => {
+    expect(isEmailDomainAllowed([], 'anyone@anywhere.io')).toBe(true)
+    expect(isEmailDomainAllowed(['acme.com'], 'Ada@ACME.com')).toBe(true)
+    expect(isEmailDomainAllowed(['acme.com'], 'ada@acme.com.evil.io')).toBe(false)
+    expect(isEmailDomainAllowed(['acme.com'], 'ada@sub.acme.com')).toBe(false)
+  })
+
+  it('reports the instance status to admins only, without secrets', async () => {
+    const admin = await createAdmin()
+    const user = await createTestUser(db)
+    const config = { appUrl: '', smtp: { configured: true, from: 'Balise <b@x.io>' }, gitlab: { configured: false, url: '', webhookSecret: false }, ssoProviders: [], migrationsAvailable: 3 }
+
+    await expect(getInstanceStatus(db, user.id, config)).rejects.toMatchObject({ status: 403 })
+    const status = await getInstanceStatus(db, admin.id, config)
+    expect(status).toMatchObject({ appUrl: null, smtp: { configured: true }, gitlab: { configured: false }, migrations: { available: 3 } })
+    expect(status.migrations.applied).toBeGreaterThan(0)
   })
 })

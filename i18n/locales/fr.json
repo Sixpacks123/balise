@@ -247,6 +247,44 @@
       "deleteHelp": "Supprime {name} avec tous ses projets, tâches et commentaires. Action irréversible.",
       "typeName": "Tapez {name} pour confirmer",
       "deleted": "{name} supprimé"
+    },
+    "status": {
+      "title": "État de l’instance",
+      "description": "Configuration lue dans les variables d’environnement. Les secrets ne sont jamais affichés, seulement s’ils sont définis.",
+      "appUrl": "Adresse publique (NUXT_APP_URL)",
+      "appUrlMissing": "Non définie : les liens des emails utilisent l’adresse de la requête",
+      "smtp": "Email (NUXT_SMTP_URL)",
+      "smtpFrom": "Envoyé depuis {from}",
+      "smtpMissing": "Non défini : les emails sont seulement écrits dans les logs",
+      "gitlab": "GitLab (NUXT_GITLAB_URL, NUXT_GITLAB_TOKEN)",
+      "gitlabDetail": "{url} · {count} projets liés · dernière synchro {sync}",
+      "gitlabMissing": "Non défini",
+      "webhook": "Secret du webhook GitLab (NUXT_GITLAB_WEBHOOK_SECRET)",
+      "webhookMissing": "Non défini : les webhooks GitLab sont refusés",
+      "set": "Défini",
+      "sso": "Connexion unique (SSO)",
+      "ssoMissing": "Aucun fournisseur configuré",
+      "migrations": "Migrations de la base",
+      "migrationsDetail": "{applied} appliquées sur {available}",
+      "never": "jamais",
+      "ok": "OK",
+      "notSet": "À vérifier",
+      "testEmail": "Envoyer un email de test",
+      "testSent": "Email de test envoyé à {to}",
+      "testNotSent": "SMTP non configuré : l’email a seulement été écrit dans les logs"
+    },
+    "settings": {
+      "domains": {
+        "title": "Domaines d’email autorisés",
+        "description": "Limite l’inscription sans invitation à ces domaines. Vide : tous les domaines.",
+        "placeholder": "exemple.fr"
+      },
+      "announcement": {
+        "title": "Annonce",
+        "description": "Affichée à tous dans la barre latérale, pour une maintenance ou un message important. Vide pour la masquer.",
+        "save": "Enregistrer l’annonce",
+        "saved": "Annonce enregistrée"
+      }
     }
   },
   "projectSettings": {

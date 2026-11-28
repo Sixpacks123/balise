@@ -35,7 +35,9 @@ export const instanceSettings = pgTable('instance_settings', {
   id: smallint().primaryKey().default(1),
   registration: registrationMode().notNull().default('open'),
   twoFactor: twoFactorPolicy().notNull().default('optional'),
-  passwordLogin: passwordLoginPolicy().notNull().default('all')
+  passwordLogin: passwordLoginPolicy().notNull().default('all'),
+  announcement: text().notNull().default(''),
+  allowedEmailDomains: text().array().notNull().default([])
 })
 
 export const identityProvider = pgEnum('identity_provider', ['gitlab', 'oidc'])

@@ -28,8 +28,22 @@ const ssoLabels = computed(() => settings.value?.ssoProviders.map(provider => pr
 async function onChange(input: InstanceSettingsInput) {
   try {
     await update(input)
+    return true
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
+    return false
+  }
+}
+
+const { t } = useI18n()
+const announcement = ref('')
+watch(() => settings.value?.announcement, (value) => {
+  announcement.value = value ?? ''
+}, { immediate: true })
+
+async function saveAnnouncement() {
+  if (await onChange({ announcement: announcement.value })) {
+    toast.add({ title: t('admin.settings.announcement.saved'), color: 'success' })
   }
 }
 </script>
@@ -76,6 +90,39 @@ async function onChange(input: InstanceSettingsInput) {
         :disabled="!ssoLabels"
         class="w-72 lg:ms-auto"
         @update:model-value="value => onChange({ passwordLogin: value as PasswordLoginPolicy })"
+      />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('admin.settings.domains.title')"
+      :description="t('admin.settings.domains.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <UInputTags
+        :model-value="settings?.allowedEmailDomains ?? []"
+        :placeholder="t('admin.settings.domains.placeholder')"
+        class="w-72 lg:ms-auto"
+        @update:model-value="value => onChange({ allowedEmailDomains: value })"
+      />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('admin.settings.announcement.title')"
+      :description="t('admin.settings.announcement.description')"
+      variant="subtle"
+    >
+      <UTextarea
+        v-model="announcement"
+        :rows="2"
+        :maxlength="500"
+        class="w-full"
+      />
+      <UButton
+        :label="t('admin.settings.announcement.save')"
+        color="neutral"
+        class="w-fit"
+        @click="saveAnnouncement"
       />
     </UPageCard>
   </div>

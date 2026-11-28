@@ -1,7 +1,7 @@
-import { and, asc, count, eq, ilike, isNotNull, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, isNotNull, isNull, max, ne, or, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { apiTokens, instanceSettings, members, sessions, userIdentities, users, workspaces } from '../db/schema'
+import { apiTokens, gitlabLinks, instanceSettings, members, sessions, userIdentities, users, workspaces } from '../db/schema'
 import { clearRateLimit, isLocked, lockKey } from './limits'
 import { createPasswordResetForUser } from './passwords'
 import { listSessions, revokeSessions } from './sessions'
@@ -28,12 +28,35 @@ export async function getPasswordLoginPolicy(db: Db): Promise<PasswordLoginPolic
   return settings?.passwordLogin ?? 'all'
 }
 
-const settingsColumns = { registration: instanceSettings.registration, twoFactor: instanceSettings.twoFactor, passwordLogin: instanceSettings.passwordLogin }
+const settingsColumns = {
+  registration: instanceSettings.registration,
+  twoFactor: instanceSettings.twoFactor,
+  passwordLogin: instanceSettings.passwordLogin,
+  announcement: instanceSettings.announcement,
+  allowedEmailDomains: instanceSettings.allowedEmailDomains
+}
+
+export function isEmailDomainAllowed(domains: string[], email: string) {
+  return !domains.length || domains.includes(email.split('@').pop()!.toLowerCase())
+}
+
+/** Self sign-up (password or SSO) without invitation is limited to the allowed domains, when there are any. */
+export async function assertEmailDomainAllowed(db: Db, email: string) {
+  const settings = await db.query.instanceSettings.findFirst({ columns: { allowedEmailDomains: true } })
+  if (!isEmailDomainAllowed(settings?.allowedEmailDomains ?? [], email)) {
+    throw createError({ status: 403, message: 'Sign-up is limited to some email domains' })
+  }
+}
+
+export async function getAnnouncement(db: Db) {
+  const settings = await db.query.instanceSettings.findFirst({ columns: { announcement: true } })
+  return settings?.announcement ?? ''
+}
 
 export async function getInstanceSettings(db: Db, actorId: string) {
   await requireInstanceAdmin(db, actorId)
   const [settings] = await db.select(settingsColumns).from(instanceSettings)
-  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const, passwordLogin: 'all' as const }
+  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const, passwordLogin: 'all' as const, announcement: '', allowedEmailDomains: [] }
 }
 
 export async function updateInstanceSettings(
@@ -188,4 +211,28 @@ export async function listUserSessions(db: Db, actorId: string, userId: string) 
 export async function revokeUserSessions(db: Db, actorId: string, userId: string) {
   await requireInstanceAdmin(db, actorId)
   return { revoked: await revokeSessions(db, userId) }
+}
+
+export type InstanceConfig = {
+  appUrl: string
+  smtp: { configured: boolean, from: string }
+  gitlab: { configured: boolean, url: string, webhookSecret: boolean }
+  ssoProviders: string[]
+  migrationsAvailable: number | null
+}
+
+/** State of the configuration, without any secret: only whether each one is set. */
+export async function getInstanceStatus(db: Db, actorId: string, config: InstanceConfig) {
+  await requireInstanceAdmin(db, actorId)
+  const [[links], migrations] = await Promise.all([
+    db.select({ count: count(), lastSyncedAt: max(gitlabLinks.lastSyncedAt) }).from(gitlabLinks),
+    db.execute<{ count: number }>(sql`select count(*)::int as count from drizzle.__drizzle_migrations`).catch(() => null)
+  ])
+  return {
+    appUrl: config.appUrl || null,
+    smtp: config.smtp,
+    gitlab: { ...config.gitlab, linkedProjects: links!.count, lastSyncedAt: links!.lastSyncedAt },
+    ssoProviders: config.ssoProviders,
+    migrations: { applied: migrations?.[0]?.count ?? null, available: config.migrationsAvailable }
+  }
 }

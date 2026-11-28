@@ -15,5 +15,11 @@ export default defineEventHandler(async (event) => {
   if (input.passwordLogin) {
     await audit(event, { actorId: user.id, action: 'instance.password_login_changed', data: { passwordLogin: settings.passwordLogin } })
   }
+  if (input.announcement !== undefined) {
+    await audit(event, { actorId: user.id, action: 'instance.announcement_changed', data: { announcement: settings.announcement } })
+  }
+  if (input.allowedEmailDomains) {
+    await audit(event, { actorId: user.id, action: 'instance.email_domains_changed', data: { allowedEmailDomains: settings.allowedEmailDomains } })
+  }
   return settings
 })

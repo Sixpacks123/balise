@@ -247,6 +247,44 @@
       "deleteHelp": "Delete {name} with all its projects, tasks and comments. This cannot be undone.",
       "typeName": "Type {name} to confirm",
       "deleted": "{name} deleted"
+    },
+    "status": {
+      "title": "Instance status",
+      "description": "Configuration read from the environment variables. Secrets are never shown, only whether they are set.",
+      "appUrl": "Public address (NUXT_APP_URL)",
+      "appUrlMissing": "Not set: links in emails use the address of the request",
+      "smtp": "Email (NUXT_SMTP_URL)",
+      "smtpFrom": "Sent from {from}",
+      "smtpMissing": "Not set: emails are only written to the logs",
+      "gitlab": "GitLab (NUXT_GITLAB_URL, NUXT_GITLAB_TOKEN)",
+      "gitlabDetail": "{url} · {count} linked projects · last sync {sync}",
+      "gitlabMissing": "Not set",
+      "webhook": "GitLab webhook secret (NUXT_GITLAB_WEBHOOK_SECRET)",
+      "webhookMissing": "Not set: GitLab webhooks are refused",
+      "set": "Set",
+      "sso": "Single sign-on",
+      "ssoMissing": "No provider configured",
+      "migrations": "Database migrations",
+      "migrationsDetail": "{applied} applied out of {available}",
+      "never": "never",
+      "ok": "OK",
+      "notSet": "Check",
+      "testEmail": "Send a test email",
+      "testSent": "Test email sent to {to}",
+      "testNotSent": "SMTP is not configured: the email was only written to the logs"
+    },
+    "settings": {
+      "domains": {
+        "title": "Allowed email domains",
+        "description": "Limit sign-up without invitation to these domains. Empty: every domain.",
+        "placeholder": "example.com"
+      },
+      "announcement": {
+        "title": "Announcement",
+        "description": "Shown to everyone in the sidebar, for a maintenance or an important message. Empty to hide it.",
+        "save": "Save announcement",
+        "saved": "Announcement saved"
+      }
     }
   },
   "projectSettings": {

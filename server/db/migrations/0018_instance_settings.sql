@@ -1,0 +1,2 @@
+ALTER TABLE "instance_settings" ADD COLUMN "announcement" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "instance_settings" ADD COLUMN "allowed_email_domains" text[] DEFAULT '{}' NOT NULL;
