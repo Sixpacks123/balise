@@ -18,8 +18,8 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
     await $fetch('/api/auth/login', { method: 'POST', body: event.data })
     await refreshSession()
     await navigateTo('/')
-  } catch {
-    error.value = 'Invalid email or password'
+  } catch (cause) {
+    error.value = errorMessage(cause)
   }
 }
 </script>

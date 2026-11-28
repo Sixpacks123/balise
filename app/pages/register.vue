@@ -19,8 +19,8 @@ async function onSubmit(event: FormSubmitEvent<RegisterInput>) {
     await $fetch('/api/auth/register', { method: 'POST', body: event.data })
     await refreshSession()
     await navigateTo('/')
-  } catch {
-    error.value = 'This email is already registered'
+  } catch (cause) {
+    error.value = errorMessage(cause)
   }
 }
 </script>

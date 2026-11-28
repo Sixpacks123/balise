@@ -12,6 +12,8 @@ pnpm db:migrate
 pnpm dev
 ```
 
+Pour un compte de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
+
 ## API et MCP
 
 - API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`.

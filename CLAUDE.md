@@ -37,6 +37,7 @@ docker compose up -d  # PostgreSQL local (bases balise et balise_test)
 pnpm dev            # serveur de dev
 pnpm db:generate    # générer une migration après modif du schéma
 pnpm db:migrate     # appliquer les migrations
+pnpm db:seed        # compte de démo demo@balise.local / demo1234 (serveur de dev lancé)
 pnpm test           # tests (vitest)
 pnpm lint
 pnpm typecheck
