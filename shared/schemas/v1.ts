@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema } from './projects'
-import { labelColors, taskPriorities, taskRefSchema, taskStatuses } from './tasks'
+import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -35,6 +35,7 @@ export const v1CreateTaskSchema = z.object({
   priority: priority.default('none'),
   assignee: assignee.nullable().default(null).describe('Member email, or "me"'),
   due: z.iso.date().nullable().default(null).describe('Due date, YYYY-MM-DD'),
+  repeat: z.enum(taskRecurrences).nullable().default(null).describe('Create the next occurrence when the task is done'),
   labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names'),
   milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
@@ -49,6 +50,7 @@ export const v1UpdateTaskSchema = z.object({
   priority: priority.optional(),
   assignee: assignee.nullable().optional().describe('Member email, "me", or null to unassign'),
   due: z.iso.date().nullable().optional().describe('YYYY-MM-DD, or null to clear'),
+  repeat: z.enum(taskRecurrences).nullable().optional().describe('daily, weekly, monthly, or null to stop repeating'),
   labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels'),
   milestone: z.string().trim().min(1).nullable().optional().describe('Milestone name, or null to clear'),
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
@@ -111,6 +113,7 @@ export const v1Task = z.object({
   priority,
   assignee: z.string().nullable().describe('Member email'),
   due: z.string().nullable(),
+  repeat: z.enum(taskRecurrences).nullable(),
   labels: z.array(z.string()),
   milestone: z.string().nullable(),
   cycle: z.string().nullable(),
