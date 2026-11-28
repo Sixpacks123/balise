@@ -82,6 +82,6 @@ Rôle par projet : un member ou un viewer peut recevoir sur un projet le rôle v
 
 L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
 
-La documentation utilisateur (site Docus) est dans [docs-site](./docs-site).
+La documentation utilisateur (site Docus) est dans [docs-site](./docs-site), publiée sur https://sixpacks123.github.io/balise/.
 
 Les règles du projet sont dans [CLAUDE.md](./CLAUDE.md).
