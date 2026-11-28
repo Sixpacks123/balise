@@ -5,7 +5,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { activityLog, tasks } from '../db/schema'
 import { setGuestProjects } from './members'
 import {
-  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
+  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, horizonOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
 } from './planning'
 import { createProject } from './projects'
 import { createTask, listTasks, updateTask } from './tasks'
@@ -112,6 +112,8 @@ describe('shared cycles and reports', () => {
     const report = await getPlanningReport(db, owner.id, workspace.id, 'cycle', cycle.id)
     expect(report).toMatchObject({ name: 'Sprint', startDate: day(-3), endDate: day(2), total: 3, done: 1 })
     expect(report.days.map(d => [d.scope, d.done])).toEqual([[3, 0], [3, 0], [3, 1], [3, 1], [null, null], [null, null]])
+    expect(report.days.map(d => d.idealLeft)).toEqual([3, 2.4, 1.8, 1.2, 0.6, 0])
+    expect(report.behind).toBe(1)
     expect(report.load).toEqual([
       { assigneeId: owner.id, name: 'Test', open: 1, done: 1 },
       { assigneeId: null, name: null, open: 1, done: 0 }
@@ -146,5 +148,23 @@ describe('health', () => {
     expect(healthOf(item(0, 0), at('2026-11-15'))).toBeNull()
     expect(healthOf(item(10), at('2026-12-15'))).toBeNull()
     expect(healthOf({ ...item(1), finished: true }, at('2026-12-15'))).toBeNull()
+  })
+})
+
+describe('horizon', () => {
+  const now = new Date('2026-11-28T12:00:00Z')
+  const item = (targetDate: string | null, done = 0) => ({ targetDate, finished: false, progress: { done, total: 4 } })
+
+  it('places an item by its target date', () => {
+    expect(horizonOf(item('2026-11-01'), now)).toBe('now')
+    expect(horizonOf(item('2026-12-29'), now)).toBe('now')
+    expect(horizonOf(item('2027-01-15'), now)).toBe('next')
+    expect(horizonOf(item('2027-06-01'), now)).toBe('later')
+  })
+
+  it('places an undated item by whether it started, and a finished one apart', () => {
+    expect(horizonOf(item(null, 1), now)).toBe('now')
+    expect(horizonOf(item(null), now)).toBe('later')
+    expect(horizonOf({ ...item('2026-12-01'), finished: true }, now)).toBe('done')
   })
 })
