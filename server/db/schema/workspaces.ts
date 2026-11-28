@@ -1,7 +1,7 @@
 import { index, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { users } from './users'
 
-export const memberRole = pgEnum('member_role', ['owner', 'admin', 'member', 'viewer'])
+export const memberRole = pgEnum('member_role', ['owner', 'admin', 'member', 'guest', 'viewer'])
 
 export const workspaces = pgTable('workspaces', {
   id: uuid().primaryKey().defaultRandom(),
@@ -25,6 +25,7 @@ export const invitations = pgTable('invitations', {
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   email: text().notNull(),
   role: memberRole().notNull(),
+  projectIds: uuid().array().notNull().default([]),
   tokenHash: text().notNull().unique(),
   invitedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
   expiresAt: timestamp({ withTimezone: true }).notNull(),

@@ -1,12 +1,13 @@
 import { subscribeMessageSchema } from '#shared/schemas/realtime'
 import { getMemberRole } from '../services/access'
+import { resolveSession } from '../services/sessions'
 import { subscribe, unsubscribe } from './hub'
 
 export default defineWebSocketHandler({
   async message(peer, message) {
     const parsed = subscribeMessageSchema.safeParse(message.json())
-    const { user } = await getUserSession(peer)
-    if (!parsed.success || !user) {
+    const { user, secure } = await getUserSession(peer)
+    if (!parsed.success || !user || !secure?.sessionId || !(await resolveSession(useDb(), secure.sessionId, user.id))) {
       peer.send(JSON.stringify({ type: 'error', message: 'Invalid message or session' }))
       return
     }

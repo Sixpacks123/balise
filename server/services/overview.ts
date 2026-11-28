@@ -1,13 +1,22 @@
-import { and, asc, count, eq, gte, inArray, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, isNull, notExists, notInArray, sql } from 'drizzle-orm'
 import type { Db } from '../db'
-import { activityLog, members, projects, tasks, workspaces } from '../db/schema'
+import { activityLog, guestProjects, members, projects, tasks, workspaces } from '../db/schema'
 
 const finished: ('done' | 'canceled')[] = ['done', 'canceled']
 
 /** Personal overview across every workspace the user belongs to. */
 export async function getOverview(db: Db, userId: string, now = new Date()) {
   const myWorkspaces = db.select({ id: members.workspaceId }).from(members).where(eq(members.userId, userId))
-  const mine = and(inArray(tasks.workspaceId, myWorkspaces), eq(tasks.assigneeId, userId), isNull(projects.archivedAt))
+  const hiddenFromGuest = db
+    .select({ one: sql`1` })
+    .from(members)
+    .where(and(
+      eq(members.workspaceId, tasks.workspaceId),
+      eq(members.userId, userId),
+      eq(members.role, 'guest'),
+      notInArray(tasks.projectId, db.select({ id: guestProjects.projectId }).from(guestProjects).where(and(eq(guestProjects.workspaceId, tasks.workspaceId), eq(guestProjects.userId, userId))))
+    ))
+  const mine = and(inArray(tasks.workspaceId, myWorkspaces), eq(tasks.assigneeId, userId), isNull(projects.archivedAt), notExists(hiddenFromGuest))
 
   const openTasks = await db
     .select({

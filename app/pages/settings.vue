@@ -10,6 +10,10 @@ const links = [{
   icon: 'i-lucide-user',
   to: '/settings/profile'
 }, {
+  label: 'Security',
+  icon: 'i-lucide-shield-check',
+  to: '/settings/security'
+}, {
   label: 'Members',
   icon: 'i-lucide-users',
   to: '/settings/members'

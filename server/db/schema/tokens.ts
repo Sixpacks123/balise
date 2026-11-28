@@ -12,6 +12,7 @@ export const apiTokens = pgTable('api_tokens', {
   tokenHash: text().notNull().unique(),
   scopes: tokenScope().array().notNull(),
   lastUsedAt: timestamp({ withTimezone: true }),
+  expiresAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   index().on(t.workspaceId)

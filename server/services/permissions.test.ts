@@ -5,6 +5,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { hasRole, type Role } from './access'
 import { addComment } from './comments'
 import { inviteMember } from './invitations'
+import { setGuestProjects } from './members'
 import { createLabel, deleteLabel } from './labels'
 import { createMilestone, deleteMilestone } from './planning'
 import { createProject } from './projects'
@@ -23,6 +24,9 @@ async function setup(role: Role) {
   const task = await createTask(db, owner.id, workspace.id, { ...taskBase, projectId: project.id, title: 'Existing' })
   const label = await createLabel(db, owner.id, workspace.id, { name: 'bug', color: 'error' })
   const milestone = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'M1', description: '', targetDate: null })
+  if (role === 'guest') {
+    await setGuestProjects(db, owner.id, workspace.id, actor.id, [project.id])
+  }
   return { actorId: actor.id, workspaceId: workspace.id, projectId: project.id, taskId: task.id, labelId: label.id, milestoneId: milestone.id }
 }
 
@@ -30,7 +34,7 @@ type Context = Awaited<ReturnType<typeof setup>>
 
 const actions: { name: string, minimum: Role, run: (c: Context) => Promise<unknown> }[] = [
   { name: 'create a task', minimum: 'member', run: c => createTask(db, c.actorId, c.workspaceId, { ...taskBase, projectId: c.projectId, title: 'New' }) },
-  { name: 'comment a task', minimum: 'member', run: c => addComment(db, c.actorId, c.workspaceId, c.taskId, 'Hello') },
+  { name: 'comment a task', minimum: 'guest', run: c => addComment(db, c.actorId, c.workspaceId, c.taskId, 'Hello') },
   { name: 'delete a task', minimum: 'member', run: c => deleteTask(db, c.actorId, c.workspaceId, c.taskId) },
   { name: 'create a label', minimum: 'member', run: c => createLabel(db, c.actorId, c.workspaceId, { name: 'new', color: 'neutral' }) },
   { name: 'create a milestone', minimum: 'member', run: c => createMilestone(db, c.actorId, c.workspaceId, { projectId: c.projectId, name: 'M2', description: '', targetDate: null }) },
@@ -42,7 +46,7 @@ const actions: { name: string, minimum: Role, run: (c: Context) => Promise<unkno
   { name: 'delete the workspace', minimum: 'owner', run: c => deleteWorkspace(db, c.actorId, c.workspaceId) }
 ]
 
-const roles: Role[] = ['viewer', 'member', 'admin', 'owner']
+const roles: Role[] = ['viewer', 'guest', 'member', 'admin', 'owner']
 
 describe('rights matrix', () => {
   for (const role of roles) {

@@ -1,7 +1,10 @@
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { instanceSettings, users } from '../db/schema'
+import { apiTokens, instanceSettings, members, sessions, userIdentities, users, workspaces } from '../db/schema'
+import { clearRateLimit, isLocked, lockKey } from './limits'
+import { createPasswordResetForUser } from './passwords'
+import { listSessions, revokeSessions } from './sessions'
 
 export type RegistrationMode = typeof instanceSettings.$inferSelect.registration
 
@@ -17,17 +20,154 @@ export async function getRegistrationMode(db: Db): Promise<RegistrationMode> {
   return settings?.registration ?? 'open'
 }
 
-export async function setRegistrationMode(db: Db, actorId: string, registration: RegistrationMode) {
-  await requireInstanceAdmin(db, actorId)
-  await db.insert(instanceSettings).values({ id: 1, registration }).onConflictDoUpdate({ target: instanceSettings.id, set: { registration } })
-  return { registration }
+export type PasswordLoginPolicy = typeof instanceSettings.$inferSelect.passwordLogin
+
+export async function getPasswordLoginPolicy(db: Db): Promise<PasswordLoginPolicy> {
+  const settings = await db.query.instanceSettings.findFirst()
+  return settings?.passwordLogin ?? 'all'
 }
 
-const userColumns = { id: users.id, name: users.name, email: users.email, isAdmin: users.isAdmin, disabledAt: users.disabledAt, createdAt: users.createdAt }
+const settingsColumns = { registration: instanceSettings.registration, twoFactor: instanceSettings.twoFactor, passwordLogin: instanceSettings.passwordLogin }
 
-export async function listUsers(db: Db, actorId: string) {
+export async function getInstanceSettings(db: Db, actorId: string) {
   await requireInstanceAdmin(db, actorId)
-  return db.select(userColumns).from(users).orderBy(asc(users.name))
+  const [settings] = await db.select(settingsColumns).from(instanceSettings)
+  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const, passwordLogin: 'all' as const }
+}
+
+export async function updateInstanceSettings(
+  db: Db,
+  actorId: string,
+  input: Partial<Omit<typeof instanceSettings.$inferInsert, 'id'>>,
+  options: { ssoEnabled: boolean }
+) {
+  await requireInstanceAdmin(db, actorId)
+  if (input.passwordLogin === 'admins' && !options.ssoEnabled) {
+    throw createError({ status: 400, message: 'Configure a single sign-on provider before restricting password sign-in' })
+  }
+  const [settings] = await db
+    .insert(instanceSettings)
+    .values({ id: 1, ...input })
+    .onConflictDoUpdate({ target: instanceSettings.id, set: input })
+    .returning(settingsColumns)
+  return settings!
+}
+
+const userColumns = { id: users.id, name: users.name, email: users.email, isAdmin: users.isAdmin, disabledAt: users.disabledAt, lastLoginAt: users.lastLoginAt, totpEnabledAt: users.totpEnabledAt, createdAt: users.createdAt }
+
+export type UserQuery = { q?: string, status?: 'active' | 'disabled' | 'admin', offset: number, limit: number }
+
+export async function listUsers(db: Db, actorId: string, query: UserQuery) {
+  await requireInstanceAdmin(db, actorId)
+  const where = and(
+    query.q ? or(ilike(users.name, `%${query.q}%`), ilike(users.email, `%${query.q}%`)) : undefined,
+    query.status === 'active' ? isNull(users.disabledAt) : undefined,
+    query.status === 'disabled' ? isNotNull(users.disabledAt) : undefined,
+    query.status === 'admin' ? eq(users.isAdmin, true) : undefined
+  )
+  const [items, [total]] = await Promise.all([
+    db.select(userColumns).from(users).where(where).orderBy(asc(users.name), asc(users.id)).offset(query.offset).limit(query.limit),
+    db.select({ count: count() }).from(users).where(where)
+  ])
+  return { items, total: total!.count }
+}
+
+export async function getUserDetail(db: Db, actorId: string, userId: string, options: { loginMaxAttempts: number }) {
+  await requireInstanceAdmin(db, actorId)
+  const [user] = await db.select(userColumns).from(users).where(eq(users.id, userId))
+  if (!user) {
+    throw createError({ status: 404, message: 'User not found' })
+  }
+  const [userWorkspaces, tokens, userSessions, identities] = await Promise.all([
+    db
+      .select({ id: workspaces.id, name: workspaces.name, role: members.role })
+      .from(members)
+      .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
+      .where(eq(members.userId, userId))
+      .orderBy(asc(workspaces.name)),
+    db
+      .select({ id: apiTokens.id, name: apiTokens.name, workspaceName: workspaces.name, scopes: apiTokens.scopes, lastUsedAt: apiTokens.lastUsedAt, expiresAt: apiTokens.expiresAt, createdAt: apiTokens.createdAt })
+      .from(apiTokens)
+      .innerJoin(workspaces, eq(workspaces.id, apiTokens.workspaceId))
+      .where(eq(apiTokens.userId, userId))
+      .orderBy(asc(apiTokens.name)),
+    listSessions(db, userId),
+    db
+      .select({ id: userIdentities.id, provider: userIdentities.provider, email: userIdentities.email, createdAt: userIdentities.createdAt, lastUsedAt: userIdentities.lastUsedAt })
+      .from(userIdentities)
+      .where(eq(userIdentities.userId, userId))
+      .orderBy(asc(userIdentities.provider))
+  ])
+  const locked = await isLocked(db, user.email, options.loginMaxAttempts)
+  return { ...user, locked, workspaces: userWorkspaces, tokens, sessions: userSessions, identities }
+}
+
+export async function removeUserIdentity(db: Db, actorId: string, userId: string, identityId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const [removed] = await db
+    .delete(userIdentities)
+    .where(and(eq(userIdentities.id, identityId), eq(userIdentities.userId, userId)))
+    .returning({ provider: userIdentities.provider })
+  if (!removed) {
+    throw createError({ status: 404, message: 'Identity not found' })
+  }
+  return removed
+}
+
+export async function unlockUser(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const user = await db.query.users.findFirst({ columns: { email: true }, where: eq(users.id, userId) })
+  if (!user) {
+    throw createError({ status: 404, message: 'User not found' })
+  }
+  await clearRateLimit(db, lockKey(user.email))
+}
+
+const INVITE_VALIDITY_MS = 7 * 24 * 3600 * 1000
+
+export async function createUserByAdmin(db: Db, actorId: string, input: { email: string, name: string, passwordHash: string }) {
+  await requireInstanceAdmin(db, actorId)
+  const [user] = await db.insert(users).values(input).onConflictDoNothing({ target: users.email }).returning(userColumns)
+  if (!user) {
+    throw createError({ status: 409, message: 'Email already registered' })
+  }
+  return { user, token: await createPasswordResetForUser(db, user.id, INVITE_VALIDITY_MS) }
+}
+
+export async function createResetLinkForUser(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const user = await db.query.users.findFirst({ columns: { id: true, email: true, disabledAt: true }, where: eq(users.id, userId) })
+  if (!user) {
+    throw createError({ status: 404, message: 'User not found' })
+  }
+  if (user.disabledAt) {
+    throw createError({ status: 409, message: 'Enable the account first' })
+  }
+  return { email: user.email, token: await createPasswordResetForUser(db, user.id, INVITE_VALIDITY_MS) }
+}
+
+export async function deleteUser(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  if (userId === actorId) {
+    throw createError({ status: 409, message: 'You cannot delete your own account here' })
+  }
+  await db.transaction(async (tx) => {
+    const owned = await tx
+      .select({ workspaceId: members.workspaceId, name: workspaces.name })
+      .from(members)
+      .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
+      .where(and(eq(members.userId, userId), eq(members.role, 'owner')))
+    for (const workspace of owned) {
+      const [owners] = await tx.select({ count: count() }).from(members).where(and(eq(members.workspaceId, workspace.workspaceId), eq(members.role, 'owner')))
+      if (owners!.count <= 1) {
+        throw createError({ status: 409, message: `Sole owner of workspace ${workspace.name}: transfer ownership first` })
+      }
+    }
+    const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id })
+    if (!deleted) {
+      throw createError({ status: 404, message: 'User not found' })
+    }
+  })
 }
 
 export async function updateUser(db: Db, actorId: string, userId: string, input: { disabled?: boolean, isAdmin?: boolean }) {
@@ -42,9 +182,25 @@ export async function updateUser(db: Db, actorId: string, userId: string, input:
   if (input.isAdmin !== undefined) {
     changes.isAdmin = input.isAdmin
   }
-  const [user] = await db.update(users).set(changes).where(and(eq(users.id, userId), ne(users.id, actorId))).returning(userColumns)
+  const user = await db.transaction(async (tx) => {
+    const [row] = await tx.update(users).set(changes).where(and(eq(users.id, userId), ne(users.id, actorId))).returning(userColumns)
+    if (row && input.disabled) {
+      await tx.delete(sessions).where(eq(sessions.userId, userId))
+    }
+    return row
+  })
   if (!user) {
     throw createError({ status: 404, message: 'User not found' })
   }
   return user
+}
+
+export async function listUserSessions(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  return listSessions(db, userId)
+}
+
+export async function revokeUserSessions(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  return { revoked: await revokeSessions(db, userId) }
 }

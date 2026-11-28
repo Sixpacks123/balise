@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { projects } from '../db/schema'
-import { requireRole } from './access'
+import { requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
 const columns = {
@@ -17,16 +17,16 @@ const columns = {
 export type Project = { [K in keyof typeof columns]: typeof projects.$inferSelect[K] }
 
 export async function listProjects(db: Db, actorId: string, workspaceId: string, options: { includeArchived?: boolean } = {}) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   return db
     .select(columns)
     .from(projects)
-    .where(and(eq(projects.workspaceId, workspaceId), options.includeArchived ? undefined : isNull(projects.archivedAt)))
+    .where(and(eq(projects.workspaceId, workspaceId), visible(projects.id), options.includeArchived ? undefined : isNull(projects.archivedAt)))
     .orderBy(asc(projects.name))
 }
 
-async function findProject(db: Db, workspaceId: string, where: SQL) {
-  const [project] = await db.select(columns).from(projects).where(and(eq(projects.workspaceId, workspaceId), where))
+async function findProject(db: Db, workspaceId: string, where: SQL, visible?: ProjectScope) {
+  const [project] = await db.select(columns).from(projects).where(and(eq(projects.workspaceId, workspaceId), visible?.(projects.id), where))
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
@@ -34,13 +34,13 @@ async function findProject(db: Db, workspaceId: string, where: SQL) {
 }
 
 export async function getProject(db: Db, actorId: string, workspaceId: string, projectId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  return findProject(db, workspaceId, eq(projects.id, projectId))
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  return findProject(db, workspaceId, eq(projects.id, projectId), visible)
 }
 
 export async function getProjectByKey(db: Db, actorId: string, workspaceId: string, key: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  return findProject(db, workspaceId, eq(projects.key, key.toUpperCase()))
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  return findProject(db, workspaceId, eq(projects.key, key.toUpperCase()), visible)
 }
 
 export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string }) {

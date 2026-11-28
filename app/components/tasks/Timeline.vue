@@ -6,7 +6,7 @@ const props = defineProps<{ task: TaskItem }>()
 
 const toast = useToast()
 const { user } = useUserSession()
-const { canEdit, canManage } = usePermissions()
+const { canComment, canManage } = usePermissions()
 const { comments, add, remove } = useTaskComments(() => props.task.id)
 const { entries } = useTaskActivity(() => props.task.id)
 
@@ -98,7 +98,7 @@ async function onRemove(id: string) {
         <div class="flex items-center justify-between gap-2">
           <span>{{ item.title }}</span>
           <UButton
-            v-if="canEdit && (canManage || item.authorId === user?.id)"
+            v-if="canComment && (canManage || item.authorId === user?.id)"
             icon="i-lucide-trash"
             size="xs"
             color="neutral"
@@ -109,7 +109,7 @@ async function onRemove(id: string) {
         </div>
       </template>
     </UTimeline>
-    <form v-if="canEdit" class="space-y-2" @submit.prevent="onComment">
+    <form v-if="canComment" class="space-y-2" @submit.prevent="onComment">
       <TasksEditor v-model="newComment" placeholder="Write a comment" />
       <UButton type="submit" label="Comment" :disabled="!newComment.trim()" />
     </form>
