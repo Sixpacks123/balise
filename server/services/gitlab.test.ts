@@ -6,7 +6,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { users } from '../db/schema'
 import { createGitlabClient, getLink, handleWebhook, linkProject, listGitlabItems, listMyMergeRequests, syncLink, unlinkProject } from './gitlab'
 import { listNotifications } from './notifications'
-import { createProject } from './projects'
+import { createProject, updateProject } from './projects'
 import { createTask } from './tasks'
 
 const db = useTestDb()
@@ -61,6 +61,17 @@ describe('gitlab', () => {
     const items = await listGitlabItems(db, owner.id, workspace.id, { projectId: project.id, limit: 50 })
     expect(items.map(i => i.kind).sort()).toEqual(['merge_request', 'pipeline', 'tag'])
     expect(await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })).toMatchObject([{ kind: 'merge_request', externalId: '42', state: 'opened' }])
+  })
+
+  it('refuses GitLab in a general project, and a general type while linked', async () => {
+    const { owner, workspace, project, id } = await setup()
+    fakeGitlab(id)
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+
+    await expect(updateProject(db, owner.id, workspace.id, project.id, { kind: 'general' })).rejects.toMatchObject({ status: 409 })
+    await unlinkProject(db, owner.id, workspace.id, project.id)
+    await updateProject(db, owner.id, workspace.id, project.id, { kind: 'general' })
+    await expect(linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')).rejects.toMatchObject({ status: 400 })
   })
 
   it('updates items from webhooks', async () => {

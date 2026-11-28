@@ -261,6 +261,15 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics"
+    },
+    "kinds": {
+      "label": "Type",
+      "development": "Développement",
+      "developmentDescription": "Tout, y compris les cycles, GitLab et les releases.",
+      "general": "Général",
+      "generalDescription": "Tâches, kanban, calendrier et roadmap avec jalons. Sans cycles, GitLab ni releases.",
+      "viewOff": "Non utilisé dans ce projet",
+      "viewOffDescription": "Ce projet est de type général : cycles, GitLab et releases sont désactivés. Un admin peut changer son type dans les paramètres du projet."
     }
   },
   "filters": {
@@ -1041,6 +1050,10 @@
       "remove": "Retirer",
       "save": "Enregistrer les sections",
       "saved": "Sections enregistrées"
+    },
+    "kind": {
+      "title": "Type de projet",
+      "description": "Changer le type masque ou affiche des fonctionnalités, sans rien supprimer."
     }
   },
   "epics": {

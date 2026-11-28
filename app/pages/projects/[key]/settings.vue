@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { projectRoles, type ReleaseNoteSection } from '#shared/schemas/projects'
+import { hasModule, projectRoles, type ProjectKind, type ReleaseNoteSection } from '#shared/schemas/projects'
 
 defineOptions({ inheritAttrs: false })
 
@@ -43,6 +43,10 @@ async function run(action: () => Promise<unknown>) {
   }
 }
 
+function setKind(kind: ProjectKind) {
+  return run(() => update(props.project.id, { kind }))
+}
+
 function setPrivate(value: boolean) {
   return run(() => update(props.project.id, { isPrivate: value }))
 }
@@ -59,6 +63,14 @@ async function add() {
   <UEmpty v-if="!canManage" icon="i-lucide-lock" :title="t('projectSettings.forbidden')" />
   <div v-else class="flex flex-col gap-6 w-full lg:max-w-3xl mx-auto">
     <UPageCard
+      :title="t('projectSettings.kind.title')"
+      :description="t('projectSettings.kind.description')"
+      variant="subtle"
+    >
+      <ProjectsKindField :model-value="project.kind" label="" @update:model-value="setKind" />
+    </UPageCard>
+
+    <UPageCard
       :title="t('projectSettings.private.title')"
       :description="t('projectSettings.private.description')"
       variant="subtle"
@@ -73,6 +85,7 @@ async function add() {
     </UPageCard>
 
     <UPageCard
+      v-if="hasModule(project, 'releases')"
       :title="t('projectSettings.sections.title')"
       :description="t('projectSettings.sections.description')"
       variant="subtle"

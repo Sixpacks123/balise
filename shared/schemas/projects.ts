@@ -2,10 +2,27 @@ import * as z from 'zod'
 
 export const projectKeySchema = z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{1,9}$/, 'Key must be 2 to 10 letters or digits, starting with a letter')
 
+export const projectKinds = ['development', 'general'] as const
+export type ProjectKind = typeof projectKinds[number]
+
+export const projectModules = ['cycles', 'gitlab', 'releases'] as const
+export type ProjectModule = typeof projectModules[number]
+
+/** A general project, outside software development, has no cycles, GitLab or releases. */
+export const kindModules: Record<ProjectKind, readonly ProjectModule[]> = {
+  development: projectModules,
+  general: []
+}
+
+export function hasModule(project: { kind: ProjectKind }, module: ProjectModule) {
+  return kindModules[project.kind].includes(module)
+}
+
 export const createProjectSchema = z.object({
   key: projectKeySchema,
   name: z.string().trim().min(1).max(100),
-  description: z.string().max(5000).default('')
+  description: z.string().max(5000).default(''),
+  kind: z.enum(projectKinds).default('development')
 })
 
 export const releaseNoteSectionSchema = z.object({
@@ -16,6 +33,7 @@ export const releaseNoteSectionSchema = z.object({
 export const updateProjectSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   description: z.string().max(5000).optional(),
+  kind: z.enum(projectKinds).optional(),
   archived: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
   releaseNoteSections: z.array(releaseNoteSectionSchema).max(20).optional()

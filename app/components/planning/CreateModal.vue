@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createCycleSchema, createMilestoneSchema, createReleaseSchema } from '#shared/schemas/planning'
 
-const props = defineProps<{ kind: 'milestone' | 'cycle' | 'release', projectId: string }>()
+const props = defineProps<{ kind: 'milestone' | 'cycle' | 'release', projectId: string, noRelease?: boolean }>()
 const emit = defineEmits<{ created: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -52,7 +52,7 @@ async function onSubmit() {
   <UModal v-model:open="open" :title="t(config.title)">
     <template #body>
       <form class="space-y-4" @submit.prevent="onSubmit">
-        <UFormField v-if="props.kind !== 'cycle'" :label="t('roadmap.type')">
+        <UFormField v-if="props.kind !== 'cycle' && !noRelease" :label="t('roadmap.type')">
           <URadioGroup
             v-model="type"
             :items="kindItems"

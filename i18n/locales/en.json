@@ -261,6 +261,15 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics"
+    },
+    "kinds": {
+      "label": "Type",
+      "development": "Development",
+      "developmentDescription": "Everything, including cycles, GitLab and releases.",
+      "general": "General",
+      "generalDescription": "Tasks, board, calendar and roadmap with milestones. No cycles, GitLab or releases.",
+      "viewOff": "Not used in this project",
+      "viewOffDescription": "This is a general project: cycles, GitLab and releases are turned off. An admin can change its type in the project settings."
     }
   },
   "filters": {
@@ -1041,6 +1050,10 @@
       "remove": "Remove",
       "save": "Save sections",
       "saved": "Sections saved"
+    },
+    "kind": {
+      "title": "Project type",
+      "description": "Changing the type hides or shows features, without deleting anything."
     }
   },
   "epics": {

@@ -5,7 +5,7 @@ import type { CreateTaskInput } from '#shared/schemas/tasks'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
+const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases?: ReleaseItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
 const { t, locale } = useI18n()
@@ -35,7 +35,7 @@ const views = computed(() => [
   { label: t('roadmap.views.months'), icon: 'i-lucide-calendar-range', value: 'months' }
 ])
 
-const entries = computed(() => roadmapEntries(props.planning.milestones, props.planning.releases))
+const entries = computed(() => roadmapEntries(props.planning.milestones, props.planning.releases ?? []))
 
 const months = computed(() => {
   const groups = new Map<string, Entry[]>()
@@ -338,6 +338,7 @@ async function select(entry: Entry) {
       v-model:open="createOpen"
       :kind="createKind"
       :project-id="project.id"
+      :no-release="!planning.releases"
     />
   </div>
 </template>
