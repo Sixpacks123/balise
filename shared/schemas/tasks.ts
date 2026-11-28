@@ -9,6 +9,23 @@ export type TaskStatus = typeof taskStatuses[number]
 export type TaskPriority = typeof taskPriorities[number]
 export type TaskRecurrence = typeof taskRecurrences[number]
 
+export const taskStatusLabels: Record<TaskStatus, string> = {
+  backlog: 'Backlog',
+  todo: 'Todo',
+  in_progress: 'In progress',
+  in_review: 'In review',
+  done: 'Done',
+  canceled: 'Canceled'
+}
+
+export const taskPriorityLabels: Record<TaskPriority, string> = {
+  none: 'No priority',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  urgent: 'Urgent'
+}
+
 export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
@@ -96,6 +113,12 @@ export type CreateTaskInput = z.output<typeof createTaskSchema>
 export type UpdateTaskInput = z.output<typeof updateTaskSchema>
 export type TaskQuery = z.output<typeof taskQuerySchema>
 export type CreateLabelInput = z.output<typeof createLabelSchema>
+
+export const taskExportQuerySchema = taskQuerySchema.omit({ limit: true })
+
+export const roadmapExportQuerySchema = z.object({
+  format: z.enum(['md', 'docx']).default('md')
+})
 
 export function nextDueDate(from: string, recurrence: TaskRecurrence) {
   const [year, month, day] = from.split('-').map(Number) as [number, number, number]
