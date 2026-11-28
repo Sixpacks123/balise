@@ -8,7 +8,7 @@ const props = defineProps<{
   tasks: TaskItem[]
   members: MemberItem[]
   labels: LabelItem[]
-  /** Enables multi-select and bulk actions. */
+  /** Enables the bulk edit and delete actions. Selection and export are always on. */
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
@@ -59,6 +59,24 @@ async function runBulk(action: (taskIds: string[]) => Promise<void>) {
   }
 }
 
+const { downloadSelection, copySelectionMarkdown } = useExports()
+const table = useTemplateRef('table')
+
+async function exportSelection(format: 'xlsx' | 'md' | 'clipboard') {
+  const rows = table.value?.tableApi.getSortedRowModel().rows ?? []
+  const taskIds = rows.filter(row => row.getIsSelected()).map(row => row.original.id)
+  try {
+    if (format === 'clipboard') {
+      await copySelectionMarkdown(taskIds)
+      toast.add({ title: t('bulk.copied'), icon: 'i-lucide-clipboard-check', color: 'success' })
+    } else {
+      await downloadSelection({ taskIds, format })
+    }
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+
 const selectColumn: TableColumn<TaskItem> = {
   id: 'select',
   header: ({ table }) => h(UCheckbox, {
@@ -75,7 +93,7 @@ const selectColumn: TableColumn<TaskItem> = {
 }
 
 const columns = computed<TableColumn<TaskItem>[]>(() => [
-  ...props.bulk ? [selectColumn] : [],
+  selectColumn,
   { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
@@ -119,17 +137,20 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :description="t('tasks.emptyDescription')"
   />
   <TasksBulkActions
-    v-if="bulk && selectedIds.length"
+    v-if="selectedIds.length"
     :count="selectedIds.length"
+    :editable="!!bulk"
     :members="members"
     :labels="labels"
     :milestones="milestones"
     @update="changes => runBulk(ids => bulk!.update(ids, changes))"
     @delete="runBulk(ids => bulk!.remove(ids))"
+    @export="exportSelection"
     @clear="selection = {}"
   />
   <UTable
     v-if="tasks.length"
+    ref="table"
     v-model:sorting="sorting"
     v-model:row-selection="selection"
     :data="tasks"
