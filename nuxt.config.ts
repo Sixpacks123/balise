@@ -3,7 +3,8 @@ export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
     '@nuxt/ui',
-    '@vueuse/nuxt'
+    '@vueuse/nuxt',
+    'nuxt-auth-utils'
   ],
 
   devtools: {
@@ -20,6 +21,10 @@ export default defineNuxtConfig({
         'no-palette-colors': 'error'
       }
     }
+  },
+
+  runtimeConfig: {
+    databaseUrl: ''
   },
 
   routeRules: {
