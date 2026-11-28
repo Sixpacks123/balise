@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { invitations, cancel } = useInvitations()
 const toast = useToast()
+const { t, locale } = useI18n()
 
 async function onCancel(id: string) {
   try {
@@ -14,8 +15,8 @@ async function onCancel(id: string) {
 <template>
   <div v-if="invitations.length">
     <UPageCard
-      title="Pending invitations"
-      description="People invited who have not joined yet."
+      :title="t('settings.members.pending')"
+      :description="t('settings.members.pendingDescription')"
       variant="naked"
       class="mb-4"
     />
@@ -27,11 +28,11 @@ async function onCancel(id: string) {
               {{ invitation.email }}
             </p>
             <p class="text-muted">
-              {{ invitation.role }} · {{ new Date(invitation.expiresAt) < new Date() ? 'expired' : `expires ${new Date(invitation.expiresAt).toLocaleDateString()}` }}
+              {{ t(`roles.${invitation.role}`) }} · {{ new Date(invitation.expiresAt) < new Date() ? t('settings.members.expired') : t('settings.members.expires', { date: new Date(invitation.expiresAt).toLocaleDateString(locale) }) }}
             </p>
           </div>
           <UButton
-            label="Cancel"
+            :label="t('common.cancel')"
             color="neutral"
             variant="ghost"
             @click="onCancel(invitation.id)"

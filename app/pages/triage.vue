@@ -108,7 +108,7 @@ function triaged(request: IntakeRequestItem) {
             icon="i-lucide-square-check"
             color="neutral"
             variant="subtle"
-            :to="{ path: '/tasks', query: { task: request.taskRef } }"
+            :to="taskPath(request.taskRef)"
           />
         </li>
       </ul>

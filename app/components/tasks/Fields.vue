@@ -7,6 +7,8 @@ const props = defineProps<{
   planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
 }>()
 
+const { t } = useI18n()
+
 const status = defineModel<TaskStatus>('status', { required: true })
 const priority = defineModel<TaskPriority>('priority', { required: true })
 const assigneeId = defineModel<string | null>('assigneeId', { required: true })
@@ -17,20 +19,20 @@ const milestoneId = defineModel<string | null>('milestoneId', { required: true }
 const cycleId = defineModel<string | null>('cycleId', { required: true })
 const releaseIds = defineModel<string[]>('releaseIds', { required: true })
 
-const statusItems = taskStatuses.map(value => ({ label: statusMeta[value].label, icon: statusMeta[value].icon, value }))
-const priorityItems = taskPriorities.map(value => ({ label: priorityMeta[value].label, icon: priorityMeta[value].icon, value }))
-const memberItems = computed(() => [{ label: 'Unassigned', value: null }, ...props.members.map(m => ({ label: m.name, value: m.userId }))])
+const statusItems = computed(() => taskStatuses.map(value => ({ label: statusMeta[value].label, icon: statusMeta[value].icon, value })))
+const priorityItems = computed(() => taskPriorities.map(value => ({ label: priorityMeta[value].label, icon: priorityMeta[value].icon, value })))
+const memberItems = computed(() => [{ label: t('tasks.unassigned'), value: null }, ...props.members.map(m => ({ label: m.name, value: m.userId }))])
 const labelItems = computed(() => props.labels.map(l => ({ label: l.name, value: l.id })))
-const milestoneItems = computed(() => [{ label: 'No milestone', value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
-const cycleItems = computed(() => [{ label: 'No cycle', value: null }, ...props.planning.cycles.map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
+const milestoneItems = computed(() => [{ label: t('tasks.noMilestone'), value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
+const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...props.planning.cycles.map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
 const releaseItems = computed(() => props.planning.releases.map(r => ({ label: r.name, value: r.id })))
 
-const recurrenceItems = [
-  { label: 'Does not repeat', value: null },
-  { label: 'Every day', value: 'daily' },
-  { label: 'Every week', value: 'weekly' },
-  { label: 'Every month', value: 'monthly' }
-]
+const recurrenceItems = computed(() => [
+  { label: t('tasks.recurrence.none'), value: null },
+  { label: t('tasks.recurrence.daily'), value: 'daily' },
+  { label: t('tasks.recurrence.weekly'), value: 'weekly' },
+  { label: t('tasks.recurrence.monthly'), value: 'monthly' }
+])
 
 const due = computed({
   get: () => dueDate.value ?? '',
@@ -41,47 +43,47 @@ const due = computed({
 <template>
   <div class="@container">
     <div class="grid grid-cols-1 @sm:grid-cols-2 gap-4">
-      <UFormField label="Status" name="status">
+      <UFormField :label="t('tasks.fields.status')" name="status">
         <USelect v-model="status" :items="statusItems" class="w-full" />
       </UFormField>
-      <UFormField label="Priority" name="priority">
+      <UFormField :label="t('tasks.fields.priority')" name="priority">
         <USelect v-model="priority" :items="priorityItems" class="w-full" />
       </UFormField>
-      <UFormField label="Assignee" name="assigneeId">
+      <UFormField :label="t('tasks.fields.assignee')" name="assigneeId">
         <USelect v-model="assigneeId" :items="memberItems" class="w-full" />
       </UFormField>
-      <UFormField label="Due date" name="dueDate">
+      <UFormField :label="t('tasks.fields.dueDate')" name="dueDate">
         <UInput v-model="due" type="date" class="w-full" />
       </UFormField>
       <UFormField
-        label="Repeat"
+        :label="t('tasks.fields.repeat')"
         name="recurrence"
-        description="A new task is created when this one is done."
+        :description="t('tasks.recurrence.help')"
         class="@sm:col-span-2"
       >
         <USelect v-model="recurrence" :items="recurrenceItems" class="w-full" />
       </UFormField>
-      <UFormField label="Milestone" name="milestoneId">
+      <UFormField :label="t('tasks.fields.milestone')" name="milestoneId">
         <USelect v-model="milestoneId" :items="milestoneItems" class="w-full" />
       </UFormField>
-      <UFormField label="Cycle" name="cycleId">
+      <UFormField :label="t('tasks.fields.cycle')" name="cycleId">
         <USelect v-model="cycleId" :items="cycleItems" class="w-full" />
       </UFormField>
-      <UFormField label="Releases" name="releaseIds" class="@sm:col-span-2">
+      <UFormField :label="t('tasks.fields.releases')" name="releaseIds" class="@sm:col-span-2">
         <USelect
           v-model="releaseIds"
           :items="releaseItems"
           multiple
-          placeholder="No release"
+          :placeholder="t('tasks.noRelease')"
           class="w-full"
         />
       </UFormField>
-      <UFormField label="Labels" name="labelIds" class="@sm:col-span-2">
+      <UFormField :label="t('tasks.fields.labels')" name="labelIds" class="@sm:col-span-2">
         <USelect
           v-model="labelIds"
           :items="labelItems"
           multiple
-          placeholder="No label"
+          :placeholder="t('tasks.noLabel')"
           class="w-full"
         />
       </UFormField>

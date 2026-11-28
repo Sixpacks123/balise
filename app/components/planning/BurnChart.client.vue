@@ -7,6 +7,7 @@ type Point = { date: string, a: number | null, b: number | null }
 
 const props = defineProps<{ days: Day[], mode: 'burnup' | 'burndown' }>()
 
+const { t, locale } = useI18n()
 const containerRef = useTemplateRef<HTMLElement | null>('containerRef')
 const { width } = useElementSize(containerRef)
 
@@ -24,15 +25,15 @@ const points = computed<Point[]>(() => {
 })
 
 const series = computed(() => props.mode === 'burnup'
-  ? { a: 'Scope', b: 'Done' }
-  : { a: 'Remaining', b: 'Ideal' })
+  ? { a: t('planning.chartScope'), b: t('planning.chartDone') }
+  : { a: t('planning.chartRemaining'), b: t('planning.chartIdeal') })
 
 const x = (_: Point, i: number) => i
 const y = [(point: Point) => point.a ?? undefined, (point: Point) => point.b ?? undefined]
 const colors = ['var(--ui-primary)', 'var(--ui-text-dimmed)']
 
 function label(point?: Point) {
-  return point ? new Date(`${point.date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''
+  return point ? new Date(`${point.date}T00:00:00`).toLocaleDateString(locale.value, { day: 'numeric', month: 'short' }) : ''
 }
 
 const xTicks = (i: number) => label(points.value[i])

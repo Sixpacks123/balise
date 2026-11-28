@@ -1,21 +1,28 @@
 import type { TaskFilter } from '#shared/schemas/planning'
-import { taskPriorityLabels, taskStatusLabels, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
+import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
+
+// The label getter reads the current locale, so labels follow a language change.
+function meta(key: string, icon: string) {
+  return { icon, get label() {
+    return useNuxtApp().$i18n.t(key)
+  } }
+}
 
 export const statusMeta: Record<TaskStatus, { label: string, icon: string }> = {
-  backlog: { label: taskStatusLabels.backlog, icon: 'i-lucide-circle-dashed' },
-  todo: { label: taskStatusLabels.todo, icon: 'i-lucide-circle' },
-  in_progress: { label: taskStatusLabels.in_progress, icon: 'i-lucide-circle-dot' },
-  in_review: { label: taskStatusLabels.in_review, icon: 'i-lucide-circle-arrow-right' },
-  done: { label: taskStatusLabels.done, icon: 'i-lucide-circle-check' },
-  canceled: { label: taskStatusLabels.canceled, icon: 'i-lucide-circle-x' }
+  backlog: meta('tasks.status.backlog', 'i-lucide-circle-dashed'),
+  todo: meta('tasks.status.todo', 'i-lucide-circle'),
+  in_progress: meta('tasks.status.in_progress', 'i-lucide-circle-dot'),
+  in_review: meta('tasks.status.in_review', 'i-lucide-circle-arrow-right'),
+  done: meta('tasks.status.done', 'i-lucide-circle-check'),
+  canceled: meta('tasks.status.canceled', 'i-lucide-circle-x')
 }
 
 export const priorityMeta: Record<TaskPriority, { label: string, icon: string }> = {
-  none: { label: taskPriorityLabels.none, icon: 'i-lucide-minus' },
-  low: { label: taskPriorityLabels.low, icon: 'i-lucide-signal-low' },
-  medium: { label: taskPriorityLabels.medium, icon: 'i-lucide-signal-medium' },
-  high: { label: taskPriorityLabels.high, icon: 'i-lucide-signal-high' },
-  urgent: { label: taskPriorityLabels.urgent, icon: 'i-lucide-circle-alert' }
+  none: meta('tasks.priority.none', 'i-lucide-minus'),
+  low: meta('tasks.priority.low', 'i-lucide-signal-low'),
+  medium: meta('tasks.priority.medium', 'i-lucide-signal-medium'),
+  high: meta('tasks.priority.high', 'i-lucide-signal-high'),
+  urgent: meta('tasks.priority.urgent', 'i-lucide-circle-alert')
 }
 
 export function taskPath(ref: string) {

@@ -38,7 +38,8 @@
     }
   },
   "errors": {
-    "generic": "Something went wrong"
+    "generic": "Something went wrong",
+    "invalidInput": "Invalid input"
   },
   "common": {
     "name": "Name",
@@ -49,7 +50,10 @@
     "export": "Export",
     "taskCreated": "{ref} created",
     "open": "Open",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "add": "Add"
   },
   "roles": {
     "owner": "owner",
@@ -245,7 +249,109 @@
       "label": "Label",
       "milestone": "Milestone",
       "cycle": "Cycle",
-      "release": "Release"
+      "release": "Release",
+      "ref": "Ref",
+      "title": "Title",
+      "description": "Description",
+      "priority": "Priority",
+      "dueDate": "Due date",
+      "due": "Due",
+      "repeat": "Repeat",
+      "releases": "Releases",
+      "labels": "Labels",
+      "project": "Project"
+    },
+    "status": {
+      "backlog": "Backlog",
+      "todo": "Todo",
+      "in_progress": "In progress",
+      "in_review": "In review",
+      "done": "Done",
+      "canceled": "Canceled"
+    },
+    "priority": {
+      "none": "No priority",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "recurrence": {
+      "none": "Does not repeat",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "help": "A new task is created when this one is done."
+    },
+    "newSubtask": "New subtask",
+    "newIn": "New task in {project}",
+    "unassigned": "Unassigned",
+    "noMilestone": "No milestone",
+    "noCycle": "No cycle",
+    "noRelease": "No release",
+    "noLabel": "No label",
+    "blocked": "Blocked",
+    "empty": "No task",
+    "emptyDescription": "Create a task or change the filters.",
+    "noDescription": "No description.",
+    "myOpen": "My open tasks",
+    "loading": "Loading task",
+    "notFound": "Task not found",
+    "createdOn": "Created {date}",
+    "describe": "Describe the task",
+    "parent": "Parent task",
+    "detach": "Detach from parent",
+    "delete": "Delete task",
+    "dependencies": {
+      "title": "Dependencies",
+      "late": "{ref} is due {date}, after this task.",
+      "blockedBy": "Blocked by",
+      "blocks": "Blocks",
+      "none": "No blocking task"
+    },
+    "subtasks": {
+      "title": "Subtasks",
+      "add": "Add subtask",
+      "empty": "No subtask."
+    },
+    "reminders": {
+      "title": "Reminders",
+      "description": "Only you get them.",
+      "delete": "Delete reminder",
+      "add": "Remind me"
+    },
+    "comments": {
+      "delete": "Delete comment",
+      "placeholder": "Write a comment",
+      "submit": "Comment"
+    },
+    "timeline": {
+      "created": "{actor} created the task",
+      "moved": "{actor} moved it to {status}",
+      "changed": "{actor} changed {fields}",
+      "updated": "{actor} updated the task",
+      "formerMember": "Former member",
+      "fields": {
+        "title": "the title",
+        "description": "the description",
+        "priority": "the priority",
+        "assigneeId": "the assignee",
+        "dueDate": "the due date",
+        "recurrence": "the recurrence",
+        "labelIds": "the labels",
+        "milestoneId": "the milestone",
+        "cycleId": "the cycle",
+        "releaseIds": "the releases",
+        "blockedByIds": "the dependencies",
+        "parentId": "the parent task",
+        "closed": "state",
+        "assignee": "assignee",
+        "labels": "labels",
+        "milestone": "milestone"
+      },
+      "gitlabLinked": "{actor} linked GitLab issue #{iid}",
+      "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
+      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log."
     },
     "gitlabIssue": {
       "label": "GitLab issue",
@@ -259,21 +365,6 @@
       "none": "No linked issue.",
       "createMergeRequest": "Create branch and merge request",
       "mergeRequestCreated": "Branch {branch} and its draft merge request were created"
-    },
-    "timeline": {
-      "gitlabLinked": "{actor} linked GitLab issue #{iid}",
-      "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
-      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log.",
-      "fields": {
-        "title": "title",
-        "description": "description",
-        "closed": "state",
-        "dueDate": "due date",
-        "assignee": "assignee",
-        "labels": "labels",
-        "priority": "priority",
-        "milestone": "milestone"
-      }
     }
   },
   "gitlab": {
@@ -491,6 +582,252 @@
       "deleteHelp": "Delete {name} with all its projects, tasks and comments. This cannot be undone.",
       "typeName": "Type {name} to confirm",
       "deleted": "{name} deleted"
+    },
+    "nav": {
+      "users": "Users",
+      "workspaces": "Workspaces",
+      "audit": "Audit log"
+    },
+    "settings": {
+      "registration": {
+        "title": "Registration",
+        "description": "Who can create an account on this instance.",
+        "open": "Open: anyone can create an account",
+        "invite": "Invitation only",
+        "closed": "Closed: no new accounts"
+      },
+      "twoFactor": {
+        "description": "Accounts it applies to must set it up before using Balise.",
+        "optional": "Optional",
+        "admins": "Required for administrators",
+        "all": "Required for everyone"
+      },
+      "passwordLogin": {
+        "title": "Sign-in methods",
+        "sso": "Single sign-on with {providers}. Administrators keep their password as a fallback.",
+        "noSso": "Set the GitLab or OIDC environment variables to enable single sign-on.",
+        "all": "Password or single sign-on",
+        "admins": "Single sign-on only (password for administrators)"
+      }
+    },
+    "audit": {
+      "allActions": "All actions",
+      "description": "Sign-ins, account and security changes on this instance.",
+      "empty": "No entry.",
+      "by": "by {name}",
+      "deletedUser": "deleted user",
+      "anonymous": "anonymous",
+      "loadMore": "Load more"
+    },
+    "users": {
+      "allAccounts": "All accounts",
+      "status": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "admin": "Admin"
+      },
+      "description": "Every account on this instance.",
+      "new": "New user",
+      "search": "Search by name or email",
+      "empty": "No account matches.",
+      "admin": "Admin",
+      "disabled": "Disabled",
+      "lastLogin": "Last login {date}",
+      "neverLoggedIn": "Never logged in",
+      "newDescription": "The person receives a link to choose a password, valid for 7 days.",
+      "createdEmail": "Account created, email sent",
+      "created": "Account created",
+      "create": "Create account"
+    },
+    "user": {
+      "deleted": "Account deleted",
+      "never": "never",
+      "notFound": "User not found",
+      "summary": "created {created} · last login {login}",
+      "all": "All users",
+      "account": "Account",
+      "accountDescription": "A disabled account cannot sign in, its sessions end and its API tokens stop working.",
+      "enable": "Enable account",
+      "disable": "Disable account",
+      "removeAdmin": "Remove admin",
+      "makeAdmin": "Make admin",
+      "unlock": "Unlock sign-in",
+      "unlocked": "Sign-in unlocked",
+      "resetTwoFactor": "Reset 2FA",
+      "twoFactorReset": "Two-factor authentication reset",
+      "resetLink": "Password reset link",
+      "delete": "Delete account",
+      "shareResetLink": "Share this link with the person. It expires in 7 days.",
+      "noWorkspace": "Not a member of any workspace.",
+      "signOutEverywhere": "Sign out everywhere",
+      "sessionsEnded": "Sessions ended",
+      "noSession": "No active session.",
+      "sso": "Single sign-on",
+      "ssoDescription": "Accounts from an identity provider that sign in to this user.",
+      "noIdentity": "No linked account.",
+      "noEmail": "no email",
+      "lastUsed": "Last used {date}",
+      "unlinked": "Account unlinked",
+      "noToken": "No API token.",
+      "deleteDescription": "Delete {email}? Their tasks and comments stay, shown as Former member.",
+      "locked": "Locked"
+    }
+  },
+  "editor": {
+    "heading": "Heading",
+    "bold": "Bold",
+    "italic": "Italic",
+    "strike": "Strikethrough",
+    "code": "Code",
+    "bulletList": "Bullet list",
+    "orderedList": "Ordered list",
+    "quote": "Quote",
+    "codeBlock": "Code block",
+    "link": "Link"
+  },
+  "planning": {
+    "noDate": "No date",
+    "newMilestone": "New milestone",
+    "newRelease": "New release",
+    "newCycle": "New cycle",
+    "roadmapEmpty": "Nothing planned",
+    "roadmapEmptyDescription": "Add milestones and releases to see the roadmap.",
+    "hideTasks": "Hide tasks",
+    "showTasks": "Show tasks",
+    "noTargetDate": "No target date",
+    "closed": "Closed",
+    "released": "Released",
+    "late": "Late",
+    "chart": "Chart",
+    "reopen": "Reopen",
+    "close": "Close",
+    "markReleased": "Mark released",
+    "noTasks": "No task yet.",
+    "addTask": "Add task",
+    "past": "Past",
+    "upcoming": "Upcoming",
+    "current": "Current",
+    "cyclesEmptyDescription": "Cycles are time boxes, for example two-week sprints. A cycle can be shared by all the projects of the workspace.",
+    "allProjects": "All projects",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "undated": "No open task without a due date | {count} open task without a due date | {count} open tasks without a due date",
+    "start": "Start",
+    "end": "End",
+    "shared": "Shared by all projects",
+    "sharedDescription": "Tasks of every project of the workspace can join this cycle.",
+    "targetDate": "Target date",
+    "chartScope": "Scope",
+    "chartDone": "Done",
+    "chartRemaining": "Remaining",
+    "chartIdeal": "Ideal",
+    "burnup": "Burnup",
+    "burndown": "Burndown",
+    "progress": "Progress",
+    "reportSummary": "{start} → {end} · {done}/{total} done",
+    "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
+    "load": "Load per person",
+    "personLoad": "{open} open · {done} done"
+  },
+  "settings": {
+    "nav": {
+      "general": "General",
+      "profile": "Profile",
+      "security": "Security",
+      "members": "Members",
+      "labels": "Labels",
+      "tokens": "API tokens"
+    },
+    "general": {
+      "title": "Workspace",
+      "description": "Settings shared by all members of this workspace.",
+      "renamed": "Workspace renamed",
+      "transferred": "Ownership transferred",
+      "deleted": "Workspace deleted",
+      "transferTitle": "Transfer ownership",
+      "transferDescription": "The new owner gets full control. You stay in the workspace as admin.",
+      "chooseMember": "Choose a member",
+      "transfer": "Transfer",
+      "deleteTitle": "Delete workspace",
+      "deleteDescription": "Deletes all projects, tasks and settings of this workspace. This cannot be undone.",
+      "confirm": "Type {name} to confirm.",
+      "deleteForever": "Delete forever"
+    },
+    "labels": {
+      "description": "Labels are shared by all projects of the workspace.",
+      "color": "Color",
+      "add": "Add label",
+      "empty": "No labels yet."
+    },
+    "members": {
+      "description": "People who can access this workspace.",
+      "add": "Add member",
+      "search": "Search members",
+      "added": "{name} added",
+      "addDescription": "People who already have an account are added right away. Others receive an invitation valid for 7 days.",
+      "invitationSent": "Invitation sent by email",
+      "invitationCreated": "Invitation created",
+      "shareLink": "You can also share this link:",
+      "shareLinkNoEmail": "No email was sent. Share this link with the person:",
+      "role": "Role",
+      "guestProjects": "A guest only sees these projects. They can read and comment, not edit.",
+      "chooseProjects": "Choose projects",
+      "pending": "Pending invitations",
+      "pendingDescription": "People invited who have not joined yet.",
+      "expired": "expired",
+      "expires": "expires {date}",
+      "noProject": "No project",
+      "guestProjectsLabel": "Projects visible to this guest",
+      "leave": "Leave",
+      "remove": "Remove member"
+    },
+    "security": {
+      "passwordChanged": "Password changed. Your other sessions were signed out.",
+      "passwordDescription": "Changing it signs out your other sessions.",
+      "current": "Current password",
+      "change": "Change password",
+      "sessions": "Sessions",
+      "sessionsDescription": "Devices signed in to your account.",
+      "signOutOthers": "Sign out other sessions",
+      "othersSignedOut": "Other sessions signed out",
+      "thisDevice": "This device",
+      "unknownIp": "Unknown IP",
+      "lastActive": "last active {date}",
+      "signOut": "Sign out"
+    },
+    "twoFactor": {
+      "description": "Ask for a code from an authenticator app at sign-in.",
+      "required": "Your administrator requires two-factor authentication. Set it up to continue using Balise.",
+      "saveCodes": "Save these recovery codes now, they will not be shown again. Each one works once.",
+      "scan": "Scan this QR code with your authenticator app, or enter the key by hand, then type the 6-digit code.",
+      "enable": "Enable",
+      "enabled": "Enabled",
+      "codesLeft": "No recovery code left | {count} recovery code left | {count} recovery codes left",
+      "codePlaceholder": "Code or recovery code",
+      "disable": "Disable",
+      "newCodes": "New codes",
+      "newRecoveryCodes": "New recovery codes",
+      "setup": "Set up two-factor authentication"
+    },
+    "tokens": {
+      "days": "{count} days",
+      "never": "Never",
+      "expired": "expired",
+      "stale": "unused for 90 days",
+      "description": "Tokens for the CLI and the MCP server, limited to this workspace and to your role.",
+      "docs": "API documentation",
+      "scopes": "Scopes",
+      "expiresAfter": "Expires after",
+      "create": "Create token",
+      "copy": "Copy this token now, it will not be shown again.",
+      "connect": "Connect Claude Code to this workspace:",
+      "showAll": "Show the tokens of all members",
+      "empty": "No tokens yet.",
+      "lastUsed": "last used {date}",
+      "neverUsed": "never used",
+      "expires": "expires {date}",
+      "noExpiry": "no expiry",
+      "revoke": "Revoke"
     }
   },
   "roadmap": {

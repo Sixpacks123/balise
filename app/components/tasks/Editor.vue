@@ -3,23 +3,24 @@ import type { EditorToolbarItem } from '@nuxt/ui'
 
 defineProps<{ placeholder?: string }>()
 const content = defineModel<string>({ required: true })
+const { t } = useI18n()
 
-const items: EditorToolbarItem[][] = [
+const items = computed<EditorToolbarItem[][]>(() => [
   [
-    { 'kind': 'heading', 'level': 2, 'icon': 'i-lucide-heading-2', 'aria-label': 'Heading' },
-    { 'kind': 'mark', 'mark': 'bold', 'icon': 'i-lucide-bold', 'aria-label': 'Bold' },
-    { 'kind': 'mark', 'mark': 'italic', 'icon': 'i-lucide-italic', 'aria-label': 'Italic' },
-    { 'kind': 'mark', 'mark': 'strike', 'icon': 'i-lucide-strikethrough', 'aria-label': 'Strikethrough' },
-    { 'kind': 'mark', 'mark': 'code', 'icon': 'i-lucide-code', 'aria-label': 'Code' }
+    { 'kind': 'heading', 'level': 2, 'icon': 'i-lucide-heading-2', 'aria-label': t('editor.heading') },
+    { 'kind': 'mark', 'mark': 'bold', 'icon': 'i-lucide-bold', 'aria-label': t('editor.bold') },
+    { 'kind': 'mark', 'mark': 'italic', 'icon': 'i-lucide-italic', 'aria-label': t('editor.italic') },
+    { 'kind': 'mark', 'mark': 'strike', 'icon': 'i-lucide-strikethrough', 'aria-label': t('editor.strike') },
+    { 'kind': 'mark', 'mark': 'code', 'icon': 'i-lucide-code', 'aria-label': t('editor.code') }
   ],
   [
-    { 'kind': 'bulletList', 'icon': 'i-lucide-list', 'aria-label': 'Bullet list' },
-    { 'kind': 'orderedList', 'icon': 'i-lucide-list-ordered', 'aria-label': 'Ordered list' },
-    { 'kind': 'blockquote', 'icon': 'i-lucide-text-quote', 'aria-label': 'Quote' },
-    { 'kind': 'codeBlock', 'icon': 'i-lucide-square-code', 'aria-label': 'Code block' },
-    { 'kind': 'link', 'icon': 'i-lucide-link', 'aria-label': 'Link' }
+    { 'kind': 'bulletList', 'icon': 'i-lucide-list', 'aria-label': t('editor.bulletList') },
+    { 'kind': 'orderedList', 'icon': 'i-lucide-list-ordered', 'aria-label': t('editor.orderedList') },
+    { 'kind': 'blockquote', 'icon': 'i-lucide-text-quote', 'aria-label': t('editor.quote') },
+    { 'kind': 'codeBlock', 'icon': 'i-lucide-square-code', 'aria-label': t('editor.codeBlock') },
+    { 'kind': 'link', 'icon': 'i-lucide-link', 'aria-label': t('editor.link') }
   ]
-]
+])
 </script>
 
 <template>

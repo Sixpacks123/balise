@@ -69,10 +69,10 @@ const selectColumn: TableColumn<TaskItem> = {
 
 const columns = computed<TableColumn<TaskItem>[]>(() => [
   ...props.bulk ? [selectColumn] : [],
-  { accessorKey: 'number', id: 'ref', header: sortable('Ref'), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
+  { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
-    header: sortable('Status'),
+    header: sortable(t('tasks.fields.status')),
     sortingFn: (a, b) => taskStatuses.indexOf(a.original.status) - taskStatuses.indexOf(b.original.status),
     cell: ({ row }) => h('span', { class: 'flex items-center gap-1.5' }, [
       h(UIcon, { name: statusMeta[row.original.status].icon, class: 'size-4' }),
@@ -81,16 +81,16 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
   },
   {
     accessorKey: 'title',
-    header: 'Title',
+    header: t('tasks.fields.title'),
     cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [
       h(ULink, { to: taskPath(row.original.ref), class: 'text-highlighted font-medium', onClick: (event: MouseEvent) => event.stopPropagation() }, () => row.original.title),
-      openBlockers(row.original).length ? h(UBadge, { label: 'Blocked', color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null
+      openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null
     ])
   },
-  { accessorKey: 'priority', header: sortable('Priority'), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : priorityMeta[row.original.priority].label },
-  { id: 'assignee', header: 'Assignee', cell: ({ row }) => props.members.find(m => m.userId === row.original.assigneeId)?.name ?? null },
-  { id: 'labels', header: 'Labels', cell: ({ row }) => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels }) },
-  { accessorKey: 'dueDate', header: sortable('Due'), sortUndefined: 'last' }
+  { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : priorityMeta[row.original.priority].label },
+  { id: 'assignee', header: t('tasks.fields.assignee'), cell: ({ row }) => props.members.find(m => m.userId === row.original.assigneeId)?.name ?? null },
+  { id: 'labels', header: t('tasks.fields.labels'), cell: ({ row }) => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels }) },
+  { accessorKey: 'dueDate', header: sortable(t('tasks.fields.due')), sortUndefined: 'last' }
 ])
 </script>
 
@@ -98,8 +98,8 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
   <UEmpty
     v-if="!tasks.length"
     icon="i-lucide-list-todo"
-    title="No task"
-    description="Create a task or change the filters."
+    :title="t('tasks.empty')"
+    :description="t('tasks.emptyDescription')"
   />
   <TasksBulkActions
     v-if="bulk && selectedIds.length"
