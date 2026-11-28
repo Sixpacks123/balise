@@ -24,7 +24,8 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
-const { canEdit } = usePermissions()
+const { canEdit, role } = usePermissions()
+const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing && !m.draft).length)
@@ -50,7 +51,14 @@ const links = computed(() => [{
   to: '/merge-requests',
   badge: toReview.value ? String(toReview.value) : undefined,
   onSelect: close
-}, {
+}, ...(role.value === 'guest'
+  ? []
+  : [{
+      label: t('nav.epics'),
+      icon: 'i-lucide-layers',
+      to: '/epics',
+      onSelect: close
+    }]), {
   label: t('nav.projects'),
   icon: 'i-lucide-folder-kanban',
   to: '/projects',
@@ -126,6 +134,13 @@ const groups = computed(() => [{
       </template>
 
       <template #default="{ collapsed }">
+        <UAlert
+          v-if="announcement && !collapsed"
+          :description="announcement"
+          icon="i-lucide-megaphone"
+          color="warning"
+          variant="subtle"
+        />
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
         <UNavigationMenu

@@ -4,7 +4,7 @@ import type { GitlabImportFilter, GitlabSyncMode } from '#shared/schemas/gitlab'
 import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { gitlabIssueQueue, gitlabLinks, gitlabSkippedIssues, gitlabTaskIssues, labels, members, milestones, projects, taskLabels, tasks, users, type GitlabIssueSnapshot } from '../db/schema'
-import { requireRole } from './access'
+import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { syncComments } from './gitlab-comments'
 import { getLink, issueItem, issueSnapshot, upsertItems, type GitlabClient, type GitlabIssue, type GitlabLink } from './gitlab'
@@ -435,8 +435,8 @@ async function uniqueTransaction<T>(db: Db, run: (tx: Tx) => Promise<T>, message
 }
 
 export async function createTaskIssue(db: Db, client: GitlabClient, actorId: string, workspaceId: string, taskId: string) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const task = await getTask(db, actorId, workspaceId, taskId)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const link = await twoWayLink(db, workspaceId, task.projectId)
   await assertFree(db, workspaceId, link, taskId, null)
   await createIssueFor(db, client, link, taskId, actorId)
@@ -642,7 +642,7 @@ export async function importPendingLinks(db: Db, client: GitlabClient) {
 }
 
 export async function setImportFilter(db: Db, actorId: string, workspaceId: string, projectId: string, filter: Partial<GitlabImportFilter>) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   const link = await findLink(db, workspaceId, projectId)
   if (!link) {
     throw createError({ status: 404, message: 'Project is not linked to GitLab' })
@@ -661,8 +661,8 @@ export async function setImportFilter(db: Db, actorId: string, workspaceId: stri
 
 /** Links an existing issue: the task takes the issue's fields. */
 export async function linkTaskIssue(db: Db, client: GitlabClient, actorId: string, workspaceId: string, taskId: string, iid: number) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const task = await getTask(db, actorId, workspaceId, taskId)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const link = await twoWayLink(db, workspaceId, task.projectId)
   await assertFree(db, workspaceId, link, taskId, null)
   await assertFree(db, workspaceId, link, null, iid)
@@ -678,8 +678,8 @@ export async function linkTaskIssue(db: Db, client: GitlabClient, actorId: strin
 
 /** The issue stays as it is in GitLab. */
 export async function unlinkTaskIssue(db: Db, actorId: string, workspaceId: string, taskId: string) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const task = await getTask(db, actorId, workspaceId, taskId)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   await db.transaction(async (tx) => {
     const [row] = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.taskId, taskId))).returning()
     if (!row) {
@@ -691,7 +691,7 @@ export async function unlinkTaskIssue(db: Db, actorId: string, workspaceId: stri
 }
 
 export async function importIssue(db: Db, client: GitlabClient, actorId: string, workspaceId: string, projectId: string, iid: number) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireProjectRole(db, workspaceId, projectId, actorId, 'member')
   const link = await twoWayLink(db, workspaceId, projectId)
   await assertFree(db, workspaceId, link, null, iid)
   const issue = await client.getIssue(link.gitlabProjectId, iid)
@@ -700,7 +700,7 @@ export async function importIssue(db: Db, client: GitlabClient, actorId: string,
 }
 
 export async function setSyncMode(db: Db, client: GitlabClient, actorId: string, workspaceId: string, projectId: string, mode: GitlabSyncMode) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   const link = await findLink(db, workspaceId, projectId)
   if (!link) {
     throw createError({ status: 404, message: 'Project is not linked to GitLab' })

@@ -1,5 +1,5 @@
 import type { InternalApi } from 'nitropack/types'
-import type { CreateProjectInput, UpdateProjectInput } from '#shared/schemas/projects'
+import type { CreateProjectInput, SetProjectMemberInput, UpdateProjectInput } from '#shared/schemas/projects'
 
 export type ProjectItem = InternalApi['/api/workspaces/:workspaceId/projects']['get'][number]
 
@@ -28,4 +28,31 @@ export function useProjects() {
   }
 
   return { projects, refresh, create, update }
+}
+
+export function useProjectMembers(projectId: () => string | undefined) {
+  const { workspaceId, base } = useWorkspaceApi()
+  const url = computed((): `/api/workspaces/${string}/projects/${string}/members` => `${base.value}/projects/${projectId()}/members`)
+  const { data: members, refresh } = useFetch(() => url.value, {
+    key: computed(() => `project-members-${workspaceId.value}-${projectId()}`),
+    default: () => [],
+    immediate: !!projectId(),
+    watch: [() => projectId()]
+  })
+
+  useActivityEvents((event) => {
+    if (event.entityType === 'project' && event.entityId === projectId()) refresh()
+  })
+
+  async function set(userId: string, input: SetProjectMemberInput) {
+    await $fetch(`${url.value}/${userId}`, { method: 'PUT', body: input })
+    await refresh()
+  }
+
+  async function remove(userId: string) {
+    await $fetch(`${url.value}/${userId}`, { method: 'DELETE' })
+    await refresh()
+  }
+
+  return { members, set, remove }
 }

@@ -5,6 +5,8 @@ const props = defineProps<{
   members: MemberItem[]
   labels: LabelItem[]
   planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  /** Shows the epic field when given. */
+  epics?: EpicItem[]
 }>()
 
 const { t } = useI18n()
@@ -18,6 +20,7 @@ const labelIds = defineModel<string[]>('labelIds', { required: true })
 const milestoneId = defineModel<string | null>('milestoneId', { required: true })
 const cycleId = defineModel<string | null>('cycleId', { required: true })
 const releaseIds = defineModel<string[]>('releaseIds', { required: true })
+const epicId = defineModel<string | null>('epicId', { default: null })
 
 const statusItems = computed(() => taskStatuses.map(value => ({ ...metaItem(statusMeta[value]), value })))
 const priorityItems = computed(() => taskPriorities.map(value => ({ ...metaItem(priorityMeta[value]), value })))
@@ -29,6 +32,7 @@ const assignee = computed(() => props.members.find(m => m.userId === assigneeId.
 const labelItems = computed(() => props.labels.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => [{ label: t('tasks.noMilestone'), value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
 const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...props.planning.cycles.map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
+const epicItems = computed(() => [{ label: t('tasks.noEpic'), value: null }, ...(props.epics ?? []).filter(e => e.status !== 'canceled' || e.id === epicId.value).map(e => ({ label: e.title, value: e.id }))])
 const releaseItems = computed(() => props.planning.releases.map(r => ({ label: r.name, value: r.id })))
 
 const recurrenceItems = computed(() => [
@@ -108,6 +112,19 @@ const due = computed({
           v-model="cycleId"
           :items="cycleItems"
           icon="i-lucide-refresh-cw"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-if="epics"
+        :label="t('tasks.fields.epic')"
+        name="epicId"
+        class="@sm:col-span-2"
+      >
+        <USelectMenu
+          v-model="epicId"
+          :items="epicItems"
+          value-key="value"
           class="w-full"
         />
       </UFormField>
