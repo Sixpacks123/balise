@@ -3,7 +3,7 @@ import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
-  v1StartTaskSchema, v1SubmitTaskSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
@@ -21,8 +21,8 @@ import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unr
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
-import { createProject as createWorkspaceProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
-import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
+import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as todos from '../services/todos'
 import type { ApiAuth } from '../services/tokens'
 
@@ -186,7 +186,8 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
   return { name: label.name, color: label.color }
 }
 
-export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<V1Task[]> {
+/** A page of tasks; next is the cursor of the following page, null on the last one. */
+export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null }> {
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
@@ -200,9 +201,15 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
     releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
     q: query.q,
-    limit: query.limit
+    limit: query.limit + 1,
+    offset: Number(query.cursor ?? 0)
   })
-  return tasks.map(directory.compactTask)
+  const fields = query.fields && new Set(['ref', ...query.fields])
+  const page = tasks.slice(0, query.limit).map(directory.compactTask)
+  return {
+    tasks: fields ? page.map(task => Object.fromEntries(Object.entries(task).filter(([key]) => fields.has(key)))) : page,
+    next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null
+  }
 }
 
 async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
@@ -212,7 +219,7 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
   return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
 }
 
-async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
+async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20): Promise<V1TaskDetail> {
   const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
@@ -225,7 +232,8 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     blocks: task.blocks.map(blocked => blocked.ref),
-    comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    commentCount: comments.length,
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
       return rest
@@ -241,9 +249,32 @@ function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) 
   return issue && { iid: issue.iid, url: issue.url, pending: issue.pending, error: issue.lastError }
 }
 
-export async function getTask(db: Db, auth: ApiAuth, ref: string) {
+export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.output<typeof v1TaskDetailQuerySchema> = { comments: 20 }) {
   const directory = await loadDirectory(db, auth)
-  return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory)
+  return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory, query.comments)
+}
+
+/** Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, and the labels it may use. */
+export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promise<z.output<typeof v1TaskContext>> {
+  const directory = await loadDirectory(db, auth)
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const [result, project, parent, epic] = await Promise.all([
+    detail(db, auth, task, directory, 10),
+    getProject(db, auth.userId, auth.workspaceId, task.projectId),
+    task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
+    task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null
+  ])
+  const mergeRequest = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
+  return {
+    ...result,
+    branch: mergeRequest?.ref ?? null,
+    mergeRequest: mergeRequest?.url ?? null,
+    project: { key: project.key, name: project.name },
+    parentTask: parent && { ref: parent.ref, title: parent.title, status: parent.status, description: parent.description },
+    blockers: task.blockedBy.map(blocker => ({ ref: blocker.ref, title: blocker.title, status: blocker.status })),
+    epicDetail: epic && { title: epic.title, description: epic.description },
+    workspaceLabels: directory.labels.map(label => label.name)
+  }
 }
 
 export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {

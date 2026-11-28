@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { v1CreateTaskSchema, v1StartTaskSchema, v1SubmitTaskSchema } from '#shared/schemas/v1'
+import { v1CreateTaskSchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { client, setupGitlab } from '../../test/gitlab'
 import { members } from '../db/schema'
@@ -181,5 +181,37 @@ describe('agents', () => {
 
     await ops.updateTask(db, ownerAuth, held.ref, { status: 'done' })
     await expect(ops.startTask(db, client, auth, held.ref, { force: true })).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('saves tokens: pages and fields, bounded comments, one-call context, compact writes without empty fields', async () => {
+    const { owner, workspace } = await setup()
+    const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const parent = await createTask(auth, { project: 'WEB', title: 'Login' })
+    const blocker = await createTask(auth, { project: 'WEB', title: 'Session store' })
+    const task = await ops.createTask(db, auth, v1CreateTaskSchema.parse({ project: 'WEB', title: 'Fix login', parent: parent.ref }))
+    await ops.updateTask(db, auth, task.ref, { blockedBy: [blocker.ref] })
+    for (const body of ['one', 'two', 'three']) {
+      await ops.addComment(db, auth, task.ref, body)
+    }
+
+    const first = await ops.listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'WEB', limit: 2, fields: 'title' }))
+    expect(first.tasks).toEqual([{ ref: parent.ref, title: 'Login' }, { ref: blocker.ref, title: 'Session store' }])
+    const second = await ops.listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'WEB', limit: 2, cursor: first.next! }))
+    expect(second).toMatchObject({ tasks: [{ ref: task.ref }], next: null })
+
+    expect(await ops.getTask(db, auth, task.ref, { comments: 2 })).toMatchObject({ comments: [{ body: 'two' }, { body: 'three' }], commentCount: 3 })
+
+    expect(await ops.getTaskContext(db, auth, task.ref)).toMatchObject({
+      project: { key: 'WEB', name: 'Web' },
+      parentTask: { ref: parent.ref, title: 'Login', description: '' },
+      blockers: [{ ref: blocker.ref, title: 'Session store', status: 'todo' }],
+      branch: null,
+      commentCount: 3
+    })
+
+    const result = await callTool(auth, 'update_task', { ref: task.ref, status: 'in_progress' }) as { result: { content: { text: string }[] } }
+    expect(result.result.content[0]!.text.length).toBeLessThan(250)
+    const written = JSON.parse(result.result.content[0]!.text)
+    expect(written).toEqual({ ref: task.ref, parent: parent.ref, title: 'Fix login', status: 'in_progress', priority: 'none', blockedBy: [blocker.ref], updated: expect.any(String) })
   })
 })

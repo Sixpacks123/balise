@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -12,6 +12,8 @@ const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
 To work on a task, call start_task (it gives the branch to use), then submit_task when done. Never merge: a person reviews the merge request.
+Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
+Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -25,6 +27,11 @@ type Tool = {
 }
 
 const none = z.object({})
+
+/** Writes answer with the compact task: get_task reads the rest when needed. */
+async function brief(task: Promise<unknown>) {
+  return v1Task.parse(await task)
+}
 
 const tools: Record<string, Tool> = {
   whoami: {
@@ -52,16 +59,25 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description.',
-    input: v1TaskQuerySchema.extend({ status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses') }),
+    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    input: v1TaskQuerySchema.extend({
+      status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
+      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')
+    }),
     access: 'read',
     run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
   },
   get_task: {
-    description: 'A task with its description and comments.',
+    description: 'A task with its description and latest comments (commentCount tells how many there are).',
+    input: v1TaskDetailQuerySchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'read',
+    run: (db, a, { ref, ...query }: z.output<typeof v1TaskDetailQuerySchema> & { ref: string }) => ops.getTask(db, a, ref, query)
+  },
+  get_task_context: {
+    description: 'Everything needed to work on a task, in one call: the task, its parent, blockers, epic, branch, merge request, latest comments and the label names you may use. Prefer it to several reads.',
     input: v1TaskRefParamsSchema,
     access: 'read',
-    run: (db, a, args: { ref: string }) => ops.getTask(db, a, args.ref)
+    run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
   },
   list_my_merge_requests: {
     description: 'Open GitLab merge requests waiting on the user: to review, assigned, or written by them, with pipeline and merge status.',
@@ -145,13 +161,13 @@ const tools: Record<string, Tool> = {
     description: 'Create a task in a project. Labels must already exist.',
     input: v1CreateTaskSchema,
     access: 'contribute',
-    run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => ops.createTask(db, a, args)
+    run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => brief(ops.createTask(db, a, args))
   },
   update_task: {
     description: 'Update a task. Only the given fields change; labels replaces all labels.',
     input: v1UpdateTaskSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
-    run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => ops.updateTask(db, a, ref, args)
+    run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => brief(ops.updateTask(db, a, ref, args))
   },
   delete_task: {
     description: 'Delete a task for good, with its comments. Prefer status canceled unless the user asks to delete it.',
@@ -166,19 +182,19 @@ const tools: Record<string, Tool> = {
     description: 'Relate two tasks, in any project of the workspace, without blocking either. Use update_task blockedBy for a blocking dependency.',
     input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
-    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.relateTask(db, a, ref, task)
+    run: (db, a, { ref, task }: { ref: string, task: string }) => brief(ops.relateTask(db, a, ref, task))
   },
   unlink_tasks: {
     description: 'Remove the relation, or the duplicate mark, between two tasks. A task closed as duplicate stays canceled.',
     input: v1RelatedParamsSchema,
     access: 'contribute',
-    run: (db, a, { ref, other }: { ref: string, other: string }) => ops.unrelateTask(db, a, ref, other)
+    run: (db, a, { ref, other }: { ref: string, other: string }) => brief(ops.unrelateTask(db, a, ref, other))
   },
   mark_duplicate: {
     description: 'Mark a task as a duplicate of an original task: it is canceled, gets a comment pointing to the original, and the original lists it.',
     input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
-    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.markDuplicate(db, a, ref, task)
+    run: (db, a, { ref, task }: { ref: string, task: string }) => brief(ops.markDuplicate(db, a, ref, task))
   },
   start_task: {
     description: 'Start working on a task: assigns it to you, moves it to in progress and, in a project synced two-way with GitLab, opens a branch and a draft merge request (or returns the open one). Returns the task with its description, comments and the branch to use.',
@@ -190,7 +206,7 @@ const tools: Record<string, Tool> = {
     description: 'Hand a task you worked on back for review: moves it to in review, posts your report as a comment with the merge request, and notifies the person responsible for you. Never merge: a person reviews and merges.',
     input: v1SubmitTaskSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
-    run: (db, a, { ref, ...input }: z.output<typeof v1SubmitTaskSchema> & { ref: string }) => ops.submitTask(db, a, ref, input)
+    run: (db, a, { ref, ...input }: z.output<typeof v1SubmitTaskSchema> & { ref: string }) => brief(ops.submitTask(db, a, ref, input))
   },
   comment_task: {
     description: 'Add a Markdown comment to a task, for example to report progress.',
@@ -276,8 +292,13 @@ function failure(id: JsonRpcId, code: number, message: string) {
   return { jsonrpc: '2.0' as const, id, error: { code, message } }
 }
 
+/** Empty values are left out of tool results: an absent field reads as empty, for fewer tokens. */
+function compactJson(value: unknown) {
+  return JSON.stringify(value, (_key, item) => item === null || item === '' || (Array.isArray(item) && !item.length) ? undefined : item)
+}
+
 function toolText(value: unknown) {
-  return { content: [{ type: 'text', text: value === undefined ? 'OK' : JSON.stringify(value) }] }
+  return { content: [{ type: 'text', text: value === undefined ? 'OK' : compactJson(value) }] }
 }
 
 function toolError(message: string) {

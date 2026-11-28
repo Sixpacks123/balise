@@ -15,19 +15,6 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
   z.array(item)
 )
 
-export const v1TaskQuerySchema = z.object({
-  project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
-  status: csv(status).optional().describe('One or more statuses, comma separated in a query string'),
-  assignee: assignee.optional().describe('Member email, or "me"'),
-  label: z.string().trim().min(1).optional().describe('Label name'),
-  milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
-  cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
-  release: z.string().trim().min(1).optional().describe('Release name, requires project'),
-  parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
-  q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
-  limit: z.coerce.number().int().min(1).max(200).default(50)
-})
-
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
   parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
@@ -64,6 +51,10 @@ export const v1UpdateTaskSchema = z.object({
 
 export const v1TaskRefParamsSchema = z.object({
   ref: taskRefSchema.describe('Task reference, e.g. BAL-12')
+})
+
+export const v1TaskDetailQuerySchema = z.object({
+  comments: z.coerce.number().int().min(0).max(500).default(20).describe('How many of the latest comments to return')
 })
 
 export const v1RelatedParamsSchema = v1TaskRefParamsSchema.extend({
@@ -149,6 +140,21 @@ export const v1Task = z.object({
   updated: z.string()
 })
 
+export const v1TaskQuerySchema = z.object({
+  project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
+  status: csv(status).optional().describe('One or more statuses, comma separated in a query string'),
+  assignee: assignee.optional().describe('Member email, or "me"'),
+  label: z.string().trim().min(1).optional().describe('Label name'),
+  milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
+  cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
+  release: z.string().trim().min(1).optional().describe('Release name, requires project'),
+  parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
+  q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().regex(/^\d+$/).optional().describe('next of the previous page'),
+  fields: csv(v1Task.keyof()).optional().describe('Keep only these fields of each task, comma separated in a query string; ref is always kept')
+})
+
 export const v1Comment = z.object({
   author: z.string().nullable().describe('Author name'),
   body: z.string(),
@@ -226,7 +232,8 @@ export const v1TaskDetail = v1Task.extend({
   description: z.string(),
   subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true })),
   blocks: z.array(z.string()).describe('References of the tasks this one blocks'),
-  comments: z.array(v1Comment),
+  comments: z.array(v1Comment).describe('Latest comments, oldest first'),
+  commentCount: z.number().describe('All comments of the task, to know if some were left out'),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task'),
   issue: v1GitlabIssue.nullable().describe('GitLab issue kept in sync with the task, in a project synced two-way'),
   related: z.array(z.string()).describe('References of related tasks'),
@@ -237,6 +244,14 @@ export const v1TaskDetail = v1Task.extend({
 export const v1StartedTask = v1TaskDetail.extend({
   branch: z.string().nullable().describe('Git branch to work on, when the project is linked to GitLab'),
   mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
+})
+
+export const v1TaskContext = v1StartedTask.extend({
+  project: z.object({ key: z.string(), name: z.string() }),
+  parentTask: v1Task.pick({ ref: true, title: true, status: true }).extend({ description: z.string() }).nullable(),
+  blockers: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks blocking this one'),
+  epicDetail: z.object({ title: z.string(), description: z.string() }).nullable(),
+  workspaceLabels: z.array(z.string()).describe('Label names usable in update_task labels')
 })
 
 export const v1Milestone = z.object({

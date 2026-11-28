@@ -40,6 +40,7 @@ describe('api v1', () => {
       subtasks: [],
       blocks: [],
       comments: [],
+      commentCount: 0,
       gitlab: [],
       issue: null,
       related: [],
@@ -52,8 +53,8 @@ describe('api v1', () => {
     const task = await getTask(db, auth, 'bal-1')
     expect(task).toMatchObject({ status: 'done', assignee: null, labels: ['bug'], comments: [{ body: 'Done in !42', author: 'Test' }] })
 
-    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).toEqual([])
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).tasks).toEqual([])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
   })
 
   it('groups tasks in epics of their project, by id or title', async () => {
@@ -95,7 +96,7 @@ describe('api v1', () => {
 
     expect(child.parent).toBe('BAL-1')
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ subtasks: [{ ref: 'BAL-2', title: 'Child', status: 'todo' }] })
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).map(t => t.ref)).toEqual(['BAL-2'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).tasks.map(t => t.ref)).toEqual(['BAL-2'])
     expect(await updateTask(db, auth, 'BAL-2', { parent: null })).toMatchObject({ parent: null })
     expect(await updateTask(db, auth, 'BAL-2', { blockedBy: ['bal-1'] })).toMatchObject({ blockedBy: ['BAL-1'] })
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ blocks: ['BAL-2'] })
@@ -109,7 +110,7 @@ describe('api v1', () => {
 
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Ship', milestone: 'mvp', cycle: 'Sprint 1', releases: ['v1.0.0'] }))
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ milestone: 'MVP', cycle: 'Sprint 1', releases: ['v1.0.0'] })
-    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', release: 'v1.0.0' }))).toHaveLength(1)
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', release: 'v1.0.0' }))).tasks).toHaveLength(1)
     await expect(listTasks(db, auth, v1TaskQuerySchema.parse({ release: 'v1.0.0' }))).rejects.toMatchObject({ status: 400 })
     await expect(updateTask(db, auth, 'BAL-1', { milestone: 'Nope' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Available: MVP') })
 
