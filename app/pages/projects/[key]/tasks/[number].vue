@@ -28,6 +28,11 @@ const { status, remove } = useTasks(() => props.project.id)
 const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
 
+const { record } = useFavorites()
+watch(() => task.value?.id, (id) => {
+  if (id && import.meta.client) record({ kind: 'task', itemId: id }).catch(() => {})
+}, { immediate: true })
+
 useSeoMeta({ title: () => task.value ? `${task.value.ref} ${task.value.title}` : taskRef.value })
 
 const breadcrumb = computed<BreadcrumbItem[]>(() => [
@@ -87,7 +92,10 @@ async function removeTask() {
   />
   <div v-else class="grid gap-8 lg:-my-6 lg:-me-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-0">
     <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-6 lg:pb-6">
-      <UBreadcrumb :items="breadcrumb" class="sticky -top-4 z-10 -mb-2 bg-default py-2 sm:-top-6 lg:top-0 lg:pt-6" />
+      <div class="sticky -top-4 z-10 -mb-2 flex items-center justify-between gap-2 bg-default py-2 sm:-top-6 lg:top-0 lg:pt-6">
+        <UBreadcrumb :items="breadcrumb" />
+        <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+      </div>
       <div class="space-y-2">
         <UInput
           v-model="title"

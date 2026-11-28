@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AnimatePresence, motion } from 'motion-v'
 import type { TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{ workspaceId: string }>()
@@ -30,11 +31,21 @@ function describe(entry: typeof entries.value[number]) {
     <p v-if="!entries.length" class="text-sm text-muted">
       {{ t('activity.empty') }}
     </p>
-    <ul v-else role="list" class="divide-y divide-default">
-      <li v-for="entry in entries" :key="entry.id" class="flex justify-between gap-4 py-2 text-sm">
+    <AnimatePresence
+      v-else
+      as="ul"
+      role="list"
+      class="divide-y divide-default"
+    >
+      <motion.li
+        v-for="(entry, index) in entries"
+        :key="entry.id"
+        v-bind="listItem(index)"
+        class="flex justify-between gap-4 py-2 text-sm"
+      >
         <span class="text-highlighted">{{ describe(entry) }}</span>
         <time class="text-muted shrink-0" :datetime="String(entry.createdAt)">{{ new Date(entry.createdAt).toLocaleString(locale) }}</time>
-      </li>
-    </ul>
+      </motion.li>
+    </AnimatePresence>
   </UPageCard>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AnimatePresence, motion } from 'motion-v'
 import type { IntakeStatus } from '#shared/schemas/intake'
 
 const toast = useToast()
@@ -61,10 +62,11 @@ function triaged(request: IntakeRequestItem) {
       :description="status === 'pending' ? emptyDescription : undefined"
     />
 
-    <ul v-else class="divide-y divide-default rounded-md border border-default">
-      <li
-        v-for="request in requests"
+    <AnimatePresence v-else as="ul" class="divide-y divide-default overflow-hidden rounded-xl border border-default">
+      <motion.li
+        v-for="(request, index) in requests"
         :key="request.id"
+        v-bind="listItem(index)"
         class="flex flex-wrap items-start gap-3 px-4 py-3"
       >
         <div class="min-w-0 flex-1">
@@ -100,8 +102,8 @@ function triaged(request: IntakeRequestItem) {
           variant="subtle"
           :to="taskPath(request.taskRef)"
         />
-      </li>
-    </ul>
+      </motion.li>
+    </AnimatePresence>
 
     <IntakeCreateModal v-model:open="createOpen" />
     <IntakeAcceptModal :request="accepting" @close="accepting = undefined" />
