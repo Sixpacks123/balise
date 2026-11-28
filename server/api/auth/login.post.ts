@@ -1,15 +1,22 @@
 import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { loginSchema } from '#shared/schemas/auth'
+import { assertNotLocked, clearRateLimit, lockKey, recordFailedLogin } from '../../services/limits'
 import { ensureInstanceAdmin, findUserByEmail, recordLogin } from '../../services/users'
 
 export default defineEventHandler(async (event) => {
+  await limitByIp(event, 'login')
   const input = await readValidatedBody(event, loginSchema)
   const db = useDb()
+  const { loginMaxAttempts } = useRuntimeConfig()
+  await assertNotLocked(db, input.email, loginMaxAttempts)
   const user = await findUserByEmail(db, input.email)
   if (!user || !(await verifyPassword(user.passwordHash, input.password))) {
-    await audit(event, { actorId: user?.id ?? null, action: 'auth.login_failed', data: { email: input.email } })
+    const { count } = await recordFailedLogin(db, input.email)
+    const locked = count >= loginMaxAttempts
+    await audit(event, { actorId: user?.id ?? null, action: locked ? 'auth.login_locked' : 'auth.login_failed', data: { email: input.email, attempts: count } })
     throw createError({ status: 401, message: 'Invalid email or password' })
   }
+  await clearRateLimit(db, lockKey(input.email))
   if (user.disabledAt) {
     await audit(event, { actorId: user.id, action: 'auth.login_failed', data: { email: input.email, reason: 'disabled' } })
     throw createError({ status: 403, message: 'This account is disabled' })

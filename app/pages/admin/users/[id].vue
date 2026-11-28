@@ -2,7 +2,7 @@
 const route = useRoute()
 const userId = String(route.params.id)
 const { profile } = useProfile()
-const { user, error, update, createResetLink, revokeSessions, revokeToken, remove } = useAdminUser(userId)
+const { user, error, update, createResetLink, revokeSessions, revokeToken, unlock, remove } = useAdminUser(userId)
 const toast = useToast()
 
 const isSelf = computed(() => profile.value?.id === userId)
@@ -64,6 +64,13 @@ function formatDate(value: string | null) {
             variant="subtle"
             size="sm"
           />
+          <UBadge
+            v-if="user.locked"
+            label="Locked"
+            color="warning"
+            variant="subtle"
+            size="sm"
+          />
         </span>
       </template>
       <template #description>
@@ -97,6 +104,13 @@ function formatDate(value: string | null) {
           color="neutral"
           variant="outline"
           @click="run(() => update({ isAdmin: !user!.isAdmin }))"
+        />
+        <UButton
+          v-if="user.locked"
+          label="Unlock sign-in"
+          color="neutral"
+          variant="outline"
+          @click="run(unlock, 'Sign-in unlocked')"
         />
         <UButton
           v-if="!user.disabledAt"

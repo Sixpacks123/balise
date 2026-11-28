@@ -43,11 +43,16 @@ export function useAdminUser(userId: string) {
     await refresh()
   }
 
+  async function unlock() {
+    await $fetch(`/api/admin/users/${userId}/unlock`, { method: 'POST' })
+    await refresh()
+  }
+
   async function remove() {
     await $fetch(`/api/admin/users/${userId}`, { method: 'DELETE' })
   }
 
-  return { user, error, update, createResetLink, revokeSessions, revokeToken, remove }
+  return { user, error, update, createResetLink, revokeSessions, revokeToken, unlock, remove }
 }
 
 export function useAdminSettings() {

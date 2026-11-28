@@ -31,6 +31,8 @@ export default defineNuxtConfig({
     trustProxy: false,
     sessionMaxAgeDays: 30,
     auditRetentionDays: 365,
+    loginMaxAttempts: 10,
+    passwordMinLength: 8,
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'

@@ -85,6 +85,13 @@
       "when": 1795889270931,
       "tag": "0011_users_and_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795889502451,
+      "tag": "0012_rate_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -72,9 +72,9 @@ describe('instance administration', () => {
     expect((await resetPassword(db, token, 'chosen')).id).toBe(user.id)
 
     const workspace = await createTestWorkspace(db, user.id, 'member')
-    const detail = await getUserDetail(db, admin.id, user.id)
+    const detail = await getUserDetail(db, admin.id, user.id, { loginMaxAttempts: 10 })
     expect(detail.workspaces).toEqual([{ id: workspace.id, name: 'Test', role: 'member' }])
-    expect(detail).toMatchObject({ email, tokens: [], sessions: [] })
+    expect(detail).toMatchObject({ email, locked: false, tokens: [], sessions: [] })
     expect((await createResetLinkForUser(db, admin.id, user.id)).email).toBe(email)
   })
 

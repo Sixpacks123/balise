@@ -2,6 +2,7 @@ import { and, asc, count, eq, ilike, isNotNull, isNull, ne, or } from 'drizzle-o
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { apiTokens, instanceSettings, members, sessions, users, workspaces } from '../db/schema'
+import { clearRateLimit, isLocked, lockKey } from './limits'
 import { createPasswordResetForUser } from './passwords'
 import { listSessions, revokeSessions } from './sessions'
 
@@ -44,7 +45,7 @@ export async function listUsers(db: Db, actorId: string, query: UserQuery) {
   return { items, total: total!.count }
 }
 
-export async function getUserDetail(db: Db, actorId: string, userId: string) {
+export async function getUserDetail(db: Db, actorId: string, userId: string, options: { loginMaxAttempts: number }) {
   await requireInstanceAdmin(db, actorId)
   const [user] = await db.select(userColumns).from(users).where(eq(users.id, userId))
   if (!user) {
@@ -65,7 +66,17 @@ export async function getUserDetail(db: Db, actorId: string, userId: string) {
       .orderBy(asc(apiTokens.name)),
     listSessions(db, userId)
   ])
-  return { ...user, workspaces: userWorkspaces, tokens, sessions: userSessions }
+  const locked = await isLocked(db, user.email, options.loginMaxAttempts)
+  return { ...user, locked, workspaces: userWorkspaces, tokens, sessions: userSessions }
+}
+
+export async function unlockUser(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const user = await db.query.users.findFirst({ columns: { email: true }, where: eq(users.id, userId) })
+  if (!user) {
+    throw createError({ status: 404, message: 'User not found' })
+  }
+  await clearRateLimit(db, lockKey(user.email))
 }
 
 const INVITE_VALIDITY_MS = 7 * 24 * 3600 * 1000

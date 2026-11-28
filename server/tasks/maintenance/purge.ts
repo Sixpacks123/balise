@@ -1,4 +1,5 @@
 import { purgeAudit } from '../../services/audit'
+import { purgeRateLimits } from '../../services/limits'
 import { purgeExpiredSessions } from '../../services/sessions'
 
 export default defineTask({
@@ -10,6 +11,7 @@ export default defineTask({
     const db = useDb()
     const sessions = await purgeExpiredSessions(db)
     const audit = await purgeAudit(db, useRuntimeConfig().auditRetentionDays)
-    return { result: { sessions, audit } }
+    const rateLimits = await purgeRateLimits(db)
+    return { result: { sessions, audit, rateLimits } }
   }
 })

@@ -41,6 +41,7 @@ export type InstanceSettingsInput = z.output<typeof instanceSettingsSchema>
 export const auditActions = [
   'auth.login',
   'auth.login_failed',
+  'auth.login_locked',
   'auth.logout',
   'auth.register',
   'auth.password_changed',
@@ -54,6 +55,7 @@ export const auditActions = [
   'user.created',
   'user.deleted',
   'user.reset_link_created',
+  'user.unlocked',
   'instance.registration_changed',
   'token.created',
   'token.revoked',
