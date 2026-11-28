@@ -52,6 +52,23 @@ Demandé par Aubin le 2026-11-28. ⚠️ indique ce qui touche le hors-périmèt
 - **Rôle invité** (#34) : lecture et commentaire pour les parties prenantes, en complément du rôle viewer.
 - **Cycles sur plusieurs projets, burndown et burnup** (#35).
 
+## Administration avancée
+
+Demandé par Aubin le 2026-11-28, après l'administration de base (#12 à #17). ⚠️ indique ce qui touche le hors-périmètre de CLAUDE.md ou la phase 4.
+
+- **Journal d'audit de l'instance** (#39) : connexions, actions d'admin, tokens, suppressions ; page filtrable, rétention configurable.
+- **Gestion des utilisateurs** (#40) : recherche, filtres, fiche utilisateur, création de compte par l'admin, lien de reset sans SMTP, suppression.
+- **Sessions** (#41) : déconnexion forcée, invalidation après changement de mot de passe, « se déconnecter partout ».
+- **Tokens API** (#42) : expiration, vue et révocation par les admins.
+- **Sécurité de connexion** (#43) : limite de débit, verrouillage après échecs, politique de mot de passe.
+- **Double authentification TOTP** (#44) : codes de secours, obligatoire pour les admins en option.
+- **SSO GitLab et OIDC** (#45) : via nuxt-auth-utils, LDAP à décider à part.
+- **Paramètres et état de l'instance** (#46) ⚠️ : état de la config et email de test, sans secret dans l'UI (règle « secrets par variables d'environnement »).
+- **Workspaces vus par l'admin** (#47) : liste, workspaces orphelins, suppression tracée.
+- **RBAC** (#48) ⚠️ : rôles par projet et projets privés d'abord ; rôles personnalisés proches des « workflows configurables », à décider.
+- **Statistiques d'usage** (#49) ⚠️ phase 4 : compteurs simples sur la page Administration.
+- **Données personnelles** (#50) : export JSON et suppression de son compte.
+
 ## Phase 4 — seulement si le besoin est réel
 
 - Pages collaboratives, Gantt, analytics (#25).
