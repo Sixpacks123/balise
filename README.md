@@ -18,6 +18,10 @@ des tâches, sous-tâches, tâches récurrentes, commentaires, jalons, releases,
 Autres comptes, même mot de passe : `alice`, `bruno`, `chloe`, `david`, `emma`, `farid`, `gael`, `hugo` (`@balise.local`).
 Relancer le seed recrée ces deux workspaces : les modifications faites dedans sont perdues.
 
+## Production
+
+`docker compose -f docker-compose.prod.yml up -d --build`, après avoir copié `.env.production.example` en `.env` et l'avoir rempli. Migrations au démarrage, healthcheck sur `/api/health`. Détails, reverse proxy et sauvegardes : page Déploiement de la doc (`docs-site/content/3.administration/0.deploiement.md`).
+
 ## API et MCP
 
 - API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`, documentation interactive (Swagger UI) sur `/api/v1/docs`.
@@ -44,6 +48,15 @@ Un job rattrape toutes les 15 minutes ce que les webhooks ont manqué. Une issue
 - Un compte désactivé ne peut plus se connecter, ses sessions sont rejetées et ses tokens API ne fonctionnent plus.
 - Mot de passe oublié et invitations envoient un email si `NUXT_SMTP_URL` est renseigné (ex. `smtps://user:pass@smtp.example.com:465`, expéditeur `NUXT_SMTP_FROM`). Sans SMTP, l'email est écrit dans les logs en développement, et le lien d'invitation reste affiché à l'admin qui l'a créé.
 - `NUXT_APP_URL` (adresse publique de Balise) est obligatoire en production : les liens des emails en dépendent, pas de l'en-tête `Host` de la requête.
+
+## Sécurité
+
+- Sessions : chaque connexion est une ligne en base (appareil, IP, dernière activité). Paramètres > Sécurité liste ses sessions et permet de les fermer ; l'admin peut déconnecter un compte partout. Durée maximale : `NUXT_SESSION_MAX_AGE_DAYS`. Derrière un reverse proxy, `NUXT_TRUST_PROXY=true` pour lire l'IP réelle.
+- Journal d'audit (Administration > Audit log) : connexions, échecs, changements de mot de passe, 2FA, actions d'admin, tokens. Purgé après `NUXT_AUDIT_RETENTION_DAYS` jours par le job `maintenance:purge`.
+- Connexion : limitée par IP, compte bloqué 15 minutes après `NUXT_LOGIN_MAX_ATTEMPTS` échecs (l'admin peut le débloquer). Mots de passe d'au moins `NUXT_PASSWORD_MIN_LENGTH` caractères, mots de passe courants refusés.
+- Tokens API : expiration à 30, 90 ou 365 jours (90 par défaut), ou sans expiration.
+- Double authentification (TOTP, avec codes de secours) : facultative, ou exigée pour les admins ou pour tous (Administration > Settings). Le secret est chiffré avec une clé dérivée de `NUXT_APP_SECRET`.
+- SSO : connexion avec GitLab (`NUXT_OAUTH_GITLAB_*`) et/ou un fournisseur OIDC (`NUXT_OAUTH_OIDC_*`), voir `.env.example`. URL de redirection à déclarer chez le fournisseur : `https://<balise>/auth/gitlab` ou `https://<balise>/auth/oidc`. Un compte existant est rattaché par son email vérifié ; sinon un compte est créé selon le mode d'inscription (en mode invitation, seulement si une invitation attend cet email). L'admin peut réserver le mot de passe aux administrateurs (« Single sign-on only »), qui gardent ainsi un accès de secours.
 
 ## Droits
 

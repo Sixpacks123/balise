@@ -7,6 +7,13 @@ const { current, refresh: refreshWorkspaces, ready } = useWorkspaces()
 await ready
 const { profile } = useProfile()
 
+const route = useRoute()
+watchEffect(() => {
+  if (profile.value?.twoFactorSetupRequired && route.path !== '/settings/security') {
+    navigateTo('/settings/security')
+  }
+})
+
 useActivityEvents((event) => {
   if (event.entityType === 'workspace') {
     refreshWorkspaces()

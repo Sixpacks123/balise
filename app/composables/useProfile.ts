@@ -5,13 +5,58 @@ export function useProfile() {
   const { data: profile, refresh } = useFetch('/api/me', { key: 'me', immediate: loggedIn.value, watch: [loggedIn] })
 
   async function update(input: UpdateProfileInput) {
-    profile.value = await $fetch('/api/me', { method: 'PATCH', body: input })
-    await refreshSession()
+    await $fetch('/api/me', { method: 'PATCH', body: input })
+    await Promise.all([refresh(), refreshSession()])
   }
+
+  return { profile, refresh, update }
+}
+
+export function useSecurity() {
+  const { data: sessions, refresh } = useFetch('/api/me/sessions', { key: 'my-sessions', default: () => [] })
 
   async function changePassword(input: ChangePasswordInput) {
     await $fetch('/api/me/password', { method: 'PUT', body: input })
+    await refresh()
   }
 
-  return { profile, refresh, update, changePassword }
+  async function revokeSession(id: string) {
+    await $fetch(`/api/me/sessions/${id}`, { method: 'DELETE' })
+    await refresh()
+  }
+
+  async function revokeOtherSessions() {
+    await $fetch('/api/me/sessions', { method: 'DELETE' })
+    await refresh()
+  }
+
+  return { sessions, changePassword, revokeSession, revokeOtherSessions }
+}
+
+export function useTwoFactor() {
+  const { refresh: refreshProfile } = useProfile()
+  const { data: status, refresh } = useFetch('/api/me/two-factor', { key: 'my-two-factor' })
+
+  function startSetup() {
+    return $fetch('/api/me/two-factor/setup', { method: 'POST' })
+  }
+
+  async function confirmSetup(code: string) {
+    const result = await $fetch('/api/me/two-factor/confirm', { method: 'POST', body: { code } })
+    await Promise.all([refresh(), refreshProfile()])
+    return result.recoveryCodes
+  }
+
+  async function regenerateRecoveryCodes(code: string) {
+    const result = await $fetch('/api/me/two-factor/recovery-codes', { method: 'POST', body: { code } })
+    await refresh()
+    return result.recoveryCodes
+  }
+
+  async function disable(code: string) {
+    await $fetch('/api/me/two-factor', { method: 'DELETE', body: { code } })
+    await Promise.all([refresh(), refreshProfile()])
+  }
+
+  return { status, startSetup, confirmSetup, regenerateRecoveryCodes, disable }
 }
