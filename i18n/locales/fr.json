@@ -73,7 +73,32 @@
       "continueWith": "Continuer avec {provider}",
       "noAccount": "Pas encore de compte ?",
       "createOne": "En créer un",
-      "forgot": "Mot de passe oublié ?"
+      "forgot": "Mot de passe oublié ?",
+      "landing": {
+        "kicker": "Gestion de projet, auto-hébergée",
+        "hero": {
+          "plan": "Planifier.",
+          "ship": "Livrer.",
+          "repeat": "Itérer."
+        },
+        "lines": {
+          "one": "Projets, tâches et releases, en temps réel.",
+          "two": "Synchronisé avec GitLab, lisible par Claude.",
+          "three": "Listes, tableaux, roadmap et cycles."
+        },
+        "features": {
+          "projects": "Projets",
+          "tasks": "Tâches",
+          "releases": "Releases",
+          "gitlab": "GitLab"
+        },
+        "stickers": {
+          "task": "BAL-42 · En cours",
+          "release": "v1.4 livrée",
+          "mr": "MR !128 fusionnée",
+          "cycle": "Cycle 12 · 80 %"
+        }
+      }
     },
     "twoFactor": {
       "title": "Double authentification",
@@ -804,6 +829,59 @@
       "publish": "Publier dans GitLab",
       "confirmTitle": "Publier {name} dans GitLab ?",
       "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
+    }
+  },
+  "home": {
+    "title": "Accueil",
+    "greeting": {
+      "morning": "Bonjour, {name}",
+      "afternoon": "Bon après-midi, {name}",
+      "evening": "Bonsoir, {name}"
+    },
+    "summary": {
+      "none": "Aucune tâche ouverte ne vous est assignée.",
+      "open": "{n} tâche ouverte | {n} tâches ouvertes",
+      "dueThisWeek": "{n} à faire cette semaine",
+      "overdue": "{n} en retard"
+    },
+    "completed": {
+      "title": "Terminées ces 8 dernières semaines",
+      "done": "Terminées",
+      "aria": "Tâches que j'ai terminées par semaine"
+    },
+    "status": {
+      "title": "Par statut",
+      "description": "Mes tâches ouvertes.",
+      "empty": "Rien d'ouvert.",
+      "open": "ouvertes",
+      "aria": "Mes tâches ouvertes par statut"
+    },
+    "workload": {
+      "title": "Charge",
+      "description": "Tâches ouvertes par semaine d'échéance.",
+      "late": "Retard",
+      "overdue": "En retard",
+      "due": "À faire",
+      "aria": "Mes tâches ouvertes par semaine d'échéance"
+    },
+    "tasks": {
+      "title": "Mes tâches ouvertes",
+      "description": "Qui me sont assignées, dans tous mes workspaces.",
+      "empty": "Plus rien. Bravo.",
+      "overdue": "En retard",
+      "nextWeek": "7 prochains jours",
+      "later": "Plus tard",
+      "noDate": "Sans échéance"
+    },
+    "projects": {
+      "title": "Mes projets",
+      "description": "Avancement des tâches qui me sont assignées.",
+      "empty": "Aucune tâche assignée pour l'instant."
+    },
+    "noWorkspace": {
+      "title": "Pas encore de workspace",
+      "description": "Créez un workspace pour travailler avec votre équipe.",
+      "action": "Nouveau workspace"
     }
   }
 }
