@@ -163,6 +163,6 @@ export async function renderCalendarFeed(db: Db, token: string, baseUrl: string)
 
   const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, workspaceId))
   const project = projectList.find(p => p.id === projectId)
-  await db.update(calendarFeeds).set({ lastUsedAt: new Date() }).where(eq(calendarFeeds.id, feed.id))
+  await db.update(calendarFeeds).set({ lastUsedAt: new Date() }).where(and(eq(calendarFeeds.workspaceId, workspaceId), eq(calendarFeeds.id, feed.id)))
   return renderCalendar(`${await getInstanceName(db)} · ${project?.name ?? workspace!.name}`, events)
 }

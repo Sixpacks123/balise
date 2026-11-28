@@ -95,7 +95,7 @@ export async function sendReminders(db: Db, now = new Date()) {
     .where(and(isNull(reminders.sentAt), lte(reminders.remindAt, now)))
   for (const reminder of due) {
     await db.transaction(async (tx) => {
-      await tx.update(reminders).set({ sentAt: now }).where(eq(reminders.id, reminder.id))
+      await tx.update(reminders).set({ sentAt: now }).where(and(eq(reminders.workspaceId, reminder.workspaceId), eq(reminders.id, reminder.id)))
       const created = await tx
         .insert(notifications)
         .values({ workspaceId: reminder.workspaceId, userId: reminder.userId, taskId: reminder.taskId, kind: 'reminder', key: `reminder:${reminder.id}` })
