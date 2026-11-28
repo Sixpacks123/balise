@@ -62,4 +62,6 @@ Rôles d'un workspace, du plus faible au plus fort : viewer, member, admin, owne
 
 L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
 
+La documentation utilisateur (site Docus) est dans [docs-site](./docs-site).
+
 Les règles du projet sont dans [CLAUDE.md](./CLAUDE.md).

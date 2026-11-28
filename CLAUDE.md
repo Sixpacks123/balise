@@ -59,6 +59,7 @@ server/
   v1/                 # forme compacte de l'API publique, spec OpenAPI, serveur MCP
   ws/                 # handlers WebSocket
 shared/               # schémas Zod et types partagés
+docs-site/            # doc utilisateur (Docus), app séparée avec ses propres dépendances
 ```
 
 ## Modèle de données
@@ -155,3 +156,4 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
 2. Les tests du domaine touché passent, et un test couvre le nouveau comportement.
 3. Une modif de schéma a sa migration générée.
 4. Une modif de `server/api/v1/` met à jour la spec OpenAPI.
+5. Un changement visible par l'utilisateur met à jour la page concernée de `docs-site/content/`.
