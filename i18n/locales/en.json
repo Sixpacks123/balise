@@ -1061,7 +1061,6 @@
     }
   },
   "epics": {
-    "title": "Epics",
     "new": "New epic",
     "create": "Create epic",
     "empty": "No epic yet",
