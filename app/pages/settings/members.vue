@@ -1,11 +1,18 @@
 <script setup lang="ts">
-const { current } = useWorkspaces()
+const { current, refresh: refreshWorkspaces } = useWorkspaces()
 const workspaceId = computed(() => current.value?.id)
 
 const { data: members, refresh } = useFetch(() => `/api/workspaces/${workspaceId.value}/members`, {
   default: () => [],
   immediate: !!workspaceId.value,
   watch: [workspaceId]
+})
+
+useActivityEvents((event) => {
+  if (event.entityType === 'member') {
+    refresh()
+    refreshWorkspaces()
+  }
 })
 
 const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')

@@ -1,0 +1,33 @@
+<script setup lang="ts">
+const props = defineProps<{ workspaceId: string }>()
+
+const { data: entries, refresh } = useFetch(() => `/api/workspaces/${props.workspaceId}/activity`, { default: () => [] })
+
+useActivityEvents(() => refresh())
+
+function describe(entry: typeof entries.value[number]) {
+  const actor = entry.actorName ?? 'Someone'
+  const member = entry.memberName ?? 'a former user'
+  switch (`${entry.entityType}.${entry.action}`) {
+    case 'workspace.created': return `${actor} created the workspace`
+    case 'member.added': return `${actor} added ${member} as ${entry.data.role}`
+    case 'member.role_changed': return `${actor} changed ${member}'s role to ${entry.data.to}`
+    case 'member.removed': return entry.actorName === entry.memberName ? `${member} left the workspace` : `${actor} removed ${member}`
+    default: return `${actor} ${entry.action} ${entry.entityType}`
+  }
+}
+</script>
+
+<template>
+  <UPageCard title="Activity" variant="subtle" :ui="{ container: 'gap-y-0' }">
+    <p v-if="!entries.length" class="text-sm text-muted">
+      No activity yet.
+    </p>
+    <ul v-else role="list" class="divide-y divide-default">
+      <li v-for="entry in entries" :key="entry.id" class="flex justify-between gap-4 py-2 text-sm">
+        <span class="text-highlighted">{{ describe(entry) }}</span>
+        <time class="text-muted shrink-0" :datetime="String(entry.createdAt)">{{ new Date(entry.createdAt).toLocaleString() }}</time>
+      </li>
+    </ul>
+  </UPageCard>
+</template>

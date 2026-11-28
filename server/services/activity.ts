@@ -1,0 +1,56 @@
+import { aliasedTable, and, desc, eq, lt, sql } from 'drizzle-orm'
+import type { Db } from '../db'
+import { activityLog, users } from '../db/schema'
+import { requireRole } from './access'
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+export type ActivityInput = {
+  workspaceId: string
+  actorId: string | null
+  entityType: string
+  entityId: string
+  action: string
+  data?: Record<string, unknown>
+}
+
+export function workspaceChannel(workspaceId: string) {
+  return `workspace_${workspaceId.replaceAll('-', '')}`
+}
+
+export async function logActivity(tx: Db | Tx, input: ActivityInput) {
+  const [entry] = await tx.insert(activityLog).values(input).returning()
+  const event = {
+    id: entry!.id,
+    entityType: entry!.entityType,
+    entityId: entry!.entityId,
+    action: entry!.action,
+    actorId: entry!.actorId,
+    createdAt: entry!.createdAt
+  }
+  await tx.execute(sql`select pg_notify(${workspaceChannel(input.workspaceId)}, ${JSON.stringify(event)})`)
+  return entry!
+}
+
+export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number }) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  const actor = aliasedTable(users, 'actor')
+  const subject = aliasedTable(users, 'subject')
+  return db
+    .select({
+      id: activityLog.id,
+      entityType: activityLog.entityType,
+      entityId: activityLog.entityId,
+      action: activityLog.action,
+      data: activityLog.data,
+      actorName: actor.name,
+      memberName: subject.name,
+      createdAt: activityLog.createdAt
+    })
+    .from(activityLog)
+    .leftJoin(actor, eq(actor.id, activityLog.actorId))
+    .leftJoin(subject, and(eq(activityLog.entityType, 'member'), eq(subject.id, activityLog.entityId)))
+    .where(and(eq(activityLog.workspaceId, workspaceId), options.before ? lt(activityLog.createdAt, options.before) : undefined))
+    .orderBy(desc(activityLog.createdAt))
+    .limit(options.limit)
+}

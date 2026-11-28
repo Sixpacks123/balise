@@ -3,6 +3,7 @@ import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { members, users } from '../db/schema'
 import { requireRole, type Role } from './access'
+import { logActivity } from './activity'
 import { findUserByEmail } from './users'
 
 export async function listMembers(db: Db, actorId: string, workspaceId: string) {
@@ -24,7 +25,13 @@ export async function addMember(db: Db, actorId: string, workspaceId: string, in
   if (!user) {
     throw createError({ status: 404, message: 'No user with this email' })
   }
-  const [member] = await db.insert(members).values({ workspaceId, userId: user.id, role: input.role }).onConflictDoNothing().returning()
+  const member = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(members).values({ workspaceId, userId: user.id, role: input.role }).onConflictDoNothing().returning()
+    if (row) {
+      await logActivity(tx, { workspaceId, actorId, entityType: 'member', entityId: user.id, action: 'added', data: { role: row.role } })
+    }
+    return row
+  })
   if (!member) {
     throw createError({ status: 409, message: 'Already a member' })
   }
@@ -58,7 +65,10 @@ export async function updateMemberRole(db: Db, actorId: string, workspaceId: str
   if (targetRole === 'owner' && role !== 'owner') {
     await assertNotLastOwner(db, workspaceId)
   }
-  await db.update(members).set({ role }).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
+  await db.transaction(async (tx) => {
+    await tx.update(members).set({ role }).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
+    await logActivity(tx, { workspaceId, actorId, entityType: 'member', entityId: userId, action: 'role_changed', data: { from: targetRole, to: role } })
+  })
   return { userId, role }
 }
 
@@ -71,5 +81,8 @@ export async function removeMember(db: Db, actorId: string, workspaceId: string,
     }
     await assertNotLastOwner(db, workspaceId)
   }
-  await db.delete(members).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
+  await db.transaction(async (tx) => {
+    await tx.delete(members).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
+    await logActivity(tx, { workspaceId, actorId, entityType: 'member', entityId: userId, action: 'removed' })
+  })
 }

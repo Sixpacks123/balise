@@ -7,15 +7,17 @@ import type { Role } from '../server/services/access'
 export function useTestDb() {
   const { client, db } = createDb(process.env.TEST_DATABASE_URL!)
   afterAll(() => client.end())
-  return db
+  return Object.assign(db, { client })
 }
 
-export async function createTestUser(db: ReturnType<typeof useTestDb>) {
+export type TestDb = ReturnType<typeof useTestDb>
+
+export async function createTestUser(db: TestDb) {
   const [user] = await db.insert(users).values({ email: `${randomUUID()}@test.local`, name: 'Test', passwordHash: 'x' }).returning()
   return user!
 }
 
-export async function createTestWorkspace(db: ReturnType<typeof useTestDb>, userId: string, role: Role = 'owner') {
+export async function createTestWorkspace(db: TestDb, userId: string, role: Role = 'owner') {
   const [workspace] = await db.insert(workspaces).values({ name: 'Test', slug: randomUUID() }).returning()
   await db.insert(members).values({ workspaceId: workspace!.id, userId, role })
   return workspace!

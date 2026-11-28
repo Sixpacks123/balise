@@ -36,3 +36,8 @@ export const tokenParamsSchema = workspaceParamsSchema.extend({
 export type CreateWorkspaceInput = z.output<typeof createWorkspaceSchema>
 export type AddMemberInput = z.output<typeof addMemberSchema>
 export type CreateTokenInput = z.output<typeof createTokenSchema>
+
+export const activityQuerySchema = z.object({
+  before: z.coerce.date().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50)
+})
