@@ -1,20 +1,16 @@
-import { drizzle } from 'drizzle-orm/postgres-js'
-import postgres from 'postgres'
-import * as schema from '../db/schema'
+import { createDb } from '../db'
 
-let client: postgres.Sql | undefined
-let database: ReturnType<typeof createDb> | undefined
+let instance: ReturnType<typeof createDb> | undefined
 
-function createDb(sql: postgres.Sql) {
-  return drizzle(sql, { schema, casing: 'snake_case' })
-}
-
-export function usePgClient() {
-  client ??= postgres(useRuntimeConfig().databaseUrl)
-  return client
+function getInstance() {
+  instance ??= createDb(useRuntimeConfig().databaseUrl)
+  return instance
 }
 
 export function useDb() {
-  database ??= createDb(usePgClient())
-  return database
+  return getInstance().db
+}
+
+export function usePgClient() {
+  return getInstance().client
 }
