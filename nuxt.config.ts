@@ -17,6 +17,9 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
 
   ui: {
+    theme: {
+      colors: ['primary', 'secondary', 'accent', 'pop', 'success', 'info', 'warning', 'error']
+    },
     eslint: {
       rules: {
         'no-unknown-classes': 'error',

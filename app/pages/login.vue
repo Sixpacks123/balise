@@ -12,9 +12,19 @@ const redirect = computed(() => {
 const { t } = useI18n()
 const colorMode = useColorMode()
 const dark = computed(() => colorMode.value === 'dark')
-const hero = computed(() => [t('auth.login.landing.hero.plan'), t('auth.login.landing.hero.ship'), t('auth.login.landing.hero.repeat')])
+const hero = computed(() => [
+  { text: t('auth.login.landing.hero.plan'), color: 'text-secondary' },
+  { text: t('auth.login.landing.hero.ship'), color: 'text-accent' },
+  { text: t('auth.login.landing.hero.repeat'), color: 'text-pop' }
+])
 const lines = computed(() => [t('auth.login.landing.lines.one'), t('auth.login.landing.lines.two'), t('auth.login.landing.lines.three')])
-const features = computed(() => ['projects', 'tasks', 'releases', 'gitlab'].map(key => t(`auth.login.landing.features.${key}`)))
+const features = computed(() => ['projects', 'tasks', 'releases', 'gitlab'].map(key => t(`auth.login.landing.features.${key}`)).join(' ✦ '))
+const stickers = computed(() => [
+  { text: t('auth.login.landing.stickers.task'), icon: 'i-lucide-circle-dot', look: 'bg-secondary text-inverted -rotate-6', position: 'left-[45%] top-[8%]' },
+  { text: t('auth.login.landing.stickers.mr'), icon: 'i-lucide-git-merge', look: 'bg-accent text-inverted rotate-3', position: 'left-[51%] top-[29%]' },
+  { text: t('auth.login.landing.stickers.release'), icon: 'i-lucide-rocket', look: 'bg-pop text-inverted rotate-6', position: 'left-[46%] top-[50%]' },
+  { text: t('auth.login.landing.stickers.cycle'), icon: 'i-lucide-refresh-cw', look: 'bg-warning text-inverted -rotate-3', position: 'left-[54%] top-[72%]' }
+])
 const { login, verifySecondFactor } = useAuth()
 const { registration, passwordLogin, providers } = useAuthMethods()
 const error = ref(route.query.error ? String(route.query.error) : '')
@@ -65,53 +75,79 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
 </script>
 
 <template>
-  <div class="relative isolate flex min-h-screen flex-col overflow-hidden bg-default">
+  <div class="relative isolate flex min-h-screen flex-col overflow-hidden bg-default font-display">
     <ClientOnly>
       <BitsDotGrid
         class-name="absolute! inset-0 -z-10"
-        :base-color="dark ? '#27272a' : '#e4e4e7'"
-        :active-color="dark ? '#ffffff' : '#09090b'"
-        :dot-size="2"
-        :gap="28"
-        :proximity="120"
+        :base-color="dark ? '#27272a' : '#ede9fe'"
+        active-color="#8b5cf6"
+        :dot-size="3"
+        :gap="30"
+        :proximity="140"
         :glow="0"
       />
     </ClientOnly>
 
-    <header class="grid grid-cols-12 gap-6 px-6 pt-6 text-sm sm:px-10 sm:pt-8">
-      <p class="col-span-6 font-bold tracking-tight text-highlighted sm:col-span-3">
-        Balise
+    <header class="flex items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
+      <p class="flex items-center gap-2 text-2xl font-semibold text-highlighted">
+        <span class="size-3 animate-bounce rounded-full bg-secondary" />
+        balise
       </p>
-      <BitsScrambledText class-name="hidden text-muted sm:col-span-6 sm:block" :radius="80" scramble-chars="·/">
+      <p class="rounded-full bg-elevated px-4 py-1.5 text-sm text-muted">
         {{ t('auth.login.landing.kicker') }}
-      </BitsScrambledText>
-      <p class="col-span-6 text-end text-muted tabular-nums sm:col-span-3">
-        {{ t('auth.login.landing.index') }}
       </p>
     </header>
 
-    <main class="grid flex-1 grid-cols-12 items-end gap-x-6 gap-y-12 px-6 py-12 sm:px-10">
-      <div class="col-span-12 lg:col-span-8">
+    <main class="relative grid flex-1 items-center gap-12 px-6 py-10 sm:px-10 lg:grid-cols-12">
+      <div class="pointer-events-none absolute inset-0 hidden lg:block">
+        <BitsAnimatedContent
+          v-for="(sticker, index) in stickers"
+          :key="sticker.text"
+          trigger="mount"
+          :distance="60"
+          :scale="0.6"
+          :delay="0.9 + index * 0.15"
+          class-name="pointer-events-auto absolute"
+          :class="sticker.position"
+        >
+          <BitsMagnet
+            :padding="80"
+            :magnet-strength="3"
+            :tilt="8"
+            :scale="1.06"
+          >
+            <span class="flex items-center gap-2 rounded-full px-4 py-2 text-base font-medium shadow-lg" :class="sticker.look">
+              <UIcon :name="sticker.icon" class="size-4" />
+              {{ sticker.text }}
+            </span>
+          </BitsMagnet>
+        </BitsAnimatedContent>
+      </div>
+
+      <div class="relative lg:col-span-7">
         <BitsShuffle
           v-for="(word, index) in hero"
-          :key="word"
-          :text="word"
+          :key="word.text"
+          :text="word.text"
           tag="h1"
           text-align="left"
-          class="text-[clamp(3.5rem,11vw,10rem)] leading-[0.88] font-bold tracking-tighter text-highlighted"
+          class="text-[clamp(3.5rem,10vw,9rem)] leading-[0.95] font-bold tracking-tight"
+          :class="word.color"
           :shuffle-times="3"
           :duration="0.45"
           :stagger="0.04"
           :max-delay="index * 0.25"
         />
-        <div class="mt-8 h-7">
+        <div class="mt-8 h-8">
           <BitsTextType
             :text="lines"
             as="p"
-            class-name="text-lg text-muted sm:text-xl"
+            class-name="text-xl text-toned sm:text-2xl"
             :typing-speed="35"
             :pause-duration="2600"
-            cursor-style="block"
+            cursor-style="character"
+            cursor-character="●"
+            cursor-class-name="text-secondary"
             :initial-delay="900"
           />
         </div>
@@ -119,62 +155,66 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
 
       <BitsAnimatedContent
         trigger="mount"
-        :distance="40"
-        :delay="0.5"
-        :blur="6"
-        class-name="col-span-12 sm:col-span-8 sm:col-start-3 lg:col-span-4 lg:col-start-9"
+        :distance="60"
+        :delay="0.4"
+        :scale="0.95"
+        class-name="relative lg:col-span-4 lg:col-start-9"
       >
-        <UAuthForm
-          v-if="needsCode"
-          :ui="{ header: 'text-start' }"
-          :title="t('auth.twoFactor.title')"
-          :description="t('auth.twoFactor.description')"
-          :schema="twoFactorCodeSchema"
-          :fields="codeFields"
-          :submit="{ label: t('auth.twoFactor.submit'), color: 'neutral' }"
-          @submit="onCode"
-        >
-          <template v-if="error" #validation>
-            <UAlert color="error" :title="error" />
-          </template>
-        </UAuthForm>
-        <UAuthForm
-          v-else
-          :ui="{ header: 'text-start' }"
-          :title="t('auth.login.title')"
-          :schema="loginSchema"
-          :fields="fields"
-          :providers="providerButtons"
-          :separator="passwordLogin === 'admins' ? t('auth.login.orAdmins') : t('auth.login.or')"
-          :submit="{ label: t('auth.login.submit'), color: 'neutral' }"
-          @submit="onSubmit"
-        >
-          <template v-if="registration !== 'closed' && passwordLogin === 'all'" #description>
-            {{ t('auth.login.noAccount') }} <ULink to="/register" class="text-highlighted underline underline-offset-4">{{ t('auth.login.createOne') }}</ULink>
-          </template>
-          <template #password-hint>
-            <ULink to="/forgot-password" class="text-highlighted underline underline-offset-4" tabindex="-1">
-              {{ t('auth.login.forgot') }}
-            </ULink>
-          </template>
-          <template v-if="error" #validation>
-            <UAlert color="error" :title="error" />
-          </template>
-        </UAuthForm>
+        <div class="rounded-[2rem] bg-default p-8 font-sans shadow-2xl ring-1 shadow-secondary/15 ring-default">
+          <UAuthForm
+            v-if="needsCode"
+            :ui="{ header: 'text-start', title: 'font-display text-3xl', root: 'gap-6' }"
+            :title="t('auth.twoFactor.title')"
+            :description="t('auth.twoFactor.description')"
+            :schema="twoFactorCodeSchema"
+            :fields="codeFields"
+            :submit="{ label: t('auth.twoFactor.submit'), size: 'lg', class: 'rounded-full bg-secondary hover:bg-secondary/90 justify-center' }"
+            @submit="onCode"
+          >
+            <template v-if="error" #validation>
+              <UAlert color="error" :title="error" />
+            </template>
+          </UAuthForm>
+          <UAuthForm
+            v-else
+            :ui="{ header: 'text-start', title: 'font-display text-3xl', root: 'gap-6' }"
+            :title="t('auth.login.title')"
+            :schema="loginSchema"
+            :fields="fields"
+            :providers="providerButtons"
+            :separator="passwordLogin === 'admins' ? t('auth.login.orAdmins') : t('auth.login.or')"
+            :submit="{ label: t('auth.login.submit'), size: 'lg', class: 'rounded-full bg-secondary hover:bg-secondary/90 justify-center' }"
+            @submit="onSubmit"
+          >
+            <template v-if="registration !== 'closed' && passwordLogin === 'all'" #description>
+              {{ t('auth.login.noAccount') }} <ULink to="/register" class="font-medium text-secondary">{{ t('auth.login.createOne') }}</ULink>
+            </template>
+            <template #password-hint>
+              <ULink to="/forgot-password" class="font-medium text-secondary" tabindex="-1">
+                {{ t('auth.login.forgot') }}
+              </ULink>
+            </template>
+            <template v-if="error" #validation>
+              <UAlert color="error" :title="error" />
+            </template>
+          </UAuthForm>
+        </div>
       </BitsAnimatedContent>
     </main>
 
-    <footer class="grid grid-cols-12 gap-6 px-6 pb-6 text-sm sm:px-10 sm:pb-8">
-      <BitsScrambledText
-        v-for="(feature, index) in features"
-        :key="feature"
-        class-name="col-span-6 text-muted sm:col-span-3"
-        :radius="60"
-        scramble-chars="·/"
-        :intro="false"
-      >
-        {{ `${String(index + 1).padStart(2, '0')} ${feature}` }}
-      </BitsScrambledText>
-    </footer>
+    <ClientOnly>
+      <BitsCurvedLoop
+        :marquee-text="features"
+        shape="wave"
+        :curve-amount="120"
+        :speed="1.2"
+        :font-size="64"
+        :font-weight="600"
+        separator="✦"
+        color="#a78bfa"
+        separator-color="#fb923c"
+        class-name="font-display"
+      />
+    </ClientOnly>
   </div>
 </template>

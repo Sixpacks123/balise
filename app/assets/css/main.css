@@ -1,8 +1,18 @@
 @import "tailwindcss" theme(static);
 @import "@nuxt/ui";
 
+/* Fredoka, SIL Open Font License 1.1, self-hosted (latin subset, variable 300 to 700) */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fredoka.woff2') format('woff2');
+}
+
 @theme static {
   --font-sans: 'Public Sans', sans-serif;
+  --font-display: 'Fredoka', sans-serif;
 
   --color-green-50: #EFFDF5;
   --color-green-100: #D9FBE8;

@@ -72,7 +72,6 @@
       "forgot": "Mot de passe oublié ?",
       "landing": {
         "kicker": "Gestion de projet, auto-hébergée",
-        "index": "01 — Connexion",
         "hero": {
           "plan": "Planifier.",
           "ship": "Livrer.",
@@ -88,6 +87,12 @@
           "tasks": "Tâches",
           "releases": "Releases",
           "gitlab": "GitLab"
+        },
+        "stickers": {
+          "task": "BAL-42 · En cours",
+          "release": "v1.4 livrée",
+          "mr": "MR !128 fusionnée",
+          "cycle": "Cycle 12 · 80 %"
         }
       }
     },

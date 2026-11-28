@@ -72,7 +72,6 @@
       "forgot": "Forgot password?",
       "landing": {
         "kicker": "Project management, self-hosted",
-        "index": "01 — Sign in",
         "hero": {
           "plan": "Plan.",
           "ship": "Ship.",
@@ -88,6 +87,12 @@
           "tasks": "Tasks",
           "releases": "Releases",
           "gitlab": "GitLab"
+        },
+        "stickers": {
+          "task": "BAL-42 · In progress",
+          "release": "v1.4 shipped",
+          "mr": "MR !128 merged",
+          "cycle": "Cycle 12 · 80%"
         }
       }
     },
