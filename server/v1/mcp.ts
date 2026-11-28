@@ -113,6 +113,15 @@ const tools: Record<string, Tool> = {
     readOnly: false,
     run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => ops.updateTask(db, a, ref, args)
   },
+  delete_task: {
+    description: 'Delete a task for good, with its comments. Prefer status canceled unless the user asks to delete it.',
+    input: v1TaskRefParamsSchema,
+    readOnly: false,
+    run: async (db, a, args: { ref: string }) => {
+      await ops.deleteTask(db, a, args.ref)
+      return { deleted: args.ref }
+    }
+  },
   comment_task: {
     description: 'Add a Markdown comment to a task, for example to report progress.',
     input: v1CommentSchema.extend(v1TaskRefParamsSchema.shape),

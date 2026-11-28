@@ -20,7 +20,7 @@ Ce qui reste à faire après les phases 1 et 2 (PR #8). Chaque point a son issue
 ## API
 
 - **Swagger UI** (#18) : page de documentation interactive de `/api/v1/openapi.json`.
-- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP. Lien entre releases Balise et tags GitLab : par le nom du tag (#74).
+- **Décisions ouvertes** (#19) : tranchées par Aubin le 2026-11-28 : pas de CLI (API v1 et MCP suffisent), `delete_task` ajouté au MCP. Lien entre releases Balise et tags GitLab : par le nom du tag (#74).
 
 ## Exports
 
@@ -50,7 +50,7 @@ Demandé par Aubin le 2026-11-28.
 
 Demandé par Aubin le 2026-11-28. ⚠️ indique ce qui touche le hors-périmètre de CLAUDE.md ou la phase 4.
 
-- **Epics multi-niveaux et tableau d'epics** (#28) : objectifs, programmes, puis tâches, sur plusieurs projets ; kanban des epics. À arbitrer avec les sous-tâches et les jalons.
+- **Epics multi-niveaux et tableau d'epics** (#28) : objectifs, programmes, puis tâches, sur plusieurs projets ; kanban des epics. Fait (PR #86) : objet epic séparé, choisi par Aubin. Reste : API v1 et MCP, regroupement par label, champ epic sur la page de tâche.
 - **Roadmap chronologique avec progression pondérée** (#29) ⚠️ : frise des jalons, releases et epics. Le poids (story points) est un champ d'estimation proche du time tracking et des champs custom ; la frise ressemble au Gantt de la phase 4.
 - **Dépendances entre tâches** (#30) : bloque / est bloquée par, alerte sur le chemin critique.
 - **Value Stream Analytics** (#31) ⚠️ phase 4 : temps passé par statut jusqu'au déploiement.
@@ -70,11 +70,11 @@ Demandé par Aubin le 2026-11-28, après l'administration de base (#12 à #17). 
 - **Sécurité de connexion** (#43) : limite de débit, verrouillage après échecs, politique de mot de passe.
 - **Double authentification TOTP** (#44) : codes de secours, obligatoire pour les admins en option.
 - **SSO GitLab et OIDC** (#45) : via nuxt-auth-utils, LDAP à décider à part.
-- **Paramètres et état de l'instance** (#46) ⚠️ : état de la config et email de test, sans secret dans l'UI (règle « secrets par variables d'environnement »).
-- **Workspaces vus par l'admin** (#47) : liste, workspaces orphelins, suppression tracée.
-- **RBAC** (#48) ⚠️ : rôles par projet et projets privés d'abord ; rôles personnalisés proches des « workflows configurables », à décider.
+- **Paramètres et état de l'instance** (#46) ⚠️ : état de la config et email de test, sans secret dans l'UI (règle « secrets par variables d'environnement »). Fait (PR #86) : état, email de test, domaines autorisés, annonce. Reste : nom d'instance, rôle par défaut des invités.
+- **Workspaces vus par l'admin** (#47) : liste, workspaces orphelins, suppression tracée. Fait (PR #86).
+- **RBAC** (#48) ⚠️ : rôles par projet et projets privés d'abord (fait, PR #86) ; rôles personnalisés proches des « workflows configurables », à décider.
 - **Statistiques d'usage** (#49) ⚠️ phase 4 : compteurs simples sur la page Administration.
-- **Données personnelles** (#50) : export JSON et suppression de son compte.
+- **Données personnelles** (#50) : export JSON et suppression de son compte. Fait (PR #86).
 
 ## GitLab bidirectionnel
 
