@@ -2,6 +2,7 @@
 import type { TaskFilter } from '#shared/schemas/planning'
 import { taskStatuses } from '#shared/schemas/tasks'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -13,17 +14,17 @@ const { tasks, update, updateMany, removeMany } = useTasks('all')
 const { user } = useUserSession()
 
 const view = ref<'list' | 'board'>('list')
-const viewItems = [
-  { label: 'List', icon: 'i-lucide-list', value: 'list' },
-  { label: 'Board', icon: 'i-lucide-square-kanban', value: 'board' }
-]
+const viewItems = computed(() => [
+  { label: t('projects.views.list'), icon: 'i-lucide-list', value: 'list' },
+  { label: t('projects.views.board'), icon: 'i-lucide-square-kanban', value: 'board' }
+])
 
 const filter = ref<TaskFilter & { projectId?: string }>({})
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
 
 const projectItems = computed(() => projects.value.filter(p => !p.archivedAt).map(p => ({ label: `${p.key} · ${p.name}`, value: p.id })))
-const statusItems = taskStatuses.map(status => ({ label: statusMeta[status].label, value: status }))
+const statusItems = computed(() => taskStatuses.map(status => ({ label: statusMeta[status].label, value: status })))
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, value: m.userId })))
 const labelItems = computed(() => labels.value.map(l => ({ label: l.name, value: l.id })))
 
@@ -47,7 +48,7 @@ function openTask(task: TaskItem) {
 <template>
   <UDashboardPanel id="tasks">
     <template #header>
-      <UDashboardNavbar title="Tasks">
+      <UDashboardNavbar :title="t('nav.tasks')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -67,7 +68,7 @@ function openTask(task: TaskItem) {
         </template>
         <template #right>
           <UButton
-            label="My open tasks"
+            :label="t('tasks.myOpen')"
             icon="i-lucide-user-check"
             color="neutral"
             variant="ghost"
@@ -82,13 +83,13 @@ function openTask(task: TaskItem) {
         <UInput
           v-model="filter.q"
           icon="i-lucide-search"
-          placeholder="Filter tasks..."
+          :placeholder="t('filters.search')"
           class="max-w-sm"
         />
         <div class="flex flex-wrap items-center gap-1.5">
           <UButton
             v-if="hasFilter"
-            label="Clear"
+            :label="t('filters.clear')"
             icon="i-lucide-x"
             color="neutral"
             variant="ghost"
@@ -97,26 +98,26 @@ function openTask(task: TaskItem) {
           <USelect
             v-model="filter.projectId"
             :items="projectItems"
-            placeholder="Project"
+            :placeholder="t('tasks.fields.project')"
             class="min-w-32"
           />
           <USelect
             v-model="filter.status"
             :items="statusItems"
             multiple
-            placeholder="Status"
+            :placeholder="t('tasks.fields.status')"
             class="min-w-28"
           />
           <USelect
             v-model="filter.assigneeId"
             :items="memberItems"
-            placeholder="Assignee"
+            :placeholder="t('tasks.fields.assignee')"
             class="min-w-28"
           />
           <USelect
             v-model="filter.labelId"
             :items="labelItems"
-            placeholder="Label"
+            :placeholder="t('tasks.fields.label')"
             class="min-w-24"
           />
         </div>

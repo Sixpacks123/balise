@@ -8,18 +8,19 @@ const { canManage } = usePermissions()
 const showAll = ref(false)
 const { tokens, create, revoke } = useTokens(showAll)
 const toast = useToast()
+const { t, locale } = useI18n()
 
 const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'], expiresInDays: 90 })
-const expirationItems = [...tokenExpirations.map(days => ({ label: `${days} days`, value: days })), { label: 'Never', value: null }]
+const expirationItems = computed(() => [...tokenExpirations.map(days => ({ label: t('settings.tokens.days', { count: days }), value: days })), { label: t('settings.tokens.never'), value: null }])
 const STALE_MS = 90 * 24 * 3600 * 1000
 
 function tokenStatus(token: typeof tokens.value[number]) {
   const now = Date.now()
   if (token.expiresAt && new Date(token.expiresAt).getTime() < now) {
-    return 'expired'
+    return t('settings.tokens.expired')
   }
   const lastActivity = new Date(token.lastUsedAt ?? token.createdAt).getTime()
-  return now - lastActivity > STALE_MS ? 'unused for 90 days' : null
+  return now - lastActivity > STALE_MS ? t('settings.tokens.stale') : null
 }
 
 async function onRevoke(id: string) {
@@ -46,13 +47,13 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
 <template>
   <div v-if="current" class="space-y-6">
     <UPageCard
-      title="API tokens"
-      description="Tokens for the CLI and the MCP server, limited to this workspace and to your role."
+      :title="t('settings.nav.tokens')"
+      :description="t('settings.tokens.description')"
       variant="naked"
       orientation="horizontal"
     >
       <UButton
-        label="API documentation"
+        :label="t('settings.tokens.docs')"
         to="/api/v1/docs"
         target="_blank"
         external
@@ -70,23 +71,23 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
         class="flex flex-wrap items-end gap-4"
         @submit="onSubmit"
       >
-        <UFormField label="Name" name="name">
+        <UFormField :label="t('common.name')" name="name">
           <UInput v-model="state.name" placeholder="Claude Code" />
         </UFormField>
-        <UFormField label="Scopes" name="scopes">
+        <UFormField :label="t('settings.tokens.scopes')" name="scopes">
           <UCheckboxGroup v-model="state.scopes" :items="[...tokenScopes]" orientation="horizontal" />
         </UFormField>
-        <UFormField label="Expires after" name="expiresInDays">
+        <UFormField :label="t('settings.tokens.expiresAfter')" name="expiresInDays">
           <USelect v-model="state.expiresInDays" :items="expirationItems" class="w-32" />
         </UFormField>
-        <UButton type="submit" label="Create token" color="neutral" />
+        <UButton type="submit" :label="t('settings.tokens.create')" color="neutral" />
       </UForm>
 
       <UAlert
         v-if="createdToken"
         color="success"
         variant="subtle"
-        title="Copy this token now, it will not be shown again."
+        :title="t('settings.tokens.copy')"
         :close="true"
         @update:open="createdToken = ''"
       >
@@ -95,7 +96,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
             {{ createdToken }}
           </p>
           <p class="mt-2">
-            Connect Claude Code to this workspace:
+            {{ t('settings.tokens.connect') }}
           </p>
           <p class="font-mono break-all">
             {{ mcpCommand }}
@@ -107,12 +108,12 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
     <USwitch
       v-if="canManage"
       v-model="showAll"
-      label="Show the tokens of all members"
+      :label="t('settings.tokens.showAll')"
     />
 
     <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
       <p v-if="!tokens.length" class="p-4 text-sm text-muted">
-        No tokens yet.
+        {{ t('settings.tokens.empty') }}
       </p>
       <ul v-else role="list" class="divide-y divide-default">
         <li v-for="token in tokens" :key="token.id" class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6">
@@ -129,11 +130,11 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
               />
             </p>
             <p class="text-muted">
-              {{ token.scopes.join(', ') }} · {{ token.lastUsedAt ? `last used ${new Date(token.lastUsedAt).toLocaleString()}` : 'never used' }} · {{ token.expiresAt ? `expires ${new Date(token.expiresAt).toLocaleDateString()}` : 'no expiry' }}
+              {{ token.scopes.join(', ') }} · {{ token.lastUsedAt ? t('settings.tokens.lastUsed', { date: new Date(token.lastUsedAt).toLocaleString(locale) }) : t('settings.tokens.neverUsed') }} · {{ token.expiresAt ? t('settings.tokens.expires', { date: new Date(token.expiresAt).toLocaleDateString(locale) }) : t('settings.tokens.noExpiry') }}
             </p>
           </div>
           <UButton
-            label="Revoke"
+            :label="t('settings.tokens.revoke')"
             color="error"
             variant="ghost"
             @click="onRevoke(token.id)"

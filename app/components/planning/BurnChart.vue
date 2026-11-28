@@ -19,8 +19,8 @@ const data = computed(() => {
 })
 
 const categories = computed(() => props.mode === 'burnup'
-  ? [{ key: 'a' as const, label: t('planning.burn.scope') }, { key: 'b' as const, label: t('planning.burn.done'), color: 'var(--ui-text-dimmed)' }]
-  : [{ key: 'a' as const, label: t('planning.burn.remaining') }, { key: 'b' as const, label: t('planning.burn.ideal'), color: 'var(--ui-text-dimmed)' }])
+  ? [{ key: 'a' as const, label: t('planning.chartScope') }, { key: 'b' as const, label: t('planning.chartDone'), color: 'var(--ui-text-dimmed)' }]
+  : [{ key: 'a' as const, label: t('planning.chartRemaining') }, { key: 'b' as const, label: t('planning.chartIdeal'), color: 'var(--ui-text-dimmed)' }])
 </script>
 
 <template>

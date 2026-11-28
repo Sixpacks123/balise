@@ -4,30 +4,15 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{ task: TaskItem }>()
 
-const { t } = useI18n()
 const toast = useToast()
+const { t, te, locale } = useI18n()
 const { user } = useUserSession()
 const { canComment, canManage } = usePermissions()
 const { comments, add, remove } = useTaskComments(() => props.task.id)
 const { entries } = useTaskActivity(() => props.task.id)
 
-const fieldNames: Record<string, string> = {
-  title: 'the title',
-  description: 'the description',
-  priority: 'the priority',
-  assigneeId: 'the assignee',
-  dueDate: 'the due date',
-  recurrence: 'the recurrence',
-  labelIds: 'the labels',
-  milestoneId: 'the milestone',
-  cycleId: 'the cycle',
-  releaseIds: 'the releases',
-  blockedByIds: 'the dependencies',
-  parentId: 'the parent task'
-}
-
 function describe(entry: typeof entries.value[number]) {
-  const actor = entry.data.source === 'gitlab' ? 'GitLab' : entry.actorName ?? 'Someone'
+  const actor = entry.data.source === 'gitlab' ? 'GitLab' : entry.actorName ?? t('activity.someone')
   if (entry.action === 'gitlab_issue_linked' || entry.action === 'gitlab_issue_unlinked') {
     return t(`tasks.timeline.${entry.action === 'gitlab_issue_linked' ? 'gitlabLinked' : 'gitlabUnlinked'}`, { actor, iid: entry.data.iid })
   }
@@ -35,13 +20,13 @@ function describe(entry: typeof entries.value[number]) {
     return t('tasks.timeline.gitlabConflict', { fields: (entry.data.conflicts as { field: string }[] | undefined ?? []).map(conflict => t(`tasks.timeline.fields.${conflict.field}`)).join(', ') })
   }
   if (entry.action === 'created') {
-    return `${actor} created the task`
+    return t('tasks.timeline.created', { actor })
   }
   if (entry.data.status) {
-    return `${actor} moved it to ${statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status}`
+    return t('tasks.timeline.moved', { actor, status: statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status })
   }
-  const fields = (entry.data.fields as string[] | undefined ?? []).map(field => fieldNames[field]).filter(Boolean)
-  return fields.length ? `${actor} changed ${fields.join(', ')}` : `${actor} updated the task`
+  const fields = (entry.data.fields as string[] | undefined ?? []).filter(field => te(`tasks.timeline.fields.${field}`)).map(field => t(`tasks.timeline.fields.${field}`))
+  return fields.length ? t('tasks.timeline.changed', { actor, fields: fields.join(', ') }) : t('tasks.timeline.updated', { actor })
 }
 
 type Item = TimelineItem & { at: number } & ({ slot?: undefined } | { slot: 'comment', commentId: string, authorId: string | null, body: string })
@@ -50,13 +35,13 @@ const items = computed<Item[]>(() => [
   ...entries.value.map(entry => ({
     at: new Date(entry.createdAt).getTime(),
     title: describe(entry),
-    date: new Date(entry.createdAt).toLocaleString(),
+    date: new Date(entry.createdAt).toLocaleString(locale.value),
     icon: entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-simple-icons-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
   })),
   ...comments.value.map(comment => ({
     at: new Date(comment.createdAt).getTime(),
-    title: comment.authorName ?? 'Former member',
-    date: new Date(comment.createdAt).toLocaleString(),
+    title: comment.authorName ?? t('tasks.timeline.formerMember'),
+    date: new Date(comment.createdAt).toLocaleString(locale.value),
     icon: 'i-lucide-message-square',
     slot: 'comment' as const,
     commentId: comment.id,
@@ -88,7 +73,7 @@ async function onRemove(id: string) {
 <template>
   <section class="space-y-4">
     <h2 class="font-medium text-highlighted">
-      Activity
+      {{ t('activity.title') }}
     </h2>
     <UTimeline
       :items="items"
@@ -110,15 +95,15 @@ async function onRemove(id: string) {
             size="xs"
             color="neutral"
             variant="ghost"
-            aria-label="Delete comment"
+            :aria-label="t('tasks.comments.delete')"
             @click="onRemove(item.commentId)"
           />
         </div>
       </template>
     </UTimeline>
     <form v-if="canComment" class="space-y-2" @submit.prevent="onComment">
-      <TasksEditor v-model="newComment" placeholder="Write a comment" />
-      <UButton type="submit" label="Comment" :disabled="!newComment.trim()" />
+      <TasksEditor v-model="newComment" :placeholder="t('tasks.comments.placeholder')" />
+      <UButton type="submit" :label="t('tasks.comments.submit')" :disabled="!newComment.trim()" />
     </form>
   </section>
 </template>

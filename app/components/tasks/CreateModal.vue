@@ -14,6 +14,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { create } = useTasks(() => props.project.id)
 const toast = useToast()
+const { t } = useI18n()
 
 function initial(): CreateTaskInput {
   const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
@@ -36,7 +37,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="state.parentId ? 'New subtask' : `New task in ${project.name}`">
+  <UModal v-model:open="open" :title="state.parentId ? t('tasks.newSubtask') : t('tasks.newIn', { project: project.name })">
     <template #body>
       <UForm
         :schema="createTaskSchema"
@@ -44,10 +45,10 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Title" name="title">
+        <UFormField :label="t('tasks.fields.title')" name="title">
           <UInput v-model="state.title" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Description" name="description">
+        <UFormField :label="t('tasks.fields.description')" name="description">
           <UTextarea v-model="state.description" class="w-full" :rows="4" />
         </UFormField>
         <TasksFields
@@ -64,7 +65,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
           :labels="labels"
           :planning="planning"
         />
-        <UButton type="submit" label="Create" />
+        <UButton type="submit" :label="t('common.create')" />
       </UForm>
     </template>
   </UModal>

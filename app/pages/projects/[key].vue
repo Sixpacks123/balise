@@ -38,7 +38,7 @@ const links = computed<NavigationMenuItem[]>(() => [
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
 
-const statusItems = taskStatuses.map(status => ({ label: statusMeta[status].label, value: status }))
+const statusItems = computed(() => taskStatuses.map(status => ({ label: statusMeta[status].label, value: status })))
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, value: m.userId })))
 const labelItems = computed(() => labels.value.map(l => ({ label: l.name, value: l.id })))
 const milestoneItems = computed(() => planning.value.milestones.map(m => ({ label: m.name, value: m.id })))

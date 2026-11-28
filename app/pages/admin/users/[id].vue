@@ -4,6 +4,7 @@ const userId = String(route.params.id)
 const { profile } = useProfile()
 const { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, removeIdentity, unlock, remove } = useAdminUser(userId)
 const toast = useToast()
+const { t, locale } = useI18n()
 
 const isSelf = computed(() => profile.value?.id === userId)
 const resetLink = ref('')
@@ -31,11 +32,11 @@ function onDelete() {
     await remove()
     deleteOpen.value = false
     await navigateTo('/admin/users')
-  }, 'Account deleted')
+  }, t('admin.user.deleted'))
 }
 
 function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleString() : 'never'
+  return value ? new Date(value).toLocaleString(locale.value) : t('admin.user.never')
 }
 </script>
 
@@ -44,7 +45,7 @@ function formatDate(value: string | null) {
     v-if="error"
     color="error"
     variant="subtle"
-    title="User not found"
+    :title="t('admin.user.notFound')"
   />
   <div v-else-if="user" class="space-y-6">
     <UPageCard variant="naked" orientation="horizontal">
@@ -53,13 +54,13 @@ function formatDate(value: string | null) {
           {{ user.name }}
           <UBadge
             v-if="user.isAdmin"
-            label="Admin"
+            :label="t('admin.users.admin')"
             variant="subtle"
             size="sm"
           />
           <UBadge
             v-if="user.disabledAt"
-            label="Disabled"
+            :label="t('admin.users.disabled')"
             color="error"
             variant="subtle"
             size="sm"
@@ -73,7 +74,7 @@ function formatDate(value: string | null) {
           />
           <UBadge
             v-if="user.locked"
-            label="Locked"
+            :label="t('admin.user.locked')"
             color="warning"
             variant="subtle"
             size="sm"
@@ -81,10 +82,10 @@ function formatDate(value: string | null) {
         </span>
       </template>
       <template #description>
-        {{ user.email }} · created {{ new Date(user.createdAt).toLocaleDateString() }} · last login {{ formatDate(user.lastLoginAt) }}
+        {{ user.email }} · {{ t('admin.user.summary', { created: new Date(user.createdAt).toLocaleDateString(locale), login: formatDate(user.lastLoginAt) }) }}
       </template>
       <UButton
-        label="All users"
+        :label="t('admin.user.all')"
         icon="i-lucide-arrow-left"
         color="neutral"
         variant="ghost"
@@ -95,46 +96,46 @@ function formatDate(value: string | null) {
 
     <UPageCard
       v-if="!isSelf"
-      title="Account"
-      description="A disabled account cannot sign in, its sessions end and its API tokens stop working."
+      :title="t('admin.user.account')"
+      :description="t('admin.user.accountDescription')"
       variant="subtle"
     >
       <div class="flex flex-wrap gap-2">
         <UButton
-          :label="user.disabledAt ? 'Enable account' : 'Disable account'"
+          :label="user.disabledAt ? t('admin.user.enable') : t('admin.user.disable')"
           :color="user.disabledAt ? 'neutral' : 'error'"
           variant="outline"
           @click="run(() => update({ disabled: !user!.disabledAt }))"
         />
         <UButton
-          :label="user.isAdmin ? 'Remove admin' : 'Make admin'"
+          :label="user.isAdmin ? t('admin.user.removeAdmin') : t('admin.user.makeAdmin')"
           color="neutral"
           variant="outline"
           @click="run(() => update({ isAdmin: !user!.isAdmin }))"
         />
         <UButton
           v-if="user.locked"
-          label="Unlock sign-in"
+          :label="t('admin.user.unlock')"
           color="neutral"
           variant="outline"
-          @click="run(unlock, 'Sign-in unlocked')"
+          @click="run(unlock, t('admin.user.unlocked'))"
         />
         <UButton
           v-if="user.totpEnabledAt"
-          label="Reset 2FA"
+          :label="t('admin.user.resetTwoFactor')"
           color="neutral"
           variant="outline"
-          @click="run(resetTwoFactor, 'Two-factor authentication reset')"
+          @click="run(resetTwoFactor, t('admin.user.twoFactorReset'))"
         />
         <UButton
           v-if="!user.disabledAt"
-          label="Password reset link"
+          :label="t('admin.user.resetLink')"
           color="neutral"
           variant="outline"
           @click="onResetLink"
         />
         <UButton
-          label="Delete account"
+          :label="t('admin.user.delete')"
           color="error"
           variant="ghost"
           @click="deleteOpen = true"
@@ -144,7 +145,7 @@ function formatDate(value: string | null) {
         v-if="resetLink"
         color="neutral"
         variant="subtle"
-        title="Share this link with the person. It expires in 7 days."
+        :title="t('admin.user.shareResetLink')"
       >
         <template #description>
           <p class="font-mono text-xs break-all select-all">
@@ -154,66 +155,66 @@ function formatDate(value: string | null) {
       </UAlert>
     </UPageCard>
 
-    <UPageCard title="Workspaces" variant="subtle">
+    <UPageCard :title="t('admin.nav.workspaces')" variant="subtle">
       <p v-if="!user.workspaces.length" class="text-sm text-muted">
-        Not a member of any workspace.
+        {{ t('admin.user.noWorkspace') }}
       </p>
       <ul v-else role="list" class="text-sm space-y-1">
         <li v-for="workspace in user.workspaces" :key="workspace.id" class="flex justify-between">
           <span class="text-highlighted">{{ workspace.name }}</span>
-          <span class="text-muted capitalize">{{ workspace.role }}</span>
+          <span class="text-muted capitalize">{{ t(`roles.${workspace.role}`) }}</span>
         </li>
       </ul>
     </UPageCard>
 
-    <UPageCard title="Sessions" variant="subtle">
+    <UPageCard :title="t('settings.security.sessions')" variant="subtle">
       <template v-if="user.sessions.length && !isSelf" #description>
         <UButton
-          label="Sign out everywhere"
+          :label="t('admin.user.signOutEverywhere')"
           color="neutral"
           variant="outline"
           size="sm"
-          @click="run(revokeSessions, 'Sessions ended')"
+          @click="run(revokeSessions, t('admin.user.sessionsEnded'))"
         />
       </template>
       <p v-if="!user.sessions.length" class="text-sm text-muted">
-        No active session.
+        {{ t('admin.user.noSession') }}
       </p>
       <ul v-else role="list" class="text-sm space-y-1">
         <li v-for="session in user.sessions" :key="session.id" class="flex justify-between gap-3">
           <span class="text-highlighted">{{ describeDevice(session.userAgent) }}</span>
-          <span class="text-muted">{{ session.ip ?? 'Unknown IP' }} · {{ formatDate(session.lastSeenAt) }}</span>
+          <span class="text-muted">{{ session.ip ?? t('settings.security.unknownIp') }} · {{ formatDate(session.lastSeenAt) }}</span>
         </li>
       </ul>
     </UPageCard>
 
-    <UPageCard title="Single sign-on" description="Accounts from an identity provider that sign in to this user." variant="subtle">
+    <UPageCard :title="t('admin.user.sso')" :description="t('admin.user.ssoDescription')" variant="subtle">
       <p v-if="!user.identities.length" class="text-sm text-muted">
-        No linked account.
+        {{ t('admin.user.noIdentity') }}
       </p>
       <ul v-else role="list" class="divide-y divide-default text-sm">
         <li v-for="identity in user.identities" :key="identity.id" class="flex items-center justify-between gap-3 py-2">
           <div class="min-w-0">
             <p class="text-highlighted truncate">
-              {{ identity.provider === 'gitlab' ? 'GitLab' : 'OIDC' }} · {{ identity.email ?? 'no email' }}
+              {{ identity.provider === 'gitlab' ? 'GitLab' : 'OIDC' }} · {{ identity.email ?? t('admin.user.noEmail') }}
             </p>
             <p class="text-muted">
-              Last used {{ formatDate(identity.lastUsedAt) }}
+              {{ t('admin.user.lastUsed', { date: formatDate(identity.lastUsedAt) }) }}
             </p>
           </div>
           <UButton
-            label="Unlink"
+            :label="t('gitlab.unlink')"
             color="error"
             variant="ghost"
-            @click="run(() => removeIdentity(identity.id), 'Account unlinked')"
+            @click="run(() => removeIdentity(identity.id), t('admin.user.unlinked'))"
           />
         </li>
       </ul>
     </UPageCard>
 
-    <UPageCard title="API tokens" variant="subtle">
+    <UPageCard :title="t('settings.nav.tokens')" variant="subtle">
       <p v-if="!user.tokens.length" class="text-sm text-muted">
-        No API token.
+        {{ t('admin.user.noToken') }}
       </p>
       <ul v-else role="list" class="divide-y divide-default text-sm">
         <li v-for="token in user.tokens" :key="token.id" class="flex items-center justify-between gap-3 py-2">
@@ -222,11 +223,11 @@ function formatDate(value: string | null) {
               {{ token.name }} · {{ token.workspaceName }}
             </p>
             <p class="text-muted">
-              {{ token.scopes.join(', ') }} · last used {{ formatDate(token.lastUsedAt) }} · {{ token.expiresAt ? `expires ${new Date(token.expiresAt).toLocaleDateString()}` : 'no expiry' }}
+              {{ token.scopes.join(', ') }} · {{ t('settings.tokens.lastUsed', { date: formatDate(token.lastUsedAt) }) }} · {{ token.expiresAt ? t('settings.tokens.expires', { date: new Date(token.expiresAt).toLocaleDateString(locale) }) : t('settings.tokens.noExpiry') }}
             </p>
           </div>
           <UButton
-            label="Revoke"
+            :label="t('settings.tokens.revoke')"
             color="error"
             variant="ghost"
             @click="run(() => revokeToken(token.id))"
@@ -235,9 +236,9 @@ function formatDate(value: string | null) {
       </ul>
     </UPageCard>
 
-    <UModal v-model:open="deleteOpen" title="Delete account" :description="`Delete ${user.email}? Their tasks and comments stay, shown as Former member.`">
+    <UModal v-model:open="deleteOpen" :title="t('admin.user.delete')" :description="t('admin.user.deleteDescription', { email: user.email })">
       <template #body>
-        <UButton label="Delete forever" color="error" @click="onDelete" />
+        <UButton :label="t('settings.general.deleteForever')" color="error" @click="onDelete" />
       </template>
     </UModal>
   </div>
