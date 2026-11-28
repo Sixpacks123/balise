@@ -12,7 +12,11 @@ pnpm db:migrate
 pnpm dev
 ```
 
-Pour un compte de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
+Pour des données de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
+Le seed crée deux workspaces (« Acme Software », dont demo est owner, et « Northwind Studio », dont demo est admin), 7 projets dont un archivé,
+des tâches, sous-tâches, tâches récurrentes, commentaires, jalons, releases, sprints, filtres sauvegardés et rappels. Les dates sont relatives au jour du seed.
+Autres comptes, même mot de passe : `alice`, `bruno`, `chloe`, `david`, `emma`, `farid`, `gael`, `hugo` (`@balise.local`).
+Relancer le seed recrée ces deux workspaces : les modifications faites dedans sont perdues.
 
 ## API et MCP
 
@@ -61,5 +65,7 @@ Rôles d'un workspace, du plus faible au plus fort : viewer, member, admin, owne
 | Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | ✓ |
 
 L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
+
+La documentation utilisateur (site Docus) est dans [docs-site](./docs-site).
 
 Les règles du projet sont dans [CLAUDE.md](./CLAUDE.md).
