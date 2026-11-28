@@ -21,6 +21,7 @@ const createOpen = ref(false)
         description="Create a workspace to start working with your team."
         :actions="[{ label: 'New workspace', icon: 'i-lucide-plus', onClick: () => { createOpen = true } }]"
       />
+      <ActivityFeed v-else :workspace-id="current.id" class="w-full lg:max-w-2xl mx-auto" />
       <WorkspacesCreateModal v-model:open="createOpen" />
     </template>
   </UDashboardPanel>
