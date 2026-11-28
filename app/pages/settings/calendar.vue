@@ -4,7 +4,7 @@ import { calendarContents, calendarLocales, type CalendarContent, type CalendarL
 const { current } = useWorkspaces()
 const { feeds, create, update, remove } = useCalendarFeeds()
 const { projects } = useProjects()
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
 const personal = computed(() => feeds.value.find(feed => !feed.projectId))
@@ -25,14 +25,6 @@ watch(personal, (feed) => {
 const projectId = ref<string>()
 const created = ref<{ url: string, label: string }>()
 const webcal = computed(() => created.value?.url.replace(/^https?:/, 'webcal:'))
-
-async function run(action: () => Promise<unknown>) {
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function newUrl(input: { projectId?: string | null }, label: string) {
   return run(async () => {

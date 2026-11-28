@@ -3,22 +3,11 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { changePasswordSchema, type ChangePasswordInput } from '#shared/schemas/auth'
 
 const { sessions, changePassword, revokeSession, revokeOtherSessions } = useSecurity()
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
 const password = reactive<ChangePasswordInput>({ currentPassword: '', newPassword: '' })
 const hasOthers = computed(() => sessions.value.some(session => !session.current))
-
-async function run(action: () => Promise<unknown>, success?: string) {
-  try {
-    await action()
-    if (success) {
-      toast.add({ title: success, color: 'success' })
-    }
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
   return run(async () => {

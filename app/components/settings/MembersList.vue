@@ -23,14 +23,11 @@ const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwne
 function canChange(member: MemberItem) {
   return isOwner.value || member.role !== 'owner'
 }
-const toast = useToast()
 const { t } = useI18n()
+const { run: runAction } = useToastAction()
 
 async function run(request: () => Promise<unknown>) {
-  try {
-    await request()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
+  if (!await runAction(request)) {
     await refresh()
   }
 }
