@@ -4,6 +4,10 @@ const base = process.env.NUXT_APP_BASE_URL || '/'
 export default defineNuxtConfig({
   extends: ['docus'],
 
+  site: {
+    name: 'Balise'
+  },
+
   appConfig: {
     header: {
       logo: {
@@ -13,10 +17,6 @@ export default defineNuxtConfig({
         favicon: `${base}favicon.svg`
       }
     }
-  },
-
-  site: {
-    name: 'Balise'
   },
 
   compatibilityDate: '2026-06-30'
