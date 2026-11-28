@@ -183,6 +183,13 @@
       "when": 1795906489101,
       "tag": "0025_epics_project_required",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795907269196,
+      "tag": "0026_favorites_and_recents",
+      "breakpoints": true
     }
   ]
 }

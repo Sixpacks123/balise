@@ -1134,5 +1134,11 @@
       "todos": "Small everyday things, private, outside any project.",
       "requests": "Requests waiting to become tasks, or to be declined."
     }
+  },
+  "favorites": {
+    "title": "Favorites",
+    "recents": "Recent",
+    "add": "Add to favorites",
+    "remove": "Remove from favorites"
   }
 }

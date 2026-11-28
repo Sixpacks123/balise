@@ -1134,5 +1134,11 @@
       "todos": "Vos petites choses du quotidien, privées, hors projet.",
       "requests": "Les demandes à transformer en tâches, ou à refuser."
     }
+  },
+  "favorites": {
+    "title": "Favoris",
+    "recents": "Récents",
+    "add": "Ajouter aux favoris",
+    "remove": "Retirer des favoris"
   }
 }

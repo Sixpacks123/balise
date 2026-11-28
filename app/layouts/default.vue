@@ -90,8 +90,20 @@ function colorLink(link: NavigationMenuItem): NavigationMenuItem {
 }
 
 const { term, results, loading } = useSearch()
+const { recents } = useFavorites()
 
-const groups = computed(() => [{
+const groups = computed(() => [...!term.value && recents.value.length
+  ? [{
+      id: 'recents',
+      label: t('favorites.recents'),
+      items: recents.value.map(item => ({
+        label: item.title,
+        suffix: item.ref ?? item.projectKey,
+        icon: item.kind === 'task' ? 'i-lucide-square-check' : 'i-lucide-folder',
+        to: shortcutPath(item)
+      }))
+    }]
+  : [], {
   id: 'links',
   label: t('nav.goTo'),
   items: links.value
@@ -161,6 +173,8 @@ const groups = computed(() => [{
           orientation="vertical"
           tooltip
         />
+
+        <FavoritesSidebar :collapsed="collapsed" @navigate="close" />
       </template>
 
       <template #footer="{ collapsed }">
