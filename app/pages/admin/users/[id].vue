@@ -55,12 +55,14 @@ function formatDate(value: string | null) {
           <UBadge
             v-if="user.isAdmin"
             :label="t('admin.users.admin')"
+            icon="i-lucide-shield-check"
             variant="subtle"
             size="sm"
           />
           <UBadge
             v-if="user.disabledAt"
             :label="t('admin.users.disabled')"
+            icon="i-lucide-ban"
             color="error"
             variant="subtle"
             size="sm"
@@ -68,6 +70,7 @@ function formatDate(value: string | null) {
           <UBadge
             v-if="user.totpEnabledAt"
             label="2FA"
+            icon="i-lucide-key-round"
             color="success"
             variant="subtle"
             size="sm"
@@ -75,6 +78,7 @@ function formatDate(value: string | null) {
           <UBadge
             v-if="user.locked"
             :label="t('admin.user.locked')"
+            icon="i-lucide-lock"
             color="warning"
             variant="subtle"
             size="sm"
@@ -103,12 +107,14 @@ function formatDate(value: string | null) {
       <div class="flex flex-wrap gap-2">
         <UButton
           :label="user.disabledAt ? t('admin.user.enable') : t('admin.user.disable')"
+          :icon="user.disabledAt ? 'i-lucide-user-check' : 'i-lucide-user-x'"
           :color="user.disabledAt ? 'neutral' : 'error'"
           variant="outline"
           @click="run(() => update({ disabled: !user!.disabledAt }))"
         />
         <UButton
           :label="user.isAdmin ? t('admin.user.removeAdmin') : t('admin.user.makeAdmin')"
+          :icon="user.isAdmin ? 'i-lucide-shield-minus' : 'i-lucide-shield-plus'"
           color="neutral"
           variant="outline"
           @click="run(() => update({ isAdmin: !user!.isAdmin }))"
@@ -116,6 +122,7 @@ function formatDate(value: string | null) {
         <UButton
           v-if="user.locked"
           :label="t('admin.user.unlock')"
+          icon="i-lucide-lock-open"
           color="neutral"
           variant="outline"
           @click="run(unlock, t('admin.user.unlocked'))"
@@ -123,6 +130,7 @@ function formatDate(value: string | null) {
         <UButton
           v-if="user.totpEnabledAt"
           :label="t('admin.user.resetTwoFactor')"
+          icon="i-lucide-shield-off"
           color="neutral"
           variant="outline"
           @click="run(resetTwoFactor, t('admin.user.twoFactorReset'))"
@@ -130,12 +138,14 @@ function formatDate(value: string | null) {
         <UButton
           v-if="!user.disabledAt"
           :label="t('admin.user.resetLink')"
+          icon="i-lucide-link"
           color="neutral"
           variant="outline"
           @click="onResetLink"
         />
         <UButton
           :label="t('admin.user.delete')"
+          icon="i-lucide-trash"
           color="error"
           variant="ghost"
           @click="deleteOpen = true"
@@ -171,6 +181,7 @@ function formatDate(value: string | null) {
       <template v-if="user.sessions.length && !isSelf" #description>
         <UButton
           :label="t('admin.user.signOutEverywhere')"
+          icon="i-lucide-log-out"
           color="neutral"
           variant="outline"
           size="sm"
@@ -204,6 +215,7 @@ function formatDate(value: string | null) {
           </div>
           <UButton
             :label="t('gitlab.unlink')"
+            icon="i-lucide-unlink"
             color="error"
             variant="ghost"
             @click="run(() => removeIdentity(identity.id), t('admin.user.unlinked'))"
@@ -228,6 +240,7 @@ function formatDate(value: string | null) {
           </div>
           <UButton
             :label="t('settings.tokens.revoke')"
+            icon="i-lucide-ban"
             color="error"
             variant="ghost"
             @click="run(() => revokeToken(token.id))"
@@ -238,7 +251,12 @@ function formatDate(value: string | null) {
 
     <UModal v-model:open="deleteOpen" :title="t('admin.user.delete')" :description="t('admin.user.deleteDescription', { email: user.email })">
       <template #body>
-        <UButton :label="t('settings.general.deleteForever')" color="error" @click="onDelete" />
+        <UButton
+          :label="t('settings.general.deleteForever')"
+          icon="i-lucide-trash"
+          color="error"
+          @click="onDelete"
+        />
       </template>
     </UModal>
   </div>

@@ -14,22 +14,22 @@ const emit = defineEmits<{ update: [changes: BulkTaskChanges], delete: [], clear
 const { t } = useI18n()
 const deleteOpen = ref(false)
 
-const statusItems = taskStatuses.map(status => ({ label: statusMeta[status].label, icon: statusMeta[status].icon, onSelect: () => emit('update', { status }) }))
-const priorityItems = taskPriorities.map(priority => ({ label: priorityMeta[priority].label, icon: priorityMeta[priority].icon, onSelect: () => emit('update', { priority }) }))
+const statusItems = taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), onSelect: () => emit('update', { status }) }))
+const priorityItems = taskPriorities.map(priority => ({ ...metaItem(priorityMeta[priority]), onSelect: () => emit('update', { priority }) }))
 
 const assigneeItems = computed<DropdownMenuItem[][]>(() => [
   [{ label: t('bulk.unassigned'), icon: 'i-lucide-user-x', onSelect: () => emit('update', { assigneeId: null }) }],
-  props.members.filter(m => m.role !== 'viewer').map(m => ({ label: m.name, onSelect: () => emit('update', { assigneeId: m.userId }) }))
+  props.members.filter(m => m.role !== 'viewer').map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, onSelect: () => emit('update', { assigneeId: m.userId }) }))
 ])
 
 const labelItems = computed<DropdownMenuItem[]>(() => [
-  { label: t('bulk.addLabel'), icon: 'i-lucide-plus', children: props.labels.map(l => ({ label: l.name, onSelect: () => emit('update', { addLabelIds: [l.id] }) })) },
-  { label: t('bulk.removeLabel'), icon: 'i-lucide-minus', children: props.labels.map(l => ({ label: l.name, onSelect: () => emit('update', { removeLabelIds: [l.id] }) })) }
+  { label: t('bulk.addLabel'), icon: 'i-lucide-plus', children: props.labels.map(l => ({ label: l.name, chip: { color: l.color }, onSelect: () => emit('update', { addLabelIds: [l.id] }) })) },
+  { label: t('bulk.removeLabel'), icon: 'i-lucide-minus', children: props.labels.map(l => ({ label: l.name, chip: { color: l.color }, onSelect: () => emit('update', { removeLabelIds: [l.id] }) })) }
 ])
 
 const milestoneItems = computed<DropdownMenuItem[][]>(() => [
   [{ label: t('bulk.noMilestone'), icon: 'i-lucide-circle-off', onSelect: () => emit('update', { milestoneId: null }) }],
-  (props.milestones ?? []).filter(m => !m.closedAt).map(m => ({ label: m.name, onSelect: () => emit('update', { milestoneId: m.id }) }))
+  (props.milestones ?? []).filter(m => !m.closedAt).map(m => ({ label: m.name, icon: 'i-lucide-milestone', onSelect: () => emit('update', { milestoneId: m.id }) }))
 ])
 
 function confirmDelete() {
@@ -40,10 +40,16 @@ function confirmDelete() {
 
 <template>
   <div class="flex flex-wrap items-center gap-1.5 rounded-lg border border-default bg-elevated/50 p-1.5">
-    <span class="px-2 text-sm font-medium">{{ $t('bulk.selected', { count }) }}</span>
+    <UBadge
+      :label="$t('bulk.selected', { count })"
+      icon="i-lucide-check-check"
+      variant="soft"
+      class="rounded-full mx-1"
+    />
     <UDropdownMenu :items="statusItems">
       <UButton
         :label="$t('bulk.status')"
+        icon="i-lucide-circle-dot"
         color="neutral"
         variant="ghost"
         trailing-icon="i-lucide-chevron-down"
@@ -52,6 +58,7 @@ function confirmDelete() {
     <UDropdownMenu :items="priorityItems">
       <UButton
         :label="$t('bulk.priority')"
+        icon="i-lucide-signal-high"
         color="neutral"
         variant="ghost"
         trailing-icon="i-lucide-chevron-down"
@@ -60,6 +67,7 @@ function confirmDelete() {
     <UDropdownMenu :items="assigneeItems">
       <UButton
         :label="$t('bulk.assignee')"
+        icon="i-lucide-user"
         color="neutral"
         variant="ghost"
         trailing-icon="i-lucide-chevron-down"
@@ -68,6 +76,7 @@ function confirmDelete() {
     <UDropdownMenu v-if="labels.length" :items="labelItems">
       <UButton
         :label="$t('bulk.labels')"
+        icon="i-lucide-tag"
         color="neutral"
         variant="ghost"
         trailing-icon="i-lucide-chevron-down"
@@ -76,6 +85,7 @@ function confirmDelete() {
     <UDropdownMenu v-if="milestones" :items="milestoneItems">
       <UButton
         :label="$t('bulk.milestone')"
+        icon="i-lucide-milestone"
         color="neutral"
         variant="ghost"
         trailing-icon="i-lucide-chevron-down"
@@ -106,7 +116,12 @@ function confirmDelete() {
             variant="ghost"
             @click="deleteOpen = false"
           />
-          <UButton :label="$t('bulk.delete')" color="error" @click="confirmDelete" />
+          <UButton
+            :label="$t('bulk.delete')"
+            icon="i-lucide-trash"
+            color="error"
+            @click="confirmDelete"
+          />
         </div>
       </template>
     </UModal>

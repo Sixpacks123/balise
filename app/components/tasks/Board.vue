@@ -48,16 +48,22 @@ function assigneeName(task: TaskItem) {
       @dragover.prevent
       @drop="drop(status)"
     >
-      <h2 class="flex items-center gap-1.5 px-1 text-sm font-medium text-highlighted">
-        <UIcon :name="statusMeta[status].icon" class="size-4" />
+      <h2 class="flex items-center gap-1.5 px-1 py-0.5 text-sm font-medium text-highlighted">
+        <UIcon :name="statusMeta[status].icon" class="size-4" :class="statusMeta[status].iconClass" />
         {{ statusMeta[status].label }}
-        <span class="text-muted">{{ columnTasks(status).length }}</span>
+        <UBadge
+          :label="String(columnTasks(status).length)"
+          :color="statusMeta[status].color"
+          variant="soft"
+          size="sm"
+          class="rounded-full"
+        />
       </h2>
       <UCard
         v-for="task in columnTasks(status)"
         :key="task.id"
         :draggable="canEdit"
-        class="cursor-pointer"
+        class="cursor-pointer transition hover:-translate-y-0.5 hover:shadow-md hover:ring-accented"
         :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
         @dragstart="dragged = task"
         @drop.stop="drop(status, task)"
@@ -68,12 +74,20 @@ function assigneeName(task: TaskItem) {
           {{ task.title }}
         </p>
         <TasksLabels :label-ids="task.labelIds" :labels="labels" />
-        <div class="flex items-center justify-between text-xs text-muted">
-          <span>{{ task.ref }}</span>
+        <div class="flex items-center justify-between gap-2 text-xs text-muted">
+          <span class="flex items-center gap-1.5">
+            <UIcon
+              v-if="task.priority !== 'none'"
+              :name="priorityMeta[task.priority].icon"
+              class="size-4"
+              :class="priorityMeta[task.priority].iconClass"
+              :title="priorityMeta[task.priority].label"
+            />
+            {{ task.ref }}
+          </span>
           <span class="flex items-center gap-2">
-            <UIcon v-if="task.priority !== 'none'" :name="priorityMeta[task.priority].icon" class="size-4" />
-            <span v-if="task.dueDate">{{ task.dueDate }}</span>
-            <UAvatar v-if="assigneeName(task)" :alt="assigneeName(task)" size="2xs" />
+            <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="status === 'done'" />
+            <TasksAssignee v-if="assigneeName(task)" :name="assigneeName(task)!" compact />
           </span>
         </div>
       </UCard>

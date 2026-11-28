@@ -56,6 +56,7 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
     >
       <UButton
         :label="t('admin.users.new')"
+        icon="i-lucide-user-plus"
         color="neutral"
         class="w-fit lg:ms-auto"
         @click="createOpen = true"
@@ -82,19 +83,21 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
         <li v-for="user in users" :key="user.id">
           <NuxtLink :to="`/admin/users/${user.id}`" class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6 hover:bg-elevated/50">
             <div class="flex items-center gap-3 min-w-0">
-              <UAvatar :alt="user.name" size="md" />
+              <UAvatar :alt="user.name" :color="avatarColor(user.name)" size="md" />
               <div class="text-sm min-w-0">
                 <p class="text-highlighted font-medium truncate">
                   {{ user.name }}
                   <UBadge
                     v-if="user.isAdmin"
                     :label="t('admin.users.admin')"
+                    icon="i-lucide-shield-check"
                     variant="subtle"
                     size="sm"
                   />
                   <UBadge
                     v-if="user.disabledAt"
                     :label="t('admin.users.disabled')"
+                    icon="i-lucide-ban"
                     color="error"
                     variant="subtle"
                     size="sm"

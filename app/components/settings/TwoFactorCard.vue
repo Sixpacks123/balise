@@ -85,7 +85,12 @@ function onAction() {
           inputmode="numeric"
           autocomplete="one-time-code"
         />
-        <UButton :label="t('settings.twoFactor.enable')" :disabled="code.length < 6" @click="onConfirm" />
+        <UButton
+          :label="t('settings.twoFactor.enable')"
+          icon="i-lucide-shield-plus"
+          :disabled="code.length < 6"
+          @click="onConfirm"
+        />
         <UButton
           :label="t('common.cancel')"
           color="neutral"
@@ -97,7 +102,12 @@ function onAction() {
 
     <div v-else-if="status?.enabled" class="space-y-4">
       <p class="text-sm">
-        <UBadge :label="t('settings.twoFactor.enabled')" color="success" variant="subtle" /> <span class="text-muted">{{ t('settings.twoFactor.codesLeft', { count: status.recoveryCodesLeft }, status.recoveryCodesLeft) }}</span>
+        <UBadge
+          :label="t('settings.twoFactor.enabled')"
+          icon="i-lucide-shield-check"
+          color="success"
+          variant="subtle"
+        /> <span class="text-muted">{{ t('settings.twoFactor.codesLeft', { count: status.recoveryCodesLeft }, status.recoveryCodesLeft) }}</span>
       </p>
       <div v-if="action" class="flex gap-2">
         <UInput v-model="code" :placeholder="t('settings.twoFactor.codePlaceholder')" autocomplete="one-time-code" />
@@ -117,12 +127,14 @@ function onAction() {
       <div v-else class="flex gap-2">
         <UButton
           :label="t('settings.twoFactor.newRecoveryCodes')"
+          icon="i-lucide-key-round"
           color="neutral"
           variant="outline"
           @click="action = 'regenerate'"
         />
         <UButton
           :label="t('settings.twoFactor.disable')"
+          icon="i-lucide-shield-off"
           color="error"
           variant="ghost"
           @click="action = 'disable'"
@@ -133,6 +145,7 @@ function onAction() {
     <UButton
       v-else
       :label="t('settings.twoFactor.setup')"
+      icon="i-lucide-shield-plus"
       color="neutral"
       class="w-fit"
       @click="onStart"
