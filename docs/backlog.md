@@ -20,7 +20,7 @@ Ce qui reste à faire après les phases 1 et 2 (PR #8). Chaque point a son issue
 ## API
 
 - **Swagger UI** (#18) : page de documentation interactive de `/api/v1/openapi.json`.
-- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP, lien automatique entre releases Balise et tags GitLab.
+- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP. Lien entre releases Balise et tags GitLab : par le nom du tag (#74).
 
 ## Exports
 
@@ -78,7 +78,7 @@ Demandé par Aubin le 2026-11-28, après l'administration de base (#12 à #17). 
 
 ## GitLab bidirectionnel
 
-Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. Remplace la règle « lecture seule en phase 1 » de CLAUDE.md, à valider avant de coder. Ordre proposé : #66, #67, #68, #69, puis #70 à #74.
+Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. Validé par Aubin le 2026-11-28 : la règle GitLab de CLAUDE.md est mise à jour. Ordre proposé : #66, #67, #68, #69, puis #70 à #74.
 
 - **Socle de l'écriture** (#66) : mode `read` ou `two_way` par projet, token au scope `api` vérifié, file d'écriture avec reprises, correspondance 1:1, anti-boucle et fusion à trois voies par snapshot, jamais de suppression côté GitLab, token absent des logs et erreurs.
 - **Membres ↔ utilisateurs GitLab** (#67) : pour les assignés et les auteurs de commentaires.

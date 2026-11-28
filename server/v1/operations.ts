@@ -9,7 +9,10 @@ import type {
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
-import { listGitlabItems } from '../services/gitlab'
+import { listGitlabItems, type GitlabClient } from '../services/gitlab'
+import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
+import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
+import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
 import { createReminder } from '../services/notifications'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
@@ -168,10 +171,11 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const [subtasks, comments, gitlab] = await Promise.all([
+  const [subtasks, comments, gitlab, { issue }] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
-    listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 })
+    listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 }),
+    getTaskIssue(db, auth.userId, auth.workspaceId, task.id)
   ])
   return {
     ...directory.compactTask(task),
@@ -182,8 +186,13 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
       return rest
-    })
+    }),
+    issue: compactIssue(issue)
   }
+}
+
+function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) {
+  return issue && { iid: issue.iid, url: issue.url, pending: issue.pending, error: issue.lastError }
 }
 
 export async function getTask(db: Db, auth: ApiAuth, ref: string) {
@@ -245,6 +254,32 @@ export async function addComment(db: Db, auth: ApiAuth, ref: string, body: strin
   return { author: comment.authorName, body: comment.body, at: comment.createdAt.toISOString() }
 }
 
+export async function createGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return compactIssue((await createTaskIssue(db, client, auth.userId, auth.workspaceId, task.id)).issue)!
+}
+
+export async function linkGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, ref: string, iid: number) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return compactIssue((await linkTaskIssue(db, client, auth.userId, auth.workspaceId, task.id, iid)).issue)!
+}
+
+export async function createGitlabMergeRequest(db: Db, client: GitlabClient, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return createTaskMergeRequest(db, client, auth.userId, auth.workspaceId, task.id)
+}
+
+export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  await unlinkTaskIssue(db, auth.userId, auth.workspaceId, task.id)
+}
+
+export async function importGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, key: string, iid: number) {
+  const directory = await loadDirectory(db, auth)
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  return detail(db, auth, await importIssue(db, client, auth.userId, auth.workspaceId, project.id, iid), directory)
+}
+
 export async function listProjectGitlab(db: Db, auth: ApiAuth, key: string, query: V1GitlabQuery) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const items = await listGitlabItems(db, auth.userId, auth.workspaceId, { projectId: project.id, kind: query.kind, limit: query.limit })
@@ -271,8 +306,10 @@ function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]
   return { name: c.name, start: c.startDate, end: c.endDate, shared: c.projectId === null, ...c.progress }
 }
 
-function compactRelease(r: Awaited<ReturnType<typeof planning.listReleases>>[number]) {
-  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, ...r.progress }
+type ReleaseRow = Omit<Awaited<ReturnType<typeof planning.listReleases>>[number], 'gitlabUrl' | 'gitlabPublishable'> & { gitlabUrl?: string | null }
+
+function compactRelease(r: ReleaseRow) {
+  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl ?? null, ...r.progress }
 }
 
 export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
@@ -314,7 +351,14 @@ export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: st
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
-  return compactRelease({ ...row, progress: release.progress })
+  return compactRelease({ ...row, gitlabUrl: release.gitlabUrl, progress: release.progress })
+}
+
+export async function publishGitlabRelease(db: Db, client: GitlabClient, auth: ApiAuth, key: string, name: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
+  await publishRelease(db, client, auth.userId, auth.workspaceId, release.id)
+  return compactRelease(findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name))
 }
 
 export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string) {

@@ -1,0 +1,1 @@
+ALTER TABLE "gitlab_links" ADD COLUMN "follow_merge_requests" boolean DEFAULT false NOT NULL;

@@ -18,5 +18,5 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success) {
     return { ignored: true }
   }
-  return { links: await handleWebhook(useDb(), parsed.data) }
+  return { links: await handleWebhook(useDb(), useGitlabClient(), parsed.data) }
 })

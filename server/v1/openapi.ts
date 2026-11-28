@@ -1,11 +1,11 @@
 import * as z from 'zod'
 import {
-  v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
+  v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
-  method: 'get' | 'post' | 'patch' | 'delete'
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete'
   path: string
   summary: string
   query?: z.ZodObject
@@ -27,12 +27,14 @@ export const operations: Operation[] = [
   { method: 'get', path: '/projects', summary: 'Active projects', response: z.array(v1Project) },
   { method: 'post', path: '/projects', summary: 'Create a project (admin)', body: v1CreateProjectSchema, response: v1Project, status: 201 },
   { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
+  { method: 'post', path: '/projects/{key}/gitlab-import', summary: 'Create a task from a GitLab issue and keep both in sync (project synced two-way)', body: v1GitlabIssueSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/projects/{key}/roadmap', summary: 'Milestones, cycles and releases of a project, with task progress', response: v1Roadmap },
   { method: 'post', path: '/projects/{key}/milestones', summary: 'Create a milestone', body: v1CreateMilestoneSchema, response: v1Milestone, status: 201 },
   { method: 'patch', path: '/projects/{key}/milestones/{name}', summary: 'Update or close a milestone', body: v1UpdateMilestoneSchema, response: v1Milestone },
   { method: 'post', path: '/projects/{key}/cycles', summary: 'Create a cycle', body: v1CreateCycleSchema, response: v1Cycle, status: 201 },
   { method: 'post', path: '/projects/{key}/releases', summary: 'Create a planned release', body: v1CreateReleaseSchema, response: v1Release, status: 201 },
   { method: 'patch', path: '/projects/{key}/releases/{name}', summary: 'Update a release, or mark it released', body: v1UpdateReleaseSchema, response: v1Release },
+  { method: 'post', path: '/projects/{key}/releases/{name}/gitlab', summary: 'Publish the release in GitLab: creates the tag from the default branch if missing and the GitLab release, then marks it released (admin, project synced two-way)', response: v1Release },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks', query: v1TaskQuerySchema, response: z.array(v1Task) },
@@ -41,6 +43,10 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/tasks/{ref}', summary: 'Update a task. Only the given fields change.', body: v1UpdateTaskSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}', summary: 'Delete a task', status: 204 },
   { method: 'post', path: '/tasks/{ref}/comments', summary: 'Comment on a task', body: v1CommentSchema, response: v1Comment, status: 201 },
+  { method: 'post', path: '/tasks/{ref}/gitlab-issue', summary: 'Create a GitLab issue from the task and keep both in sync (project synced two-way)', response: v1GitlabIssue, status: 201 },
+  { method: 'put', path: '/tasks/{ref}/gitlab-issue', summary: 'Link the task to an existing GitLab issue; the task takes the issue fields', body: v1GitlabIssueSchema, response: v1GitlabIssue },
+  { method: 'delete', path: '/tasks/{ref}/gitlab-issue', summary: 'Unlink the GitLab issue. The issue is left as it is.', status: 204 },
+  { method: 'post', path: '/tasks/{ref}/gitlab-merge-request', summary: 'Create a branch and a draft merge request for the task, closing its GitLab issue when merged (project synced two-way)', response: v1GitlabMergeRequest, status: 201 },
   { method: 'post', path: '/tasks/{ref}/reminders', summary: 'Remind the token owner about a task', body: v1ReminderSchema, response: v1Reminder, status: 201 },
   { method: 'get', path: '/todos', summary: 'Personal to-dos of the token owner, outside projects', query: v1TodoQuerySchema, response: z.array(v1Todo) },
   { method: 'post', path: '/todos', summary: 'Add a personal to-do', body: v1CreateTodoSchema, response: v1Todo, status: 201 },

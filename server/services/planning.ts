@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
 import { requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { gitlabReleaseLinks } from './gitlab-releases'
 
 type Progress = { total: number, done: number }
 
@@ -168,7 +169,8 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
         .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.releaseId, ids), ne(tasks.status, 'canceled')))
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
-  return withProgress(rows, toProgress(counts))
+  const gitlab = await gitlabReleaseLinks(db, workspaceId, rows)
+  return withProgress(rows, toProgress(counts)).map(row => ({ ...row, ...gitlab(row) }))
 }
 
 export async function createRelease(db: Db, actorId: string, workspaceId: string, input: CreateReleaseInput) {

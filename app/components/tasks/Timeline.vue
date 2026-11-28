@@ -4,6 +4,7 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{ task: TaskItem }>()
 
+const { t } = useI18n()
 const toast = useToast()
 const { user } = useUserSession()
 const { canComment, canManage } = usePermissions()
@@ -26,7 +27,13 @@ const fieldNames: Record<string, string> = {
 }
 
 function describe(entry: typeof entries.value[number]) {
-  const actor = entry.actorName ?? 'Someone'
+  const actor = entry.data.source === 'gitlab' ? 'GitLab' : entry.actorName ?? 'Someone'
+  if (entry.action === 'gitlab_issue_linked' || entry.action === 'gitlab_issue_unlinked') {
+    return t(`tasks.timeline.${entry.action === 'gitlab_issue_linked' ? 'gitlabLinked' : 'gitlabUnlinked'}`, { actor, iid: entry.data.iid })
+  }
+  if (entry.action === 'gitlab_conflict') {
+    return t('tasks.timeline.gitlabConflict', { fields: (entry.data.conflicts as { field: string }[] | undefined ?? []).map(conflict => t(`tasks.timeline.fields.${conflict.field}`)).join(', ') })
+  }
   if (entry.action === 'created') {
     return `${actor} created the task`
   }
@@ -44,7 +51,7 @@ const items = computed<Item[]>(() => [
     at: new Date(entry.createdAt).getTime(),
     title: describe(entry),
     date: new Date(entry.createdAt).toLocaleString(),
-    icon: entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
+    icon: entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-simple-icons-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
   })),
   ...comments.value.map(comment => ({
     at: new Date(comment.createdAt).getTime(),

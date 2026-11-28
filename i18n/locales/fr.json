@@ -27,6 +27,14 @@
       "button": "Supprimer le compte",
       "confirm": "Action irréversible. Si vous êtes le seul propriétaire d’un workspace, transférez-en d’abord la propriété.",
       "typeEmail": "Tapez {email} pour confirmer"
+    },
+    "gitlab": {
+      "title": "Compte GitLab",
+      "description": "Votre nom d'utilisateur GitLab, pour que les issues qui vous sont assignées dans GitLab le soient dans Balise, et inversement. La connexion avec GitLab le renseigne.",
+      "linked": "Lié",
+      "unlink": "Délier",
+      "username": "Nom d'utilisateur GitLab",
+      "link": "Lier"
     }
   },
   "errors": {
@@ -187,7 +195,8 @@
     },
     "release": {
       "created": "{actor} a planifié la release {name}",
-      "released": "{actor} a publié {name}"
+      "released": "{actor} a publié {name}",
+      "gitlab_published": "{actor} a publié la release {name} dans GitLab"
     },
     "gitlab": {
       "linked": "{actor} a lié le projet GitLab {path}",
@@ -236,6 +245,34 @@
       "milestone": "Jalon",
       "cycle": "Cycle",
       "release": "Release"
+    },
+    "gitlabIssue": {
+      "label": "Issue GitLab",
+      "description": "Titre, description, état, échéance, assigné, labels, priorité et jalon restent synchronisés.",
+      "create": "Créer l'issue GitLab",
+      "number": "Numéro de l'issue",
+      "link": "Lier",
+      "unlink": "Délier l'issue GitLab",
+      "pending": "Synchro en cours",
+      "error": "Erreur de synchro",
+      "none": "Aucune issue liée.",
+      "createMergeRequest": "Créer une branche et une merge request",
+      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées"
+    },
+    "timeline": {
+      "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
+      "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
+      "fields": {
+        "title": "titre",
+        "description": "description",
+        "closed": "état",
+        "dueDate": "échéance",
+        "assignee": "assigné",
+        "labels": "labels",
+        "priority": "priorité",
+        "milestone": "jalon"
+      }
     }
   },
   "gitlab": {
@@ -263,7 +300,17 @@
       "branch": "Branche / tag",
       "task": "Tâche",
       "updated": "Mis à jour"
-    }
+    },
+    "mode": {
+      "label": "Synchro dans les deux sens",
+      "description": "Les modifications des tâches sont écrites dans leurs issues GitLab."
+    },
+    "followMergeRequests": {
+      "label": "Suivre les merge requests",
+      "description": "Une tâche passe en cours, en revue, puis terminée avec les merge requests qui la citent."
+    },
+    "import": "Importer",
+    "imported": "Tâche {ref} créée depuis l'issue"
   },
   "todos": {
     "title": "Mes to-do",
@@ -395,6 +442,14 @@
       "deleteHelp": "Supprime {name} avec tous ses projets, tâches et commentaires. Action irréversible.",
       "typeName": "Tapez {name} pour confirmer",
       "deleted": "{name} supprimé"
+    }
+  },
+  "roadmap": {
+    "gitlabRelease": {
+      "open": "GitLab",
+      "publish": "Publier dans GitLab",
+      "confirmTitle": "Publier {name} dans GitLab ?",
+      "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
     }
   }
 }
