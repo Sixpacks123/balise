@@ -1,30 +1,38 @@
 <script setup lang="ts">
-import type { Member } from '~/types'
+const { current } = useWorkspaces()
+const workspaceId = computed(() => current.value?.id)
 
-const { data: members } = await useFetch<Member[]>('/api/members', { default: () => [] })
+const { data: members, refresh } = useFetch(() => `/api/workspaces/${workspaceId.value}/members`, {
+  default: () => [],
+  immediate: !!workspaceId.value,
+  watch: [workspaceId]
+})
 
+const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
+const addOpen = ref(false)
 const q = ref('')
 
 const filteredMembers = computed(() => {
   const search = q.value.toLowerCase()
-
-  return members.value.filter(member => member.name.toLowerCase().includes(search) || member.username.toLowerCase().includes(search))
+  return members.value.filter(member => member.name.toLowerCase().includes(search) || member.email.toLowerCase().includes(search))
 })
 </script>
 
 <template>
-  <div>
+  <div v-if="workspaceId">
     <UPageCard
       title="Members"
-      description="Invite new members by email address."
+      description="People who can access this workspace."
       variant="naked"
       orientation="horizontal"
       class="mb-4"
     >
       <UButton
-        label="Invite people"
+        v-if="canManage"
+        label="Add member"
         color="neutral"
         class="w-fit lg:ms-auto"
+        @click="addOpen = true"
       />
     </UPageCard>
 
@@ -34,12 +42,18 @@ const filteredMembers = computed(() => {
           v-model="q"
           icon="i-lucide-search"
           placeholder="Search members"
-          autofocus
           class="w-full"
         />
       </template>
 
-      <SettingsMembersList :members="filteredMembers" />
+      <SettingsMembersList
+        :workspace-id="workspaceId"
+        :members="filteredMembers"
+        :can-manage="canManage"
+        @changed="refresh"
+      />
     </UPageCard>
+
+    <SettingsAddMemberModal v-model:open="addOpen" :workspace-id="workspaceId" @added="refresh" />
   </div>
 </template>
