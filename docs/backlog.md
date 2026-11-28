@@ -35,6 +35,13 @@ Hors des phases prévues : demandés par Aubin le 2026-11-28.
 
 - **Vue transverse des tâches** (#23) : toutes les tâches du workspace, tous projets confondus, avec les mêmes filtres que la liste d'un projet (projet, statut, assigné, label, échéance) et en vue liste ou kanban.
 
+## Organisation personnelle
+
+Demandé par Aubin le 2026-11-28.
+
+- **To-do perso** (#63) : liste privée de chaque membre, hors projets (en retard, aujourd'hui, à venir, sans date), transformable en tâche de projet. API v1 et MCP.
+- **Boîte de tri** (#64) : demandes déposées sans projet par les membres et les invités, acceptées en tâche dans un projet ou refusées.
+
 ## Mise en production
 
 - **Déploiement** (#24) : Dockerfile, compose de production, liste des variables d'environnement, sauvegarde de la base.
