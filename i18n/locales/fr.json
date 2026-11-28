@@ -107,7 +107,8 @@
   },
   "nav": {
     "todos": "Mes to-do",
-    "triage": "Boîte de tri"
+    "triage": "Boîte de tri",
+    "epics": "Epics"
   },
   "todos": {
     "title": "Mes to-do",
@@ -263,6 +264,36 @@
       "add": "Ajouter",
       "empty": "Aucun rôle de projet : chacun garde son rôle de workspace.",
       "remove": "Retirer"
+    }
+  },
+  "epics": {
+    "title": "Epics",
+    "new": "Nouvel epic",
+    "create": "Créer l’epic",
+    "empty": "Aucun epic pour l’instant",
+    "emptyHelp": "Un epic regroupe des tâches de plusieurs projets et peut contenir d’autres epics : objectifs, puis programmes, puis tâches.",
+    "progress": "{done} tâches terminées sur {total}",
+    "children": "{n} sous-epic | {n} sous-epics",
+    "noParent": "Aucun parent",
+    "subEpics": "Sous-epics",
+    "addSubEpic": "Ajouter",
+    "noSubEpic": "Aucun sous-epic.",
+    "tasks": "Tâches",
+    "pickTask": "Ajouter une tâche",
+    "noTask": "Aucune tâche dans cet epic.",
+    "removeTask": "Retirer de l’epic",
+    "delete": "Supprimer l’epic",
+    "status": {
+      "planned": "Prévu",
+      "in_progress": "En cours",
+      "done": "Terminé",
+      "canceled": "Annulé"
+    },
+    "fields": {
+      "title": "Titre",
+      "parent": "Epic parent",
+      "description": "Description",
+      "status": "Statut"
     }
   }
 }

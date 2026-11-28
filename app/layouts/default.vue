@@ -23,7 +23,7 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
-const { canEdit } = usePermissions()
+const { canEdit, role } = usePermissions()
 const { t } = useI18n()
 const { requests: pendingRequests } = useIntake()
 
@@ -52,7 +52,14 @@ const links = computed(() => [{
   icon: 'i-lucide-list-checks',
   to: '/tasks',
   onSelect: close
-}, {
+}, ...(role.value === 'guest'
+  ? []
+  : [{
+      label: t('nav.epics'),
+      icon: 'i-lucide-layers',
+      to: '/epics',
+      onSelect: close
+    }]), {
   label: 'Projects',
   icon: 'i-lucide-folder-kanban',
   to: '/projects',

@@ -107,7 +107,8 @@
   },
   "nav": {
     "todos": "My to-dos",
-    "triage": "Triage"
+    "triage": "Triage",
+    "epics": "Epics"
   },
   "todos": {
     "title": "My to-dos",
@@ -263,6 +264,36 @@
       "add": "Add",
       "empty": "No project role yet: everyone keeps their workspace role.",
       "remove": "Remove"
+    }
+  },
+  "epics": {
+    "title": "Epics",
+    "new": "New epic",
+    "create": "Create epic",
+    "empty": "No epic yet",
+    "emptyHelp": "An epic groups tasks from several projects, and can hold other epics: goals, then programs, then tasks.",
+    "progress": "{done} of {total} tasks done",
+    "children": "{n} sub-epic | {n} sub-epics",
+    "noParent": "No parent",
+    "subEpics": "Sub-epics",
+    "addSubEpic": "Add",
+    "noSubEpic": "No sub-epic.",
+    "tasks": "Tasks",
+    "pickTask": "Add a task",
+    "noTask": "No task in this epic.",
+    "removeTask": "Remove from the epic",
+    "delete": "Delete epic",
+    "status": {
+      "planned": "Planned",
+      "in_progress": "In progress",
+      "done": "Done",
+      "canceled": "Canceled"
+    },
+    "fields": {
+      "title": "Title",
+      "parent": "Parent epic",
+      "description": "Description",
+      "status": "Status"
     }
   }
 }

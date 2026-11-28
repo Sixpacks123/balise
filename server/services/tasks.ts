@@ -3,7 +3,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
@@ -25,6 +25,7 @@ const columns = {
   assigneeId: tasks.assigneeId,
   milestoneId: tasks.milestoneId,
   cycleId: tasks.cycleId,
+  epicId: tasks.epicId,
   dueDate: tasks.dueDate,
   recurrence: tasks.recurrence,
   position: tasks.position,
@@ -191,6 +192,16 @@ async function assertPlanning(db: Db, workspaceId: string, projectId: string, in
   }
 }
 
+async function assertEpic(db: Db, workspaceId: string, epicId: string | null | undefined) {
+  if (!epicId) {
+    return
+  }
+  const [epic] = await db.select({ id: epics.id }).from(epics).where(and(eq(epics.workspaceId, workspaceId), eq(epics.id, epicId)))
+  if (!epic) {
+    throw createError({ status: 400, message: 'Unknown epic' })
+  }
+}
+
 async function assertParent(db: Db, workspaceId: string, projectId: string, parentId: string | null | undefined, taskId?: string) {
   if (!parentId) {
     return
@@ -335,6 +346,7 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
+  await assertEpic(db, workspaceId, input.epicId)
   return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input))
 }
 
