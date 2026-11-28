@@ -18,7 +18,8 @@ On avance par phases. On ne commence pas une phase tant que la précédente n'es
 Hors périmètre tant que ce n'est pas décidé : time tracking, champs custom, workflows configurables, import Jira/Plane.
 Ne pas ajouter de fonctionnalité qui n'est pas dans la phase en cours.
 
-Phases en cours : 1 et 2. Aubin a décidé le 2026-11-28 de les démarrer sans attendre l'usage quotidien de la phase 0.
+Phases en cours : 1, 2 et 3. Aubin a décidé le 2026-11-28 de les enchaîner sans attendre l'usage quotidien des précédentes.
+Le reste à faire est dans `docs/backlog.md` (une issue GitHub par point).
 
 ## Stack
 
@@ -114,6 +115,7 @@ ActivityLog sur toutes les entités
 - Un service prend `(db, actorId, workspaceId, ...)`, commence par `requireRole(...)` et filtre par `workspaceId`.
   Erreurs : `createError({ status, message })`. Un objet d'un autre workspace répond 404, pas 403.
 - Toute écriture passe par une transaction qui appelle `logActivity(tx, ...)` : c'est ce qui déclenche le `NOTIFY`.
+  Exception : les données personnelles (rappels, notifications) ne vont pas dans le journal partagé et notifient avec `publishEvent`.
 - Les routes `server/api/` (session) et `server/api/v1/` (token) appellent les mêmes services. La forme compacte
   de l'API publique est dans `server/v1/operations.ts`, partagée avec le serveur MCP (`server/v1/mcp.ts`, route `/mcp`).
 - Les tâches sont désignées par une référence `CLE-123` (clé du projet + numéro), stable et lisible par un LLM.

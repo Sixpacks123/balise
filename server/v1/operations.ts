@@ -10,6 +10,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import { listGitlabItems } from '../services/gitlab'
+import { createReminder } from '../services/notifications'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
@@ -310,4 +311,10 @@ export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: st
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
   return compactRelease({ ...row, progress: release.progress })
+}
+
+export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const reminder = await createReminder(db, auth.userId, auth.workspaceId, task.id, new Date(at))
+  return { task: task.ref, at: reminder.remindAt.toISOString() }
 }

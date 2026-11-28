@@ -22,6 +22,7 @@ const columns: TableColumn<ProjectItem>[] = [
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
+          <NotificationsButton />
           <UButton
             v-if="canManage"
             label="New project"

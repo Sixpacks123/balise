@@ -76,6 +76,15 @@ export const v1CreateLabelSchema = z.object({
   color: z.enum(labelColors).default('neutral')
 })
 
+export const v1ReminderSchema = z.object({
+  at: z.iso.datetime({ offset: true }).describe('When to remind the token owner, ISO 8601 with time zone, e.g. 2026-12-01T09:00:00+01:00')
+})
+
+export const v1Reminder = z.object({
+  task: z.string(),
+  at: z.string()
+})
+
 export const v1CommentSchema = z.object({
   body: z.string().trim().min(1).max(20000).describe('Markdown')
 })

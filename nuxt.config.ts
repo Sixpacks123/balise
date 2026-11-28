@@ -46,7 +46,8 @@ export default defineNuxtConfig({
       tasks: true
     },
     scheduledTasks: {
-      '*/15 * * * *': ['gitlab:sync']
+      '*/15 * * * *': ['gitlab:sync'],
+      '* * * * *': ['reminders:send']
     },
     publicAssets: [
       { dir: fileURLToPath(new URL('./node_modules/swagger-ui-dist', import.meta.url)), baseURL: '/swagger-ui', maxAge: 60 * 60 * 24 }

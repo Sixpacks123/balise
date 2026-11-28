@@ -115,6 +115,7 @@ function openTask(task: TaskItem) {
           <UDashboardSidebarCollapse />
         </template>
         <template #right>
+          <NotificationsButton />
           <UButton
             v-if="project && !project.archivedAt"
             label="New task"

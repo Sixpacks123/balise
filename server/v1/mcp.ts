@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
+import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -111,6 +111,12 @@ const tools: Record<string, Tool> = {
     input: v1CommentSchema.extend(v1TaskRefParamsSchema.shape),
     readOnly: false,
     run: (db, a, args: { ref: string, body: string }) => ops.addComment(db, a, args.ref, args.body)
+  },
+  remind_task: {
+    description: 'Remind the token owner about a task at a given time. The reminder shows up in Balise notifications.',
+    input: v1ReminderSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, args: { ref: string, at: string }) => ops.remindTask(db, a, args.ref, args.at)
   },
   create_label: {
     description: 'Create a label in the workspace.',

@@ -128,3 +128,11 @@ export function nextDueDate(from: string, recurrence: TaskRecurrence) {
   }
   return new Date(Date.UTC(year, month - 1, day + (recurrence === 'daily' ? 1 : 7))).toISOString().slice(0, 10)
 }
+
+export const createReminderSchema = z.object({
+  remindAt: z.iso.datetime({ offset: true }).transform(value => new Date(value))
+})
+
+export const reminderParamsSchema = taskParamsSchema.extend({
+  reminderId: z.uuid()
+})

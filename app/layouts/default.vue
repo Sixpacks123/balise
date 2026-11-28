@@ -3,7 +3,8 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 useDashboard()
 
-await useWorkspaces().ready
+const { current, ready } = useWorkspaces()
+await ready
 
 const open = ref(false)
 
@@ -79,5 +80,7 @@ const groups = computed(() => [{
     <UDashboardSearch :groups="groups" />
 
     <slot />
+
+    <NotificationsSlideover v-if="current" />
   </UDashboardGroup>
 </template>

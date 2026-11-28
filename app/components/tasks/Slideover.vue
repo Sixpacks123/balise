@@ -23,6 +23,18 @@ const taskId = () => props.task?.id
 const { remove } = useTasks(() => props.task?.projectId)
 const { comments, add: addTaskComment, remove: removeComment } = useTaskComments(taskId)
 const { items: gitlabItems } = useTaskGitlab(taskId)
+const { reminders, add: addReminder, remove: removeReminder } = useTaskReminders(taskId)
+
+const remindAt = ref('')
+
+async function onRemind() {
+  try {
+    await addReminder(new Date(remindAt.value))
+    remindAt.value = ''
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
 
 const title = ref('')
 const description = ref('')
@@ -161,6 +173,37 @@ async function removeTask() {
               </button>
             </li>
           </ul>
+        </section>
+
+        <section class="space-y-2">
+          <h3 class="text-sm font-medium text-highlighted">
+            Reminders
+          </h3>
+          <ul v-if="reminders.length" role="list" class="space-y-1 text-sm">
+            <li v-for="reminder in reminders" :key="reminder.id" class="flex items-center gap-2">
+              <UIcon name="i-lucide-alarm-clock" class="size-4 text-muted" />
+              <span :class="{ 'text-muted line-through': reminder.sentAt }">{{ new Date(reminder.remindAt).toLocaleString() }}</span>
+              <UButton
+                icon="i-lucide-x"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                aria-label="Delete reminder"
+                @click="removeReminder(reminder.id)"
+              />
+            </li>
+          </ul>
+          <form class="flex items-center gap-2" @submit.prevent="onRemind">
+            <UInput v-model="remindAt" type="datetime-local" size="sm" />
+            <UButton
+              type="submit"
+              label="Remind me"
+              size="sm"
+              color="neutral"
+              variant="outline"
+              :disabled="!remindAt"
+            />
+          </form>
         </section>
 
         <section v-if="gitlabItems.length" class="space-y-2">

@@ -28,8 +28,13 @@ export async function logActivity(tx: Db | Tx, input: ActivityInput) {
     actorId: entry!.actorId,
     createdAt: entry!.createdAt
   }
-  await tx.execute(sql`select pg_notify(${workspaceChannel(input.workspaceId)}, ${JSON.stringify(event)})`)
+  await publishEvent(tx, input.workspaceId, event)
   return entry!
+}
+
+// For personal data (reminders, notifications) that has no place in the shared activity log.
+export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id: string, entityType: string, entityId: string, action: string, actorId: string | null, createdAt: Date }) {
+  await tx.execute(sql`select pg_notify(${workspaceChannel(workspaceId)}, ${JSON.stringify(event)})`)
 }
 
 export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number }) {
