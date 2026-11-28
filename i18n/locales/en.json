@@ -7,14 +7,6 @@
     "email": "Email",
     "emailHelp": "Used to sign in.",
     "updated": "Profile updated",
-    "password": {
-      "title": "Password",
-      "description": "Confirm your current password before choosing a new one.",
-      "current": "Current password",
-      "new": "New password",
-      "submit": "Change password",
-      "changed": "Password changed"
-    },
     "language": {
       "title": "Language",
       "description": "Language of the interface on this device."

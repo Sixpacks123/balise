@@ -7,14 +7,6 @@
     "email": "E-mail",
     "emailHelp": "Utilisé pour se connecter.",
     "updated": "Profil mis à jour",
-    "password": {
-      "title": "Mot de passe",
-      "description": "Confirmez votre mot de passe actuel avant d'en choisir un nouveau.",
-      "current": "Mot de passe actuel",
-      "new": "Nouveau mot de passe",
-      "submit": "Changer le mot de passe",
-      "changed": "Mot de passe modifié"
-    },
     "language": {
       "title": "Langue",
       "description": "Langue de l'interface sur cet appareil."

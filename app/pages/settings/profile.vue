@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { changePasswordSchema, updateProfileSchema, type ChangePasswordInput, type UpdateProfileInput } from '#shared/schemas/auth'
+import { updateProfileSchema, type UpdateProfileInput } from '#shared/schemas/auth'
 
-const { profile, update, changePassword } = useProfile()
+const { profile, update } = useProfile()
 const { logout } = useAuth()
 const toast = useToast()
 const { t, locale, locales, setLocale } = useI18n()
@@ -16,22 +16,10 @@ watch(profile, (value) => {
   }
 }, { immediate: true })
 
-const password = reactive<ChangePasswordInput>({ currentPassword: '', newPassword: '' })
-
 async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
   try {
     await update(event.data)
     toast.add({ title: t('profile.updated'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
-
-async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
-  try {
-    await changePassword(event.data)
-    Object.assign(password, { currentPassword: '', newPassword: '' })
-    toast.add({ title: t('profile.password.changed'), color: 'success' })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -77,40 +65,6 @@ async function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
         </UFormField>
       </UPageCard>
     </UForm>
-
-    <UPageCard :title="t('profile.password.title')" :description="t('profile.password.description')" variant="subtle">
-      <UForm
-        :schema="changePasswordSchema"
-        :state="password"
-        class="flex flex-col gap-4 max-w-xs"
-        @submit="onPassword"
-      >
-        <UFormField name="currentPassword">
-          <UInput
-            v-model="password.currentPassword"
-            type="password"
-            :placeholder="t('profile.password.current')"
-            autocomplete="current-password"
-            class="w-full"
-          />
-        </UFormField>
-        <UFormField name="newPassword">
-          <UInput
-            v-model="password.newPassword"
-            type="password"
-            :placeholder="t('profile.password.new')"
-            autocomplete="new-password"
-            class="w-full"
-          />
-        </UFormField>
-        <UButton
-          type="submit"
-          :label="t('profile.password.submit')"
-          color="neutral"
-          class="w-fit"
-        />
-      </UForm>
-    </UPageCard>
 
     <UPageCard
       :title="t('profile.language.title')"

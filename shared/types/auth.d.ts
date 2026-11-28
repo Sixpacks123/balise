@@ -4,6 +4,11 @@ declare module '#auth-utils' {
     email: string
     name: string
   }
+
+  interface SecureSessionData {
+    sessionId?: string
+    pendingTwoFactor?: { userId: string, expiresAt: number }
+  }
 }
 
 export {}
