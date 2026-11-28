@@ -30,6 +30,7 @@ export default defineNuxtConfig({
     appUrl: '',
     trustProxy: false,
     sessionMaxAgeDays: 30,
+    auditRetentionDays: 365,
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'
@@ -54,6 +55,7 @@ export default defineNuxtConfig({
     },
     scheduledTasks: {
       '*/15 * * * *': ['gitlab:sync'],
+      '0 3 * * *': ['maintenance:purge'],
       '* * * * *': ['reminders:send']
     },
     publicAssets: [

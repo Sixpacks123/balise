@@ -11,5 +11,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 400, message: 'Current password is incorrect' })
   }
   await setPassword(db, user.id, await hashPassword(input.newPassword), { keepSessionId: sessionId })
+  await audit(event, { actorId: user.id, action: 'auth.password_changed' })
   return { ok: true }
 })

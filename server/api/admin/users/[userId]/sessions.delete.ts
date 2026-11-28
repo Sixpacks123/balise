@@ -5,5 +5,7 @@ import { revokeUserSessions } from '../../../../services/admin'
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
   const { userId } = readValidatedParams(event, userParamsSchema)
-  return revokeUserSessions(useDb(), user.id, userId)
+  const result = await revokeUserSessions(useDb(), user.id, userId)
+  await audit(event, { actorId: user.id, action: 'user.sessions_revoked', targetType: 'user', targetId: userId, data: result })
+  return result
 })

@@ -9,9 +9,10 @@ export default defineNitroPlugin(() => {
     }
   })
 
-  sessionHooks.hook('clear', async (session) => {
+  sessionHooks.hook('clear', async (session, event) => {
     if (session.user && session.secure?.sessionId) {
       await revokeSession(useDb(), session.user.id, session.secure.sessionId).catch(() => {})
+      await audit(event, { actorId: session.user.id, action: 'auth.logout' })
     }
   })
 })

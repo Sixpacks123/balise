@@ -5,6 +5,7 @@ import { createPasswordReset } from '../../services/passwords'
 export default defineEventHandler(async (event) => {
   const { email } = await readValidatedBody(event, forgotPasswordSchema)
   const token = await createPasswordReset(useDb(), email)
+  await audit(event, { actorId: null, action: 'auth.password_reset_requested', data: { email, known: !!token } })
   if (token) {
     const link = appUrl(event, `/reset-password?token=${token}`)
     await sendMail({
