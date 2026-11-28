@@ -1,13 +1,13 @@
 import { defineEventHandler, getValidatedQuery } from 'nuxt/server'
-import { projectParamsSchema } from '#shared/schemas/projects'
 import { roadmapExportQuerySchema } from '#shared/schemas/tasks'
-import { exportRoadmapDocx, exportRoadmapMarkdown } from '../../../../../services/exports'
-import { getProject } from '../../../../../services/projects'
+import { workspaceParamsSchema } from '#shared/schemas/workspaces'
+import { exportRoadmapDocx, exportRoadmapMarkdown } from '../../../../services/exports'
+import { getProject } from '../../../../services/projects'
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
-  const { workspaceId, projectId } = readValidatedParams(event, projectParamsSchema)
-  const { format } = await getValidatedQuery(event, roadmapExportQuerySchema)
+  const { workspaceId } = readValidatedParams(event, workspaceParamsSchema)
+  const { projectId, format } = await getValidatedQuery(event, roadmapExportQuerySchema)
   const db = useDb()
   const project = await getProject(db, user.id, workspaceId, projectId)
   const body = format === 'md'
