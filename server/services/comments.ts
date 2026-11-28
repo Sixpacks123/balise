@@ -1,7 +1,7 @@
-import { and, asc, eq, type SQL } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { comments, users } from '../db/schema'
+import { agents, comments, users } from '../db/schema'
 import { hasRole, requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { queueTaskPush } from './gitlab-issues'
@@ -12,13 +12,14 @@ const columns = {
   taskId: comments.taskId,
   authorId: comments.authorId,
   authorName: users.name,
+  authorIsAgent: isNotNull(agents.userId).mapWith(Boolean),
   body: comments.body,
   createdAt: comments.createdAt,
   updatedAt: comments.updatedAt
 }
 
 function selectComments(db: Db, workspaceId: string, where: SQL) {
-  return db.select(columns).from(comments).leftJoin(users, eq(users.id, comments.authorId)).where(and(eq(comments.workspaceId, workspaceId), where))
+  return db.select(columns).from(comments).leftJoin(users, eq(users.id, comments.authorId)).leftJoin(agents, eq(agents.userId, comments.authorId)).where(and(eq(comments.workspaceId, workspaceId), where))
 }
 
 async function findComment(db: Db, workspaceId: string, taskId: string, commentId: string) {

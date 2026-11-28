@@ -28,6 +28,10 @@ const links = computed(() => [{
   icon: 'i-lucide-calendar-sync',
   to: '/settings/calendar'
 }, {
+  label: t('settings.nav.agents'),
+  icon: 'i-lucide-bot',
+  to: '/settings/agents'
+}, {
   label: t('settings.nav.tokens'),
   icon: 'i-lucide-key-round',
   to: '/settings/tokens'

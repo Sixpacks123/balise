@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
@@ -104,9 +105,10 @@ export const v1CommentSchema = z.object({
 
 export const v1Me = z.object({
   workspace: z.string(),
-  user: z.string().describe('Email of the token owner'),
+  user: z.string().describe('Email of the token owner, or name of the agent'),
   role: z.enum(roles),
-  scopes: z.array(z.enum(tokenScopes))
+  scopes: z.array(z.enum(tokenScopes)),
+  agent: z.enum(agentAccesses).nullable().describe('Access of an agent token: read, contribute (work on tasks) or manage (also plan, label, delete, publish). Null for a person\'s token')
 })
 
 export const v1Project = z.object({
@@ -120,7 +122,8 @@ export const v1Project = z.object({
 export const v1Member = z.object({
   email: z.string(),
   name: z.string(),
-  role: z.enum(roles)
+  role: z.enum(roles),
+  agent: z.boolean().describe('A coding agent acting for a person, not a person')
 })
 
 export const v1Label = z.object({

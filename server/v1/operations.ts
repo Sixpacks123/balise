@@ -27,6 +27,13 @@ import type { ApiAuth } from '../services/tokens'
 
 export type { ApiAuth }
 
+/** Agents need manage access to plan, label, delete or publish; a person's token is only limited by their role. */
+export function requireManage(auth: ApiAuth) {
+  if (auth.agent && auth.agent !== 'manage') {
+    throw createError({ status: 403, message: 'This agent may not plan, label, delete or publish: its owner can give it manage access in Balise' })
+  }
+}
+
 type Directory = Awaited<ReturnType<typeof loadDirectory>>
 
 type Epic = Awaited<ReturnType<typeof epicService.listEpics>>[number]
@@ -143,11 +150,13 @@ function compactProject(project: Project) {
 export async function me(db: Db, auth: ApiAuth) {
   const { members } = await loadDirectory(db, auth)
   const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, auth.workspaceId))
+  const self = members.find(m => m.userId === auth.userId)!
   return {
     workspace: workspace!.name,
-    user: members.find(m => m.userId === auth.userId)!.email,
+    user: self.agent ? self.name : self.email,
     role: auth.role,
-    scopes: auth.scopes
+    scopes: auth.scopes,
+    agent: auth.agent
   }
 }
 
@@ -156,12 +165,13 @@ export async function listProjects(db: Db, auth: ApiAuth) {
 }
 
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
+  requireManage(auth)
   return compactProject(await createWorkspaceProject(db, auth.userId, auth.workspaceId, input))
 }
 
 export async function listMembers(db: Db, auth: ApiAuth) {
   const { members } = await loadDirectory(db, auth)
-  return members.map(m => ({ email: m.email, name: m.name, role: m.role }))
+  return members.map(m => ({ email: m.email, name: m.name, role: m.role, agent: m.agent }))
 }
 
 export async function listLabels(db: Db, auth: ApiAuth) {
@@ -170,6 +180,7 @@ export async function listLabels(db: Db, auth: ApiAuth) {
 }
 
 export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateLabelSchema>) {
+  requireManage(auth)
   const label = await createWorkspaceLabel(db, auth.userId, auth.workspaceId, input)
   return { name: label.name, color: label.color }
 }
@@ -280,6 +291,7 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
 }
 
 export async function deleteTask(db: Db, auth: ApiAuth, ref: string) {
+  requireManage(auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   await deleteWorkspaceTask(db, auth.userId, auth.workspaceId, task.id)
 }
@@ -329,6 +341,7 @@ export async function createGitlabMergeRequest(db: Db, client: GitlabClient, aut
 }
 
 export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {
+  requireManage(auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   await unlinkTaskIssue(db, auth.userId, auth.workspaceId, task.id)
 }
@@ -406,12 +419,14 @@ export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
 }
 
 export async function createMilestone(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateMilestoneSchema>) {
+  requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const row = await planning.createMilestone(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
   return compactMilestone({ ...row, progress: { total: 0, done: 0 } })
 }
 
 export async function updateMilestone(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateMilestoneSchema>) {
+  requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const milestone = findByName(await planning.listMilestones(db, auth.userId, auth.workspaceId, project.id), 'milestone', name)
   const row = await planning.updateMilestone(db, auth.userId, auth.workspaceId, milestone.id, { description: input.description, targetDate: input.target, closed: input.closed })
@@ -419,18 +434,21 @@ export async function updateMilestone(db: Db, auth: ApiAuth, key: string, name: 
 }
 
 export async function createCycle(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateCycleSchema>) {
+  requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const row = await planning.createCycle(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, startDate: input.start, endDate: input.end })
   return compactCycle({ ...row, progress: { total: 0, done: 0 } })
 }
 
 export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateReleaseSchema>) {
+  requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const row = await planning.createRelease(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
   return compactRelease({ ...row, progress: { total: 0, done: 0 } })
 }
 
 export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateReleaseSchema>) {
+  requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released, notes: input.notes })
@@ -445,6 +463,7 @@ export async function getReleaseNotes(db: Db, auth: ApiAuth, key: string, name: 
 }
 
 export async function publishGitlabRelease(db: Db, client: GitlabClient, auth: ApiAuth, key: string, name: string) {
+  requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   await publishRelease(db, client, auth.userId, auth.workspaceId, release.id)
@@ -513,6 +532,7 @@ export async function getEpic(db: Db, auth: ApiAuth, key: string, value: string)
 }
 
 export async function createEpic(db: Db, auth: ApiAuth, key: string, input: V1CreateEpic) {
+  requireManage(auth)
   const { project, epics, labels } = await loadEpics(db, auth, key)
   const { parent, labels: names, ...fields } = input
   const row = await epicService.createEpic(db, auth.userId, auth.workspaceId, {
@@ -525,6 +545,7 @@ export async function createEpic(db: Db, auth: ApiAuth, key: string, input: V1Cr
 }
 
 export async function updateEpic(db: Db, auth: ApiAuth, key: string, value: string, input: V1UpdateEpic) {
+  requireManage(auth)
   const { epics, labels } = await loadEpics(db, auth, key)
   const { parent, labels: names, ...fields } = input
   const changes = { ...fields, parentId: epicId(epics, parent), labelIds: epicLabelIds(labels, names) }

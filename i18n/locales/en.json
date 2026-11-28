@@ -53,7 +53,8 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "delete": "Delete",
-    "add": "Add"
+    "add": "Add",
+    "agent": "Agent"
   },
   "roles": {
     "owner": "owner",
@@ -195,6 +196,12 @@
       "projects_changed": "{actor} changed the projects of guest {member}",
       "left": "{member} left the workspace",
       "removed": "{actor} removed {member}"
+    },
+    "agent": {
+      "created": "{actor} added agent {name}",
+      "updated": "{actor} changed agent {name}",
+      "token_regenerated": "{actor} renewed the token of agent {name}",
+      "deleted": "{actor} removed agent {name}"
     },
     "invitation": {
       "created": "{actor} invited {email} as {role}",
@@ -869,7 +876,8 @@
       "members": "Members",
       "labels": "Labels",
       "tokens": "API tokens",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "agents": "Agents"
     },
     "general": {
       "title": "Workspace",
@@ -961,6 +969,29 @@
       "expires": "expires {date}",
       "noExpiry": "no expiry",
       "revoke": "Revoke"
+    },
+    "agents": {
+      "description": "Coding agents such as Claude Code work in this workspace through their own token. Their actions and comments are marked as theirs, on your behalf. They never merge.",
+      "create": "Add agent",
+      "accessLabel": "Access",
+      "access": {
+        "read": "Read",
+        "contribute": "Contribute",
+        "manage": "Manage"
+      },
+      "accessHint": {
+        "read": "Reads tasks, the roadmap and GitLab. Changes nothing.",
+        "contribute": "Also works on tasks: status, comments, subtasks, GitLab issue, branch and merge request.",
+        "manage": "Also plans and cleans up: milestones, cycles, releases, epics, labels, deletion and GitLab releases."
+      },
+      "projects": "Projects",
+      "allProjects": "All projects",
+      "allProjectsHint": "Empty: every project you can see",
+      "copy": "Copy the agent token now, it will not be shown again.",
+      "regenerate": "New token",
+      "for": "for {name}",
+      "noOwner": "no owner, token disabled",
+      "empty": "No agents yet."
     },
     "calendar": {
       "description": "Follow your due dates and the project planning in Outlook, Google Calendar or Thunderbird. The URL is secret: whoever has it sees what you see.",

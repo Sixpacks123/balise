@@ -1,6 +1,6 @@
-import { aliasedTable, and, desc, eq, inArray, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
+import { aliasedTable, and, desc, eq, inArray, isNotNull, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
 import type { Db } from '../db'
-import { activityLog, cycles, milestones, projects, releases, tasks, users } from '../db/schema'
+import { activityLog, agents, cycles, milestones, projects, releases, tasks, users } from '../db/schema'
 import { createError } from 'nuxt/server'
 import { hasRole, memberProjectIds, requireRole, type Role } from './access'
 import { getTask } from './tasks'
@@ -56,11 +56,13 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
       action: activityLog.action,
       data: activityLog.data,
       actorName: actor.name,
+      actorIsAgent: isNotNull(agents.userId).mapWith(Boolean),
       memberName: subject.name,
       createdAt: activityLog.createdAt
     })
     .from(activityLog)
     .leftJoin(actor, eq(actor.id, activityLog.actorId))
+    .leftJoin(agents, eq(agents.userId, activityLog.actorId))
     .leftJoin(subject, and(eq(activityLog.entityType, 'member'), eq(subject.id, activityLog.entityId)))
     .where(and(
       eq(activityLog.workspaceId, workspaceId),

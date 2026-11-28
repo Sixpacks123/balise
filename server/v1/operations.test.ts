@@ -9,7 +9,7 @@ const db = useTestDb()
 async function setup() {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
-  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'] }
+  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
   await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development' })
   await createLabel(db, auth, { name: 'bug', color: 'error' })
   return { owner, workspace, auth }
@@ -141,9 +141,9 @@ describe('api v1', () => {
   it('applies the role of the token owner', async () => {
     const { workspace } = await setup()
     const viewer = await addTestMember(db, workspace.id, 'viewer')
-    const auth: ApiAuth = { userId: viewer.id, workspaceId: workspace.id, role: 'viewer', scopes: ['read', 'write'] }
+    const auth: ApiAuth = { userId: viewer.id, workspaceId: workspace.id, role: 'viewer', scopes: ['read', 'write'], agent: null }
 
-    expect(await me(db, auth)).toEqual({ workspace: 'Test', user: viewer.email, role: 'viewer', scopes: ['read', 'write'] })
+    expect(await me(db, auth)).toEqual({ workspace: 'Test', user: viewer.email, role: 'viewer', scopes: ['read', 'write'], agent: null })
     await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x' }))).rejects.toMatchObject({ status: 403 })
   })
 

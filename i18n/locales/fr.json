@@ -53,7 +53,8 @@
     "cancel": "Annuler",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "add": "Ajouter"
+    "add": "Ajouter",
+    "agent": "Agent"
   },
   "roles": {
     "owner": "propriétaire",
@@ -195,6 +196,12 @@
       "projects_changed": "{actor} a modifié les projets de l'invité {member}",
       "left": "{member} a quitté l'espace de travail",
       "removed": "{actor} a retiré {member}"
+    },
+    "agent": {
+      "created": "{actor} a ajouté l'agent {name}",
+      "updated": "{actor} a modifié l'agent {name}",
+      "token_regenerated": "{actor} a renouvelé le token de l'agent {name}",
+      "deleted": "{actor} a retiré l'agent {name}"
     },
     "invitation": {
       "created": "{actor} a invité {email} en tant que {role}",
@@ -869,7 +876,8 @@
       "members": "Membres",
       "labels": "Labels",
       "tokens": "Tokens API",
-      "calendar": "Agenda"
+      "calendar": "Agenda",
+      "agents": "Agents"
     },
     "general": {
       "title": "Espace de travail",
@@ -961,6 +969,29 @@
       "expires": "expire le {date}",
       "noExpiry": "sans expiration",
       "revoke": "Révoquer"
+    },
+    "agents": {
+      "description": "Les agents de code comme Claude Code travaillent dans cet espace avec leur propre token. Leurs actions et commentaires sont signés à leur nom, pour votre compte. Ils ne mergent jamais.",
+      "create": "Ajouter un agent",
+      "accessLabel": "Accès",
+      "access": {
+        "read": "Lecture",
+        "contribute": "Contribution",
+        "manage": "Gestion"
+      },
+      "accessHint": {
+        "read": "Lit les tâches, la roadmap et GitLab. Ne modifie rien.",
+        "contribute": "Travaille aussi sur les tâches : statut, commentaires, sous-tâches, issue GitLab, branche et merge request.",
+        "manage": "Planifie et range aussi : jalons, cycles, releases, epics, labels, suppression et releases GitLab."
+      },
+      "projects": "Projets",
+      "allProjects": "Tous les projets",
+      "allProjectsHint": "Vide : tous les projets que vous voyez",
+      "copy": "Copiez le token de l'agent maintenant, il ne sera plus affiché.",
+      "regenerate": "Nouveau token",
+      "for": "pour {name}",
+      "noOwner": "sans propriétaire, token désactivé",
+      "empty": "Aucun agent pour l'instant."
     },
     "calendar": {
       "description": "Suivez vos échéances et le planning des projets dans Outlook, Google Agenda ou Thunderbird. L'URL est secrète : qui la possède voit ce que vous voyez.",

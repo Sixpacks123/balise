@@ -1,0 +1,149 @@
+import { randomUUID } from 'node:crypto'
+import { and, asc, eq, inArray, isNull, max } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
+import { createError } from 'nuxt/server'
+import type { AgentAccess } from '#shared/schemas/agents'
+import type { Db } from '../db'
+import { agents, apiTokens, members, projectMembers, projects, users } from '../db/schema'
+import { hasRole, projectScope, requireRole, type Role } from './access'
+import { logActivity } from './activity'
+import { issueApiToken, type TokenScope } from './tokens'
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+const roleFor = (access: AgentAccess) => access === 'read' ? 'viewer' as const : 'member' as const
+
+const scopesFor = (access: AgentAccess): TokenScope[] => access === 'read' ? ['read'] : ['read', 'write']
+
+export async function listAgents(db: Db, actorId: string, workspaceId: string) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  const agent = alias(users, 'agent')
+  const owner = alias(users, 'owner')
+  const [rows, grants] = await Promise.all([
+    db
+      .select({
+        id: agents.userId,
+        name: agent.name,
+        access: agents.access,
+        allProjects: agents.allProjects,
+        ownerId: agents.ownerId,
+        ownerName: owner.name,
+        lastUsedAt: max(apiTokens.lastUsedAt),
+        createdAt: agents.createdAt
+      })
+      .from(agents)
+      .innerJoin(agent, eq(agent.id, agents.userId))
+      .leftJoin(owner, eq(owner.id, agents.ownerId))
+      .leftJoin(apiTokens, eq(apiTokens.userId, agents.userId))
+      .where(and(eq(agents.workspaceId, workspaceId), isNull(agent.disabledAt)))
+      .groupBy(agents.userId, agent.name, owner.name)
+      .orderBy(asc(agent.name)),
+    db
+      .select({ userId: projectMembers.userId, projectId: projectMembers.projectId })
+      .from(projectMembers)
+      .innerJoin(agents, eq(agents.userId, projectMembers.userId))
+      .where(eq(projectMembers.workspaceId, workspaceId))
+  ])
+  return rows.map(({ allProjects, ...row }) => ({
+    ...row,
+    projectIds: allProjects ? null : grants.filter(grant => grant.userId === row.id).map(grant => grant.projectId)
+  }))
+}
+
+/** The projects must be visible to the person who gives them to the agent. */
+async function assertProjects(db: Db, workspaceId: string, actorId: string, role: Role, projectIds: string[]) {
+  const unique = [...new Set(projectIds)]
+  if (!unique.length) {
+    return unique
+  }
+  const found = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.id, unique), projectScope(db, workspaceId, actorId, role)(projects.id)))
+  if (found.length !== unique.length) {
+    throw createError({ status: 400, message: 'Unknown project' })
+  }
+  return unique
+}
+
+async function writeAccess(tx: Tx, workspaceId: string, agentId: string, access: AgentAccess, projectIds: string[] | null) {
+  const role = roleFor(access)
+  await tx.update(agents).set({ access, allProjects: projectIds === null }).where(eq(agents.userId, agentId))
+  await tx.update(members).set({ role }).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, agentId)))
+  await tx.update(apiTokens).set({ scopes: scopesFor(access) }).where(eq(apiTokens.userId, agentId))
+  await tx.delete(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, agentId)))
+  if (projectIds?.length) {
+    await tx.insert(projectMembers).values(projectIds.map(projectId => ({ workspaceId, projectId, userId: agentId, role })))
+  }
+}
+
+export async function createAgent(db: Db, actorId: string, workspaceId: string, input: { name: string, access: AgentAccess, projectIds: string[] | null }) {
+  const role = await requireRole(db, workspaceId, actorId, 'member')
+  const projectIds = input.projectIds && await assertProjects(db, workspaceId, actorId, role, input.projectIds)
+  return db.transaction(async (tx) => {
+    const [user] = await tx.insert(users).values({ email: `${randomUUID()}@agents.invalid`, name: input.name, passwordHash: '' }).returning({ id: users.id })
+    await tx.insert(members).values({ workspaceId, userId: user!.id, role: roleFor(input.access) })
+    await tx.insert(agents).values({ userId: user!.id, workspaceId, ownerId: actorId })
+    await writeAccess(tx, workspaceId, user!.id, input.access, projectIds)
+    const token = await issueApiToken(tx, { workspaceId, userId: user!.id, name: input.name, scopes: scopesFor(input.access) })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: user!.id, action: 'created', data: { name: input.name } })
+    return { id: user!.id, name: input.name, access: input.access, projectIds, token: token.token }
+  })
+}
+
+/** Only the owner of an agent, or an admin, can change it. */
+async function requireAgentManager(db: Db, actorId: string, workspaceId: string, agentId: string) {
+  const role = await requireRole(db, workspaceId, actorId, 'viewer')
+  const [agent] = await db
+    .select({ ownerId: agents.ownerId, name: users.name, access: agents.access, allProjects: agents.allProjects })
+    .from(agents)
+    .innerJoin(users, eq(users.id, agents.userId))
+    .where(and(eq(agents.workspaceId, workspaceId), eq(agents.userId, agentId), isNull(users.disabledAt)))
+  if (!agent) {
+    throw createError({ status: 404, message: 'Agent not found' })
+  }
+  if (agent.ownerId !== actorId && !hasRole(role, 'admin')) {
+    throw createError({ status: 403, message: 'Only the owner of the agent or an admin can change it' })
+  }
+  return { role, agent }
+}
+
+export async function updateAgent(db: Db, actorId: string, workspaceId: string, agentId: string, input: { name?: string, access?: AgentAccess, projectIds?: string[] | null }) {
+  const { role, agent } = await requireAgentManager(db, actorId, workspaceId, agentId)
+  const projectIds = input.projectIds && await assertProjects(db, workspaceId, actorId, role, input.projectIds)
+  await db.transaction(async (tx) => {
+    if (input.name) {
+      await tx.update(users).set({ name: input.name }).where(eq(users.id, agentId))
+    }
+    if (input.access || input.projectIds !== undefined) {
+      const current = input.projectIds === undefined && !agent.allProjects
+        ? (await tx.select({ id: projectMembers.projectId }).from(projectMembers).where(eq(projectMembers.userId, agentId))).map(row => row.id)
+        : null
+      await writeAccess(tx, workspaceId, agentId, input.access ?? agent.access, projectIds === undefined ? current : projectIds)
+    }
+    await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: agentId, action: 'updated', data: { name: input.name ?? agent.name } })
+  })
+}
+
+/** Revokes the agent's tokens and returns a new one. */
+export async function regenerateAgentToken(db: Db, actorId: string, workspaceId: string, agentId: string) {
+  const { agent } = await requireAgentManager(db, actorId, workspaceId, agentId)
+  return db.transaction(async (tx) => {
+    await tx.delete(apiTokens).where(eq(apiTokens.userId, agentId))
+    const token = await issueApiToken(tx, { workspaceId, userId: agentId, name: agent.name, scopes: scopesFor(agent.access) })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: agentId, action: 'token_regenerated', data: { name: agent.name } })
+    return { token: token.token }
+  })
+}
+
+/** The agent leaves the workspace and its tokens stop working; its user stays, disabled, so its past actions keep their author. */
+export async function deleteAgent(db: Db, actorId: string, workspaceId: string, agentId: string) {
+  const { agent } = await requireAgentManager(db, actorId, workspaceId, agentId)
+  await db.transaction(async (tx) => {
+    await tx.delete(apiTokens).where(eq(apiTokens.userId, agentId))
+    await tx.delete(projectMembers).where(eq(projectMembers.userId, agentId))
+    await tx.delete(members).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, agentId)))
+    await tx.update(users).set({ disabledAt: new Date() }).where(eq(users.id, agentId))
+    await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: agentId, action: 'deleted', data: { name: agent.name } })
+  })
+}

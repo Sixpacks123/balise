@@ -8,7 +8,7 @@ const { t, te, locale } = useI18n()
 const { entries } = useActivity(() => props.workspaceId)
 
 function describe(entry: typeof entries.value[number]) {
-  const actor = entry.actorName ?? t('activity.someone')
+  const actor = entry.actorName ? (entry.actorIsAgent ? `${entry.actorName} (${t('common.agent')})` : entry.actorName) : t('activity.someone')
   const member = entry.memberName ?? t('activity.formerUser')
   const data = entry.data
   const role = data.role ? t(`roles.${data.role}`) : ''
