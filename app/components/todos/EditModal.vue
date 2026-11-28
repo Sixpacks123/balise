@@ -7,6 +7,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { update } = useTodos()
 const toast = useToast()
+const { t } = useI18n()
 
 const state = reactive<UpdateTodoInput>({})
 watch(() => props.todo, (todo) => {
@@ -34,7 +35,7 @@ async function onSubmit(event: FormSubmitEvent<UpdateTodoInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Edit to-do">
+  <UModal v-model:open="open" :title="t('todos.edit.title')">
     <template #body>
       <UForm
         :schema="updateTodoSchema"
@@ -42,16 +43,16 @@ async function onSubmit(event: FormSubmitEvent<UpdateTodoInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Title" name="title">
+        <UFormField :label="t('todos.edit.name')" name="title">
           <UInput v-model="state.title" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Notes" name="notes">
+        <UFormField :label="t('todos.edit.notes')" name="notes">
           <UTextarea v-model="state.notes" class="w-full" :rows="4" />
         </UFormField>
-        <UFormField label="Due date" name="dueDate">
+        <UFormField :label="t('todos.edit.dueDate')" name="dueDate">
           <UInput v-model="due" type="date" class="w-full" />
         </UFormField>
-        <UButton type="submit" label="Save" />
+        <UButton type="submit" :label="t('todos.edit.save')" />
       </UForm>
     </template>
   </UModal>
