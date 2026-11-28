@@ -22,6 +22,25 @@ const milestoneId = defineModel<string | null>('milestoneId', { required: true }
 const cycleId = defineModel<string | null>('cycleId', { required: true })
 const releaseIds = defineModel<string[]>('releaseIds', { required: true })
 const epicId = defineModel<string | null>('epicId', { default: null })
+/** The field whose menu is open, for keyboard shortcuts. */
+const openField = defineModel<'status' | 'priority' | 'assigneeId' | 'dueDate' | 'labelIds'>('openField')
+
+const dueInput = useTemplateRef('dueInput')
+watch(openField, (field) => {
+  if (field === 'dueDate') {
+    const input = dueInput.value?.inputRef
+    input?.focus()
+    input?.showPicker?.()
+    openField.value = undefined
+  }
+})
+
+function menu(field: NonNullable<typeof openField.value>) {
+  return {
+    'open': openField.value === field,
+    'onUpdate:open': (open: boolean) => openField.value = open ? field : undefined
+  }
+}
 
 const statusItems = computed(() => props.statuses.map(status => ({ ...metaItem(statusView(status)), value: status.id })))
 const status = computed(() => {
@@ -59,6 +78,7 @@ const due = computed({
       <UFormField :label="t('tasks.fields.status')" name="statusId">
         <USelect
           v-model="statusId"
+          v-bind="menu('status')"
           :items="statusItems"
           :icon="status?.icon"
           :ui="{ leadingIcon: status?.iconClass }"
@@ -68,6 +88,7 @@ const due = computed({
       <UFormField :label="t('tasks.fields.priority')" name="priority">
         <USelect
           v-model="priority"
+          v-bind="menu('priority')"
           :items="priorityItems"
           :icon="priorityMeta[priority].icon"
           :ui="{ leadingIcon: priorityMeta[priority].iconClass }"
@@ -77,6 +98,7 @@ const due = computed({
       <UFormField :label="t('tasks.fields.assignee')" name="assigneeId">
         <USelect
           v-model="assigneeId"
+          v-bind="menu('assigneeId')"
           :items="memberItems"
           :avatar="assignee ? { alt: assignee.name, color: avatarColor(assignee.name) } : undefined"
           :icon="assignee ? undefined : 'i-lucide-user-x'"
@@ -85,6 +107,7 @@ const due = computed({
       </UFormField>
       <UFormField :label="t('tasks.fields.dueDate')" name="dueDate">
         <UInput
+          ref="dueInput"
           v-model="due"
           type="date"
           icon="i-lucide-calendar"
@@ -151,6 +174,7 @@ const due = computed({
       <UFormField :label="t('tasks.fields.labels')" name="labelIds" class="@sm:col-span-2">
         <USelect
           v-model="labelIds"
+          v-bind="menu('labelIds')"
           :items="labelItems"
           icon="i-lucide-tag"
           multiple

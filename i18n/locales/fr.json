@@ -74,28 +74,34 @@
       "noAccount": "Pas encore de compte ?",
       "createOne": "En créer un",
       "forgot": "Mot de passe oublié ?",
+      "welcome": "Bon retour",
       "landing": {
         "kicker": "Gestion de projet, auto-hébergée",
         "hero": {
-          "plan": "Planifier.",
-          "ship": "Livrer.",
-          "repeat": "Itérer."
+          "plan": "Humains.",
+          "ship": "Agents.",
+          "repeat": "Même cap."
         },
         "lines": {
-          "one": "Projets, tâches et releases, en temps réel.",
-          "two": "Synchronisé avec GitLab, lisible par Claude.",
-          "three": "Listes, tableaux, roadmap et cycles."
+          "one": "Claude Code lit et fait avancer vos tâches via MCP.",
+          "two": "Issues, MR et pipelines GitLab, dans les deux sens.",
+          "three": "Epics, roadmap, cycles et releases, en temps réel."
         },
         "features": {
           "projects": "Projets",
           "tasks": "Tâches",
+          "agents": "Agents",
+          "epics": "Epics",
           "releases": "Releases",
           "gitlab": "GitLab"
         },
         "stickers": {
+          "agent": "Claude · BAL-42 → En revue",
           "task": "BAL-42 · En cours",
-          "release": "v1.4 livrée",
           "mr": "MR !128 fusionnée",
+          "pipeline": "Pipeline #881 réussi",
+          "release": "v1.4 livrée",
+          "epic": "Epic Onboarding · 3/5",
           "cycle": "Cycle 12 · 80 %"
         }
       }
@@ -629,7 +635,11 @@
     "selectTask": "Sélectionner la tâche",
     "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
     "confirmDescription": "Cette action est définitive.",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "exportExcel": "Excel (.xlsx)",
+    "exportMarkdown": "Markdown (.md)",
+    "copyMarkdown": "Copier en Markdown",
+    "copied": "Copié dans le presse-papiers"
   },
   "admin": {
     "workspaces": {
@@ -1072,7 +1082,6 @@
     }
   },
   "epics": {
-    "title": "Epics",
     "new": "Nouvel epic",
     "create": "Créer l’epic",
     "empty": "Aucun epic pour l’instant",
@@ -1211,5 +1220,38 @@
     "recents": "Récents",
     "add": "Ajouter aux favoris",
     "remove": "Retirer des favoris"
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "description": "Raccourcis de la page en cours. Ils sont désactivés pendant la saisie dans un champ ou l’éditeur.",
+    "then": "puis",
+    "groups": {
+      "global": "Partout",
+      "project": "Projet",
+      "list": "Liste des tâches",
+      "board": "Kanban",
+      "task": "Tâche"
+    },
+    "search": "Rechercher",
+    "goHome": "Aller à l’accueil",
+    "goTasks": "Aller à mes tâches",
+    "goInbox": "Aller aux demandes à trier",
+    "goProjects": "Aller aux projets",
+    "goSettings": "Aller aux paramètres",
+    "notifications": "Afficher les notifications",
+    "help": "Afficher les raccourcis clavier",
+    "createTask": "Créer une tâche",
+    "next": "Tâche suivante",
+    "previous": "Tâche précédente",
+    "open": "Ouvrir la tâche",
+    "select": "Sélectionner la tâche",
+    "editTitle": "Modifier le titre",
+    "assign": "Assigner",
+    "assignMe": "M’assigner",
+    "status": "Changer le statut",
+    "priority": "Changer la priorité",
+    "labels": "Changer les labels",
+    "dueDate": "Changer l’échéance",
+    "comment": "Commenter"
   }
 }

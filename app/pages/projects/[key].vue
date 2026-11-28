@@ -102,6 +102,10 @@ function createTask(defaults?: Partial<CreateTaskInput>) {
   createDefaults.value = defaults
   createOpen.value = true
 }
+useShortcuts('shortcuts.groups.project', () => canEdit.value && project.value && !project.value.archivedAt
+  ? [{ keys: 'c', label: 'shortcuts.createTask', run: () => createTask() }]
+  : [])
+
 function openTask(task: TaskItem) {
   return navigateTo(taskPath(task.ref))
 }

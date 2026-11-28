@@ -6,23 +6,13 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t, locale } = useI18n()
 const toast = useToast()
+const { run, busy } = useToastAction()
 const { canEdit } = usePermissions()
 const { update, releaseNotes } = usePlanning(() => props.projectId)
 
 const notes = ref(props.release.notes)
 const options = reactive<ReleaseNotesOptions>({ locale: locale.value === 'fr' ? 'fr' : 'en', refs: true })
 const localeItems = releaseNotesLocales.map(value => ({ value, label: value === 'fr' ? 'Français' : 'English' }))
-const busy = ref(false)
-
-async function run(action: () => Promise<void>) {
-  busy.value = true
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-  busy.value = false
-}
 
 function generate() {
   return run(async () => {

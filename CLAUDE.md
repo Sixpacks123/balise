@@ -145,7 +145,8 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
 - Les types de données viennent de l'API, pas d'une copie à la main :
   `InternalApi['/api/workspaces/:workspaceId/tasks']['get'][number]` (import depuis `nitropack/types`).
   Les entrées utilisent les types des schémas Zod de `shared/schemas/`.
-- Les mutations lèvent l'erreur ; le composant l'affiche (`toast.add({ title: errorMessage(error), color: 'error' })`).
+- Les mutations lèvent l'erreur ; le composant l'affiche (`toast.add({ title: errorMessage(error), color: 'error' })`),
+  ou passe par `useToastAction().run(action, succès?)` plutôt que de recopier un try/catch.
 - Un nouveau domaine = un nouveau composable `useX.ts`, pas une requête dans un composant.
 
 ### Front : traductions

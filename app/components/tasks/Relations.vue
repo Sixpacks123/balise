@@ -2,7 +2,7 @@
 const props = defineProps<{ taskId: string }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const { run } = useToastAction()
 const { canEdit } = usePermissions()
 const { relations, relate, unrelate, markDuplicate } = useTaskRelations(() => props.taskId)
 const { tasks } = useTasks('all')
@@ -19,14 +19,6 @@ const confirmOpen = computed({
     if (!open) original.value = undefined
   }
 })
-
-async function run(action: () => Promise<unknown>) {
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 async function confirmDuplicate() {
   const id = original.value!.value

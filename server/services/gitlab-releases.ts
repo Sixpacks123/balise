@@ -1,13 +1,11 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, releases } from '../db/schema'
 import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { releaseItem, upsertItems, type GitlabClient, type GitlabItemInput, type GitlabLink } from './gitlab'
 import { twoWayLink } from './gitlab-issues'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 // The Git rules for a tag name, roughly: no space, no control or special character, no "..", no leading or trailing "/" or ".".
 const tagPattern = /^(?![./-])(?!.*\.\.)(?!.*[./]$)(?!.*\.lock$)[^\s~^:?*[\\]+$/

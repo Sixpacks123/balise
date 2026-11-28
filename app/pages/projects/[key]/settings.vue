@@ -7,6 +7,7 @@ const props = defineProps<{ project: ProjectItem }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const { run } = useToastAction()
 const { canManage } = usePermissions()
 const { update } = useProjects()
 const { members: workspaceMembers } = useMembers()
@@ -34,14 +35,6 @@ const candidates = computed(() => workspaceMembers.value
 
 const newMember = ref<string>()
 const newRole = ref<typeof projectRoles[number]>('member')
-
-async function run(action: () => Promise<unknown>) {
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function setKind(kind: ProjectKind) {
   return run(() => update(props.project.id, { kind }))

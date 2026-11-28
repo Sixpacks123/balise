@@ -146,7 +146,7 @@ export async function removeProjectMember(db: Db, actorId: string, workspaceId: 
     if (!row) {
       throw createError({ status: 404, message: 'Member not found' })
     }
-    const [project] = await tx.select({ key: projects.key }).from(projects).where(eq(projects.id, projectId))
+    const [project] = await tx.select({ key: projects.key }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: projectId, action: 'updated', data: { key: project!.key, fields: ['members'], userId } })
   })
 }

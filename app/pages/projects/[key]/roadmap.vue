@@ -25,7 +25,7 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
   { label: 'Word', icon: 'i-lucide-file-type', to: roadmapUrl(props.project.id, 'docx'), external: true, download: '' }
 ])
 
-const today = new Date().toISOString().slice(0, 10)
+const today = localDay()
 
 type Entry = RoadmapEntry
 

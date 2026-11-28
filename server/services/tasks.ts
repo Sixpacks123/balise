@@ -2,15 +2,14 @@ import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } fro
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
-import type { Db } from '../db'
+import { escapeLike, type Db, type Tx } from '../db'
 import { cycles, epics, labels, milestones, projects, projectStatuses, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { assertLabels } from './labels'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
 import { requireModule } from './projects'
 import { resolveStatus, statusById, statusOf } from './statuses'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const parents = alias(tasks, 'parents')
 
@@ -93,14 +92,11 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
 
 export type Task = Awaited<ReturnType<typeof withLabels>>[number]
 
-function escapeLike(value: string) {
-  return value.replace(/[\\%_]/g, '\\$&')
-}
-
-export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery) {
+export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery & { ids?: string[] }) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await selectTasks(db, workspaceId, and(
     isNull(projects.archivedAt),
+    query.ids ? inArray(tasks.id, query.ids) : undefined,
     query.projectId ? eq(tasks.projectId, query.projectId) : undefined,
     query.parentId ? eq(tasks.parentId, query.parentId) : undefined,
     query.status?.length ? inArray(tasks.status, query.status) : undefined,
@@ -169,16 +165,6 @@ async function assertAssignee(db: Db, workspaceId: string, projectId: string, as
   }
   if (!(await getProjectRole(db, workspaceId, projectId, assigneeId))) {
     throw createError({ status: 400, message: 'Assignee has no access to this project' })
-  }
-}
-
-async function assertLabels(db: Db, workspaceId: string, labelIds: string[] | undefined) {
-  if (!labelIds?.length) {
-    return
-  }
-  const found = await db.select({ id: labels.id }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, labelIds)))
-  if (found.length !== new Set(labelIds).size) {
-    throw createError({ status: 400, message: 'Unknown label' })
   }
 }
 

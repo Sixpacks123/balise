@@ -4,6 +4,8 @@ import { taskPriorities, taskStatuses, type BulkTaskChanges } from '#shared/sche
 
 const props = defineProps<{
   count: number
+  /** Shows the edit and delete actions; export is open to every reader. */
+  editable: boolean
   members: MemberItem[]
   labels: LabelItem[]
   /** Only for tasks of one project: a milestone belongs to a project. */
@@ -11,7 +13,7 @@ const props = defineProps<{
   /** Statuses of the project; without them, status categories, for tasks of several projects. */
   statuses?: ProjectStatusItem[]
 }>()
-const emit = defineEmits<{ update: [changes: BulkTaskChanges], delete: [], clear: [] }>()
+const emit = defineEmits<{ update: [changes: BulkTaskChanges], delete: [], export: [format: 'xlsx' | 'md' | 'clipboard'], clear: [] }>()
 
 const { t } = useI18n()
 const deleteOpen = ref(false)
@@ -36,6 +38,12 @@ const milestoneItems = computed<DropdownMenuItem[][]>(() => [
   (props.milestones ?? []).filter(m => !m.closedAt).map(m => ({ label: m.name, icon: 'i-lucide-milestone', onSelect: () => emit('update', { milestoneId: m.id }) }))
 ])
 
+const exportItems = computed<DropdownMenuItem[]>(() => [
+  { label: t('bulk.exportExcel'), icon: 'i-lucide-file-spreadsheet', onSelect: () => emit('export', 'xlsx') },
+  { label: t('bulk.exportMarkdown'), icon: 'i-lucide-file-text', onSelect: () => emit('export', 'md') },
+  { label: t('bulk.copyMarkdown'), icon: 'i-lucide-clipboard-copy', onSelect: () => emit('export', 'clipboard') }
+])
+
 function confirmDelete() {
   deleteOpen.value = false
   emit('delete')
@@ -50,58 +58,69 @@ function confirmDelete() {
       variant="soft"
       class="rounded-full mx-1"
     />
-    <UDropdownMenu :items="statusItems">
+    <template v-if="editable">
+      <UDropdownMenu :items="statusItems">
+        <UButton
+          :label="$t('bulk.status')"
+          icon="i-lucide-circle-dot"
+          color="neutral"
+          variant="ghost"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
+      <UDropdownMenu :items="priorityItems">
+        <UButton
+          :label="$t('bulk.priority')"
+          icon="i-lucide-signal-high"
+          color="neutral"
+          variant="ghost"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
+      <UDropdownMenu :items="assigneeItems">
+        <UButton
+          :label="$t('bulk.assignee')"
+          icon="i-lucide-user"
+          color="neutral"
+          variant="ghost"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
+      <UDropdownMenu v-if="labels.length" :items="labelItems">
+        <UButton
+          :label="$t('bulk.labels')"
+          icon="i-lucide-tag"
+          color="neutral"
+          variant="ghost"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
+      <UDropdownMenu v-if="milestones" :items="milestoneItems">
+        <UButton
+          :label="$t('bulk.milestone')"
+          icon="i-lucide-milestone"
+          color="neutral"
+          variant="ghost"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
       <UButton
-        :label="$t('bulk.status')"
-        icon="i-lucide-circle-dot"
+        :label="$t('bulk.delete')"
+        icon="i-lucide-trash"
+        color="error"
+        variant="ghost"
+        @click="deleteOpen = true"
+      />
+    </template>
+    <UDropdownMenu :items="exportItems">
+      <UButton
+        :label="$t('common.export')"
+        icon="i-lucide-file-down"
         color="neutral"
         variant="ghost"
         trailing-icon="i-lucide-chevron-down"
       />
     </UDropdownMenu>
-    <UDropdownMenu :items="priorityItems">
-      <UButton
-        :label="$t('bulk.priority')"
-        icon="i-lucide-signal-high"
-        color="neutral"
-        variant="ghost"
-        trailing-icon="i-lucide-chevron-down"
-      />
-    </UDropdownMenu>
-    <UDropdownMenu :items="assigneeItems">
-      <UButton
-        :label="$t('bulk.assignee')"
-        icon="i-lucide-user"
-        color="neutral"
-        variant="ghost"
-        trailing-icon="i-lucide-chevron-down"
-      />
-    </UDropdownMenu>
-    <UDropdownMenu v-if="labels.length" :items="labelItems">
-      <UButton
-        :label="$t('bulk.labels')"
-        icon="i-lucide-tag"
-        color="neutral"
-        variant="ghost"
-        trailing-icon="i-lucide-chevron-down"
-      />
-    </UDropdownMenu>
-    <UDropdownMenu v-if="milestones" :items="milestoneItems">
-      <UButton
-        :label="$t('bulk.milestone')"
-        icon="i-lucide-milestone"
-        color="neutral"
-        variant="ghost"
-        trailing-icon="i-lucide-chevron-down"
-      />
-    </UDropdownMenu>
-    <UButton
-      :label="$t('bulk.delete')"
-      icon="i-lucide-trash"
-      color="error"
-      variant="ghost"
-      @click="deleteOpen = true"
-    />
     <UButton
       icon="i-lucide-x"
       color="neutral"

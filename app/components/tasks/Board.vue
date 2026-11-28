@@ -50,6 +50,30 @@ function drop(column: Column, before?: TaskItem) {
   props.update(task, { ...column.changes, position })
 }
 
+const activeId = ref<string>()
+const ordered = computed(() => columns.value.flatMap(column => columnTasks(column)))
+
+function move(step: number) {
+  const list = ordered.value
+  if (!list.length) return
+  const index = list.findIndex(task => task.id === activeId.value)
+  activeId.value = list[index === -1 ? 0 : Math.min(list.length - 1, Math.max(0, index + step))]!.id
+  nextTick(() => document.getElementById(`board-${activeId.value}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+}
+
+function active() {
+  return ordered.value.find(task => task.id === activeId.value)
+}
+
+useShortcuts('shortcuts.groups.board', () => props.tasks.length
+  ? [
+      { keys: 'j', label: 'shortcuts.next', run: () => move(1) },
+      { keys: 'k', label: 'shortcuts.previous', run: () => move(-1) },
+      { keys: 'enter', label: 'shortcuts.open', run: () => active() && emit('open', active()!) },
+      { keys: 'e', label: 'shortcuts.editTitle', run: () => active() && navigateTo({ path: taskPath(active()!.ref), query: { edit: 'title' } }) }
+    ]
+  : [])
+
 function assigneeName(task: TaskItem) {
   return props.members.find(m => m.userId === task.assigneeId)?.name
 }
@@ -88,8 +112,10 @@ function assigneeName(task: TaskItem) {
           class="shrink-0"
         >
           <UCard
+            :id="`board-${task.id}`"
             :draggable="canEdit"
-            class="cursor-pointer rounded-xl shadow-xs ring-0 transition-shadow hover:shadow-md"
+            class="cursor-pointer rounded-xl shadow-xs transition-shadow hover:shadow-md"
+            :class="activeId === task.id ? 'ring-2 ring-primary' : 'ring-0'"
             :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
             @dragstart="dragged = task"
             @dragend="dragged = undefined; target = undefined"

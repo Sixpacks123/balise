@@ -1,10 +1,11 @@
-import { and, asc, count, eq, inArray, isNotNull, ne } from 'drizzle-orm'
+import { and, asc, count, eq, isNotNull, ne } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
-import { epicLabels, epics, labels, projects, tasks } from '../db/schema'
+import type { Db, Tx } from '../db'
+import { epicLabels, epics, projects, tasks } from '../db/schema'
 import type { CreateEpicInput, UpdateEpicInput } from '#shared/schemas/epics'
 import { requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
+import { assertLabels } from './labels'
 
 const columns = {
   id: epics.id,
@@ -83,19 +84,6 @@ async function assertParent(db: Db, workspaceId: string, projectId: string, pare
   }
   if (epicId && (parentId === epicId || descendants(all, epicId).includes(parentId))) {
     throw createError({ status: 400, message: 'An epic cannot be inside itself' })
-  }
-}
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
-
-async function assertLabels(db: Db, workspaceId: string, labelIds: string[] | undefined) {
-  const ids = [...new Set(labelIds ?? [])]
-  if (!ids.length) {
-    return
-  }
-  const found = await db.select({ id: labels.id }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, ids)))
-  if (found.length !== ids.length) {
-    throw createError({ status: 400, message: 'Unknown label' })
   }
 }
 

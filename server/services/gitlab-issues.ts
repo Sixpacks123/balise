@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { GitlabImportFilter, GitlabSyncMode } from '#shared/schemas/gitlab'
 import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { gitlabIssueQueue, gitlabLinks, gitlabSkippedIssues, gitlabTaskIssues, labels, members, milestones, projects, taskLabels, tasks, users, type GitlabIssueSnapshot } from '../db/schema'
 import { requireProjectRole } from './access'
 import { logActivity } from './activity'
@@ -11,7 +11,6 @@ import { getLink, issueItem, issueSnapshot, upsertItems, type GitlabClient, type
 import { statusOf } from './statuses'
 import { getTask, insertTask, scheduleNextOccurrenceOf, setLabels } from './tasks'
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type TaskIssue = typeof gitlabTaskIssues.$inferSelect
 type LocalTask = {
   id: string

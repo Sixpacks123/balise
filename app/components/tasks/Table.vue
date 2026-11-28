@@ -8,7 +8,7 @@ const props = defineProps<{
   tasks: TaskItem[]
   members: MemberItem[]
   labels: LabelItem[]
-  /** Enables multi-select and bulk actions. */
+  /** Enables the bulk edit and delete actions. Selection and export are always on. */
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
   /** Statuses of the project, for bulk changes on tasks of one project. */
@@ -61,6 +61,22 @@ async function runBulk(action: (taskIds: string[]) => Promise<void>) {
   }
 }
 
+const { downloadSelection, copySelectionMarkdown } = useExports()
+
+async function exportSelection(format: 'xlsx' | 'md' | 'clipboard') {
+  const taskIds = rows().filter(row => row.getIsSelected()).map(row => row.original.id)
+  try {
+    if (format === 'clipboard') {
+      await copySelectionMarkdown(taskIds)
+      toast.add({ title: t('bulk.copied'), icon: 'i-lucide-clipboard-check', color: 'success' })
+    } else {
+      await downloadSelection({ taskIds, format })
+    }
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+
 const selectColumn: TableColumn<TaskItem> = {
   id: 'select',
   header: ({ table }) => h(UCheckbox, {
@@ -76,8 +92,39 @@ const selectColumn: TableColumn<TaskItem> = {
   meta: { class: { th: 'w-10', td: 'w-10' } }
 }
 
+const table = useTemplateRef('table')
+const activeId = ref<string>()
+
+/** Rows in their displayed order, after sorting. */
+function rows() {
+  return table.value?.tableApi.getRowModel().rows ?? []
+}
+
+function move(step: number) {
+  const list = rows()
+  if (!list.length) return
+  const index = list.findIndex(row => row.id === activeId.value)
+  const target = index === -1 ? 0 : Math.min(list.length - 1, Math.max(0, index + step))
+  activeId.value = list[target]!.id
+  nextTick(() => table.value?.$el.querySelectorAll('tbody tr')[target]?.scrollIntoView({ block: 'nearest' }))
+}
+
+function active() {
+  return rows().find(row => row.id === activeId.value)
+}
+
+useShortcuts('shortcuts.groups.list', () => props.tasks.length
+  ? [
+      { keys: 'j', label: 'shortcuts.next', run: () => move(1) },
+      { keys: 'k', label: 'shortcuts.previous', run: () => move(-1) },
+      { keys: 'enter', label: 'shortcuts.open', run: () => active() && emit('open', active()!.original) },
+      ...props.bulk ? [{ keys: 'x', label: 'shortcuts.select', run: () => active()?.toggleSelected() }] : [],
+      { keys: 'e', label: 'shortcuts.editTitle', run: () => active() && navigateTo({ path: taskPath(active()!.original.ref), query: { edit: 'title' } }) }
+    ]
+  : [])
+
 const columns = computed<TableColumn<TaskItem>[]>(() => [
-  ...props.bulk ? [selectColumn] : [],
+  selectColumn,
   { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
@@ -121,18 +168,21 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :description="t('tasks.emptyDescription')"
   />
   <TasksBulkActions
-    v-if="bulk && selectedIds.length"
+    v-if="selectedIds.length"
     :count="selectedIds.length"
+    :editable="!!bulk"
     :members="members"
     :labels="labels"
     :milestones="milestones"
     :statuses="statuses"
     @update="changes => runBulk(ids => bulk!.update(ids, changes))"
     @delete="runBulk(ids => bulk!.remove(ids))"
+    @export="exportSelection"
     @clear="selection = {}"
   />
   <UTable
     v-if="tasks.length"
+    ref="table"
     v-model:sorting="sorting"
     v-model:row-selection="selection"
     :data="tasks"
@@ -140,6 +190,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :get-row-id="(task: TaskItem) => task.id"
     class="shrink-0 cursor-pointer"
     :ui="{ base: 'table-fixed' }"
+    :meta="{ class: { tr: row => row.id === activeId ? 'bg-elevated/70' : '' } }"
     @select="(_, row) => emit('open', row.original)"
   />
 </template>

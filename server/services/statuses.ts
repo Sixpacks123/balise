@@ -4,13 +4,11 @@ import {
   defaultStatusColors, requiredStatusCategories, statusCategoryFallback, taskStatuses,
   type CreateStatusInput, type TaskStatus, type UpdateStatusInput
 } from '#shared/schemas/tasks'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { projects, projectStatuses, tasks } from '../db/schema'
 import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { queueTaskPush } from './gitlab-issues'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const columns = {
   id: projectStatuses.id,
