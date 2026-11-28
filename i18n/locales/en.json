@@ -635,7 +635,11 @@
     "selectTask": "Select task",
     "confirmTitle": "Delete {count} task? | Delete {count} tasks?",
     "confirmDescription": "This cannot be undone.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "exportExcel": "Excel (.xlsx)",
+    "exportMarkdown": "Markdown (.md)",
+    "copyMarkdown": "Copy as Markdown",
+    "copied": "Copied to clipboard"
   },
   "admin": {
     "workspaces": {

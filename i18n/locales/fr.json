@@ -635,7 +635,11 @@
     "selectTask": "Sélectionner la tâche",
     "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
     "confirmDescription": "Cette action est définitive.",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "exportExcel": "Excel (.xlsx)",
+    "exportMarkdown": "Markdown (.md)",
+    "copyMarkdown": "Copier en Markdown",
+    "copied": "Copié dans le presse-papiers"
   },
   "admin": {
     "workspaces": {

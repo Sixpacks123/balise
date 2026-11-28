@@ -118,7 +118,7 @@ export async function acceptIntakeRequest(db: Db, actorId: string, workspaceId: 
       throw createError({ status: 409, message: 'This request was already triaged' })
     }
     const taskId = await insertTask(tx, actorId, workspaceId, task)
-    await tx.update(intakeRequests).set({ taskId }).where(eq(intakeRequests.id, requestId))
+    await tx.update(intakeRequests).set({ taskId }).where(and(eq(intakeRequests.workspaceId, workspaceId), eq(intakeRequests.id, requestId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'intake', entityId: requestId, action: 'accepted', data: { title: request.title } })
   })
   return findRequest(db, workspaceId, requestId)
