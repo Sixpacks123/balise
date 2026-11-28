@@ -90,6 +90,28 @@ Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. 
 
 Non proposés : epics, itérations et liens « blocks » (GitLab Premium), pipelines (restent en lecture).
 
+## Quotidien du développeur
+
+Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suivi du temps et les champs personnalisés sortent du hors-périmètre de CLAUDE.md (à mettre à jour avec ces issues). ❓ indique ce qui reste à discuter.
+
+- **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps.
+- **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes.
+- **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle.
+- **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
+- **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
+- **Champs personnalisés** (#92) : texte, nombre, date, listes, membre ; filtrables, dans l'export.
+- **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown.
+- **Environnements** (#94) : tâche déployée en recette ou en prod, lu depuis les déploiements GitLab.
+- **Liens vers le code** (#95) : fichier et lignes rattachés à une tâche, tâches d'un fichier depuis l'IDE via le MCP.
+- **Mode focus** (#96) : la tâche en cours, son timer, sa branche, sa MR et sa checklist sur un écran.
+- **Notes techniques et ADR** (#97) ❓ : Aubin doute de l'utilité d'un wiki, à arbitrer avec #25.
+- **Ce qui m'attend** (#98) : tâches, MR à relire, pipelines cassés, en une liste triée par urgence.
+- **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.
+- **Temps réel partout** (#100) : pages encore statiques, présence, conflits d'édition, reconnexion.
+- **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3.
+
+Non retenu : estimation assistée par Claude (refusée par Aubin).
+
 ## Phase 4 — seulement si le besoin est réel
 
 - Pages collaboratives, Gantt, analytics (#25).
