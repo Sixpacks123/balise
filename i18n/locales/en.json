@@ -46,7 +46,26 @@
       "noAccount": "No account yet?",
       "createOne": "Create one",
       "forgot": "Forgot password?",
-      "tagline": "Projects, tasks and releases, in real time."
+      "landing": {
+        "kicker": "Project management, self-hosted",
+        "index": "01 — Sign in",
+        "hero": {
+          "plan": "Plan.",
+          "ship": "Ship.",
+          "repeat": "Repeat."
+        },
+        "lines": {
+          "one": "Projects, tasks and releases, in real time.",
+          "two": "Synced with GitLab, readable by Claude.",
+          "three": "Lists, boards, roadmap and cycles."
+        },
+        "features": {
+          "projects": "Projects",
+          "tasks": "Tasks",
+          "releases": "Releases",
+          "gitlab": "GitLab"
+        }
+      }
     },
     "twoFactor": {
       "title": "Two-factor authentication",

@@ -723,11 +723,10 @@ const classes = computed(() => `shuffle-parent ${ready.value ? 'is-ready' : ''} 
 
 <style>
 .shuffle-parent {
-  display: inline-block;
+  display: block;
   white-space: normal;
   word-wrap: break-word;
   will-change: transform;
-  line-height: 1;
   visibility: hidden;
 }
 

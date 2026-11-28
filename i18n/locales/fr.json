@@ -46,7 +46,26 @@
       "noAccount": "Pas encore de compte ?",
       "createOne": "En créer un",
       "forgot": "Mot de passe oublié ?",
-      "tagline": "Projets, tâches et releases, en temps réel."
+      "landing": {
+        "kicker": "Gestion de projet, auto-hébergée",
+        "index": "01 — Connexion",
+        "hero": {
+          "plan": "Planifier.",
+          "ship": "Livrer.",
+          "repeat": "Itérer."
+        },
+        "lines": {
+          "one": "Projets, tâches et releases, en temps réel.",
+          "two": "Synchronisé avec GitLab, lisible par Claude.",
+          "three": "Listes, tableaux, roadmap et cycles."
+        },
+        "features": {
+          "projects": "Projets",
+          "tasks": "Tâches",
+          "releases": "Releases",
+          "gitlab": "GitLab"
+        }
+      }
     },
     "twoFactor": {
       "title": "Double authentification",
