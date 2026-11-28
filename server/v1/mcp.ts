@@ -12,6 +12,7 @@ Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks 
 update_task to change status, assignee or labels, and comment_task to report progress.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
+Projects can have custom fields (list_projects); tasks show them in fields, by name, and create_task or update_task set them the same way.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
 type Tool = {

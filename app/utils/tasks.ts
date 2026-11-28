@@ -85,3 +85,20 @@ export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter &
     && (!filter.releaseId || task.releaseIds.includes(filter.releaseId))
   )
 }
+
+/** A custom field value as text, for read-only display. */
+export function fieldText(field: { type: string, options: { id: string, label: string }[] }, value: unknown, members: { userId: string, name: string }[]) {
+  if (value === undefined || value === null || value === '') {
+    return ''
+  }
+  const label = (id: unknown) => field.options.find(option => option.id === id)?.label ?? ''
+  switch (field.type) {
+    case 'select': return label(value)
+    case 'multi_select': return (value as string[]).map(label).join(', ')
+    case 'member': return members.find(member => member.userId === value)?.name ?? ''
+    case 'checkbox': return value ? '✓' : ''
+    case 'date': return useNuxtApp().$i18n.d(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })
+    case 'number': return useNuxtApp().$i18n.n(Number(value))
+    default: return String(value)
+  }
+}

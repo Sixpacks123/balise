@@ -5,6 +5,7 @@ import type { Db } from '../db'
 import { gitlabLinks, labels, projectMembers, projects, users } from '../db/schema'
 import { getMemberRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { fieldsOf } from './fields'
 
 const columns = {
   id: projects.id,
@@ -28,7 +29,12 @@ export async function listProjects(db: Db, actorId: string, workspaceId: string,
     .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actorId)))
     .where(and(eq(projects.workspaceId, workspaceId), visible(projects.id), options.includeArchived ? undefined : isNull(projects.archivedAt)))
     .orderBy(asc(projects.name))
-  return rows.map(({ projectRole, ...project }) => ({ ...project, role: role === 'guest' || hasRole(role, 'admin') ? role : projectRole ?? role }))
+  const fields = await fieldsOf(db, workspaceId, rows.map(row => row.id))
+  return rows.map(({ projectRole, ...project }) => ({
+    ...project,
+    role: role === 'guest' || hasRole(role, 'admin') ? role : projectRole ?? role,
+    customFields: fields.filter(field => field.projectId === project.id).map(({ projectId: _projectId, ...field }) => field)
+  }))
 }
 
 async function findProject(db: Db, workspaceId: string, where: SQL, visible?: ProjectScope) {

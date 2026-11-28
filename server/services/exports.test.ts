@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { exportRoadmapDocx, exportRoadmapMarkdown, exportTasksXlsx } from './exports'
+import { createField } from './fields'
 import { createLabel } from './labels'
 import { createMilestone, createRelease } from './planning'
 import { createProject } from './projects'
-import { createTask } from './tasks'
+import { createTask, listTasks, updateTask } from './tasks'
 
 const db = useTestDb()
 
@@ -71,6 +72,19 @@ describe('exports', () => {
     expect(sheet).toContain('<t xml:space="preserve">v1.0</t>')
     expect(sheet).not.toContain('Kanban')
     expect(sheet).toContain('<autoFilter ref="A1:L2"/>')
+  })
+
+  it('adds the custom fields of the project as columns', async () => {
+    const { owner, workspace, project } = await setup()
+    const size = await createField(db, owner.id, workspace.id, project.id, { name: 'Size', type: 'select', options: [{ id: 'm', label: 'Medium' }] })
+    const [task] = await listTasks(db, owner.id, workspace.id, { projectId: project.id, status: ['done'], limit: 1 })
+    await updateTask(db, owner.id, workspace.id, task!.id, { fields: { [size.id]: 'm' } })
+
+    const sheet = unzip(await exportTasksXlsx(db, owner.id, workspace.id, { projectId: project.id, status: ['done'] }))['xl/worksheets/sheet1.xml']!
+
+    expect(sheet).toContain('<c r="M1" t="inlineStr" s="1"><is><t xml:space="preserve">Size</t>')
+    expect(sheet).toContain('<c r="M2" t="inlineStr"><is><t xml:space="preserve">Medium</t>')
+    expect(sheet).toContain('<autoFilter ref="A1:M2"/>')
   })
 
   it('refuses a project from another workspace', async () => {

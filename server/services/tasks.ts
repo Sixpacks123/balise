@@ -1,12 +1,13 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { labelScope, nextDueDate, type FieldValue, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import { escapeLike, type Db, type Tx } from '../db'
 import { cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
 import { logActivity } from './activity'
 import { assertLabels } from './labels'
+import { parseFieldValues, valuesOf, writeFieldValues } from './fields'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
 import { requireModule } from './projects'
 
@@ -66,14 +67,15 @@ function linkedTasks(rows: DependencyRow[], taskId: string) {
 
 async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], visible?: ProjectScope) {
   const ids = rows.map(row => row.id)
-  const [labelLinks, releaseLinks, blockedBy, blocks] = ids.length
+  const [labelLinks, releaseLinks, blockedBy, blocks, fieldValues] = ids.length
     ? await Promise.all([
         db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids))),
         db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids))),
         selectDependencies(db, workspaceId, 'blockedBy', ids, visible),
-        selectDependencies(db, workspaceId, 'blocks', ids, visible)
+        selectDependencies(db, workspaceId, 'blocks', ids, visible),
+        valuesOf(db, workspaceId, ids)
       ])
-    : [[], [], [], []]
+    : [[], [], [], [], new Map<string, Record<string, FieldValue>>()]
   return rows.map(({ parentNumber, ...row }) => ({
     ...row,
     ref: `${row.projectKey}-${row.number}`,
@@ -81,7 +83,8 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
     labelIds: labelLinks.filter(link => link.taskId === row.id).map(link => link.id),
     releaseIds: releaseLinks.filter(link => link.taskId === row.id).map(link => link.id),
     blockedBy: linkedTasks(blockedBy, row.id),
-    blocks: linkedTasks(blocks, row.id)
+    blocks: linkedTasks(blocks, row.id),
+    fields: fieldValues.get(row.id) ?? {}
   }))
 }
 
@@ -315,13 +318,16 @@ export async function insertTask(tx: Tx, actorId: string | null, workspaceId: st
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
-  const { labelIds, releaseIds, ...fields } = input
+  const { labelIds, releaseIds, fields: fieldValues, ...fields } = input
   const [row] = await tx
     .insert(tasks)
     .values({ ...fields, workspaceId, number: project.number, position: project.number, createdById: actorId })
     .returning({ id: tasks.id })
   await setLabels(tx, workspaceId, row!.id, labelIds)
   await setReleases(tx, workspaceId, row!.id, releaseIds)
+  if (fieldValues) {
+    await writeFieldValues(tx, workspaceId, row!.id, await parseFieldValues(tx, workspaceId, input.projectId, fieldValues))
+  }
   const ref = `${project.key}-${project.number}`
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row!.id, action: 'created', data: { ref, title: input.title } })
   if (createIssue) {
@@ -370,11 +376,14 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
 
 async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput) {
   const taskId = before.id
-  const { labelIds, releaseIds, blockedByIds, ...fields } = input
+  const { labelIds, releaseIds, blockedByIds, fields: fieldValues, ...fields } = input
   await tx
     .update(tasks)
     .set({ ...fields, updatedAt: new Date() })
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
+  if (fieldValues) {
+    await writeFieldValues(tx, workspaceId, taskId, await parseFieldValues(tx, workspaceId, before.projectId, fieldValues))
+  }
   if (labelIds) {
     await setLabels(tx, workspaceId, taskId, labelIds)
   }

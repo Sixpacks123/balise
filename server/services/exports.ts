@@ -1,6 +1,7 @@
-import { taskPriorityLabels, taskStatusLabels, type TaskQuery } from '#shared/schemas/tasks'
+import { taskPriorityLabels, taskStatusLabels, type FieldValue, type TaskQuery } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { escapeXml, zip } from '../utils/zip'
+import { listFields, type CustomField } from './fields'
 import { listLabels } from './labels'
 import { listMembers } from './members'
 import { listCycles, listMilestones, listReleases } from './planning'
@@ -119,23 +120,39 @@ export async function exportRoadmapDocx(db: Db, actorId: string, workspaceId: st
   ])
 }
 
+/** Spreadsheet column name of a 0-based index: A to Z, then AA. */
+function columnName(index: number): string {
+  return (index >= 26 ? columnName(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26))
+}
+
 function xlsxCell(column: number, row: number, value: string, header: boolean) {
-  const ref = `${String.fromCharCode(65 + column)}${row}`
+  const ref = `${columnName(column)}${row}`
   return `<c r="${ref}" t="inlineStr"${header ? ' s="1"' : ''}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
 }
 
 export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: string, query: Omit<TaskQuery, 'limit'>) {
-  const [tasks, members, labels, milestones, cycles, releases] = await Promise.all([
+  const [tasks, members, labels, milestones, cycles, releases, fields] = await Promise.all([
     listTasks(db, actorId, workspaceId, { ...query, limit: exportLimit }),
     listMembers(db, actorId, workspaceId),
     listLabels(db, actorId, workspaceId),
     listMilestones(db, actorId, workspaceId, query.projectId),
     listCycles(db, actorId, workspaceId, query.projectId),
-    listReleases(db, actorId, workspaceId, query.projectId)
+    listReleases(db, actorId, workspaceId, query.projectId),
+    query.projectId ? listFields(db, actorId, workspaceId, query.projectId) : []
   ])
   const name = (list: { id: string, name: string }[], id: string | null) => list.find(item => item.id === id)?.name ?? ''
 
-  const header = ['Ref', 'Title', 'Status', 'Priority', 'Assignee', 'Labels', 'Milestone', 'Cycle', 'Releases', 'Due', 'Created', 'Updated']
+  const fieldText = (field: CustomField, value: FieldValue | undefined) => {
+    const label = (id: string) => field.options.find(option => option.id === id)?.label ?? ''
+    if (value === undefined) return ''
+    if (field.type === 'select') return label(String(value))
+    if (field.type === 'multi_select') return (value as string[]).map(label).join(', ')
+    if (field.type === 'member') return members.find(m => m.userId === value)?.name ?? ''
+    if (field.type === 'checkbox') return value ? 'Yes' : ''
+    return String(value)
+  }
+
+  const header = ['Ref', 'Title', 'Status', 'Priority', 'Assignee', 'Labels', 'Milestone', 'Cycle', 'Releases', 'Due', 'Created', 'Updated', ...fields.map(field => field.name)]
   const rows = tasks.map(task => [
     task.ref,
     task.title,
@@ -148,14 +165,15 @@ export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: stri
     task.releaseIds.map(id => name(releases, id)).join(', '),
     task.dueDate ?? '',
     task.createdAt.toISOString().slice(0, 10),
-    task.updatedAt.toISOString().slice(0, 10)
+    task.updatedAt.toISOString().slice(0, 10),
+    ...fields.map(field => fieldText(field, task.fields[field.id]))
   ])
   const sheetRows = [header, ...rows]
     .map((values, i) => `<row r="${i + 1}">${values.map((value, column) => xlsxCell(column, i + 1, value, i === 0)).join('')}</row>`)
     .join('')
-  const widths = [12, 60, 14, 14, 20, 24, 20, 16, 20, 12, 12, 12]
+  const widths = [12, 60, 14, 14, 20, 24, 20, 16, 20, 12, 12, 12, ...fields.map(() => 20)]
   const cols = widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('')
-  const lastCell = `${String.fromCharCode(64 + header.length)}${rows.length + 1}`
+  const lastCell = `${columnName(header.length - 1)}${rows.length + 1}`
 
   return zip([
     {

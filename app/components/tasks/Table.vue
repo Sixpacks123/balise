@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { h, resolveComponent } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
-import type { BulkTaskChanges } from '#shared/schemas/tasks'
+import type { BulkTaskChanges, FieldValue } from '#shared/schemas/tasks'
 import type { TableColumn } from '@nuxt/ui'
 
 const props = defineProps<{
@@ -12,6 +12,9 @@ const props = defineProps<{
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
+  /** Custom fields of the project: one column each, edited in the cell when update is given. */
+  fields?: CustomFieldItem[]
+  update?: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -27,6 +30,9 @@ const TasksStatusBadge = resolveComponent('TasksStatusBadge')
 const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
 const TasksAssignee = resolveComponent('TasksAssignee')
 const TasksDueDate = resolveComponent('TasksDueDate')
+const TasksFieldInput = resolveComponent('TasksFieldInput')
+
+const { canEdit } = usePermissions()
 const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
 
 function sortable(label: string): TableColumn<TaskItem>['header'] {
@@ -138,7 +144,21 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     header: sortable(t('tasks.fields.due')),
     sortUndefined: 'last',
     cell: ({ row }) => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null
-  }
+  },
+  ...(props.fields ?? []).map((field): TableColumn<TaskItem> => ({
+    id: `field:${field.id}`,
+    header: field.name,
+    meta: { class: { th: 'min-w-44', td: 'py-1' } },
+    cell: ({ row }) => props.update && canEdit.value
+      ? h('div', { class: 'min-w-40', onClick: (event: MouseEvent) => event.stopPropagation() }, h(TasksFieldInput, {
+          'field': field,
+          'members': props.members,
+          'compact': true,
+          'modelValue': row.original.fields[field.id],
+          'onUpdate:modelValue': (value: FieldValue | null | undefined) => props.update!(row.original, { fields: { [field.id]: value ?? null } })
+        }))
+      : h('span', { class: 'block min-w-40 truncate' }, fieldText(field, row.original.fields[field.id], props.members))
+  }))
 ])
 </script>
 

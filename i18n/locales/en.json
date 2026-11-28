@@ -388,7 +388,8 @@
         "closed": "state",
         "assignee": "assignee",
         "labels": "labels",
-        "milestone": "milestone"
+        "milestone": "milestone",
+        "fields": "custom fields"
       },
       "gitlabLinked": "{actor} linked GitLab issue #{iid}",
       "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
@@ -1229,5 +1230,36 @@
     "labels": "Change the labels",
     "dueDate": "Change the due date",
     "comment": "Comment"
+  },
+  "fields": {
+    "empty": "None",
+    "open": "Open link",
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "select": "Select",
+      "multi_select": "Multi-select",
+      "checkbox": "Checkbox",
+      "url": "Link",
+      "member": "Member"
+    },
+    "settings": {
+      "title": "Custom fields",
+      "description": "Fields added to every task of this project, shown as columns in the list and editable in the cell. Members fill them in; only project admins define them.",
+      "empty": "No custom field yet.",
+      "name": "Field name",
+      "type": "Type",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Delete field",
+      "newName": "New field",
+      "add": "Add a field",
+      "newOption": "New option, Enter",
+      "optionColor": "Color of {option}",
+      "removeOption": "Remove {option}",
+      "removeTitle": "Delete {name}",
+      "removeDescription": "The values of this field are deleted from every task."
+    }
   }
 }

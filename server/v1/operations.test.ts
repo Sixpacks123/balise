@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { createField } from '../services/fields'
 import * as planning from '../services/planning'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { listProjects as listWorkspaceProjects } from '../services/projects'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -35,6 +37,7 @@ describe('api v1', () => {
       epic: null,
       releases: [],
       blockedBy: [],
+      fields: {},
       updated: expect.any(String),
       description: '',
       subtasks: [],
@@ -54,6 +57,20 @@ describe('api v1', () => {
 
     expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).toEqual([])
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
+  })
+
+  it('reads and writes custom fields by name, option label and email', async () => {
+    const { owner, workspace, auth } = await setup()
+    const [project] = await listWorkspaceProjects(db, owner.id, workspace.id)
+    await createField(db, owner.id, workspace.id, project!.id, { name: 'Client', type: 'text' })
+    await createField(db, owner.id, workspace.id, project!.id, { name: 'Env', type: 'multi_select', options: [{ id: 'p', label: 'Prod' }, { id: 's', label: 'Staging' }] })
+    await createField(db, owner.id, workspace.id, project!.id, { name: 'Owner', type: 'member' })
+
+    const created = await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Fields', fields: { client: 'Acme', env: ['prod'], owner: 'me' } }))
+    expect(created.fields).toEqual({ Client: 'Acme', Env: ['Prod'], Owner: owner.email })
+    expect((await updateTask(db, auth, 'BAL-1', { fields: { Client: null } })).fields).toEqual({ Env: ['Prod'], Owner: owner.email })
+    await expect(updateTask(db, auth, 'BAL-1', { fields: { Env: ['QA'] } })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Prod, Staging') })
+    expect((await listProjects(db, auth))[0]!.fields).toContainEqual({ name: 'Env', type: 'multi_select', options: ['Prod', 'Staging'] })
   })
 
   it('groups tasks in epics of their project, by id or title', async () => {

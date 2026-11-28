@@ -15,7 +15,8 @@ On avance par phases. On ne commence pas une phase tant que la précédente n'es
 - **Phase 3 — Confort** : rappels, tâches récurrentes, sous-tâches.
 - **Phase 4** : pages collaboratives, Gantt, analytics. Seulement si le besoin est réel.
 
-Hors périmètre tant que ce n'est pas décidé : time tracking, champs custom, workflows configurables, import Jira/Plane.
+Hors périmètre tant que ce n'est pas décidé : time tracking, workflows configurables, import Jira/Plane.
+Champs personnalisés par projet décidés par Aubin le 2026-11-28 (#92) : pas de formules, de champs calculés ni de règles conditionnelles.
 Ne pas ajouter de fonctionnalité qui n'est pas dans la phase en cours.
 
 Phases en cours : 1, 2 et 3. Aubin a décidé le 2026-11-28 de les enchaîner sans attendre l'usage quotidien des précédentes.
@@ -65,7 +66,7 @@ docs-site/            # doc utilisateur (Docus), app séparée avec ses propres 
 ## Modèle de données
 
 Workspace → Member (rôle : owner, admin, member, viewer)
-Workspace → Project → Task, Milestone, Release
+Workspace → Project → Task, Milestone, Release, CustomField (valeurs dans `task_field_values`)
 Task ↔ Release (n:n), Task → Comment, Label
 Project → GitLabLink (projet GitLab, MR, issues liées)
 ActivityLog sur toutes les entités
@@ -136,7 +137,7 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
 - Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
   de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useLabels`, `useMembers`,
   `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`,
-  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`. Les droits côté UI viennent de `usePermissions`.
+  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useCustomFields`. Les droits côté UI viennent de `usePermissions`.
 - Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent
   les données après succès. Il s'abonne lui-même aux événements temps réel (`useActivityEvents`) de son domaine.
 - Les URL partent de `useWorkspaceApi().base`. Les listes partagées entre composants ont une `key` explicite

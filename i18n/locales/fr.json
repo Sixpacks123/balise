@@ -388,7 +388,8 @@
         "closed": "état",
         "assignee": "assigné",
         "labels": "labels",
-        "milestone": "jalon"
+        "milestone": "jalon",
+        "fields": "champs personnalisés"
       },
       "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
       "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
@@ -1229,5 +1230,36 @@
     "labels": "Changer les labels",
     "dueDate": "Changer l’échéance",
     "comment": "Commenter"
+  },
+  "fields": {
+    "empty": "Aucun",
+    "open": "Ouvrir le lien",
+    "types": {
+      "text": "Texte",
+      "number": "Nombre",
+      "date": "Date",
+      "select": "Liste",
+      "multi_select": "Liste multiple",
+      "checkbox": "Case à cocher",
+      "url": "Lien",
+      "member": "Membre"
+    },
+    "settings": {
+      "title": "Champs personnalisés",
+      "description": "Des champs ajoutés à toutes les tâches du projet, affichés en colonnes dans la liste et modifiables dans la cellule. Les membres les remplissent ; seuls les admins du projet les définissent.",
+      "empty": "Aucun champ personnalisé pour l'instant.",
+      "name": "Nom du champ",
+      "type": "Type",
+      "up": "Monter",
+      "down": "Descendre",
+      "remove": "Supprimer le champ",
+      "newName": "Nouveau champ",
+      "add": "Ajouter un champ",
+      "newOption": "Nouvelle option, Entrée",
+      "optionColor": "Couleur de {option}",
+      "removeOption": "Retirer {option}",
+      "removeTitle": "Supprimer {name}",
+      "removeDescription": "Les valeurs de ce champ sont supprimées de toutes les tâches."
+    }
   }
 }

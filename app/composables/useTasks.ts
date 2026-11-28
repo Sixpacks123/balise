@@ -33,7 +33,7 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
   const taskUrl = (id: string): string => `${base.value}/tasks/${id}`
 
   async function update(task: TaskItem, changes: TaskChanges) {
-    Object.assign(task, changes)
+    Object.assign(task, { ...changes, ...(changes.fields && { fields: { ...task.fields, ...changes.fields } }) })
     try {
       Object.assign(task, await $fetch<TaskItem>(taskUrl(task.id), { method: 'PATCH', body: changes }))
     } catch (error) {

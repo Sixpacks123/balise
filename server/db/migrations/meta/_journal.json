@@ -197,6 +197,13 @@
       "when": 1795907815218,
       "tag": "0027_square_revanche",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795909151293,
+      "tag": "0028_custom_fields",
+      "breakpoints": true
     }
   ]
 }

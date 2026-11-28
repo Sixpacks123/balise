@@ -3,6 +3,7 @@ import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { epicStatuses } from './epics'
+import { customFieldTypes } from './fields'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -13,6 +14,8 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
   value => typeof value === 'string' ? value.split(',').map(part => part.trim()).filter(Boolean) : value,
   z.array(item)
 )
+
+const v1FieldValues = z.record(z.string().trim().min(1).max(40), z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(60)).max(50)]).nullable())
 
 export const v1TaskQuerySchema = z.object({
   project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
@@ -41,7 +44,8 @@ export const v1CreateTaskSchema = z.object({
   milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
   epic: z.string().trim().min(1).max(200).nullable().default(null).describe('Epic id or title, in the same project'),
-  releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project')
+  releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project'),
+  fields: v1FieldValues.optional().describe('Custom field values by field name: option labels for selects, member email or "me" for a member field')
 })
 
 export const v1UpdateTaskSchema = z.object({
@@ -58,7 +62,8 @@ export const v1UpdateTaskSchema = z.object({
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
   epic: z.string().trim().min(1).max(200).nullable().optional().describe('Epic id or title in the same project, or null to clear'),
   releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases'),
-  blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]')
+  blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]'),
+  fields: v1FieldValues.optional().describe('Custom field values to change, by field name; null clears one')
 })
 
 export const v1TaskRefParamsSchema = z.object({
@@ -114,7 +119,8 @@ export const v1Project = z.object({
   name: z.string(),
   description: z.string(),
   kind: z.enum(projectKinds).describe('general: no cycles, GitLab or releases'),
-  archived: z.boolean()
+  archived: z.boolean(),
+  fields: z.array(z.object({ name: z.string(), type: z.enum(customFieldTypes), options: z.array(z.string()).optional() })).describe('Custom fields of the project')
 })
 
 export const v1Member = z.object({
@@ -143,6 +149,7 @@ export const v1Task = z.object({
   epic: z.string().nullable().describe('Epic title'),
   releases: z.array(z.string()),
   blockedBy: z.array(z.string()).describe('References of unfinished or finished tasks blocking this one'),
+  fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])).describe('Custom field values by field name'),
   updated: z.string()
 })
 
