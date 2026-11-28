@@ -10,7 +10,6 @@ const redirect = computed(() => {
   return target.startsWith('/') && !target.startsWith('//') ? target : '/'
 })
 const { t } = useI18n()
-const colorMode = useColorMode()
 const { login, verifySecondFactor } = useAuth()
 const { registration, passwordLogin, providers } = useAuthMethods()
 const error = ref(route.query.error ? String(route.query.error) : '')
@@ -61,67 +60,79 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
 </script>
 
 <template>
-  <div class="relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden p-4">
-    <ClientOnly>
-      <BitsGrainient
-        class="absolute! inset-0"
-        :colors="colorMode.value === 'light' ? ['#EFFDF5', '#B3F5D1', '#75EDAE', '#00C16A', '#D9FBE8'] : ['#052E16', '#007F45', '#00C16A', '#016538', '#09090b']"
-        :light-mode="colorMode.value === 'light'"
-        :speed="0.4"
-        :grain-amount="0.05"
-        :click-swirl="false"
-      />
-    </ClientOnly>
-    <div class="relative text-center">
-      <p class="text-5xl font-bold tracking-tight">
-        <BitsGradientText :colors="['#00DC82', '#00A155', '#75EDAE']" :animation-speed="6">
-          Balise
-        </BitsGradientText>
-      </p>
-      <BitsShinyText
-        :text="t('auth.login.tagline')"
-        class="mt-2 text-sm"
-        :color="colorMode.value === 'light' ? '#52525b' : '#a1a1aa'"
-        :shine-color="colorMode.value === 'light' ? '#18181b' : '#ffffff'"
-        :speed="3"
-      />
+  <div class="grid min-h-screen lg:grid-cols-2">
+    <!-- eslint-disable-next-line better-tailwindcss/no-unknown-classes -- `dark` scopes the dark color tokens to this panel -->
+    <div class="dark relative hidden items-center justify-center overflow-hidden bg-default lg:flex">
+      <ClientOnly>
+        <BitsGrainient
+          class="absolute! inset-0"
+          :colors="['#07070a', '#052E16', '#0e7490', '#6d28d9', '#07070a']"
+          :speed="0.3"
+          :grain-amount="0.06"
+          :click-swirl="false"
+        />
+      </ClientOnly>
+      <AuthOrbit class="absolute size-[min(90%,40rem)]" />
+      <div class="relative flex flex-col items-center gap-3 text-highlighted">
+        <ClientOnly>
+          <BitsEchoText
+            text="Balise"
+            :echo-colors="['#00DC82', '#c084fc']"
+            :tint="false"
+            direction="diagonal"
+            mode="entrance"
+            :click-burst="false"
+            font-size="5rem"
+            color="#ffffff"
+          />
+        </ClientOnly>
+        <BitsShinyText
+          :text="t('auth.login.tagline')"
+          class="text-sm"
+          color="#a1a1aa"
+          shine-color="#ffffff"
+          :speed="3"
+        />
+      </div>
     </div>
-    <UPageCard class="relative w-full max-w-sm bg-default/80 backdrop-blur">
-      <UAuthForm
-        v-if="needsCode"
-        :title="t('auth.twoFactor.title')"
-        :description="t('auth.twoFactor.description')"
-        :schema="twoFactorCodeSchema"
-        :fields="codeFields"
-        :submit="{ label: t('auth.twoFactor.submit') }"
-        @submit="onCode"
-      >
-        <template v-if="error" #validation>
-          <UAlert color="error" :title="error" />
-        </template>
-      </UAuthForm>
-      <UAuthForm
-        v-else
-        :title="t('auth.login.title')"
-        :schema="loginSchema"
-        :fields="fields"
-        :providers="providerButtons"
-        :separator="passwordLogin === 'admins' ? t('auth.login.orAdmins') : t('auth.login.or')"
-        :submit="{ label: t('auth.login.submit') }"
-        @submit="onSubmit"
-      >
-        <template v-if="registration !== 'closed' && passwordLogin === 'all'" #description>
-          {{ t('auth.login.noAccount') }} <ULink to="/register" class="text-primary">{{ t('auth.login.createOne') }}</ULink>
-        </template>
-        <template #password-hint>
-          <ULink to="/forgot-password" class="text-primary font-medium" tabindex="-1">
-            {{ t('auth.login.forgot') }}
-          </ULink>
-        </template>
-        <template v-if="error" #validation>
-          <UAlert color="error" :title="error" />
-        </template>
-      </UAuthForm>
-    </UPageCard>
+    <div class="flex items-center justify-center p-6">
+      <div class="w-full max-w-sm">
+        <UAuthForm
+          v-if="needsCode"
+          :title="t('auth.twoFactor.title')"
+          :description="t('auth.twoFactor.description')"
+          :schema="twoFactorCodeSchema"
+          :fields="codeFields"
+          :submit="{ label: t('auth.twoFactor.submit') }"
+          @submit="onCode"
+        >
+          <template v-if="error" #validation>
+            <UAlert color="error" :title="error" />
+          </template>
+        </UAuthForm>
+        <UAuthForm
+          v-else
+          :title="t('auth.login.title')"
+          :schema="loginSchema"
+          :fields="fields"
+          :providers="providerButtons"
+          :separator="passwordLogin === 'admins' ? t('auth.login.orAdmins') : t('auth.login.or')"
+          :submit="{ label: t('auth.login.submit') }"
+          @submit="onSubmit"
+        >
+          <template v-if="registration !== 'closed' && passwordLogin === 'all'" #description>
+            {{ t('auth.login.noAccount') }} <ULink to="/register" class="text-primary">{{ t('auth.login.createOne') }}</ULink>
+          </template>
+          <template #password-hint>
+            <ULink to="/forgot-password" class="text-primary font-medium" tabindex="-1">
+              {{ t('auth.login.forgot') }}
+            </ULink>
+          </template>
+          <template v-if="error" #validation>
+            <UAlert color="error" :title="error" />
+          </template>
+        </UAuthForm>
+      </div>
+    </div>
   </div>
 </template>

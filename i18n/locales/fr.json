@@ -87,6 +87,11 @@
       "otherAccount": "Vous êtes connecté en tant que {email}",
       "otherAccountDescription": "Déconnectez-vous, puis rouvrez ce lien avec le compte invité.",
       "signIn": "Se connecter pour rejoindre"
+    },
+    "orbit": {
+      "inner": "PROJETS · TÂCHES · KANBAN · ROADMAP · RELEASES · ",
+      "middle": "JALONS · CYCLES · COMMENTAIRES · GITLAB · TEMPS RÉEL · ÉQUIPE · ",
+      "outer": "PLANIFIER · LIVRER · RELIRE · ITÉRER · PLANIFIER · LIVRER · RELIRE · ITÉRER · PLANIFIER · LIVRER · RELIRE · ITÉRER · "
     }
   },
   "errorPage": {

@@ -87,6 +87,11 @@
       "otherAccount": "You are signed in as {email}",
       "otherAccountDescription": "Sign out, then open this link again with the invited account.",
       "signIn": "Sign in to join"
+    },
+    "orbit": {
+      "inner": "PROJECTS · TASKS · KANBAN · ROADMAP · RELEASES · ",
+      "middle": "MILESTONES · CYCLES · COMMENTS · GITLAB · REAL TIME · TEAM · ",
+      "outer": "PLAN · SHIP · REVIEW · ITERATE · PLAN · SHIP · REVIEW · ITERATE · PLAN · SHIP · REVIEW · ITERATE · "
     }
   },
   "errorPage": {
