@@ -45,6 +45,25 @@ function withProgress<T extends { id: string }>(rows: T[], progress: Map<string,
   return rows.map(row => ({ ...row, progress: progress.get(row.id) ?? { total: 0, done: 0 } }))
 }
 
+export type Health = 'on_track' | 'needs_attention' | 'at_risk'
+
+/**
+ * Compares the share of tasks done with the share of time gone between creation and target date.
+ * Late with tasks left is at risk. Nothing to say without a target date, without tasks, or once finished.
+ */
+export function healthOf(item: { createdAt: Date, targetDate: string | null, finished: boolean, progress: Progress }, now = new Date()): Health | null {
+  if (item.finished || !item.targetDate || !item.progress.total || item.progress.done === item.progress.total) {
+    return null
+  }
+  const end = new Date(`${item.targetDate}T23:59:59`).getTime()
+  if (now.getTime() > end) {
+    return 'at_risk'
+  }
+  const elapsed = Math.min(1, Math.max(0, (now.getTime() - item.createdAt.getTime()) / Math.max(1, end - item.createdAt.getTime())))
+  const gap = elapsed - item.progress.done / item.progress.total
+  return gap <= 0.15 ? 'on_track' : gap <= 0.35 ? 'needs_attention' : 'at_risk'
+}
+
 function projectFilter(table: typeof milestones | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
   return and(eq(table.workspaceId, workspaceId), visible(table.projectId), projectId ? eq(table.projectId, projectId) : undefined)!
 }
@@ -53,12 +72,13 @@ function notFound(name: string): never {
   throw createError({ status: 404, message: `${name} not found` })
 }
 
-const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, description: milestones.description, targetDate: milestones.targetDate, closedAt: milestones.closedAt }
+const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, description: milestones.description, targetDate: milestones.targetDate, closedAt: milestones.closedAt, createdAt: milestones.createdAt }
 
 export async function listMilestones(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
   return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible))
+    .map(row => ({ ...row, health: healthOf({ ...row, finished: row.closedAt !== null }) }))
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
@@ -155,7 +175,7 @@ export async function deleteCycle(db: Db, actorId: string, workspaceId: string, 
   })
 }
 
-const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, targetDate: releases.targetDate, releasedAt: releases.releasedAt }
+const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, targetDate: releases.targetDate, releasedAt: releases.releasedAt, createdAt: releases.createdAt }
 
 export async function listReleases(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
@@ -170,7 +190,7 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
   const gitlab = await gitlabReleaseLinks(db, workspaceId, rows)
-  return withProgress(rows, toProgress(counts)).map(row => ({ ...row, ...gitlab(row) }))
+  return withProgress(rows, toProgress(counts)).map(row => ({ ...row, ...gitlab(row), health: healthOf({ ...row, finished: row.releasedAt !== null }) }))
 }
 
 export async function createRelease(db: Db, actorId: string, workspaceId: string, input: CreateReleaseInput) {

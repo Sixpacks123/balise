@@ -4,6 +4,8 @@ import { deleteAccountSchema, gitlabAccountSchema, updateProfileSchema, type Del
 
 const { profile, update, linkGitlab, unlinkGitlab, exportUrl, deleteAccount } = useProfile()
 const { logout } = useAuth()
+const { mergeRequests } = useMyMergeRequests()
+const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing).length)
 const toast = useToast()
 const { t, locale, locales, setLocale } = useI18n()
 
@@ -94,13 +96,24 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
       variant="subtle"
       orientation="horizontal"
     >
-      <div v-if="profile?.gitlabLinked" class="flex items-center gap-2 lg:ms-auto">
+      <div v-if="profile?.gitlabLinked" class="flex flex-wrap items-center justify-end gap-2 lg:ms-auto">
         <UBadge
           icon="i-lucide-gitlab"
           :label="profile.gitlabUsername ? `@${profile.gitlabUsername}` : t('profile.gitlab.linked')"
           color="neutral"
           variant="subtle"
         />
+        <UButton
+          :label="t('nav.mergeRequests')"
+          icon="i-lucide-git-pull-request"
+          color="neutral"
+          variant="outline"
+          to="/merge-requests"
+        >
+          <template v-if="toReview" #trailing>
+            <UBadge :label="String(toReview)" size="sm" variant="subtle" />
+          </template>
+        </UButton>
         <UButton
           :label="t('profile.gitlab.unlink')"
           icon="i-lucide-unlink"

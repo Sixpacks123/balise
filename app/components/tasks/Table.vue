@@ -11,6 +11,7 @@ const props = defineProps<{
   /** Enables multi-select and bulk actions. */
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
+  mergeRequests?: Record<string, TaskMergeRequest>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -18,6 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
+const ULink = resolveComponent('ULink')
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
@@ -25,6 +27,7 @@ const TasksStatusBadge = resolveComponent('TasksStatusBadge')
 const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
 const TasksAssignee = resolveComponent('TasksAssignee')
 const TasksDueDate = resolveComponent('TasksDueDate')
+const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
 
 function sortable(label: string): TableColumn<TaskItem>['header'] {
   return ({ column }) => {
@@ -84,8 +87,9 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'title',
     header: t('tasks.fields.title'),
     cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [
-      h('span', { class: 'text-highlighted font-medium' }, row.original.title),
-      openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null
+      h(ULink, { to: taskPath(row.original.ref), class: 'text-highlighted font-medium', onClick: (event: MouseEvent) => event.stopPropagation() }, () => row.original.title),
+      openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null,
+      props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
     ])
   },
   { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : h(TasksPriorityBadge, { priority: row.original.priority }) },

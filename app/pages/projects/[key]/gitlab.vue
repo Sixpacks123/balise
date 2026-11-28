@@ -80,23 +80,15 @@ async function onImport(item: Item) {
 const kindLabel = (value: GitlabItemKind) => t(`gitlab.kinds.${value}`)
 const kindItems = computed(() => gitlabItemKinds.map(value => ({ label: kindLabel(value), value })))
 
-const stateColors: Record<string, 'success' | 'error' | 'warning' | 'info' | 'neutral'> = {
-  opened: 'info', merged: 'success', closed: 'neutral', success: 'success', failed: 'error', running: 'warning', pending: 'warning', canceled: 'neutral', deleted: 'neutral'
-}
-
 const UBadge = resolveComponent('UBadge')
 const UButton = resolveComponent('UButton')
 const ULink = resolveComponent('ULink')
 
-function externalRef(item: Item) {
-  return { issue: `#${item.externalId}`, merge_request: `!${item.externalId}`, pipeline: `#${item.externalId}`, tag: item.externalId, release: item.externalId }[item.kind]
-}
-
 const columns = computed<TableColumn<Item>[]>(() => [
   { accessorKey: 'kind', header: t('gitlab.columns.type'), cell: ({ row }) => kindLabel(row.original.kind) },
-  { id: 'ref', header: t('gitlab.columns.ref'), cell: ({ row }) => h(ULink, { to: row.original.url, target: '_blank', class: 'text-muted' }, () => externalRef(row.original)) },
+  { id: 'ref', header: t('gitlab.columns.ref'), cell: ({ row }) => h(ULink, { to: row.original.url, target: '_blank', class: 'text-muted' }, () => gitlabRef(row.original)) },
   { accessorKey: 'title', header: t('gitlab.columns.title'), cell: ({ row }) => h('span', { class: 'text-highlighted font-medium' }, row.original.title) },
-  { accessorKey: 'state', header: t('gitlab.columns.state'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: stateColors[row.original.state] ?? 'neutral' }, () => row.original.state) },
+  { accessorKey: 'state', header: t('gitlab.columns.state'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: gitlabStateColors[row.original.state] ?? 'neutral' }, () => row.original.state) },
   { id: 'branch', header: t('gitlab.columns.branch'), cell: ({ row }) => row.original.ref ?? null },
   {
     id: 'task',

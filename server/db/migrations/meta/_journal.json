@@ -148,6 +148,13 @@
       "when": 1795898705725,
       "tag": "0020_ancient_wonder_man",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795900549817,
+      "tag": "0021_jittery_the_fallen",
+      "breakpoints": true
     }
   ]
 }
