@@ -154,12 +154,30 @@ export const v1GitlabQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(30)
 })
 
+export const v1GitlabIssue = z.object({
+  iid: z.number().describe('Issue number in the GitLab project'),
+  url: z.string(),
+  pending: z.boolean().describe('Task changes not yet written to GitLab'),
+  error: z.string().nullable().describe('Last error while writing to GitLab')
+})
+
+export const v1GitlabMergeRequest = z.object({
+  iid: z.number().describe('Merge request number in the GitLab project'),
+  url: z.string(),
+  branch: z.string()
+})
+
+export const v1GitlabIssueSchema = z.object({
+  iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')
+})
+
 export const v1TaskDetail = v1Task.extend({
   description: z.string(),
   subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true })),
   blocks: z.array(z.string()).describe('References of the tasks this one blocks'),
   comments: z.array(v1Comment),
-  gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task')
+  gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task'),
+  issue: v1GitlabIssue.nullable().describe('GitLab issue kept in sync with the task, in a project synced two-way')
 })
 
 export const v1Milestone = z.object({
@@ -185,6 +203,7 @@ export const v1Release = z.object({
   description: z.string(),
   target: z.string().nullable(),
   released: z.string().nullable().describe('Release time, null while planned'),
+  gitlab: z.string().nullable().describe('GitLab release whose tag is the release name'),
   done: z.number(),
   total: z.number()
 })

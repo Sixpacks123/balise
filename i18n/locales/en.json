@@ -27,6 +27,14 @@
       "button": "Delete account",
       "confirm": "This cannot be undone. If you are the only owner of a workspace, transfer ownership first.",
       "typeEmail": "Type {email} to confirm"
+    },
+    "gitlab": {
+      "title": "GitLab account",
+      "description": "Your GitLab username, so that issues assigned to you in GitLab are assigned to you in Balise, and the other way round. Signing in with GitLab sets it.",
+      "linked": "Linked",
+      "unlink": "Unlink",
+      "username": "GitLab username",
+      "link": "Link"
     }
   },
   "errors": {
@@ -191,7 +199,8 @@
     },
     "release": {
       "created": "{actor} planned release {name}",
-      "released": "{actor} released {name}"
+      "released": "{actor} released {name}",
+      "gitlab_published": "{actor} published release {name} to GitLab"
     },
     "gitlab": {
       "linked": "{actor} linked GitLab project {path}",
@@ -335,8 +344,28 @@
         "cycleId": "the cycle",
         "releaseIds": "the releases",
         "blockedByIds": "the dependencies",
-        "parentId": "the parent task"
-      }
+        "parentId": "the parent task",
+        "closed": "state",
+        "assignee": "assignee",
+        "labels": "labels",
+        "milestone": "milestone"
+      },
+      "gitlabLinked": "{actor} linked GitLab issue #{iid}",
+      "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
+      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log."
+    },
+    "gitlabIssue": {
+      "label": "GitLab issue",
+      "description": "Title, description, state, due date, assignee, labels, priority and milestone stay in sync.",
+      "create": "Create GitLab issue",
+      "number": "Issue number",
+      "link": "Link",
+      "unlink": "Unlink GitLab issue",
+      "pending": "Syncing",
+      "error": "Sync error",
+      "none": "No linked issue.",
+      "createMergeRequest": "Create branch and merge request",
+      "mergeRequestCreated": "Branch {branch} and its draft merge request were created"
     }
   },
   "gitlab": {
@@ -364,7 +393,17 @@
       "branch": "Branch / tag",
       "task": "Task",
       "updated": "Updated"
-    }
+    },
+    "mode": {
+      "label": "Two-way sync",
+      "description": "Task changes are written to their linked GitLab issues."
+    },
+    "followMergeRequests": {
+      "label": "Follow merge requests",
+      "description": "A task moves to in progress, in review, then done with the merge requests that cite it."
+    },
+    "import": "Import",
+    "imported": "Task {ref} created from the issue"
   },
   "todos": {
     "title": "My to-dos",
@@ -742,6 +781,14 @@
       "expires": "expires {date}",
       "noExpiry": "no expiry",
       "revoke": "Revoke"
+    }
+  },
+  "roadmap": {
+    "gitlabRelease": {
+      "open": "GitLab",
+      "publish": "Publish to GitLab",
+      "confirmTitle": "Publish {name} to GitLab?",
+      "confirmDescription": "GitLab gets a tag with this name from the default branch, if it does not exist yet, and a release with this description. Balise never deletes them afterwards."
     }
   }
 }

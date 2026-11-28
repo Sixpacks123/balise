@@ -7,12 +7,12 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ project: ProjectItem, tasks: TaskItem[] }>()
 
-const toast = useToast()
 const { t, locale } = useI18n()
-const { canManage } = usePermissions()
+const toast = useToast()
+const { canEdit, canManage } = usePermissions()
 
 const kind = ref<GitlabItemKind>()
-const { link, items, status, connect, disconnect } = useProjectGitlab(() => props.project.id, kind)
+const { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, importIssue } = useProjectGitlab(() => props.project.id, kind)
 
 type Item = GitlabItem
 
@@ -29,6 +29,42 @@ async function onLink() {
   linking.value = false
 }
 
+const twoWay = computed(() => link.value?.mode === 'two_way')
+const savingMode = ref(false)
+
+async function onMode(value: boolean) {
+  savingMode.value = true
+  try {
+    await setMode(value ? 'two_way' : 'read')
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+  savingMode.value = false
+}
+
+async function onFollow(value: boolean) {
+  savingMode.value = true
+  try {
+    await setFollowMergeRequests(value)
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+  savingMode.value = false
+}
+
+const importing = ref<string>()
+
+async function onImport(item: Item) {
+  importing.value = item.id
+  try {
+    const task = await importIssue(Number(item.externalId))
+    toast.add({ title: t('gitlab.imported', { ref: task.ref }), color: 'success' })
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+  importing.value = undefined
+}
+
 const kindLabel = (value: GitlabItemKind) => t(`gitlab.kinds.${value}`)
 const kindItems = computed(() => gitlabItemKinds.map(value => ({ label: kindLabel(value), value })))
 
@@ -37,6 +73,7 @@ const stateColors: Record<string, 'success' | 'error' | 'warning' | 'info' | 'ne
 }
 
 const UBadge = resolveComponent('UBadge')
+const UButton = resolveComponent('UButton')
 const ULink = resolveComponent('ULink')
 
 function externalRef(item: Item) {
@@ -49,7 +86,18 @@ const columns = computed<TableColumn<Item>[]>(() => [
   { accessorKey: 'title', header: t('gitlab.columns.title'), cell: ({ row }) => h('span', { class: 'text-highlighted font-medium' }, row.original.title) },
   { accessorKey: 'state', header: t('gitlab.columns.state'), cell: ({ row }) => h(UBadge, { variant: 'subtle', color: stateColors[row.original.state] ?? 'neutral' }, () => row.original.state) },
   { id: 'branch', header: t('gitlab.columns.branch'), cell: ({ row }) => row.original.ref ?? null },
-  { id: 'task', header: t('gitlab.columns.task'), cell: ({ row }) => props.tasks.find(task => task.id === row.original.taskId)?.ref ?? null },
+  {
+    id: 'task',
+    header: t('gitlab.columns.task'),
+    cell: ({ row }) => {
+      const task = props.tasks.find(item => item.id === row.original.taskId)
+      if (task) return task.ref
+      if (!row.original.taskId && twoWay.value && canEdit.value && row.original.kind === 'issue') {
+        return h(UButton, { label: t('gitlab.import'), size: 'xs', color: 'neutral', variant: 'outline', loading: importing.value === row.original.id, onClick: () => onImport(row.original) })
+      }
+      return null
+    }
+  },
   { accessorKey: 'updatedAt', header: t('gitlab.columns.updated'), cell: ({ row }) => new Date(row.original.updatedAt).toLocaleString(locale.value) }
 ])
 </script>
@@ -95,6 +143,24 @@ const columns = computed<TableColumn<Item>[]>(() => [
           · {{ link.lastSyncedAt ? t('gitlab.synced', { date: new Date(link.lastSyncedAt).toLocaleString(locale) }) : t('gitlab.neverSynced') }}
         </p>
         <div class="flex items-center gap-1.5">
+          <USwitch
+            :model-value="twoWay"
+            :label="t('gitlab.mode.label')"
+            :description="t('gitlab.mode.description')"
+            :disabled="!canManage"
+            :loading="savingMode"
+            class="me-3"
+            @update:model-value="onMode"
+          />
+          <USwitch
+            :model-value="link.followMergeRequests"
+            :label="t('gitlab.followMergeRequests.label')"
+            :description="t('gitlab.followMergeRequests.description')"
+            :disabled="!canManage"
+            :loading="savingMode"
+            class="me-3"
+            @update:model-value="onFollow"
+          />
           <USelect
             v-model="kind"
             :items="kindItems"
