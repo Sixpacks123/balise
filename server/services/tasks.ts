@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, ilike, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { nextDueDate, taskRefPattern, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
@@ -178,7 +178,8 @@ async function assertPlanning(db: Db, workspaceId: string, projectId: string, in
     if (!ids.length) {
       continue
     }
-    const found = await db.select({ id: table.id }).from(table).where(and(eq(table.workspaceId, workspaceId), eq(table.projectId, projectId), inArray(table.id, ids)))
+    const sameProject = table === cycles ? or(eq(table.projectId, projectId), isNull(table.projectId)) : eq(table.projectId, projectId)
+    const found = await db.select({ id: table.id }).from(table).where(and(eq(table.workspaceId, workspaceId), sameProject, inArray(table.id, ids)))
     if (found.length !== ids.length) {
       throw createError({ status: 400, message: `Unknown ${name} for this project` })
     }

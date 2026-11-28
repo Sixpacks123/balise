@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { addComment, createCycle, createLabel, createMilestone, createProject, createRelease, createTask, getRoadmap, getTask, listTasks, listTodos, me, updateRelease, updateTask, createTodo, updateTodo, type ApiAuth } from './operations'
+import * as planning from '../services/planning'
+import { addComment, createCycle, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -79,9 +80,18 @@ describe('api v1', () => {
     await updateRelease(db, auth, 'BAL', 'v1.0.0', { released: true })
     expect(await getRoadmap(db, auth, 'BAL')).toMatchObject({
       milestones: [{ name: 'MVP', target: '2026-12-31', closed: false, done: 1, total: 1 }],
-      cycles: [{ name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14', done: 1, total: 1 }],
+      cycles: [{ name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14', shared: false, done: 1, total: 1 }],
       releases: [{ name: 'v1.0.0', released: expect.any(String), done: 1, total: 1 }]
     })
+  })
+
+  it('uses workspace cycles from any project', async () => {
+    const { auth } = await setup()
+    await planning.createCycle(db, auth.userId, auth.workspaceId, { projectId: null, name: 'Q1', startDate: '2027-01-01', endDate: '2027-03-31' })
+
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Plan', cycle: 'q1' }))
+    expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ cycle: 'Q1' })
+    expect((await getRoadmap(db, auth, 'BAL')).cycles).toEqual([{ name: 'Q1', start: '2027-01-01', end: '2027-03-31', shared: true, done: 0, total: 1 }])
   })
 
   it('explains unknown members and labels', async () => {

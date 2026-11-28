@@ -17,8 +17,8 @@ const fields: AuthFormField[] = [
 async function onSubmit(event: FormSubmitEvent<{ password: string }>) {
   error.value = ''
   try {
-    await resetPassword({ token, password: event.data.password })
-    await navigateTo('/')
+    const { signIn } = await resetPassword({ token, password: event.data.password })
+    await navigateTo(signIn ? '/login' : '/')
   } catch (cause) {
     error.value = errorMessage(cause)
   }

@@ -22,7 +22,7 @@ export const updateMilestoneSchema = z.object({
 const cycleDates = <T extends { startDate?: string, endDate?: string }>(value: T) => !value.startDate || !value.endDate || value.startDate <= value.endDate
 
 export const createCycleSchema = z.object({
-  projectId: z.uuid(),
+  projectId: z.uuid().nullable().describe('Project, or null for a cycle shared by every project of the workspace'),
   name,
   startDate: z.iso.date(),
   endDate: z.iso.date()

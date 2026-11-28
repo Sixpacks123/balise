@@ -28,6 +28,12 @@ export default defineNuxtConfig({
   runtimeConfig: {
     databaseUrl: '',
     appUrl: '',
+    trustProxy: false,
+    sessionMaxAgeDays: 30,
+    auditRetentionDays: 365,
+    loginMaxAttempts: 10,
+    passwordMinLength: 8,
+    ssoOidcLabel: 'SSO',
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'
@@ -40,7 +46,8 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/settings': { redirect: '/settings/general' }
+    '/settings': { redirect: '/settings/general' },
+    '/admin': { redirect: '/admin/users' }
   },
 
   compatibilityDate: '2026-06-30',
@@ -52,6 +59,7 @@ export default defineNuxtConfig({
     },
     scheduledTasks: {
       '*/15 * * * *': ['gitlab:sync'],
+      '0 3 * * *': ['maintenance:purge'],
       '* * * * *': ['reminders:send']
     },
     publicAssets: [

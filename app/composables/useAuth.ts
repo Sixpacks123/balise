@@ -4,7 +4,15 @@ export function useAuth() {
   const { fetch: refreshSession, clear } = useUserSession()
 
   async function login(input: LoginInput) {
-    await $fetch('/api/auth/login', { method: 'POST', body: input })
+    const { twoFactor } = await $fetch('/api/auth/login', { method: 'POST', body: input })
+    if (!twoFactor) {
+      await refreshSession()
+    }
+    return { twoFactor }
+  }
+
+  async function verifySecondFactor(code: string) {
+    await $fetch('/api/auth/two-factor', { method: 'POST', body: { code } })
     await refreshSession()
   }
 
@@ -23,14 +31,21 @@ export function useAuth() {
   }
 
   async function resetPassword(input: ResetPasswordInput) {
-    await $fetch('/api/auth/reset-password', { method: 'POST', body: input })
-    await refreshSession()
+    const { signIn } = await $fetch('/api/auth/reset-password', { method: 'POST', body: input })
+    if (!signIn) {
+      await refreshSession()
+    }
+    return { signIn }
   }
 
-  return { login, register, logout, requestPasswordReset, resetPassword }
+  return { login, verifySecondFactor, register, logout, requestPasswordReset, resetPassword }
 }
 
-export function useRegistrationMode() {
-  const { data } = useFetch('/api/auth/registration', { key: 'registration' })
-  return { registration: computed(() => data.value?.registration ?? 'open') }
+export function useAuthMethods() {
+  const { data } = useFetch('/api/auth/methods', { key: 'auth-methods' })
+  return {
+    registration: computed(() => data.value?.registration ?? 'open'),
+    passwordLogin: computed(() => data.value?.passwordLogin ?? 'all'),
+    providers: computed(() => data.value?.providers ?? [])
+  }
 }
