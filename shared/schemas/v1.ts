@@ -16,7 +16,8 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
 
 export const v1TaskQuerySchema = z.object({
   project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
-  status: csv(status).optional().describe('One or more statuses, comma separated in a query string'),
+  status: csv(status).optional().describe('One or more status categories, comma separated in a query string'),
+  statusName: z.string().trim().min(1).max(40).optional().describe('Status name in the project, requires project'),
   assignee: assignee.optional().describe('Member email, or "me"'),
   label: z.string().trim().min(1).optional().describe('Label name'),
   milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
@@ -32,7 +33,8 @@ export const v1CreateTaskSchema = z.object({
   parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
   title: z.string().trim().min(1).max(300),
   description: z.string().max(20000).default('').describe('Markdown'),
-  status: status.default('todo'),
+  status: status.default('todo').describe('Status category; the task gets the first status of this category in the project'),
+  statusName: z.string().trim().min(1).max(40).optional().describe('Status name in the project, wins over status'),
   priority: priority.default('none'),
   assignee: assignee.nullable().default(null).describe('Member email, or "me"'),
   due: z.iso.date().nullable().default(null).describe('Due date, YYYY-MM-DD'),
@@ -48,7 +50,8 @@ export const v1UpdateTaskSchema = z.object({
   parent: taskRefSchema.nullable().optional().describe('Parent task in the same project, or null to detach'),
   title: z.string().trim().min(1).max(300).optional(),
   description: z.string().max(20000).optional().describe('Markdown, replaces the current description'),
-  status: status.optional(),
+  status: status.optional().describe('Status category; the task gets the first status of this category in the project'),
+  statusName: z.string().trim().min(1).max(40).optional().describe('Status name in the project, wins over status'),
   priority: priority.optional(),
   assignee: assignee.nullable().optional().describe('Member email, "me", or null to unassign'),
   due: z.iso.date().nullable().optional().describe('YYYY-MM-DD, or null to clear'),
@@ -112,7 +115,8 @@ export const v1Project = z.object({
   key: z.string(),
   name: z.string(),
   description: z.string(),
-  archived: z.boolean()
+  archived: z.boolean(),
+  statuses: z.array(z.object({ name: z.string(), category: status })).describe('Statuses of the project in board order, each in a category')
 })
 
 export const v1Member = z.object({
@@ -130,7 +134,8 @@ export const v1Task = z.object({
   ref: z.string(),
   parent: z.string().nullable().describe('Parent task reference'),
   title: z.string(),
-  status,
+  status: status.describe('Category of the status'),
+  statusName: z.string().describe('Status name in the project'),
   priority,
   assignee: z.string().nullable().describe('Member email'),
   due: z.string().nullable(),
@@ -207,7 +212,7 @@ export const v1GitlabIssueSchema = z.object({
 
 export const v1TaskDetail = v1Task.extend({
   description: z.string(),
-  subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true })),
+  subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true, statusName: true })),
   blocks: z.array(z.string()).describe('References of the tasks this one blocks'),
   comments: z.array(v1Comment),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task'),

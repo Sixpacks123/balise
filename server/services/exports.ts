@@ -1,4 +1,4 @@
-import { taskPriorityLabels, taskStatusLabels, type TaskQuery } from '#shared/schemas/tasks'
+import { statusLabel, taskPriorityLabels, type TaskQuery } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { escapeXml, zip } from '../utils/zip'
 import { listLabels } from './labels'
@@ -18,7 +18,7 @@ function progressText(progress: Progress) {
 }
 
 function taskLine(task: Task) {
-  return `${task.ref} ${task.title} (${taskStatusLabels[task.status]})`
+  return `${task.ref} ${task.title} (${statusLabel({ name: task.statusName, category: task.status })})`
 }
 
 function section(title: string, state: string | null, details: string[], description: string | null, items: Task[]): Block[] {
@@ -139,7 +139,7 @@ export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: stri
   const rows = tasks.map(task => [
     task.ref,
     task.title,
-    taskStatusLabels[task.status],
+    statusLabel({ name: task.statusName, category: task.status }),
     taskPriorityLabels[task.priority],
     members.find(m => m.userId === task.assigneeId)?.name ?? '',
     task.labelIds.map(id => name(labels, id)).join(', '),

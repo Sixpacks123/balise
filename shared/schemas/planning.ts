@@ -56,6 +56,8 @@ export const planningQuerySchema = z.object({
 export const taskFilterSchema = z.object({
   q: z.string().max(200).optional(),
   status: z.array(z.enum(taskStatuses)).optional(),
+  /** Statuses of the project, for a saved filter of one project. */
+  statusIds: z.array(z.uuid()).max(50).optional(),
   assigneeId: z.uuid().optional(),
   labelId: z.uuid().optional(),
   milestoneId: z.uuid().optional(),

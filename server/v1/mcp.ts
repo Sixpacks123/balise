@@ -10,6 +10,7 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
+Each project has its own statuses (list_projects), each in a category: backlog, todo, in_progress, in_review, done, canceled. Set one with statusName, or a category with status.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -50,7 +51,7 @@ const tools: Record<string, Tool> = {
   },
   search_tasks: {
     description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description.',
-    input: v1TaskQuerySchema.extend({ status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses') }),
+    input: v1TaskQuerySchema.extend({ status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these status categories') }),
     readOnly: true,
     run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
   },

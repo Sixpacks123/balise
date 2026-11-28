@@ -3,10 +3,11 @@ import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { cycles, epics, labels, milestones, projects, projectStatuses, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
 import { logActivity } from './activity'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
+import { resolveStatus, statusById, statusOf } from './statuses'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -22,6 +23,9 @@ const columns = {
   title: tasks.title,
   description: tasks.description,
   status: tasks.status,
+  statusId: tasks.statusId,
+  statusName: projectStatuses.name,
+  statusColor: projectStatuses.color,
   priority: tasks.priority,
   assigneeId: tasks.assigneeId,
   milestoneId: tasks.milestoneId,
@@ -39,6 +43,7 @@ function selectTasks(db: Db | Tx, workspaceId: string, where: SQL | undefined, v
     .select(columns)
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
+    .innerJoin(projectStatuses, eq(projectStatuses.id, tasks.statusId))
     .leftJoin(parents, and(eq(parents.id, tasks.parentId), eq(parents.workspaceId, workspaceId)))
     .where(and(eq(tasks.workspaceId, workspaceId), visible?.(tasks.projectId), where))
 }
@@ -98,6 +103,7 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
     query.projectId ? eq(tasks.projectId, query.projectId) : undefined,
     query.parentId ? eq(tasks.parentId, query.parentId) : undefined,
     query.status?.length ? inArray(tasks.status, query.status) : undefined,
+    query.statusId?.length ? inArray(tasks.statusId, query.statusId) : undefined,
     query.assigneeId ? eq(tasks.assigneeId, query.assigneeId) : undefined,
     query.labelId
       ? inArray(tasks.id, db.select({ id: taskLabels.taskId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.labelId, query.labelId))))
@@ -323,10 +329,11 @@ export async function insertTask(tx: Tx, actorId: string | null, workspaceId: st
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
-  const { labelIds, releaseIds, ...fields } = input
+  const { labelIds, releaseIds, status, statusId, ...fields } = input
+  const { statusName: _statusName, ...statusColumns } = statusId ? await statusById(tx, workspaceId, input.projectId, statusId) : await statusOf(tx, workspaceId, input.projectId, status)
   const [row] = await tx
     .insert(tasks)
-    .values({ ...fields, workspaceId, number: project.number, position: project.number, createdById: actorId })
+    .values({ ...fields, ...statusColumns, workspaceId, number: project.number, position: project.number, createdById: actorId })
     .returning({ id: tasks.id })
   await setLabels(tx, workspaceId, row!.id, labelIds)
   await setReleases(tx, workspaceId, row!.id, releaseIds)
@@ -378,10 +385,12 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
 
 async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput) {
   const taskId = before.id
-  const { labelIds, releaseIds, blockedByIds, ...fields } = input
+  const { labelIds, releaseIds, blockedByIds, status, statusId, ...fields } = input
+  const { statusName, ...statusColumns } = await resolveStatus(tx, workspaceId, before.projectId, { status, statusId }, before)
+  const moved = statusColumns.statusId !== undefined && statusColumns.statusId !== before.statusId
   await tx
     .update(tasks)
-    .set({ ...fields, updatedAt: new Date() })
+    .set({ ...fields, ...statusColumns, updatedAt: new Date() })
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
   if (labelIds) {
     await setLabels(tx, workspaceId, taskId, labelIds)
@@ -392,15 +401,16 @@ async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before:
   if (blockedByIds) {
     await setBlockers(tx, workspaceId, taskId, blockedByIds)
   }
-  if (input.status === 'done' && before.status !== 'done') {
+  if (statusColumns.status === 'done' && before.status !== 'done') {
     await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))
   }
   const data: Record<string, unknown> = { ref: before.ref, title: input.title ?? before.title, fields: Object.keys(input) }
-  if (input.status && input.status !== before.status) {
-    data.status = input.status
+  if (moved) {
+    data.status = statusColumns.status
+    data.statusName = statusName
   }
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
-  if (['title', 'description', 'status', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
+  if (['title', 'description', 'status', 'statusId', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
     await queueTaskPush(tx, workspaceId, taskId)
   }
   return findTask(tx, workspaceId, eq(tasks.id, taskId))
@@ -423,6 +433,9 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
     await assertAssignee(db, workspaceId, projectId, fields.assigneeId)
   }
   await assertLabels(db, workspaceId, [...new Set([...addLabelIds, ...removeLabelIds])])
+  if (fields.statusId && projectIds.length > 1) {
+    throw createError({ status: 400, message: 'A status can only be set on tasks of one project' })
+  }
   if (fields.milestoneId) {
     if (projectIds.length > 1) {
       throw createError({ status: 400, message: 'A milestone can only be set on tasks of one project' })

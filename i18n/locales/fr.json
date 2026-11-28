@@ -998,6 +998,21 @@
       "remove": "Retirer",
       "save": "Enregistrer les sections",
       "saved": "Sections enregistrées"
+    },
+    "statuses": {
+      "title": "Statuts",
+      "description": "Les statuts de ce projet, dans l'ordre du kanban. Chacun appartient à une catégorie : rapports, jalons et synchro GitLab suivent la catégorie. Un projet garde au moins un statut À faire et un statut Terminé.",
+      "name": "Nom",
+      "color": "Couleur",
+      "category": "Catégorie",
+      "up": "Monter",
+      "down": "Descendre",
+      "remove": "Supprimer le statut",
+      "newName": "Nouveau statut",
+      "add": "Ajouter un statut",
+      "removeTitle": "Supprimer {name}",
+      "removeDescription": "Ses tâches passent dans le statut choisi ci-dessous.",
+      "replacement": "Déplacer ses tâches vers"
     }
   },
   "epics": {

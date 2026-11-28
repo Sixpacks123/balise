@@ -35,6 +35,39 @@ export const priorityMeta: Record<TaskPriority, Meta> = {
   urgent: meta('tasks.priority.urgent', 'i-lucide-flame', 'error', 'text-error')
 }
 
+const colorText: Record<BadgeColor, string> = {
+  primary: 'text-primary',
+  secondary: 'text-secondary',
+  success: 'text-success',
+  info: 'text-info',
+  warning: 'text-warning',
+  error: 'text-error',
+  neutral: 'text-muted'
+}
+
+/** Background of a kanban column, from the color of its status. */
+export const colorTints: Record<BadgeColor, string> = {
+  primary: 'bg-primary/8',
+  secondary: 'bg-secondary/8',
+  success: 'bg-success/8',
+  info: 'bg-info/8',
+  warning: 'bg-warning/8',
+  error: 'bg-error/8',
+  neutral: 'bg-elevated/60'
+}
+
+export type StatusLike = { category: TaskStatus, name: string | null, color: BadgeColor }
+
+/** A project status: its own name and color, the icon of its category. Without a name, the translated category. */
+export function statusView(status: StatusLike): Meta {
+  const category = statusMeta[status.category]
+  return { label: status.name ?? category.label, icon: category.icon, color: status.color, iconClass: colorText[status.color] }
+}
+
+export function taskStatusView(task: { status: TaskStatus, statusName: string | null, statusColor: BadgeColor }) {
+  return statusView({ category: task.status, name: task.statusName, color: task.statusColor })
+}
+
 /** A select or menu item with the colored icon of a status or priority. */
 export function metaItem(meta: Meta) {
   return { label: meta.label, icon: meta.icon, ui: { itemLeadingIcon: meta.iconClass } }
@@ -78,6 +111,7 @@ export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter &
     (!q || task.title.toLowerCase().includes(q) || task.ref.toLowerCase() === q)
     && (!filter.projectId || task.projectId === filter.projectId)
     && (!filter.status?.length || filter.status.includes(task.status))
+    && (!filter.statusIds?.length || filter.statusIds.includes(task.statusId))
     && (!filter.assigneeId || task.assigneeId === filter.assigneeId)
     && (!filter.labelId || task.labelIds.includes(filter.labelId))
     && (!filter.milestoneId || task.milestoneId === filter.milestoneId)

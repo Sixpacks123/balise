@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import type { TaskStatus } from '#shared/schemas/tasks'
+const props = defineProps<{ status: StatusLike, size?: 'sm' | 'md' }>()
 
-defineProps<{ status: TaskStatus, size?: 'sm' | 'md' }>()
+const view = computed(() => statusView(props.status))
 </script>
 
 <template>
   <UBadge
-    :label="statusMeta[status].label"
-    :icon="statusMeta[status].icon"
-    :color="statusMeta[status].color"
+    :label="view.label"
+    :icon="view.icon"
+    :color="view.color"
     variant="soft"
     :size="size ?? 'md'"
     class="rounded-full"

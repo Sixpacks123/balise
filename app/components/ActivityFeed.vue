@@ -16,7 +16,7 @@ function describe(entry: typeof entries.value[number]) {
     case 'member.removed': return entry.actorName === entry.memberName ? t('activity.member.left', { member }) : t('activity.member.removed', { actor, member })
     case 'member.role_changed': return t('activity.member.role_changed', { actor, member, role: t(`roles.${data.to}`) })
     case 'task.updated': return data.status
-      ? t('activity.task.moved', { actor, ref: data.ref, status: statusMeta[data.status as TaskStatus]?.label ?? data.status })
+      ? t('activity.task.moved', { actor, ref: data.ref, status: data.statusName ?? statusMeta[data.status as TaskStatus]?.label ?? data.status })
       : t('activity.task.updated', { actor, ref: data.ref })
     default: return te(`activity.${key}`)
       ? t(`activity.${key}`, { ...data, actor, member, role })

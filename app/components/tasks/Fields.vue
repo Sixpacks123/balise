@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { taskPriorities, taskStatuses, type TaskPriority, type TaskRecurrence, type TaskStatus } from '#shared/schemas/tasks'
+import { taskPriorities, type TaskPriority, type TaskRecurrence } from '#shared/schemas/tasks'
 
 const props = defineProps<{
+  statuses: ProjectStatusItem[]
   members: MemberItem[]
   labels: LabelItem[]
   planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
@@ -11,7 +12,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const status = defineModel<TaskStatus>('status', { required: true })
+const statusId = defineModel<string | undefined>('statusId', { required: true })
 const priority = defineModel<TaskPriority>('priority', { required: true })
 const assigneeId = defineModel<string | null>('assigneeId', { required: true })
 const dueDate = defineModel<string | null>('dueDate', { required: true })
@@ -22,7 +23,11 @@ const cycleId = defineModel<string | null>('cycleId', { required: true })
 const releaseIds = defineModel<string[]>('releaseIds', { required: true })
 const epicId = defineModel<string | null>('epicId', { default: null })
 
-const statusItems = computed(() => taskStatuses.map(value => ({ ...metaItem(statusMeta[value]), value })))
+const statusItems = computed(() => props.statuses.map(status => ({ ...metaItem(statusView(status)), value: status.id })))
+const status = computed(() => {
+  const found = props.statuses.find(item => item.id === statusId.value)
+  return found && statusView(found)
+})
 const priorityItems = computed(() => taskPriorities.map(value => ({ ...metaItem(priorityMeta[value]), value })))
 const memberItems = computed(() => [
   { label: t('tasks.unassigned'), icon: 'i-lucide-user-x', value: null },
@@ -51,12 +56,12 @@ const due = computed({
 <template>
   <div class="@container">
     <div class="grid grid-cols-1 @sm:grid-cols-2 gap-4">
-      <UFormField :label="t('tasks.fields.status')" name="status">
+      <UFormField :label="t('tasks.fields.status')" name="statusId">
         <USelect
-          v-model="status"
+          v-model="statusId"
           :items="statusItems"
-          :icon="statusMeta[status].icon"
-          :ui="{ leadingIcon: statusMeta[status].iconClass }"
+          :icon="status?.icon"
+          :ui="{ leadingIcon: status?.iconClass }"
           class="w-full"
         />
       </UFormField>

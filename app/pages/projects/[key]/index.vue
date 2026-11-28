@@ -22,6 +22,7 @@ const mergeRequests = useTaskMergeRequests(() => props.project.id)
     :labels="labels"
     :bulk="bulk"
     :milestones="planning.milestones"
+    :statuses="project.statuses"
     :merge-requests="mergeRequests"
     @open="task => emit('open', task)"
   />

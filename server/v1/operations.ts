@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
-import type { UpdateTaskInput } from '#shared/schemas/tasks'
+import { statusLabel, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
@@ -21,6 +21,7 @@ import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels 
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
 import { createProject as createWorkspaceProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
+import { listStatuses, type ProjectStatus } from '../services/statuses'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as todos from '../services/todos'
 import type { ApiAuth } from '../services/tokens'
@@ -71,6 +72,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       parent: task.parentRef,
       title: task.title,
       status: task.status,
+      statusName: statusLabel({ name: task.statusName, category: task.status }),
       priority: task.priority,
       assignee: task.assigneeId ? emailById.get(task.assigneeId) ?? null : null,
       due: task.dueDate,
@@ -136,8 +138,27 @@ function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[num
     : compact
 }
 
-function compactProject(project: Project) {
-  return { key: project.key, name: project.name, description: project.description, archived: project.archivedAt !== null }
+function compactProject(project: Project & { statuses: Omit<ProjectStatus, 'projectId'>[] }) {
+  return {
+    key: project.key,
+    name: project.name,
+    description: project.description,
+    archived: project.archivedAt !== null,
+    statuses: project.statuses.map(status => ({ name: statusLabel(status), category: status.category }))
+  }
+}
+
+/** statusName of the v1 API: a status of the project, by name. */
+async function statusId(db: Db, auth: ApiAuth, projectId: string, name: string | undefined) {
+  if (name === undefined) {
+    return undefined
+  }
+  const statuses = await listStatuses(db, auth.userId, auth.workspaceId, projectId)
+  const found = statuses.find(status => statusLabel(status).toLowerCase() === name.toLowerCase())
+  if (!found) {
+    throw createError({ status: 400, message: `Unknown status ${name}. Statuses: ${statuses.map(statusLabel).join(', ')}` })
+  }
+  return found.id
 }
 
 export async function me(db: Db, auth: ApiAuth) {
@@ -156,7 +177,8 @@ export async function listProjects(db: Db, auth: ApiAuth) {
 }
 
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
-  return compactProject(await createWorkspaceProject(db, auth.userId, auth.workspaceId, input))
+  const project = await createWorkspaceProject(db, auth.userId, auth.workspaceId, input)
+  return compactProject({ ...project, statuses: await listStatuses(db, auth.userId, auth.workspaceId, project.id) })
 }
 
 export async function listMembers(db: Db, auth: ApiAuth) {
@@ -182,6 +204,7 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     projectId: project?.id,
     parentId: parent?.id,
     status: query.status,
+    statusId: query.statusName ? [await statusIdRequiringProject(db, auth, project?.id, query.statusName)] : undefined,
     assigneeId: directory.assigneeId(query.assignee) ?? undefined,
     labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
     milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
@@ -191,6 +214,13 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     limit: query.limit
   })
   return tasks.map(directory.compactTask)
+}
+
+async function statusIdRequiringProject(db: Db, auth: ApiAuth, projectId: string | undefined, name: string) {
+  if (!projectId) {
+    throw createError({ status: 400, message: 'Filtering by status name requires a project' })
+  }
+  return (await statusId(db, auth, projectId, name))!
 }
 
 async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
@@ -211,7 +241,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
   return {
     ...directory.compactTask(task),
     description: task.description,
-    subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
+    subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status, statusName: statusLabel({ name: t.statusName, category: t.status }) })),
     blocks: task.blocks.map(blocked => blocked.ref),
     comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     gitlab: gitlab.map((item) => {
@@ -243,6 +273,7 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
     title: input.title,
     description: input.description,
     status: input.status,
+    statusId: await statusId(db, auth, project.id, input.statusName),
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee) ?? null,
     dueDate: input.due,
@@ -264,6 +295,7 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     title: input.title,
     description: input.description,
     status: input.status,
+    statusId: await statusId(db, auth, task.projectId, input.statusName),
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee),
     dueDate: input.due,

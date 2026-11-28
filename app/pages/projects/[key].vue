@@ -2,7 +2,6 @@
 import type { DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import type { TaskFilter } from '#shared/schemas/planning'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
-import { taskStatuses } from '#shared/schemas/tasks'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,7 +39,7 @@ const links = computed<NavigationMenuItem[]>(() => [
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
 
-const statusItems = computed(() => taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), value: status })))
+const statusItems = computed(() => (project.value?.statuses ?? []).map(status => ({ ...metaItem(statusView(status)), value: status.id })))
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId })))
 const labelItems = computed(() => labels.value.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => planning.value.milestones.map(m => ({ label: m.name, value: m.id })))
@@ -66,7 +65,10 @@ const savedFilterItems = computed<DropdownMenuItem[][]>(() => [
     label: saved.name,
     icon: 'i-lucide-filter',
     onSelect: () => {
-      filter.value = { ...saved.filter }
+      // Filters saved before project statuses hold categories.
+      const { status, ...rest } = saved.filter as TaskFilter
+      const fromCategories = (project.value?.statuses ?? []).filter(item => status?.includes(item.category)).map(item => item.id)
+      filter.value = { ...rest, ...(status?.length && { statusIds: [...new Set([...rest.statusIds ?? [], ...fromCategories])] }) }
     },
     slot: 'saved-filter' as const,
     id: saved.id
@@ -141,7 +143,7 @@ if (typeof route.query.task === 'string') {
             @click="filter = {}"
           />
           <USelect
-            v-model="filter.status"
+            v-model="filter.statusIds"
             icon="i-lucide-circle-dot"
             :items="statusItems"
             multiple

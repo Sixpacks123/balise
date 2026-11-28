@@ -26,7 +26,7 @@ function describe(entry: typeof entries.value[number]) {
     return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
   }
   if (entry.data.status) {
-    return t('tasks.timeline.moved', { actor, status: statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status })
+    return t('tasks.timeline.moved', { actor, status: entry.data.statusName ?? statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status })
   }
   const fields = (entry.data.fields as string[] | undefined ?? []).filter(field => te(`tasks.timeline.fields.${field}`)).map(field => t(`tasks.timeline.fields.${field}`))
   return fields.length ? t('tasks.timeline.changed', { actor, fields: fields.join(', ') }) : t('tasks.timeline.updated', { actor })

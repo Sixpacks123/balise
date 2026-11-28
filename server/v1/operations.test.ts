@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { listProjects as listWorkspaceProjects } from '../services/projects'
+import { createStatus } from '../services/statuses'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -25,6 +27,7 @@ describe('api v1', () => {
       parent: null,
       title: 'Fix login',
       status: 'todo',
+      statusName: 'Todo',
       priority: 'none',
       assignee: owner.email,
       due: '2026-12-24',
@@ -54,6 +57,18 @@ describe('api v1', () => {
 
     expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).toEqual([])
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
+  })
+
+  it('sets and filters project statuses by name', async () => {
+    const { owner, workspace, auth } = await setup()
+    const [project] = await listWorkspaceProjects(db, owner.id, workspace.id)
+    await createStatus(db, owner.id, workspace.id, project!.id, { name: 'QA', category: 'in_review' })
+
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Check' }))
+    expect(await updateTask(db, auth, 'BAL-1', { statusName: 'qa' })).toMatchObject({ status: 'in_review', statusName: 'QA' })
+    await expect(updateTask(db, auth, 'BAL-1', { statusName: 'Nope' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('QA') })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', statusName: 'QA' }))).map(t => t.ref)).toEqual(['BAL-1'])
+    expect((await listProjects(db, auth))[0]!.statuses).toContainEqual({ name: 'QA', category: 'in_review' })
   })
 
   it('groups tasks in epics of their project, by id or title', async () => {

@@ -7,6 +7,7 @@ import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { getLink, mergeRequestItem, upsertItems, type GitlabClient, type GitlabItemInput, type GitlabLink } from './gitlab'
 import { queueTaskPush, twoWayLink } from './gitlab-issues'
+import { statusOf } from './statuses'
 import { getTask, scheduleNextOccurrenceOf } from './tasks'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -78,11 +79,12 @@ export function statusOfMergeRequest(state: string, draft: boolean): TaskStatus 
 
 /** A task of the linked project moves forward with its merge request, never back, and a canceled task stays canceled. */
 export async function followMergeRequest(tx: Tx, link: GitlabLink, taskId: string, item: GitlabItemInput) {
-  const target = statusOfMergeRequest(item.state, item.draft ?? false)
-  if (!target) {
+  const wanted = statusOfMergeRequest(item.state, item.draft ?? false)
+  if (!wanted) {
     return
   }
   const { workspaceId } = link
+  const { status: target, statusId, statusName } = await statusOf(tx, workspaceId, link.projectId, wanted)
   const [task] = await tx
     .select({ status: tasks.status, title: tasks.title, key: projects.key, number: tasks.number })
     .from(tasks)
@@ -92,8 +94,8 @@ export async function followMergeRequest(tx: Tx, link: GitlabLink, taskId: strin
   if (!task || task.status === 'canceled' || progress.indexOf(task.status) >= progress.indexOf(target)) {
     return
   }
-  await tx.update(tasks).set({ status: target, updatedAt: new Date() }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
-  await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: taskId, action: 'updated', data: { ref: `${task.key}-${task.number}`, title: task.title, fields: ['status'], status: target, source: 'gitlab', mergeRequest: Number(item.externalId) } })
+  await tx.update(tasks).set({ status: target, statusId, updatedAt: new Date() }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
+  await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: taskId, action: 'updated', data: { ref: `${task.key}-${task.number}`, title: task.title, fields: ['status'], status: target, statusName, source: 'gitlab', mergeRequest: Number(item.externalId) } })
   await queueTaskPush(tx, workspaceId, taskId)
   if (target === 'done') {
     await scheduleNextOccurrenceOf(tx, null, workspaceId, taskId)

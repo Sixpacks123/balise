@@ -72,6 +72,8 @@ async function add() {
       />
     </UPageCard>
 
+    <ProjectsStatusSettings :project="project" />
+
     <UPageCard
       :title="t('projectSettings.sections.title')"
       :description="t('projectSettings.sections.description')"

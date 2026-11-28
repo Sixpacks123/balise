@@ -11,6 +11,8 @@ const props = defineProps<{
   /** Enables multi-select and bulk actions. */
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
+  /** Statuses of the project, for bulk changes on tasks of one project. */
+  statuses?: ProjectStatusItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
@@ -81,7 +83,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'status',
     header: sortable(t('tasks.fields.status')),
     sortingFn: (a, b) => taskStatuses.indexOf(a.original.status) - taskStatuses.indexOf(b.original.status),
-    cell: ({ row }) => h(TasksStatusBadge, { status: row.original.status })
+    cell: ({ row }) => h(TasksStatusBadge, { status: { category: row.original.status, name: row.original.statusName, color: row.original.statusColor } })
   },
   {
     accessorKey: 'title',
@@ -124,6 +126,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :members="members"
     :labels="labels"
     :milestones="milestones"
+    :statuses="statuses"
     @update="changes => runBulk(ids => bulk!.update(ids, changes))"
     @delete="runBulk(ids => bulk!.remove(ids))"
     @clear="selection = {}"
