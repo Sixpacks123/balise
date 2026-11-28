@@ -1,5 +1,5 @@
 import type { InternalApi } from 'nitropack/types'
-import type { AuditAction, CreateUserInput, RegistrationMode, TwoFactorPolicy } from '#shared/schemas/admin'
+import type { AuditAction, CreateUserInput, InstanceSettingsInput } from '#shared/schemas/admin'
 
 export type AdminUserQuery = { q?: string, status?: 'active' | 'disabled' | 'admin', offset: number, limit: number }
 export type AdminUserDetail = InternalApi['/api/admin/users/:userId']['get']
@@ -48,6 +48,11 @@ export function useAdminUser(userId: string) {
     await refresh()
   }
 
+  async function removeIdentity(identityId: string) {
+    await $fetch(`/api/admin/users/${userId}/identities/${identityId}`, { method: 'DELETE' })
+    await refresh()
+  }
+
   async function unlock() {
     await $fetch(`/api/admin/users/${userId}/unlock`, { method: 'POST' })
     await refresh()
@@ -57,14 +62,17 @@ export function useAdminUser(userId: string) {
     await $fetch(`/api/admin/users/${userId}`, { method: 'DELETE' })
   }
 
-  return { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, unlock, remove }
+  return { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, removeIdentity, unlock, remove }
 }
 
 export function useAdminSettings() {
   const { data: settings } = useFetch('/api/admin/settings', { key: 'admin-settings' })
 
-  async function update(input: { registration?: RegistrationMode, twoFactor?: TwoFactorPolicy }) {
-    settings.value = await $fetch('/api/admin/settings', { method: 'PUT', body: input })
+  async function update(input: InstanceSettingsInput) {
+    const updated = await $fetch('/api/admin/settings', { method: 'PUT', body: input })
+    if (settings.value) {
+      settings.value = { ...settings.value, ...updated }
+    }
   }
 
   return { settings, update }

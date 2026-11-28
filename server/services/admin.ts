@@ -1,7 +1,7 @@
 import { and, asc, count, eq, ilike, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { apiTokens, instanceSettings, members, sessions, users, workspaces } from '../db/schema'
+import { apiTokens, instanceSettings, members, sessions, userIdentities, users, workspaces } from '../db/schema'
 import { clearRateLimit, isLocked, lockKey } from './limits'
 import { createPasswordResetForUser } from './passwords'
 import { listSessions, revokeSessions } from './sessions'
@@ -20,19 +20,36 @@ export async function getRegistrationMode(db: Db): Promise<RegistrationMode> {
   return settings?.registration ?? 'open'
 }
 
-export async function getInstanceSettings(db: Db, actorId: string) {
-  await requireInstanceAdmin(db, actorId)
-  const settings = await db.query.instanceSettings.findFirst({ columns: { registration: true, twoFactor: true } })
-  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const }
+export type PasswordLoginPolicy = typeof instanceSettings.$inferSelect.passwordLogin
+
+export async function getPasswordLoginPolicy(db: Db): Promise<PasswordLoginPolicy> {
+  const settings = await db.query.instanceSettings.findFirst()
+  return settings?.passwordLogin ?? 'all'
 }
 
-export async function updateInstanceSettings(db: Db, actorId: string, input: Partial<Omit<typeof instanceSettings.$inferInsert, 'id'>>) {
+const settingsColumns = { registration: instanceSettings.registration, twoFactor: instanceSettings.twoFactor, passwordLogin: instanceSettings.passwordLogin }
+
+export async function getInstanceSettings(db: Db, actorId: string) {
   await requireInstanceAdmin(db, actorId)
+  const [settings] = await db.select(settingsColumns).from(instanceSettings)
+  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const, passwordLogin: 'all' as const }
+}
+
+export async function updateInstanceSettings(
+  db: Db,
+  actorId: string,
+  input: Partial<Omit<typeof instanceSettings.$inferInsert, 'id'>>,
+  options: { ssoEnabled: boolean }
+) {
+  await requireInstanceAdmin(db, actorId)
+  if (input.passwordLogin === 'admins' && !options.ssoEnabled) {
+    throw createError({ status: 400, message: 'Configure a single sign-on provider before restricting password sign-in' })
+  }
   const [settings] = await db
     .insert(instanceSettings)
     .values({ id: 1, ...input })
     .onConflictDoUpdate({ target: instanceSettings.id, set: input })
-    .returning({ registration: instanceSettings.registration, twoFactor: instanceSettings.twoFactor })
+    .returning(settingsColumns)
   return settings!
 }
 
@@ -61,7 +78,7 @@ export async function getUserDetail(db: Db, actorId: string, userId: string, opt
   if (!user) {
     throw createError({ status: 404, message: 'User not found' })
   }
-  const [userWorkspaces, tokens, userSessions] = await Promise.all([
+  const [userWorkspaces, tokens, userSessions, identities] = await Promise.all([
     db
       .select({ id: workspaces.id, name: workspaces.name, role: members.role })
       .from(members)
@@ -74,10 +91,27 @@ export async function getUserDetail(db: Db, actorId: string, userId: string, opt
       .innerJoin(workspaces, eq(workspaces.id, apiTokens.workspaceId))
       .where(eq(apiTokens.userId, userId))
       .orderBy(asc(apiTokens.name)),
-    listSessions(db, userId)
+    listSessions(db, userId),
+    db
+      .select({ id: userIdentities.id, provider: userIdentities.provider, email: userIdentities.email, createdAt: userIdentities.createdAt, lastUsedAt: userIdentities.lastUsedAt })
+      .from(userIdentities)
+      .where(eq(userIdentities.userId, userId))
+      .orderBy(asc(userIdentities.provider))
   ])
   const locked = await isLocked(db, user.email, options.loginMaxAttempts)
-  return { ...user, locked, workspaces: userWorkspaces, tokens, sessions: userSessions }
+  return { ...user, locked, workspaces: userWorkspaces, tokens, sessions: userSessions, identities }
+}
+
+export async function removeUserIdentity(db: Db, actorId: string, userId: string, identityId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const [removed] = await db
+    .delete(userIdentities)
+    .where(and(eq(userIdentities.id, identityId), eq(userIdentities.userId, userId)))
+    .returning({ provider: userIdentities.provider })
+  if (!removed) {
+    throw createError({ status: 404, message: 'Identity not found' })
+  }
+  return removed
 }
 
 export async function unlockUser(db: Db, actorId: string, userId: string) {

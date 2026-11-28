@@ -2,7 +2,7 @@
 const route = useRoute()
 const userId = String(route.params.id)
 const { profile } = useProfile()
-const { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, unlock, remove } = useAdminUser(userId)
+const { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, removeIdentity, unlock, remove } = useAdminUser(userId)
 const toast = useToast()
 
 const isSelf = computed(() => profile.value?.id === userId)
@@ -183,6 +183,30 @@ function formatDate(value: string | null) {
         <li v-for="session in user.sessions" :key="session.id" class="flex justify-between gap-3">
           <span class="text-highlighted">{{ describeDevice(session.userAgent) }}</span>
           <span class="text-muted">{{ session.ip ?? 'Unknown IP' }} · {{ formatDate(session.lastSeenAt) }}</span>
+        </li>
+      </ul>
+    </UPageCard>
+
+    <UPageCard title="Single sign-on" description="Accounts from an identity provider that sign in to this user." variant="subtle">
+      <p v-if="!user.identities.length" class="text-sm text-muted">
+        No linked account.
+      </p>
+      <ul v-else role="list" class="divide-y divide-default text-sm">
+        <li v-for="identity in user.identities" :key="identity.id" class="flex items-center justify-between gap-3 py-2">
+          <div class="min-w-0">
+            <p class="text-highlighted truncate">
+              {{ identity.provider === 'gitlab' ? 'GitLab' : 'OIDC' }} · {{ identity.email ?? 'no email' }}
+            </p>
+            <p class="text-muted">
+              Last used {{ formatDate(identity.lastUsedAt) }}
+            </p>
+          </div>
+          <UButton
+            label="Unlink"
+            color="error"
+            variant="ghost"
+            @click="run(() => removeIdentity(identity.id), 'Account unlinked')"
+          />
         </li>
       </ul>
     </UPageCard>

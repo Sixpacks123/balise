@@ -8,8 +8,8 @@ const route = useRoute()
 const invitationToken = route.query.invitation ? String(route.query.invitation) : undefined
 const invitedEmail = route.query.email ? String(route.query.email) : undefined
 const { register } = useAuth()
-const { registration } = useRegistrationMode()
-const closed = computed(() => !invitationToken && registration.value !== 'open')
+const { registration, passwordLogin } = useAuthMethods()
+const closed = computed(() => passwordLogin.value === 'admins' || (!invitationToken && registration.value !== 'open'))
 const error = ref('')
 
 const fields: AuthFormField[] = [
@@ -37,7 +37,7 @@ async function onSubmit(event: FormSubmitEvent<RegisterInput>) {
         color="neutral"
         variant="subtle"
         title="Registration is closed"
-        :description="registration === 'invite' ? 'Ask a workspace admin for an invitation.' : 'Ask the administrator of this instance for an account.'"
+        :description="passwordLogin === 'admins' ? 'Sign in with single sign-on to create your account.' : registration === 'invite' ? 'Ask a workspace admin for an invitation.' : 'Ask the administrator of this instance for an account.'"
       />
       <ULink v-if="closed" to="/login" class="text-sm text-primary text-center">
         Back to sign in

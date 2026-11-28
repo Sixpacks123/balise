@@ -41,7 +41,11 @@ export function useAuth() {
   return { login, verifySecondFactor, register, logout, requestPasswordReset, resetPassword }
 }
 
-export function useRegistrationMode() {
-  const { data } = useFetch('/api/auth/registration', { key: 'registration' })
-  return { registration: computed(() => data.value?.registration ?? 'open') }
+export function useAuthMethods() {
+  const { data } = useFetch('/api/auth/methods', { key: 'auth-methods' })
+  return {
+    registration: computed(() => data.value?.registration ?? 'open'),
+    passwordLogin: computed(() => data.value?.passwordLogin ?? 'all'),
+    providers: computed(() => data.value?.providers ?? [])
+  }
 }

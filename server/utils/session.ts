@@ -1,5 +1,6 @@
 import { createError, deriveSecret, getRequestHeader, getRequestIP, type RequestEvent } from 'nuxt/server'
 import type { User } from '#auth-utils'
+import type { IdentityProvider } from '#shared/schemas/admin'
 import { createSession, type ClientInfo } from '../services/sessions'
 import { recordLogin } from '../services/users'
 
@@ -16,10 +17,10 @@ export async function startSession(event: RequestEvent, user: User) {
   return sessionId
 }
 
-export async function completeLogin(event: RequestEvent, user: User) {
+export async function completeLogin(event: RequestEvent, user: User, method: 'password' | IdentityProvider = 'password') {
   await startSession(event, user)
   await recordLogin(useDb(), user.id)
-  await audit(event, { actorId: user.id, action: 'auth.login' })
+  await audit(event, { actorId: user.id, action: 'auth.login', data: { method } })
 }
 
 const PENDING_TWO_FACTOR_MS = 5 * 60 * 1000

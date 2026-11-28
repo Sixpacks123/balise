@@ -10,8 +10,19 @@ const redirect = computed(() => {
   return target.startsWith('/') && !target.startsWith('//') ? target : '/'
 })
 const { login, verifySecondFactor } = useAuth()
-const error = ref('')
-const needsCode = ref(false)
+const { registration, passwordLogin, providers } = useAuthMethods()
+const error = ref(route.query.error ? String(route.query.error) : '')
+const needsCode = ref(route.query.step === 'two-factor')
+
+const providerIcons: Record<string, string> = { gitlab: 'i-lucide-gitlab', oidc: 'i-lucide-key-round' }
+const providerButtons = computed(() => providers.value.map(provider => ({
+  label: `Continue with ${provider.label}`,
+  icon: providerIcons[provider.id],
+  color: 'neutral' as const,
+  variant: 'subtle' as const,
+  to: `/auth/${provider.id}`,
+  external: true
+})))
 
 const codeFields: AuthFormField[] = [
   { name: 'code', type: 'text', label: 'Code', placeholder: '123456 or a recovery code', required: true }
@@ -68,10 +79,12 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
         title="Sign in to Balise"
         :schema="loginSchema"
         :fields="fields"
+        :providers="providerButtons"
+        :separator="passwordLogin === 'admins' ? 'or, for administrators' : 'or'"
         :submit="{ label: 'Sign in' }"
         @submit="onSubmit"
       >
-        <template #description>
+        <template v-if="registration !== 'closed' && passwordLogin === 'all'" #description>
           No account yet? <ULink to="/register" class="text-primary">Create one</ULink>
         </template>
         <template #password-hint>

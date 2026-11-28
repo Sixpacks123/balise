@@ -33,6 +33,7 @@ export default defineNuxtConfig({
     auditRetentionDays: 365,
     loginMaxAttempts: 10,
     passwordMinLength: 8,
+    ssoOidcLabel: 'SSO',
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'

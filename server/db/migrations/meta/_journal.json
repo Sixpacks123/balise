@@ -99,6 +99,13 @@
       "when": 1795889635310,
       "tag": "0013_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795889991161,
+      "tag": "0014_sso",
+      "breakpoints": true
     }
   ]
 }

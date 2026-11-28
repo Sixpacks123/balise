@@ -4,9 +4,14 @@ export const registrationModes = ['open', 'invite', 'closed'] as const
 
 export const twoFactorPolicies = ['optional', 'admins', 'all'] as const
 
+export const passwordLoginPolicies = ['all', 'admins'] as const
+
+export const identityProviders = ['gitlab', 'oidc'] as const
+
 export const instanceSettingsSchema = z.object({
   registration: z.enum(registrationModes).optional(),
-  twoFactor: z.enum(twoFactorPolicies).optional()
+  twoFactor: z.enum(twoFactorPolicies).optional(),
+  passwordLogin: z.enum(passwordLoginPolicies).optional()
 })
 
 export const updateUserSchema = z.object({
@@ -32,6 +37,11 @@ export const createUserSchema = z.object({
   name: z.string().trim().min(1).max(100)
 })
 
+export const identityParamsSchema = z.object({
+  userId: z.uuid(),
+  identityId: z.uuid()
+})
+
 export const tokenIdParamsSchema = z.object({
   tokenId: z.uuid()
 })
@@ -40,6 +50,8 @@ export type CreateUserInput = z.output<typeof createUserSchema>
 
 export type RegistrationMode = typeof registrationModes[number]
 export type TwoFactorPolicy = typeof twoFactorPolicies[number]
+export type PasswordLoginPolicy = typeof passwordLoginPolicies[number]
+export type IdentityProvider = typeof identityProviders[number]
 export type InstanceSettingsInput = z.output<typeof instanceSettingsSchema>
 
 export const auditActions = [
@@ -62,6 +74,9 @@ export const auditActions = [
   'user.unlocked',
   'instance.registration_changed',
   'instance.two_factor_policy_changed',
+  'instance.password_login_changed',
+  'auth.sso_linked',
+  'user.identity_removed',
   'auth.two_factor_enabled',
   'auth.two_factor_disabled',
   'auth.two_factor_failed',

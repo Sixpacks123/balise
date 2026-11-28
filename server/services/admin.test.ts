@@ -23,7 +23,7 @@ describe('instance administration', () => {
 
     await expect(listUsers(db, user.id, { offset: 0, limit: 10 })).rejects.toMatchObject({ status: 403 })
     await expect(updateUser(db, user.id, other.id, { disabled: true })).rejects.toMatchObject({ status: 403 })
-    await expect(updateInstanceSettings(db, user.id, { registration: 'closed' })).rejects.toMatchObject({ status: 403 })
+    await expect(updateInstanceSettings(db, user.id, { registration: 'closed' }, { ssoEnabled: false })).rejects.toMatchObject({ status: 403 })
   })
 
   it('disables an account, which cuts its workspace access and API tokens', async () => {

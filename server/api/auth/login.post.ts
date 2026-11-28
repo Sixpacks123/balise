@@ -1,5 +1,6 @@
 import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { loginSchema } from '#shared/schemas/auth'
+import { getPasswordLoginPolicy } from '../../services/admin'
 import { assertNotLocked, clearRateLimit, lockKey, recordFailedLogin } from '../../services/limits'
 import { ensureInstanceAdmin, findUserByEmail } from '../../services/users'
 
@@ -17,6 +18,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 401, message: 'Invalid email or password' })
   }
   await clearRateLimit(db, lockKey(input.email))
+  if (!user.isAdmin && await getPasswordLoginPolicy(db) === 'admins') {
+    await audit(event, { actorId: user.id, action: 'auth.login_failed', data: { email: input.email, reason: 'password_login_disabled' } })
+    throw createError({ status: 403, message: 'Password sign-in is disabled, use single sign-on' })
+  }
   if (user.disabledAt) {
     await audit(event, { actorId: user.id, action: 'auth.login_failed', data: { email: input.email, reason: 'disabled' } })
     throw createError({ status: 403, message: 'This account is disabled' })

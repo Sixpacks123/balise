@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { registrationModes, twoFactorPolicies, type RegistrationMode, type TwoFactorPolicy } from '#shared/schemas/admin'
+import { passwordLoginPolicies, registrationModes, twoFactorPolicies, type InstanceSettingsInput, type PasswordLoginPolicy, type RegistrationMode, type TwoFactorPolicy } from '#shared/schemas/admin'
 
 const { settings, update } = useAdminSettings()
 const toast = useToast()
@@ -18,7 +18,14 @@ const twoFactorLabels: Record<TwoFactorPolicy, string> = {
 }
 const twoFactorItems = twoFactorPolicies.map(value => ({ value, label: twoFactorLabels[value] }))
 
-async function onChange(input: { registration?: RegistrationMode, twoFactor?: TwoFactorPolicy }) {
+const passwordLoginLabels: Record<PasswordLoginPolicy, string> = {
+  all: 'Password or single sign-on',
+  admins: 'Single sign-on only (password for administrators)'
+}
+const passwordLoginItems = passwordLoginPolicies.map(value => ({ value, label: passwordLoginLabels[value] }))
+const ssoLabels = computed(() => settings.value?.ssoProviders.map(provider => provider.label).join(', '))
+
+async function onChange(input: InstanceSettingsInput) {
   try {
     await update(input)
   } catch (error) {
@@ -54,6 +61,21 @@ async function onChange(input: { registration?: RegistrationMode, twoFactor?: Tw
         :items="twoFactorItems"
         class="w-72 lg:ms-auto"
         @update:model-value="value => onChange({ twoFactor: value as TwoFactorPolicy })"
+      />
+    </UPageCard>
+
+    <UPageCard
+      title="Sign-in methods"
+      :description="ssoLabels ? `Single sign-on with ${ssoLabels}. Administrators keep their password as a fallback.` : 'Set the GitLab or OIDC environment variables to enable single sign-on.'"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelect
+        :model-value="settings?.passwordLogin"
+        :items="passwordLoginItems"
+        :disabled="!ssoLabels"
+        class="w-72 lg:ms-auto"
+        @update:model-value="value => onChange({ passwordLogin: value as PasswordLoginPolicy })"
       />
     </UPageCard>
   </div>
