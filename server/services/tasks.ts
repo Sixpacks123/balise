@@ -90,10 +90,11 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
 
 export type Task = Awaited<ReturnType<typeof withLabels>>[number]
 
-export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery) {
+export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery & { ids?: string[] }) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await selectTasks(db, workspaceId, and(
     isNull(projects.archivedAt),
+    query.ids ? inArray(tasks.id, query.ids) : undefined,
     query.projectId ? eq(tasks.projectId, query.projectId) : undefined,
     query.parentId ? eq(tasks.parentId, query.parentId) : undefined,
     query.status?.length ? inArray(tasks.status, query.status) : undefined,

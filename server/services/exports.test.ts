@@ -2,7 +2,7 @@ import { inflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { exportRoadmapDocx, exportRoadmapMarkdown, exportTasksXlsx } from './exports'
+import { exportRoadmapDocx, exportRoadmapMarkdown, exportSelectedTasks, exportTasksXlsx } from './exports'
 import { createField } from './fields'
 import { createLabel } from './labels'
 import { createMilestone, createRelease } from './planning'
@@ -85,6 +85,45 @@ describe('exports', () => {
     expect(sheet).toContain('<c r="M1" t="inlineStr" s="1"><is><t xml:space="preserve">Size</t>')
     expect(sheet).toContain('<c r="M2" t="inlineStr"><is><t xml:space="preserve">Medium</t>')
     expect(sheet).toContain('<autoFilter ref="A1:M2"/>')
+  })
+
+  it('exports selected tasks as a Markdown table, in the given order', async () => {
+    const { owner, workspace, project } = await setup()
+    const pipe = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'A | B', dueDate: '2026-12-01', assigneeId: owner.id })
+    const tasks = await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 10 })
+    const kanban = tasks.find(task => task.ref === 'BAL-2')!
+
+    const markdown = await exportSelectedTasks(db, owner.id, workspace.id, { taskIds: [pipe.id, kanban.id], format: 'md' }, 'https://balise.example')
+
+    expect(markdown).toBe([
+      '| Ref | Title | Status | Priority | Assignee | Due | Project |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      `| [BAL-3](https://balise.example/projects/BAL/tasks/3) | A \\| B | Todo | No priority | ${owner.name} | 2026-12-01 | Balise |`,
+      '| [BAL-2](https://balise.example/projects/BAL/tasks/2) | Kanban | Todo | High |  |  | Balise |'
+    ].join('\n') + '\n')
+  })
+
+  it('exports selected tasks as an Excel sheet', async () => {
+    const { owner, workspace, project } = await setup()
+    const tasks = await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 10 })
+
+    const files = unzip(await exportSelectedTasks(db, owner.id, workspace.id, { taskIds: [tasks.find(task => task.ref === 'BAL-2')!.id], format: 'xlsx' }, 'https://balise.example') as Buffer)
+    const sheet = files['xl/worksheets/sheet1.xml']!
+
+    expect(sheet).toContain('Kanban')
+    expect(sheet).not.toContain('Login')
+    expect(sheet).toContain('<autoFilter ref="A1:L2"/>')
+  })
+
+  it('leaves out selected tasks of another workspace', async () => {
+    const { owner, workspace, project } = await setup()
+    const [task] = await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 1 })
+    const other = await createTestUser(db)
+    const otherWorkspace = await createTestWorkspace(db, other.id)
+
+    const markdown = await exportSelectedTasks(db, other.id, otherWorkspace.id, { taskIds: [task!.id], format: 'md' }, 'https://balise.example')
+
+    expect(markdown).not.toContain('BAL-')
   })
 
   it('refuses a project from another workspace', async () => {

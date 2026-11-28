@@ -11,7 +11,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const { run } = useToastAction()
 const route = useRoute()
 const router = useRouter()
 const { canEdit, canManage } = usePermissions()
@@ -51,16 +51,6 @@ function parentTitle(epic: EpicItem) {
 
 function percent(epic: EpicItem) {
   return epic.progress.total ? Math.round(100 * epic.progress.done / epic.progress.total) : 0
-}
-
-async function run(action: () => Promise<unknown>) {
-  try {
-    await action()
-    return true
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-    return false
-  }
 }
 
 const createOpen = ref(false)

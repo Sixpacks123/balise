@@ -151,6 +151,13 @@ export type CreateLabelInput = z.output<typeof createLabelSchema>
 
 export const taskExportQuerySchema = taskQuerySchema.omit({ limit: true })
 
+export const taskSelectionExportSchema = z.object({
+  taskIds: z.array(z.uuid()).min(1).max(500),
+  format: z.enum(['xlsx', 'md'])
+})
+
+export type TaskSelectionExport = z.output<typeof taskSelectionExportSchema>
+
 export const roadmapExportQuerySchema = z.object({
   projectId: z.uuid(),
   format: z.enum(['md', 'docx']).default('md')
