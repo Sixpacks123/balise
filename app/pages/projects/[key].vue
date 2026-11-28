@@ -9,6 +9,7 @@ const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
 const toast = useToast()
+const { canEdit } = usePermissions()
 const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
@@ -116,7 +117,7 @@ function openTask(task: TaskItem) {
         </template>
         <template #right>
           <UButton
-            v-if="project && !project.archivedAt"
+            v-if="canEdit && project && !project.archivedAt"
             label="New task"
             icon="i-lucide-plus"
             @click="createTask()"

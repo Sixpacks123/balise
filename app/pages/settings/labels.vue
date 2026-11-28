@@ -5,8 +5,7 @@ import { createLabelSchema, labelColors, type CreateLabelInput } from '#shared/s
 const { current } = useWorkspaces()
 const { labels, create, remove: removeLabel } = useLabels()
 const toast = useToast()
-const canCreate = computed(() => current.value?.role !== 'viewer')
-const canDelete = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
+const { canEdit: canCreate, canManage: canDelete } = usePermissions()
 
 const state = reactive<CreateLabelInput>({ name: '', color: 'neutral' })
 

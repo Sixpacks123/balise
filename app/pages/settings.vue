@@ -2,6 +2,14 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 
 const links = [{
+  label: 'General',
+  icon: 'i-lucide-settings',
+  to: '/settings/general'
+}, {
+  label: 'Profile',
+  icon: 'i-lucide-user',
+  to: '/settings/profile'
+}, {
   label: 'Members',
   icon: 'i-lucide-users',
   to: '/settings/members'

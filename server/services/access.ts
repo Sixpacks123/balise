@@ -1,7 +1,7 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { members } from '../db/schema'
+import { members, users } from '../db/schema'
 
 export type Role = typeof members.$inferSelect.role
 
@@ -12,10 +12,11 @@ export function hasRole(role: Role, minimum: Role) {
 }
 
 export async function getMemberRole(db: Db, workspaceId: string, userId: string) {
-  const member = await db.query.members.findFirst({
-    columns: { role: true },
-    where: and(eq(members.workspaceId, workspaceId), eq(members.userId, userId))
-  })
+  const [member] = await db
+    .select({ role: members.role })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId), isNull(users.disabledAt)))
   return member?.role ?? null
 }
 

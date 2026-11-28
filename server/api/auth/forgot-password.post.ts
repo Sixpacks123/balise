@@ -1,0 +1,17 @@
+import { defineEventHandler, readValidatedBody } from 'nuxt/server'
+import { forgotPasswordSchema } from '#shared/schemas/auth'
+import { createPasswordReset } from '../../services/passwords'
+
+export default defineEventHandler(async (event) => {
+  const { email } = await readValidatedBody(event, forgotPasswordSchema)
+  const token = await createPasswordReset(useDb(), email)
+  if (token) {
+    const link = appUrl(event, `/reset-password?token=${token}`)
+    await sendMail({
+      to: email,
+      subject: 'Reset your Balise password',
+      text: `Open this link to choose a new password. It expires in one hour.\n\n${link}\n\nIf you did not ask for it, ignore this email.`
+    }).catch(() => console.error('[mail] password reset email failed'))
+  }
+  return { ok: true }
+})
