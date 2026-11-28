@@ -20,6 +20,10 @@ const links = computed(() => [{
   icon: 'i-lucide-scroll-text',
   to: '/admin/audit'
 }, {
+  label: t('admin.nav.status'),
+  icon: 'i-lucide-activity',
+  to: '/admin/status'
+}, {
   label: t('nav.settings'),
   icon: 'i-lucide-sliders-horizontal',
   to: '/admin/settings'

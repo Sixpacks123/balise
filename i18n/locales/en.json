@@ -154,6 +154,7 @@
     "goTo": "Go to",
     "todos": "My to-dos",
     "triage": "Triage",
+    "epics": "Epics",
     "mergeRequests": "Merge requests"
   },
   "workspaces": {
@@ -209,7 +210,9 @@
       "created": "{actor} created {ref} {title}",
       "moved": "{actor} moved {ref} to {status}",
       "updated": "{actor} updated {ref}",
-      "deleted": "{actor} deleted {ref} {title}"
+      "deleted": "{actor} deleted {ref} {title}",
+      "related": "{actor} related {ref} to {other}",
+      "marked_duplicate": "{actor} marked {ref} as a duplicate of {original}"
     },
     "comment": {
       "created": "{actor} commented on {ref}"
@@ -287,7 +290,8 @@
       "repeat": "Repeat",
       "releases": "Releases",
       "labels": "Labels",
-      "project": "Project"
+      "project": "Project",
+      "epic": "Epic"
     },
     "status": {
       "backlog": "Backlog",
@@ -316,6 +320,7 @@
     "unassigned": "Unassigned",
     "noMilestone": "No milestone",
     "noCycle": "No cycle",
+    "noEpic": "No epic",
     "noRelease": "No release",
     "noLabel": "No label",
     "blocked": "Blocked",
@@ -379,7 +384,10 @@
       },
       "gitlabLinked": "{actor} linked GitLab issue #{iid}",
       "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
-      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log."
+      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log.",
+      "related": "{actor} related it to {other}",
+      "unrelated": "{actor} removed the relation with {other}",
+      "marked_duplicate": "{actor} marked it as a duplicate of {other}"
     },
     "gitlabIssue": {
       "label": "GitLab issue",
@@ -394,6 +402,18 @@
       "createMergeRequest": "Create branch and merge request",
       "mergeRequestCreated": "Branch {branch} and its draft merge request were created",
       "creating": "Creating the GitLab issue…"
+    },
+    "relations": {
+      "title": "Relations",
+      "relate": "Relate to a task…",
+      "markDuplicate": "Mark as duplicate of…",
+      "duplicateOf": "Duplicate of {ref}",
+      "duplicate": "{ref} is a duplicate of this task",
+      "unmark": "Not a duplicate",
+      "remove": "Remove the relation",
+      "confirmTitle": "Duplicate of {name}?",
+      "confirmDescription": "This task is canceled, gets a comment pointing to the original, and the original lists it.",
+      "similar": "Similar tasks, to avoid a duplicate:"
     }
   },
   "gitlab": {
@@ -630,7 +650,8 @@
     "nav": {
       "users": "Users",
       "workspaces": "Workspaces",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "status": "Status"
     },
     "settings": {
       "registration": {
@@ -652,6 +673,26 @@
         "noSso": "Set the GitLab or OIDC environment variables to enable single sign-on.",
         "all": "Password or single sign-on",
         "admins": "Single sign-on only (password for administrators)"
+      },
+      "domains": {
+        "title": "Allowed email domains",
+        "description": "Limit sign-up without invitation to these domains. Empty: every domain.",
+        "placeholder": "example.com"
+      },
+      "announcement": {
+        "title": "Announcement",
+        "description": "Shown to everyone in the sidebar, for a maintenance or an important message. Empty to hide it.",
+        "save": "Save announcement",
+        "saved": "Announcement saved"
+      },
+      "name": {
+        "title": "Instance name",
+        "description": "Shown in the browser tab and in the emails sent by Balise.",
+        "saved": "Instance name saved"
+      },
+      "inviteRole": {
+        "title": "Default role of an invitation",
+        "description": "Role selected when a workspace admin invites someone. They can still pick another one."
       }
     },
     "audit": {
@@ -715,6 +756,31 @@
       "noToken": "No API token.",
       "deleteDescription": "Delete {email}? Their tasks and comments stay, shown as Former member.",
       "locked": "Locked"
+    },
+    "status": {
+      "title": "Instance status",
+      "description": "Configuration read from the environment variables. Secrets are never shown, only whether they are set.",
+      "appUrl": "Public address (NUXT_APP_URL)",
+      "appUrlMissing": "Not set: links in emails use the address of the request",
+      "smtp": "Email (NUXT_SMTP_URL)",
+      "smtpFrom": "Sent from {from}",
+      "smtpMissing": "Not set: emails are only written to the logs",
+      "gitlab": "GitLab (NUXT_GITLAB_URL, NUXT_GITLAB_TOKEN)",
+      "gitlabDetail": "{url} · {count} linked projects · last sync {sync}",
+      "gitlabMissing": "Not set",
+      "webhook": "GitLab webhook secret (NUXT_GITLAB_WEBHOOK_SECRET)",
+      "webhookMissing": "Not set: GitLab webhooks are refused",
+      "set": "Set",
+      "sso": "Single sign-on",
+      "ssoMissing": "No provider configured",
+      "migrations": "Database migrations",
+      "migrationsDetail": "{applied} applied out of {available}",
+      "never": "never",
+      "ok": "OK",
+      "notSet": "Check",
+      "testEmail": "Send a test email",
+      "testSent": "Test email sent to {to}",
+      "testNotSent": "SMTP is not configured: the email was only written to the logs"
     }
   },
   "editor": {
@@ -785,7 +851,8 @@
       "security": "Security",
       "members": "Members",
       "labels": "Labels",
-      "tokens": "API tokens"
+      "tokens": "API tokens",
+      "calendar": "Calendar"
     },
     "general": {
       "title": "Workspace",
@@ -877,6 +944,28 @@
       "expires": "expires {date}",
       "noExpiry": "no expiry",
       "revoke": "Revoke"
+    },
+    "calendar": {
+      "description": "Follow your due dates and the project planning in Outlook, Google Calendar or Thunderbird. The URL is secret: whoever has it sees what you see.",
+      "mine": "My calendar",
+      "mineHelp": "Your tasks with a due date, your reminders, your dated to-dos and the planning of your projects, in this workspace.",
+      "content": "Content",
+      "language": "Language of the events",
+      "contents": {
+        "tasks": "My tasks",
+        "reminders": "My reminders",
+        "todos": "My to-dos",
+        "planning": "Milestones, releases and cycles"
+      },
+      "create": "Get the URL",
+      "regenerate": "New URL",
+      "copy": "URL of {name}: copy it now, it will not be shown again. A new URL stops the previous one.",
+      "subscribe": "Add to my calendar",
+      "projects": "Project calendars",
+      "projectsHelp": "Milestones, releases and cycles of one project, to share with the team.",
+      "pickProject": "Pick a project",
+      "lastUsed": "last read {date}",
+      "neverUsed": "never read yet"
     }
   },
   "roadmap": {
@@ -886,6 +975,76 @@
       "confirmTitle": "Publish {name} to GitLab?",
       "confirmDescription": "GitLab gets a tag with this name from the default branch, if it does not exist yet, and a release with this description. Balise never deletes them afterwards."
     }
+  },
+  "projectSettings": {
+    "tab": "Settings",
+    "forbidden": "Only project admins can change these settings",
+    "private": {
+      "title": "Private project",
+      "description": "Only workspace admins and the people listed below see a private project.",
+      "label": "Private"
+    },
+    "members": {
+      "title": "Project roles",
+      "description": "A project role replaces the workspace role of a member or viewer on this project: restrict a member to viewer, or make them admin of the project.",
+      "pick": "Choose a member",
+      "add": "Add",
+      "empty": "No project role yet: everyone keeps their workspace role.",
+      "remove": "Remove"
+    },
+    "sections": {
+      "title": "Release note sections",
+      "description": "Group the finished tasks of a release by label, in this order. The other tasks go under \"Other changes\". Without sections, each label makes its own.",
+      "label": "Label",
+      "name": "Section title",
+      "add": "Add a section",
+      "remove": "Remove",
+      "save": "Save sections",
+      "saved": "Sections saved"
+    }
+  },
+  "epics": {
+    "title": "Epics",
+    "new": "New epic",
+    "create": "Create epic",
+    "empty": "No epic yet",
+    "emptyHelp": "An epic groups tasks from several projects, and can hold other epics: goals, then programs, then tasks.",
+    "progress": "{done} of {total} tasks done",
+    "children": "{n} sub-epic | {n} sub-epics",
+    "noParent": "No parent",
+    "subEpics": "Sub-epics",
+    "addSubEpic": "Add",
+    "noSubEpic": "No sub-epic.",
+    "tasks": "Tasks",
+    "pickTask": "Add a task",
+    "noTask": "No task in this epic.",
+    "removeTask": "Remove from the epic",
+    "delete": "Delete epic",
+    "status": {
+      "planned": "Planned",
+      "in_progress": "In progress",
+      "done": "Done",
+      "canceled": "Canceled"
+    },
+    "fields": {
+      "title": "Title",
+      "parent": "Parent epic",
+      "description": "Description",
+      "status": "Status"
+    }
+  },
+  "releaseNotes": {
+    "open": "Release notes",
+    "title": "Release notes of {name}",
+    "description": "Generate a draft from the finished tasks, edit it, then save it on the release. Saved notes describe the GitLab release when it is published.",
+    "language": "Language",
+    "refs": "Task references and merge requests",
+    "generate": "Generate draft",
+    "placeholder": "## New",
+    "copy": "Copy",
+    "download": "Markdown",
+    "saved": "Release notes saved",
+    "copied": "Copied"
   },
   "home": {
     "title": "Home",

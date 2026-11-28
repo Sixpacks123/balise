@@ -22,6 +22,9 @@ function describe(entry: typeof entries.value[number]) {
   if (entry.action === 'created') {
     return t('tasks.timeline.created', { actor })
   }
+  if (entry.action === 'related' || entry.action === 'unrelated' || entry.action === 'marked_duplicate') {
+    return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
+  }
   if (entry.data.status) {
     return t('tasks.timeline.moved', { actor, status: statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status })
   }

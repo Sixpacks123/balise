@@ -8,7 +8,8 @@ const { invite } = useInvitations()
 const { isOwner } = usePermissions()
 const toast = useToast()
 const { t } = useI18n()
-const state = reactive<AddMemberInput>({ email: '', role: 'member', projectIds: [] })
+const { defaultInviteRole } = useInstance()
+const state = reactive<AddMemberInput>({ email: '', role: defaultInviteRole.value, projectIds: [] })
 const { projects } = useProjects()
 const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
 const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value).map(role => ({ label: t(`roles.${role}`), value: role })))
@@ -17,6 +18,7 @@ const link = ref<{ url: string, emailSent: boolean }>()
 watch(open, (value) => {
   if (value) {
     link.value = undefined
+    state.role = defaultInviteRole.value
   }
 })
 

@@ -3,7 +3,7 @@ import { createError } from 'nuxt/server'
 import type { TaskStatus } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, gitlabTaskIssues, projects, tasks } from '../db/schema'
-import { requireRole } from './access'
+import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { getLink, mergeRequestItem, upsertItems, type GitlabClient, type GitlabItemInput, type GitlabLink } from './gitlab'
 import { queueTaskPush, twoWayLink } from './gitlab-issues'
@@ -18,8 +18,8 @@ export function branchName(ref: string, title: string) {
 
 /** Opens a branch from the default branch and a draft merge request that closes the linked issue, if any. */
 export async function createTaskMergeRequest(db: Db, client: GitlabClient, actorId: string, workspaceId: string, taskId: string) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const task = await getTask(db, actorId, workspaceId, taskId)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const link = await twoWayLink(db, workspaceId, task.projectId)
   const [open] = await db
     .select({ url: gitlabItems.url })
@@ -52,7 +52,7 @@ export async function createTaskMergeRequest(db: Db, client: GitlabClient, actor
 }
 
 export async function setFollowMergeRequests(db: Db, actorId: string, workspaceId: string, projectId: string, follow: boolean) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   await db.transaction(async (tx) => {
     const [link] = await tx
       .update(gitlabLinks)

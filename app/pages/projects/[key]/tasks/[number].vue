@@ -17,7 +17,8 @@ const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
 const route = useRoute()
 const toast = useToast()
 const { t, locale } = useI18n()
-const { canEdit } = usePermissions()
+const { canEdit, canSeeEpics } = usePermissions()
+const { epics } = useEpics()
 
 const taskRef = computed(() => `${props.project.key}-${route.params.number}`)
 const task = computed(() => props.tasks.find(item => item.ref === taskRef.value))
@@ -163,9 +164,11 @@ async function removeTask() {
         :milestone-id="task.milestoneId"
         :cycle-id="task.cycleId"
         :release-ids="task.releaseIds"
+        :epic-id="task.epicId"
         :members="members"
         :labels="labels"
         :planning="planning"
+        :epics="canSeeEpics ? epics : undefined"
         :class="{ 'pointer-events-none opacity-75': !canEdit }"
         @update:status="(status: TaskStatus) => save({ status })"
         @update:priority="(priority: TaskPriority) => save({ priority })"
@@ -176,6 +179,7 @@ async function removeTask() {
         @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
         @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
         @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
+        @update:epic-id="(epicId: string | null) => save({ epicId })"
       />
 
       <UFormField :label="t('tasks.dependencies.blockedBy')">
@@ -203,6 +207,8 @@ async function removeTask() {
       </UFormField>
 
       <TasksGitlabIssue :task-id="task.id" />
+
+      <TasksRelations :task-id="task.id" />
 
       <TasksReminders :task-id="task.id" />
 

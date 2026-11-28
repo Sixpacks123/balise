@@ -154,6 +154,7 @@
     "goTo": "Aller à",
     "todos": "Mes to-dos",
     "triage": "Boîte de tri",
+    "epics": "Epics",
     "mergeRequests": "Merge requests"
   },
   "workspaces": {
@@ -209,7 +210,9 @@
       "created": "{actor} a créé {ref} {title}",
       "moved": "{actor} a passé {ref} en {status}",
       "updated": "{actor} a modifié {ref}",
-      "deleted": "{actor} a supprimé {ref} {title}"
+      "deleted": "{actor} a supprimé {ref} {title}",
+      "related": "{actor} a lié {ref} à {other}",
+      "marked_duplicate": "{actor} a marqué {ref} comme doublon de {original}"
     },
     "comment": {
       "created": "{actor} a commenté {ref}"
@@ -287,7 +290,8 @@
       "repeat": "Répétition",
       "releases": "Releases",
       "labels": "Labels",
-      "project": "Projet"
+      "project": "Projet",
+      "epic": "Epic"
     },
     "status": {
       "backlog": "Backlog",
@@ -316,6 +320,7 @@
     "unassigned": "Non assignée",
     "noMilestone": "Aucun jalon",
     "noCycle": "Aucun cycle",
+    "noEpic": "Aucun epic",
     "noRelease": "Aucune release",
     "noLabel": "Aucun label",
     "blocked": "Bloquée",
@@ -379,7 +384,10 @@
       },
       "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
       "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
-      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité."
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
+      "related": "{actor} l'a liée à {other}",
+      "unrelated": "{actor} a retiré la relation avec {other}",
+      "marked_duplicate": "{actor} l'a marquée comme doublon de {other}"
     },
     "gitlabIssue": {
       "label": "Issue GitLab",
@@ -394,6 +402,18 @@
       "createMergeRequest": "Créer une branche et une merge request",
       "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées",
       "creating": "Création de l'issue GitLab…"
+    },
+    "relations": {
+      "title": "Relations",
+      "relate": "Lier à une tâche…",
+      "markDuplicate": "Marquer comme doublon de…",
+      "duplicateOf": "Doublon de {ref}",
+      "duplicate": "{ref} est un doublon de cette tâche",
+      "unmark": "Pas un doublon",
+      "remove": "Retirer la relation",
+      "confirmTitle": "Doublon de {name} ?",
+      "confirmDescription": "Cette tâche est annulée, reçoit un commentaire qui renvoie vers l'originale, et l'originale la liste.",
+      "similar": "Tâches proches, pour éviter un doublon :"
     }
   },
   "gitlab": {
@@ -630,7 +650,8 @@
     "nav": {
       "users": "Utilisateurs",
       "workspaces": "Espaces de travail",
-      "audit": "Journal d'audit"
+      "audit": "Journal d'audit",
+      "status": "État"
     },
     "settings": {
       "registration": {
@@ -652,6 +673,26 @@
         "noSso": "Définissez les variables d'environnement GitLab ou OIDC pour activer l'authentification unique.",
         "all": "Mot de passe ou authentification unique",
         "admins": "Authentification unique seulement (mot de passe pour les administrateurs)"
+      },
+      "domains": {
+        "title": "Domaines d’email autorisés",
+        "description": "Limite l’inscription sans invitation à ces domaines. Vide : tous les domaines.",
+        "placeholder": "exemple.fr"
+      },
+      "announcement": {
+        "title": "Annonce",
+        "description": "Affichée à tous dans la barre latérale, pour une maintenance ou un message important. Vide pour la masquer.",
+        "save": "Enregistrer l’annonce",
+        "saved": "Annonce enregistrée"
+      },
+      "name": {
+        "title": "Nom de l'instance",
+        "description": "Affiché dans l'onglet du navigateur et dans les emails envoyés par Balise.",
+        "saved": "Nom de l'instance enregistré"
+      },
+      "inviteRole": {
+        "title": "Rôle par défaut d'une invitation",
+        "description": "Rôle proposé quand un admin de workspace invite quelqu'un. Il peut toujours en choisir un autre."
       }
     },
     "audit": {
@@ -715,6 +756,31 @@
       "noToken": "Aucun token API.",
       "deleteDescription": "Supprimer {email} ? Ses tâches et commentaires restent, affichés comme Ancien membre.",
       "locked": "Bloqué"
+    },
+    "status": {
+      "title": "État de l’instance",
+      "description": "Configuration lue dans les variables d’environnement. Les secrets ne sont jamais affichés, seulement s’ils sont définis.",
+      "appUrl": "Adresse publique (NUXT_APP_URL)",
+      "appUrlMissing": "Non définie : les liens des emails utilisent l’adresse de la requête",
+      "smtp": "Email (NUXT_SMTP_URL)",
+      "smtpFrom": "Envoyé depuis {from}",
+      "smtpMissing": "Non défini : les emails sont seulement écrits dans les logs",
+      "gitlab": "GitLab (NUXT_GITLAB_URL, NUXT_GITLAB_TOKEN)",
+      "gitlabDetail": "{url} · {count} projets liés · dernière synchro {sync}",
+      "gitlabMissing": "Non défini",
+      "webhook": "Secret du webhook GitLab (NUXT_GITLAB_WEBHOOK_SECRET)",
+      "webhookMissing": "Non défini : les webhooks GitLab sont refusés",
+      "set": "Défini",
+      "sso": "Connexion unique (SSO)",
+      "ssoMissing": "Aucun fournisseur configuré",
+      "migrations": "Migrations de la base",
+      "migrationsDetail": "{applied} appliquées sur {available}",
+      "never": "jamais",
+      "ok": "OK",
+      "notSet": "À vérifier",
+      "testEmail": "Envoyer un email de test",
+      "testSent": "Email de test envoyé à {to}",
+      "testNotSent": "SMTP non configuré : l’email a seulement été écrit dans les logs"
     }
   },
   "editor": {
@@ -785,7 +851,8 @@
       "security": "Sécurité",
       "members": "Membres",
       "labels": "Labels",
-      "tokens": "Tokens API"
+      "tokens": "Tokens API",
+      "calendar": "Agenda"
     },
     "general": {
       "title": "Espace de travail",
@@ -877,6 +944,28 @@
       "expires": "expire le {date}",
       "noExpiry": "sans expiration",
       "revoke": "Révoquer"
+    },
+    "calendar": {
+      "description": "Suivez vos échéances et le planning des projets dans Outlook, Google Agenda ou Thunderbird. L'URL est secrète : qui la possède voit ce que vous voyez.",
+      "mine": "Mon agenda",
+      "mineHelp": "Vos tâches avec échéance, vos rappels, vos to-do datées et le planning de vos projets, dans ce workspace.",
+      "content": "Contenu",
+      "language": "Langue des événements",
+      "contents": {
+        "tasks": "Mes tâches",
+        "reminders": "Mes rappels",
+        "todos": "Mes to-do",
+        "planning": "Jalons, releases et cycles"
+      },
+      "create": "Obtenir l'URL",
+      "regenerate": "Nouvelle URL",
+      "copy": "URL de {name} : copiez-la maintenant, elle ne sera plus affichée. Une nouvelle URL désactive la précédente.",
+      "subscribe": "Ajouter à mon agenda",
+      "projects": "Agendas de projet",
+      "projectsHelp": "Jalons, releases et cycles d'un projet, à partager avec l'équipe.",
+      "pickProject": "Choisir un projet",
+      "lastUsed": "lu le {date}",
+      "neverUsed": "jamais lu"
     }
   },
   "roadmap": {
@@ -886,6 +975,76 @@
       "confirmTitle": "Publier {name} dans GitLab ?",
       "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
     }
+  },
+  "projectSettings": {
+    "tab": "Paramètres",
+    "forbidden": "Seuls les admins du projet peuvent modifier ces paramètres",
+    "private": {
+      "title": "Projet privé",
+      "description": "Un projet privé n’est visible que des admins du workspace et des personnes listées ci-dessous.",
+      "label": "Privé"
+    },
+    "members": {
+      "title": "Rôles dans le projet",
+      "description": "Un rôle de projet remplace le rôle de workspace d’un membre ou d’un lecteur sur ce projet : limiter un membre à la lecture, ou le nommer admin du projet.",
+      "pick": "Choisir un membre",
+      "add": "Ajouter",
+      "empty": "Aucun rôle de projet : chacun garde son rôle de workspace.",
+      "remove": "Retirer"
+    },
+    "sections": {
+      "title": "Sections des notes de version",
+      "description": "Regroupe les tâches terminées d'une release par label, dans cet ordre. Les autres tâches vont dans « Autres changements ». Sans section, chaque label fait la sienne.",
+      "label": "Label",
+      "name": "Titre de la section",
+      "add": "Ajouter une section",
+      "remove": "Retirer",
+      "save": "Enregistrer les sections",
+      "saved": "Sections enregistrées"
+    }
+  },
+  "epics": {
+    "title": "Epics",
+    "new": "Nouvel epic",
+    "create": "Créer l’epic",
+    "empty": "Aucun epic pour l’instant",
+    "emptyHelp": "Un epic regroupe des tâches de plusieurs projets et peut contenir d’autres epics : objectifs, puis programmes, puis tâches.",
+    "progress": "{done} tâches terminées sur {total}",
+    "children": "{n} sous-epic | {n} sous-epics",
+    "noParent": "Aucun parent",
+    "subEpics": "Sous-epics",
+    "addSubEpic": "Ajouter",
+    "noSubEpic": "Aucun sous-epic.",
+    "tasks": "Tâches",
+    "pickTask": "Ajouter une tâche",
+    "noTask": "Aucune tâche dans cet epic.",
+    "removeTask": "Retirer de l’epic",
+    "delete": "Supprimer l’epic",
+    "status": {
+      "planned": "Prévu",
+      "in_progress": "En cours",
+      "done": "Terminé",
+      "canceled": "Annulé"
+    },
+    "fields": {
+      "title": "Titre",
+      "parent": "Epic parent",
+      "description": "Description",
+      "status": "Statut"
+    }
+  },
+  "releaseNotes": {
+    "open": "Notes de version",
+    "title": "Notes de version de {name}",
+    "description": "Générez un brouillon depuis les tâches terminées, modifiez-le, puis enregistrez-le sur la release. Les notes enregistrées décrivent la release GitLab à sa publication.",
+    "language": "Langue",
+    "refs": "Références des tâches et merge requests",
+    "generate": "Générer un brouillon",
+    "placeholder": "## Nouveautés",
+    "copy": "Copier",
+    "download": "Markdown",
+    "saved": "Notes de version enregistrées",
+    "copied": "Copié"
   },
   "home": {
     "title": "Accueil",
