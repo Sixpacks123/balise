@@ -738,7 +738,8 @@
       "security": "Sécurité",
       "members": "Membres",
       "labels": "Labels",
-      "tokens": "Tokens API"
+      "tokens": "Tokens API",
+      "calendar": "Agenda"
     },
     "general": {
       "title": "Espace de travail",
@@ -830,6 +831,28 @@
       "expires": "expire le {date}",
       "noExpiry": "sans expiration",
       "revoke": "Révoquer"
+    },
+    "calendar": {
+      "description": "Suivez vos échéances et le planning des projets dans Outlook, Google Agenda ou Thunderbird. L'URL est secrète : qui la possède voit ce que vous voyez.",
+      "mine": "Mon agenda",
+      "mineHelp": "Vos tâches avec échéance, vos rappels, vos to-do datées et le planning de vos projets, dans ce workspace.",
+      "content": "Contenu",
+      "language": "Langue des événements",
+      "contents": {
+        "tasks": "Mes tâches",
+        "reminders": "Mes rappels",
+        "todos": "Mes to-do",
+        "planning": "Jalons, releases et cycles"
+      },
+      "create": "Obtenir l'URL",
+      "regenerate": "Nouvelle URL",
+      "copy": "URL de {name} : copiez-la maintenant, elle ne sera plus affichée. Une nouvelle URL désactive la précédente.",
+      "subscribe": "Ajouter à mon agenda",
+      "projects": "Agendas de projet",
+      "projectsHelp": "Jalons, releases et cycles d'un projet, à partager avec l'équipe.",
+      "pickProject": "Choisir un projet",
+      "lastUsed": "lu le {date}",
+      "neverUsed": "jamais lu"
     }
   },
   "roadmap": {

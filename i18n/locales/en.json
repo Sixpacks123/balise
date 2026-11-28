@@ -738,7 +738,8 @@
       "security": "Security",
       "members": "Members",
       "labels": "Labels",
-      "tokens": "API tokens"
+      "tokens": "API tokens",
+      "calendar": "Calendar"
     },
     "general": {
       "title": "Workspace",
@@ -830,6 +831,28 @@
       "expires": "expires {date}",
       "noExpiry": "no expiry",
       "revoke": "Revoke"
+    },
+    "calendar": {
+      "description": "Follow your due dates and the project planning in Outlook, Google Calendar or Thunderbird. The URL is secret: whoever has it sees what you see.",
+      "mine": "My calendar",
+      "mineHelp": "Your tasks with a due date, your reminders, your dated to-dos and the planning of your projects, in this workspace.",
+      "content": "Content",
+      "language": "Language of the events",
+      "contents": {
+        "tasks": "My tasks",
+        "reminders": "My reminders",
+        "todos": "My to-dos",
+        "planning": "Milestones, releases and cycles"
+      },
+      "create": "Get the URL",
+      "regenerate": "New URL",
+      "copy": "URL of {name}: copy it now, it will not be shown again. A new URL stops the previous one.",
+      "subscribe": "Add to my calendar",
+      "projects": "Project calendars",
+      "projectsHelp": "Milestones, releases and cycles of one project, to share with the team.",
+      "pickProject": "Pick a project",
+      "lastUsed": "last read {date}",
+      "neverUsed": "never read yet"
     }
   },
   "roadmap": {

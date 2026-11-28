@@ -72,7 +72,7 @@ Demandé par Aubin le 2026-11-28, après l'administration de base (#12 à #17). 
 - **SSO GitLab et OIDC** (#45) : via nuxt-auth-utils, LDAP à décider à part.
 - **Paramètres et état de l'instance** (#46) ⚠️ : état de la config et email de test, sans secret dans l'UI (règle « secrets par variables d'environnement »). Fait (PR #86 et #117) : état, email de test, domaines autorisés, annonce, nom d'instance, rôle par défaut d'une invitation.
 - **Workspaces vus par l'admin** (#47) : liste, workspaces orphelins, suppression tracée. Fait (PR #86).
-- **RBAC** (#48) ⚠️ : rôles par projet et projets privés d'abord (fait, PR #86) ; rôles personnalisés proches des « workflows configurables », à décider.
+- **RBAC** (#48) ⚠️ : rôles par projet et projets privés d'abord (fait, PR #86) ; rôles personnalisés proches des « workflows configurables » : pas maintenant (choix d'Aubin le 2026-11-28), à reprendre si le besoin apparaît.
 - **Statistiques d'usage** (#49) ⚠️ phase 4 : compteurs simples sur la page Administration.
 - **Données personnelles** (#50) : export JSON et suppression de son compte. Fait (PR #86).
 

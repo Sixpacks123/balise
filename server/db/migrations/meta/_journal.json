@@ -155,6 +155,13 @@
       "when": 1795899916984,
       "tag": "0021_instance_name_invite_role",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795900216117,
+      "tag": "0022_calendar_feeds",
+      "breakpoints": true
     }
   ]
 }
