@@ -9,6 +9,7 @@ const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: {
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
 const { canEdit } = usePermissions()
+const { t, locale } = useI18n()
 const createKind = ref<'milestone' | 'release'>()
 const createOpen = computed({
   get: () => !!createKind.value,
@@ -37,8 +38,8 @@ const months = computed(() => {
   const groups = new Map<string, Entry[]>()
   for (const entry of entries) {
     const month = entry.date
-      ? new Date(`${entry.date}T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-      : 'No date'
+      ? new Date(`${entry.date}T00:00:00`).toLocaleDateString(locale.value, { month: 'long', year: 'numeric' })
+      : t('planning.noDate')
     groups.set(month, [...(groups.get(month) ?? []), entry])
   }
   return [...groups.entries()]
@@ -83,7 +84,7 @@ function show(entry: Entry) {
     <div class="flex justify-end gap-1.5">
       <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
         <UButton
-          label="Export"
+          :label="t('common.export')"
           icon="i-lucide-download"
           color="neutral"
           variant="outline"
@@ -92,7 +93,7 @@ function show(entry: Entry) {
       </UDropdownMenu>
       <UButton
         v-if="canEdit"
-        label="New milestone"
+        :label="t('planning.newMilestone')"
         icon="i-lucide-milestone"
         color="neutral"
         variant="outline"
@@ -100,7 +101,7 @@ function show(entry: Entry) {
       />
       <UButton
         v-if="canEdit"
-        label="New release"
+        :label="t('planning.newRelease')"
         icon="i-lucide-package"
         color="neutral"
         variant="outline"
@@ -111,8 +112,8 @@ function show(entry: Entry) {
     <UEmpty
       v-if="!months.length"
       icon="i-lucide-milestone"
-      title="Nothing planned"
-      description="Add milestones and releases to see the roadmap."
+      :title="t('planning.roadmapEmpty')"
+      :description="t('planning.roadmapEmptyDescription')"
     />
 
     <section v-for="[month, entries] in months" :key="month" class="space-y-2">
@@ -129,7 +130,7 @@ function show(entry: Entry) {
                   color="neutral"
                   variant="ghost"
                   size="xs"
-                  :aria-label="expanded.includes(entry.item.id) ? 'Hide tasks' : 'Show tasks'"
+                  :aria-label="expanded.includes(entry.item.id) ? t('planning.hideTasks') : t('planning.showTasks')"
                   @click="toggleTasks(entry.item.id)"
                 />
                 <UIcon :name="entry.kind === 'milestone' ? 'i-lucide-milestone' : 'i-lucide-package'" class="size-5 text-muted shrink-0" />
@@ -138,7 +139,7 @@ function show(entry: Entry) {
                     {{ entry.item.name }}
                   </p>
                   <p class="text-muted truncate">
-                    {{ entry.date ?? 'No target date' }}
+                    {{ entry.date ?? t('planning.noTargetDate') }}
                     <template v-if="entry.item.description">
                       · {{ entry.item.description }}
                     </template>
@@ -146,13 +147,13 @@ function show(entry: Entry) {
                 </div>
                 <UBadge
                   v-if="entry.done"
-                  :label="entry.kind === 'milestone' ? 'Closed' : 'Released'"
+                  :label="entry.kind === 'milestone' ? t('planning.closed') : t('planning.released')"
                   color="success"
                   variant="subtle"
                 />
                 <UBadge
                   v-else-if="entry.date && entry.date < today"
-                  label="Late"
+                  :label="t('planning.late')"
                   color="warning"
                   variant="subtle"
                 />
@@ -161,21 +162,21 @@ function show(entry: Entry) {
                 <PlanningProgress :progress="entry.item.progress" />
                 <UButton
                   v-if="entry.kind === 'milestone'"
-                  label="Chart"
+                  :label="t('planning.chart')"
                   icon="i-lucide-chart-line"
                   color="neutral"
                   variant="ghost"
                   @click="reportId = entry.item.id"
                 />
                 <UButton
-                  label="Tasks"
+                  :label="t('nav.tasks')"
                   color="neutral"
                   variant="ghost"
                   @click="show(entry)"
                 />
                 <UButton
                   v-if="canEdit"
-                  :label="entry.done ? 'Reopen' : (entry.kind === 'milestone' ? 'Close' : 'Mark released')"
+                  :label="entry.done ? t('planning.reopen') : (entry.kind === 'milestone' ? t('planning.close') : t('planning.markReleased'))"
                   color="neutral"
                   variant="outline"
                   @click="toggle(entry)"
@@ -191,11 +192,11 @@ function show(entry: Entry) {
                 </button>
               </li>
               <li v-if="!entryTasks(entry).length" class="px-2 py-1 text-sm text-muted">
-                No tasks yet.
+                {{ t('planning.noTasks') }}
               </li>
               <li v-if="canEdit && !project.archivedAt">
                 <UButton
-                  label="Add task"
+                  :label="t('planning.addTask')"
                   icon="i-lucide-plus"
                   color="neutral"
                   variant="ghost"

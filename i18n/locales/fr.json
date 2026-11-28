@@ -30,7 +30,8 @@
     }
   },
   "errors": {
-    "generic": "Une erreur est survenue"
+    "generic": "Une erreur est survenue",
+    "invalidInput": "Saisie invalide"
   },
   "common": {
     "name": "Nom",
@@ -506,5 +507,49 @@
     "quote": "Citation",
     "codeBlock": "Bloc de code",
     "link": "Lien"
+  },
+  "planning": {
+    "noDate": "Sans date",
+    "newMilestone": "Nouveau jalon",
+    "newRelease": "Nouvelle release",
+    "newCycle": "Nouveau cycle",
+    "roadmapEmpty": "Rien de planifié",
+    "roadmapEmptyDescription": "Ajoutez des jalons et des releases pour voir la roadmap.",
+    "hideTasks": "Masquer les tâches",
+    "showTasks": "Afficher les tâches",
+    "noTargetDate": "Pas de date cible",
+    "closed": "Clôturé",
+    "released": "Publiée",
+    "late": "En retard",
+    "chart": "Graphique",
+    "reopen": "Rouvrir",
+    "close": "Clôturer",
+    "markReleased": "Marquer comme publiée",
+    "noTasks": "Aucune tâche pour l'instant.",
+    "addTask": "Ajouter une tâche",
+    "past": "Passé",
+    "upcoming": "À venir",
+    "current": "En cours",
+    "cyclesEmptyDescription": "Les cycles sont des périodes fixes, par exemple des sprints de deux semaines. Un cycle peut être partagé par tous les projets de l'espace de travail.",
+    "allProjects": "Tous les projets",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "undated": "Aucune tâche ouverte sans échéance | {count} tâche ouverte sans échéance | {count} tâches ouvertes sans échéance",
+    "start": "Début",
+    "end": "Fin",
+    "shared": "Partagé par tous les projets",
+    "sharedDescription": "Les tâches de tous les projets de l'espace de travail peuvent rejoindre ce cycle.",
+    "targetDate": "Date cible",
+    "chartScope": "Périmètre",
+    "chartDone": "Terminées",
+    "chartRemaining": "Restantes",
+    "chartIdeal": "Idéal",
+    "burnup": "Burnup",
+    "burndown": "Burndown",
+    "progress": "Avancement",
+    "reportSummary": "{start} → {end} · {done}/{total} terminées",
+    "chartHelp": "En nombre de tâches, annulées exclues. Une tâche compte à partir de sa création, et comme terminée à partir du dernier jour où elle a été marquée terminée.",
+    "load": "Charge par personne",
+    "personLoad": "{open} ouvertes · {done} terminées"
   }
 }

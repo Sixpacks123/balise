@@ -30,7 +30,8 @@
     }
   },
   "errors": {
-    "generic": "Something went wrong"
+    "generic": "Something went wrong",
+    "invalidInput": "Invalid input"
   },
   "common": {
     "name": "Name",
@@ -506,5 +507,49 @@
     "quote": "Quote",
     "codeBlock": "Code block",
     "link": "Link"
+  },
+  "planning": {
+    "noDate": "No date",
+    "newMilestone": "New milestone",
+    "newRelease": "New release",
+    "newCycle": "New cycle",
+    "roadmapEmpty": "Nothing planned",
+    "roadmapEmptyDescription": "Add milestones and releases to see the roadmap.",
+    "hideTasks": "Hide tasks",
+    "showTasks": "Show tasks",
+    "noTargetDate": "No target date",
+    "closed": "Closed",
+    "released": "Released",
+    "late": "Late",
+    "chart": "Chart",
+    "reopen": "Reopen",
+    "close": "Close",
+    "markReleased": "Mark released",
+    "noTasks": "No task yet.",
+    "addTask": "Add task",
+    "past": "Past",
+    "upcoming": "Upcoming",
+    "current": "Current",
+    "cyclesEmptyDescription": "Cycles are time boxes, for example two-week sprints. A cycle can be shared by all the projects of the workspace.",
+    "allProjects": "All projects",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "undated": "No open task without a due date | {count} open task without a due date | {count} open tasks without a due date",
+    "start": "Start",
+    "end": "End",
+    "shared": "Shared by all projects",
+    "sharedDescription": "Tasks of every project of the workspace can join this cycle.",
+    "targetDate": "Target date",
+    "chartScope": "Scope",
+    "chartDone": "Done",
+    "chartRemaining": "Remaining",
+    "chartIdeal": "Ideal",
+    "burnup": "Burnup",
+    "burndown": "Burndown",
+    "progress": "Progress",
+    "reportSummary": "{start} → {end} · {done}/{total} done",
+    "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
+    "load": "Load per person",
+    "personLoad": "{open} open · {done} done"
   }
 }
