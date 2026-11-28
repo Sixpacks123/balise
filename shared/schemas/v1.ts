@@ -54,7 +54,8 @@ export const v1UpdateTaskSchema = z.object({
   labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels'),
   milestone: z.string().trim().min(1).nullable().optional().describe('Milestone name, or null to clear'),
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
-  releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases')
+  releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases'),
+  blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]')
 })
 
 export const v1TaskRefParamsSchema = z.object({
@@ -127,6 +128,7 @@ export const v1Task = z.object({
   milestone: z.string().nullable(),
   cycle: z.string().nullable(),
   releases: z.array(z.string()),
+  blockedBy: z.array(z.string()).describe('References of unfinished or finished tasks blocking this one'),
   updated: z.string()
 })
 
@@ -155,6 +157,7 @@ export const v1GitlabQuerySchema = z.object({
 export const v1TaskDetail = v1Task.extend({
   description: z.string(),
   subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true })),
+  blocks: z.array(z.string()).describe('References of the tasks this one blocks'),
   comments: z.array(v1Comment),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task')
 })

@@ -32,9 +32,11 @@ describe('api v1', () => {
       milestone: null,
       cycle: null,
       releases: [],
+      blockedBy: [],
       updated: expect.any(String),
       description: '',
       subtasks: [],
+      blocks: [],
       comments: [],
       gitlab: []
     })
@@ -57,6 +59,8 @@ describe('api v1', () => {
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ subtasks: [{ ref: 'BAL-2', title: 'Child', status: 'todo' }] })
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).map(t => t.ref)).toEqual(['BAL-2'])
     expect(await updateTask(db, auth, 'BAL-2', { parent: null })).toMatchObject({ parent: null })
+    expect(await updateTask(db, auth, 'BAL-2', { blockedBy: ['bal-1'] })).toMatchObject({ blockedBy: ['BAL-1'] })
+    expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ blocks: ['BAL-2'] })
   })
 
   it('plans tasks with milestones, cycles and releases by name', async () => {

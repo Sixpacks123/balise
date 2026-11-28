@@ -63,6 +63,7 @@ export const updateTaskSchema = z.object({
   milestoneId: z.uuid().nullable().optional(),
   cycleId: z.uuid().nullable().optional(),
   releaseIds: z.array(z.uuid()).max(20).optional(),
+  blockedByIds: z.array(z.uuid()).max(50).optional(),
   position: z.number().finite().optional()
 })
 

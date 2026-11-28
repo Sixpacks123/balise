@@ -66,6 +66,7 @@ function assigneeName(task: TaskItem) {
         @click="emit('open', task)"
       >
         <p class="text-sm text-highlighted">
+          <UIcon v-if="openBlockers(task).length" name="i-lucide-lock" class="size-3.5 text-warning align-middle" />
           {{ task.title }}
         </p>
         <TasksLabels :label-ids="task.labelIds" :labels="labels" />

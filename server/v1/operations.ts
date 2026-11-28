@@ -49,6 +49,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       milestone: task.milestoneId ? planningNameById.get(task.milestoneId) ?? null : null,
       cycle: task.cycleId ? planningNameById.get(task.cycleId) ?? null : null,
       releases: task.releaseIds.flatMap(id => planningNameById.get(id) ?? []),
+      blockedBy: task.blockedBy.map(blocker => blocker.ref),
       updated: task.updatedAt.toISOString()
     }
   }
@@ -175,6 +176,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
     ...directory.compactTask(task),
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
+    blocks: task.blocks.map(blocked => blocked.ref),
     comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -224,7 +226,8 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     labelIds: directory.labelIds(input.labels),
     milestoneId: directory.planningId('milestone', task.projectId, input.milestone),
     cycleId: directory.planningId('cycle', task.projectId, input.cycle),
-    releaseIds: input.releases?.map(name => directory.planningId('release', task.projectId, name))
+    releaseIds: input.releases?.map(name => directory.planningId('release', task.projectId, name)),
+    blockedByIds: input.blockedBy && await Promise.all(input.blockedBy.map(async ref => (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id))
   }
   const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
   return detail(db, auth, await updateWorkspaceTask(db, auth.userId, auth.workspaceId, task.id, defined), directory)

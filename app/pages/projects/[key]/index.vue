@@ -10,6 +10,7 @@ const emit = defineEmits<{ open: [task: TaskItem] }>()
 
 const UIcon = resolveComponent('UIcon')
 const UButton = resolveComponent('UButton')
+const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
 
 function sortable(label: string): TableColumn<TaskItem>['header'] {
@@ -39,7 +40,14 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
       statusMeta[row.original.status].label
     ])
   },
-  { accessorKey: 'title', header: 'Title', cell: ({ row }) => h('span', { class: 'text-highlighted font-medium' }, row.original.title) },
+  {
+    accessorKey: 'title',
+    header: 'Title',
+    cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [
+      h('span', { class: 'text-highlighted font-medium' }, row.original.title),
+      openBlockers(row.original).length ? h(UBadge, { label: 'Blocked', color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null
+    ])
+  },
   { accessorKey: 'priority', header: sortable('Priority'), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : priorityMeta[row.original.priority].label },
   { id: 'assignee', header: 'Assignee', cell: ({ row }) => props.members.find(m => m.userId === row.original.assigneeId)?.name ?? null },
   { id: 'labels', header: 'Labels', cell: ({ row }) => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels }) },
