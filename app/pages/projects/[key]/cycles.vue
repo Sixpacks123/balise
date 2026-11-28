@@ -6,8 +6,7 @@ defineOptions({ inheritAttrs: false })
 defineProps<{ project: ProjectItem, planning: { cycles: CycleItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter] }>()
 
-const { current } = useWorkspaces()
-const canEdit = computed(() => current.value?.role !== 'viewer')
+const { canEdit } = usePermissions()
 const createOpen = ref(false)
 const today = new Date().toISOString().slice(0, 10)
 

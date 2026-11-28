@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 
-const { current } = useWorkspaces()
 const { projects } = useProjects()
 const createOpen = ref(false)
-const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
+const { canManage } = usePermissions()
 
 const columns: TableColumn<ProjectItem>[] = [
   { accessorKey: 'key', header: 'Key' },

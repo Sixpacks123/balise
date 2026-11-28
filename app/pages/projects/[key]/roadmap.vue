@@ -7,8 +7,7 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
-const { current } = useWorkspaces()
-const canEdit = computed(() => current.value?.role !== 'viewer')
+const { canEdit } = usePermissions()
 const createKind = ref<'milestone' | 'release'>()
 const createOpen = computed({
   get: () => !!createKind.value,

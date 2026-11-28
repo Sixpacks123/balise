@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   const input = await readValidatedBody(event, addMemberSchema)
   const result = await inviteMember(useDb(), user.id, workspaceId, input)
   if (!result.invited) {
-    return { invited: false, member: result.member }
+    return { invited: false as const, member: result.member }
   }
   const url = appUrl(event, `/invite/${result.token}`)
   const emailSent = await sendMail({
@@ -19,5 +19,5 @@ export default defineEventHandler(async (event) => {
     console.error('[mail] invitation email failed')
     return false
   })
-  return { invited: true, invitation: result.invitation, url, emailSent }
+  return { invited: true as const, invitation: result.invitation, url, emailSent }
 })

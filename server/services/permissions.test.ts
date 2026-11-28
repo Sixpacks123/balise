@@ -13,7 +13,7 @@ import { deleteWorkspace, renameWorkspace } from './workspaces'
 
 const db = useTestDb()
 
-const taskBase: Omit<CreateTaskInput, 'projectId' | 'title'> = { description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+const taskBase: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 async function setup(role: Role) {
   const owner = await createTestUser(db)

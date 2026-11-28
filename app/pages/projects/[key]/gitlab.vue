@@ -7,9 +7,8 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ project: ProjectItem, tasks: TaskItem[] }>()
 
-const { current } = useWorkspaces()
 const toast = useToast()
-const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
+const { canManage } = usePermissions()
 
 const kind = ref<GitlabItemKind>()
 const { link, items, status, connect, disconnect } = useProjectGitlab(() => props.project.id, kind)

@@ -4,6 +4,11 @@ import { loginSchema, type LoginInput } from '#shared/schemas/auth'
 
 definePageMeta({ layout: false })
 
+const route = useRoute()
+const redirect = computed(() => {
+  const target = String(route.query.redirect ?? '')
+  return target.startsWith('/') && !target.startsWith('//') ? target : '/'
+})
 const { login } = useAuth()
 const error = ref('')
 
@@ -16,7 +21,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
   error.value = ''
   try {
     await login(event.data)
-    await navigateTo('/')
+    await navigateTo(redirect.value)
   } catch (cause) {
     error.value = errorMessage(cause)
   }
@@ -35,6 +40,11 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
       >
         <template #description>
           No account yet? <ULink to="/register" class="text-primary">Create one</ULink>
+        </template>
+        <template #password-hint>
+          <ULink to="/forgot-password" class="text-primary font-medium" tabindex="-1">
+            Forgot password?
+          </ULink>
         </template>
         <template v-if="error" #validation>
           <UAlert color="error" :title="error" />

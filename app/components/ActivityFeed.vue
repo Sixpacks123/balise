@@ -10,6 +10,11 @@ function describe(entry: typeof entries.value[number]) {
   const member = entry.memberName ?? 'a former user'
   switch (`${entry.entityType}.${entry.action}`) {
     case 'workspace.created': return `${actor} created the workspace`
+    case 'workspace.renamed': return `${actor} renamed the workspace to ${entry.data.name}`
+    case 'member.joined': return `${member} joined as ${entry.data.role}`
+    case 'member.ownership_transferred': return `${actor} transferred ownership to ${member}`
+    case 'invitation.created': return `${actor} invited ${entry.data.email} as ${entry.data.role}`
+    case 'invitation.canceled': return `${actor} canceled the invitation of ${entry.data.email}`
     case 'member.added': return `${actor} added ${member} as ${entry.data.role}`
     case 'member.role_changed': return `${actor} changed ${member}'s role to ${entry.data.to}`
     case 'member.removed': return entry.actorName === entry.memberName ? `${member} left the workspace` : `${actor} removed ${member}`
