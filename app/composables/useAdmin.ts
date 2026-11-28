@@ -1,8 +1,9 @@
 import type { InternalApi } from 'nitropack/types'
-import type { AuditAction, CreateUserInput, InstanceSettingsInput } from '#shared/schemas/admin'
+import type { AssignOwnerInput, AuditAction, CreateUserInput, InstanceSettingsInput } from '#shared/schemas/admin'
 
 export type AdminUserQuery = { q?: string, status?: 'active' | 'disabled' | 'admin', offset: number, limit: number }
 export type AdminUserDetail = InternalApi['/api/admin/users/:userId']['get']
+export type AdminWorkspace = InternalApi['/api/admin/workspaces']['get'][number]
 
 export function useAdminUsers(query: Ref<AdminUserQuery>) {
   const { data, refresh, status } = useFetch('/api/admin/users', {
@@ -97,4 +98,27 @@ export function useAuditLog(filters: Ref<{ action?: AuditAction, actorId?: strin
   }
 
   return { entries, refresh, hasMore, loadMore }
+}
+
+export function useAdminWorkspaces() {
+  const { data: workspaces, refresh } = useFetch('/api/admin/workspaces', { key: 'admin-workspaces', default: () => [] })
+  const { refresh: refreshMine, select } = useWorkspaces()
+
+  async function assignOwner(workspaceId: string, input: AssignOwnerInput) {
+    await $fetch(`/api/admin/workspaces/${workspaceId}/owner`, { method: 'PUT', body: input })
+    await refresh()
+  }
+
+  async function join(workspaceId: string) {
+    await $fetch(`/api/admin/workspaces/${workspaceId}/join`, { method: 'POST' })
+    await Promise.all([refresh(), refreshMine()])
+    select(workspaceId)
+  }
+
+  async function remove(workspaceId: string) {
+    await $fetch(`/api/admin/workspaces/${workspaceId}`, { method: 'DELETE' })
+    await Promise.all([refresh(), refreshMine()])
+  }
+
+  return { workspaces, assignOwner, join, remove }
 }

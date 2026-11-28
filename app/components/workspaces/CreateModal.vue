@@ -4,6 +4,7 @@ import { createWorkspaceSchema, type CreateWorkspaceInput } from '#shared/schema
 
 const open = defineModel<boolean>('open', { default: false })
 
+const { t } = useI18n()
 const { create } = useWorkspaces()
 const state = reactive({ name: '' })
 
@@ -15,7 +16,7 @@ async function onSubmit(event: FormSubmitEvent<CreateWorkspaceInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="New workspace">
+  <UModal v-model:open="open" :title="t('workspaces.new')">
     <template #body>
       <UForm
         :schema="createWorkspaceSchema"
@@ -23,10 +24,10 @@ async function onSubmit(event: FormSubmitEvent<CreateWorkspaceInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Name" name="name">
+        <UFormField :label="t('common.name')" name="name">
           <UInput v-model="state.name" class="w-full" autofocus />
         </UFormField>
-        <UButton type="submit" label="Create" />
+        <UButton type="submit" :label="t('common.create')" />
       </UForm>
     </template>
   </UModal>

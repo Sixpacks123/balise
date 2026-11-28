@@ -58,3 +58,9 @@ export const twoFactorCodeSchema = z.object({
 })
 
 export type TwoFactorCodeInput = z.output<typeof twoFactorCodeSchema>
+
+export const deleteAccountSchema = z.object({
+  email: z.string().trim().min(1)
+})
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>
