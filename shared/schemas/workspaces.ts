@@ -23,9 +23,12 @@ export const updateMemberSchema = z.object({
   role: z.enum(roles)
 })
 
+export const tokenExpirations = [30, 90, 365] as const
+
 export const createTokenSchema = z.object({
   name: z.string().trim().min(1).max(100),
-  scopes: z.array(z.enum(tokenScopes)).min(1)
+  scopes: z.array(z.enum(tokenScopes)).min(1),
+  expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable().default(90)
 })
 
 export const workspaceParamsSchema = z.object({
@@ -46,6 +49,10 @@ export const tokenParamsSchema = workspaceParamsSchema.extend({
 
 export type CreateWorkspaceInput = z.output<typeof createWorkspaceSchema>
 export type AddMemberInput = z.output<typeof addMemberSchema>
+export const tokenListQuerySchema = z.object({
+  all: z.stringbool().optional()
+})
+
 export type CreateTokenInput = z.output<typeof createTokenSchema>
 
 export const activityQuerySchema = z.object({

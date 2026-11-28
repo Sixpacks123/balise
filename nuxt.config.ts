@@ -43,7 +43,8 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/settings': { redirect: '/settings/general' }
+    '/settings': { redirect: '/settings/general' },
+    '/admin': { redirect: '/admin/users' }
   },
 
   compatibilityDate: '2026-06-30',

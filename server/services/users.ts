@@ -76,6 +76,10 @@ export async function updateProfile(db: Db, userId: string, input: { name: strin
   return toProfile(user)
 }
 
+export async function recordLogin(db: Db, userId: string) {
+  await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId))
+}
+
 export async function setPassword(db: Db, userId: string, passwordHash: string, options: { keepSessionId?: string } = {}) {
   await db.transaction(async (tx) => {
     await tx.update(users).set({ passwordHash }).where(eq(users.id, userId))

@@ -7,6 +7,7 @@ export const users = pgTable('users', {
   passwordHash: text().notNull(),
   isAdmin: boolean().notNull().default(false),
   disabledAt: timestamp({ withTimezone: true }),
+  lastLoginAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 })
 

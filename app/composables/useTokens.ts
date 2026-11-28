@@ -1,8 +1,9 @@
 import type { CreateTokenInput } from '#shared/schemas/workspaces'
 
-export function useTokens() {
+export function useTokens(all: Ref<boolean> = ref(false)) {
   const { workspaceId, base } = useWorkspaceApi()
   const { data: tokens, refresh } = useFetch(() => `${base.value}/tokens`, {
+    query: computed(() => (all.value ? { all: 'true' } : {})),
     default: () => [],
     immediate: !!workspaceId.value,
     watch: [workspaceId]

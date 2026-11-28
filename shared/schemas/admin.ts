@@ -15,6 +15,26 @@ export const userParamsSchema = z.object({
   userId: z.uuid()
 })
 
+export const userStatuses = ['active', 'disabled', 'admin'] as const
+
+export const userQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(userStatuses).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(25)
+})
+
+export const createUserSchema = z.object({
+  email: z.email().trim().toLowerCase(),
+  name: z.string().trim().min(1).max(100)
+})
+
+export const tokenIdParamsSchema = z.object({
+  tokenId: z.uuid()
+})
+
+export type CreateUserInput = z.output<typeof createUserSchema>
+
 export type RegistrationMode = typeof registrationModes[number]
 export type InstanceSettingsInput = z.output<typeof instanceSettingsSchema>
 
@@ -31,6 +51,9 @@ export const auditActions = [
   'user.admin_granted',
   'user.admin_revoked',
   'user.sessions_revoked',
+  'user.created',
+  'user.deleted',
+  'user.reset_link_created',
   'instance.registration_changed',
   'token.created',
   'token.revoked',

@@ -1,7 +1,8 @@
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { instanceSettings, sessions, users } from '../db/schema'
+import { apiTokens, instanceSettings, members, sessions, users, workspaces } from '../db/schema'
+import { createPasswordResetForUser } from './passwords'
 import { listSessions, revokeSessions } from './sessions'
 
 export type RegistrationMode = typeof instanceSettings.$inferSelect.registration
@@ -24,11 +25,94 @@ export async function setRegistrationMode(db: Db, actorId: string, registration:
   return { registration }
 }
 
-const userColumns = { id: users.id, name: users.name, email: users.email, isAdmin: users.isAdmin, disabledAt: users.disabledAt, createdAt: users.createdAt }
+const userColumns = { id: users.id, name: users.name, email: users.email, isAdmin: users.isAdmin, disabledAt: users.disabledAt, lastLoginAt: users.lastLoginAt, createdAt: users.createdAt }
 
-export async function listUsers(db: Db, actorId: string) {
+export type UserQuery = { q?: string, status?: 'active' | 'disabled' | 'admin', offset: number, limit: number }
+
+export async function listUsers(db: Db, actorId: string, query: UserQuery) {
   await requireInstanceAdmin(db, actorId)
-  return db.select(userColumns).from(users).orderBy(asc(users.name))
+  const where = and(
+    query.q ? or(ilike(users.name, `%${query.q}%`), ilike(users.email, `%${query.q}%`)) : undefined,
+    query.status === 'active' ? isNull(users.disabledAt) : undefined,
+    query.status === 'disabled' ? isNotNull(users.disabledAt) : undefined,
+    query.status === 'admin' ? eq(users.isAdmin, true) : undefined
+  )
+  const [items, [total]] = await Promise.all([
+    db.select(userColumns).from(users).where(where).orderBy(asc(users.name), asc(users.id)).offset(query.offset).limit(query.limit),
+    db.select({ count: count() }).from(users).where(where)
+  ])
+  return { items, total: total!.count }
+}
+
+export async function getUserDetail(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const [user] = await db.select(userColumns).from(users).where(eq(users.id, userId))
+  if (!user) {
+    throw createError({ status: 404, message: 'User not found' })
+  }
+  const [userWorkspaces, tokens, userSessions] = await Promise.all([
+    db
+      .select({ id: workspaces.id, name: workspaces.name, role: members.role })
+      .from(members)
+      .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
+      .where(eq(members.userId, userId))
+      .orderBy(asc(workspaces.name)),
+    db
+      .select({ id: apiTokens.id, name: apiTokens.name, workspaceName: workspaces.name, scopes: apiTokens.scopes, lastUsedAt: apiTokens.lastUsedAt, expiresAt: apiTokens.expiresAt, createdAt: apiTokens.createdAt })
+      .from(apiTokens)
+      .innerJoin(workspaces, eq(workspaces.id, apiTokens.workspaceId))
+      .where(eq(apiTokens.userId, userId))
+      .orderBy(asc(apiTokens.name)),
+    listSessions(db, userId)
+  ])
+  return { ...user, workspaces: userWorkspaces, tokens, sessions: userSessions }
+}
+
+const INVITE_VALIDITY_MS = 7 * 24 * 3600 * 1000
+
+export async function createUserByAdmin(db: Db, actorId: string, input: { email: string, name: string, passwordHash: string }) {
+  await requireInstanceAdmin(db, actorId)
+  const [user] = await db.insert(users).values(input).onConflictDoNothing({ target: users.email }).returning(userColumns)
+  if (!user) {
+    throw createError({ status: 409, message: 'Email already registered' })
+  }
+  return { user, token: await createPasswordResetForUser(db, user.id, INVITE_VALIDITY_MS) }
+}
+
+export async function createResetLinkForUser(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  const user = await db.query.users.findFirst({ columns: { id: true, email: true, disabledAt: true }, where: eq(users.id, userId) })
+  if (!user) {
+    throw createError({ status: 404, message: 'User not found' })
+  }
+  if (user.disabledAt) {
+    throw createError({ status: 409, message: 'Enable the account first' })
+  }
+  return { email: user.email, token: await createPasswordResetForUser(db, user.id, INVITE_VALIDITY_MS) }
+}
+
+export async function deleteUser(db: Db, actorId: string, userId: string) {
+  await requireInstanceAdmin(db, actorId)
+  if (userId === actorId) {
+    throw createError({ status: 409, message: 'You cannot delete your own account here' })
+  }
+  await db.transaction(async (tx) => {
+    const owned = await tx
+      .select({ workspaceId: members.workspaceId, name: workspaces.name })
+      .from(members)
+      .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
+      .where(and(eq(members.userId, userId), eq(members.role, 'owner')))
+    for (const workspace of owned) {
+      const [owners] = await tx.select({ count: count() }).from(members).where(and(eq(members.workspaceId, workspace.workspaceId), eq(members.role, 'owner')))
+      if (owners!.count <= 1) {
+        throw createError({ status: 409, message: `Sole owner of workspace ${workspace.name}: transfer ownership first` })
+      }
+    }
+    const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id })
+    if (!deleted) {
+      throw createError({ status: 404, message: 'User not found' })
+    }
+  })
 }
 
 export async function updateUser(db: Db, actorId: string, userId: string, input: { disabled?: boolean, isAdmin?: boolean }) {

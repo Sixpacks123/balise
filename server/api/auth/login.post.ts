@@ -1,6 +1,6 @@
 import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { loginSchema } from '#shared/schemas/auth'
-import { ensureInstanceAdmin, findUserByEmail } from '../../services/users'
+import { ensureInstanceAdmin, findUserByEmail, recordLogin } from '../../services/users'
 
 export default defineEventHandler(async (event) => {
   const input = await readValidatedBody(event, loginSchema)
@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
   }
   await ensureInstanceAdmin(db)
   await startSession(event, user)
+  await recordLogin(db, user.id)
   await audit(event, { actorId: user.id, action: 'auth.login' })
   return { id: user.id }
 })
