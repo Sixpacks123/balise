@@ -1,0 +1,49 @@
+{
+  "profile": {
+    "title": "Profile",
+    "description": "Your name and email, visible to the members of your workspaces.",
+    "save": "Save changes",
+    "name": "Name",
+    "email": "Email",
+    "emailHelp": "Used to sign in.",
+    "updated": "Profile updated",
+    "language": {
+      "title": "Language",
+      "description": "Language of the interface on this device."
+    },
+    "session": {
+      "title": "Session",
+      "description": "Sign out of Balise on this device.",
+      "logout": "Log out"
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong"
+  },
+  "search": {
+    "placeholder": "Search tasks, projects, milestones, members...",
+    "tasks": "Tasks",
+    "projects": "Projects",
+    "milestones": "Milestones",
+    "members": "Members"
+  },
+  "bulk": {
+    "selected": "{count} selected",
+    "status": "Status",
+    "priority": "Priority",
+    "assignee": "Assignee",
+    "unassigned": "Unassigned",
+    "labels": "Labels",
+    "addLabel": "Add label",
+    "removeLabel": "Remove label",
+    "milestone": "Milestone",
+    "noMilestone": "No milestone",
+    "delete": "Delete",
+    "clear": "Clear selection",
+    "selectAll": "Select all",
+    "selectTask": "Select task",
+    "confirmTitle": "Delete {count} task? | Delete {count} tasks?",
+    "confirmDescription": "This cannot be undone.",
+    "cancel": "Cancel"
+  }
+}

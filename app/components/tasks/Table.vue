@@ -14,6 +14,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
+const { t } = useI18n()
 const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
@@ -55,12 +56,12 @@ const selectColumn: TableColumn<TaskItem> = {
   header: ({ table }) => h(UCheckbox, {
     'modelValue': table.getIsSomeRowsSelected() ? 'indeterminate' : table.getIsAllRowsSelected(),
     'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllRowsSelected(!!value),
-    'aria-label': 'Select all'
+    'aria-label': t('bulk.selectAll')
   }),
   cell: ({ row }) => h(UCheckbox, {
     'modelValue': row.getIsSelected(),
     'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
-    'aria-label': 'Select task'
+    'aria-label': t('bulk.selectTask')
   }),
   meta: { class: { th: 'w-10', td: 'w-10' } }
 }

@@ -62,6 +62,7 @@ const links = computed(() => [{
     }]
   : [])] satisfies NavigationMenuItem[])
 
+const { t } = useI18n()
 const { term, results, loading } = useSearch()
 
 const groups = computed(() => [{
@@ -71,7 +72,7 @@ const groups = computed(() => [{
 }, ...results.value
   ? [{
       id: 'tasks',
-      label: 'Tasks',
+      label: t('search.tasks'),
       ignoreFilter: true,
       items: results.value.tasks.map(task => ({
         label: task.title,
@@ -81,17 +82,17 @@ const groups = computed(() => [{
       }))
     }, {
       id: 'projects',
-      label: 'Projects',
+      label: t('search.projects'),
       ignoreFilter: true,
       items: results.value.projects.map(project => ({ label: project.name, suffix: project.key, icon: 'i-lucide-folder', to: `/projects/${project.key}` }))
     }, {
       id: 'milestones',
-      label: 'Milestones',
+      label: t('search.milestones'),
       ignoreFilter: true,
       items: results.value.milestones.map(milestone => ({ label: milestone.name, suffix: milestone.projectKey, icon: 'i-lucide-milestone', to: `/projects/${milestone.projectKey}/roadmap` }))
     }, {
       id: 'members',
-      label: 'Members',
+      label: t('search.members'),
       ignoreFilter: true,
       items: results.value.members.map(member => ({ label: member.name, suffix: member.email, icon: 'i-lucide-user', to: '/settings/members' }))
     }]
@@ -132,7 +133,7 @@ const groups = computed(() => [{
       v-model:search-term="term"
       :groups="groups"
       :loading="loading"
-      placeholder="Search tasks, projects, milestones, members..."
+      :placeholder="$t('search.placeholder')"
     />
 
     <slot />

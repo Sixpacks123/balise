@@ -8,6 +8,13 @@ const emit = defineEmits<{ filter: [filter: TaskFilter] }>()
 
 const { canEdit } = usePermissions()
 const createOpen = ref(false)
+const reportId = ref<string>()
+const reportOpen = computed({
+  get: () => !!reportId.value,
+  set: (open) => {
+    if (!open) reportId.value = undefined
+  }
+})
 const today = new Date().toISOString().slice(0, 10)
 
 function state(cycle: CycleItem) {
@@ -33,7 +40,7 @@ function state(cycle: CycleItem) {
       v-if="!planning.cycles.length"
       icon="i-lucide-refresh-cw"
       title="No cycle"
-      description="Cycles are time boxes, for example two-week sprints."
+      description="Cycles are time boxes, for example two-week sprints. A cycle can be shared by all the projects of the workspace."
     />
     <UPageCard v-else variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
       <ul role="list" class="divide-y divide-default">
@@ -48,9 +55,22 @@ function state(cycle: CycleItem) {
               </p>
             </div>
             <UBadge :label="state(cycle).label" :color="state(cycle).color" variant="subtle" />
+            <UBadge
+              v-if="!cycle.projectId"
+              label="All projects"
+              color="neutral"
+              variant="outline"
+            />
           </div>
           <div class="flex items-center gap-3">
             <PlanningProgress :progress="cycle.progress" />
+            <UButton
+              label="Chart"
+              icon="i-lucide-chart-line"
+              color="neutral"
+              variant="ghost"
+              @click="reportId = cycle.id"
+            />
             <UButton
               label="Tasks"
               color="neutral"
@@ -63,5 +83,12 @@ function state(cycle: CycleItem) {
     </UPageCard>
 
     <PlanningCreateModal v-model:open="createOpen" kind="cycle" :project-id="project.id" />
+    <PlanningReportSlideover
+      v-if="reportId"
+      :id="reportId"
+      :key="reportId"
+      v-model:open="reportOpen"
+      kind="cycle"
+    />
   </div>
 </template>

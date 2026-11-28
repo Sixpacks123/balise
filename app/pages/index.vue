@@ -53,7 +53,7 @@ async function open(workspaceId: string, path: string) {
                 <button
                   type="button"
                   class="flex w-full items-center gap-3 py-2 text-sm text-start hover:bg-elevated/50 rounded-md px-1"
-                  @click="open(task.workspaceId, `/projects/${task.projectKey}?task=${task.ref}`)"
+                  @click="open(task.workspaceId, taskPath(task.ref))"
                 >
                   <UIcon :name="statusMeta[task.status].icon" class="size-4 text-muted shrink-0" />
                   <span class="text-muted shrink-0">{{ task.ref }}</span>

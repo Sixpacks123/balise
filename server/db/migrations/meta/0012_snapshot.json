@@ -1,5 +1,5 @@
 {
-  "id": "25577dc2-908e-48d8-9f5e-09fd048c4b2c",
+  "id": "f30b7bc5-59b2-4e10-8043-faf9d143c5f6",
   "prevId": "455a431b-ef97-428b-b051-dee51fdac0c9",
   "version": "7",
   "dialect": "postgresql",
@@ -1171,7 +1171,7 @@
           "name": "project_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "name": {
           "name": "name",
@@ -2265,21 +2265,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "tasks_search_idx": {
-          "name": "tasks_search_idx",
-          "columns": [
-            {
-              "expression": "to_tsvector('simple', \"title\" || ' ' || \"description\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },

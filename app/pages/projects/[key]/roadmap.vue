@@ -53,6 +53,13 @@ function toggle(entry: Entry) {
 }
 
 const expanded = ref<string[]>([])
+const reportId = ref<string>()
+const reportOpen = computed({
+  get: () => !!reportId.value,
+  set: (open) => {
+    if (!open) reportId.value = undefined
+  }
+})
 
 function toggleTasks(id: string) {
   expanded.value = expanded.value.includes(id) ? expanded.value.filter(other => other !== id) : [...expanded.value, id]
@@ -153,6 +160,14 @@ function show(entry: Entry) {
               <div class="flex items-center gap-3">
                 <PlanningProgress :progress="entry.item.progress" />
                 <UButton
+                  v-if="entry.kind === 'milestone'"
+                  label="Chart"
+                  icon="i-lucide-chart-line"
+                  color="neutral"
+                  variant="ghost"
+                  @click="reportId = entry.item.id"
+                />
+                <UButton
                   label="Tasks"
                   color="neutral"
                   variant="ghost"
@@ -194,6 +209,13 @@ function show(entry: Entry) {
       </UPageCard>
     </section>
 
+    <PlanningReportSlideover
+      v-if="reportId"
+      :id="reportId"
+      :key="reportId"
+      v-model:open="reportOpen"
+      kind="milestone"
+    />
     <PlanningCreateModal
       v-if="createKind"
       :key="createKind"
