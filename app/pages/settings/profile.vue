@@ -5,6 +5,9 @@ import { updateProfileSchema, type UpdateProfileInput } from '#shared/schemas/au
 const { profile, update } = useProfile()
 const { logout } = useAuth()
 const toast = useToast()
+const { t, locale, locales, setLocale } = useI18n()
+
+const localeItems = computed(() => locales.value.map(item => ({ label: item.name, value: item.code })))
 
 const state = reactive<UpdateProfileInput>({ name: '', email: '' })
 watch(profile, (value) => {
@@ -16,7 +19,7 @@ watch(profile, (value) => {
 async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
   try {
     await update(event.data)
-    toast.add({ title: 'Profile updated', color: 'success' })
+    toast.add({ title: t('profile.updated'), color: 'success' })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -27,15 +30,15 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
   <div class="space-y-6">
     <UForm :schema="updateProfileSchema" :state="state" @submit="onProfile">
       <UPageCard
-        title="Profile"
-        description="Your name and email, visible to the members of your workspaces."
+        :title="t('profile.title')"
+        :description="t('profile.description')"
         variant="naked"
         orientation="horizontal"
         class="mb-4"
       >
         <UButton
           type="submit"
-          label="Save changes"
+          :label="t('profile.save')"
           color="neutral"
           class="w-fit lg:ms-auto"
         />
@@ -44,7 +47,7 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
       <UPageCard variant="subtle">
         <UFormField
           name="name"
-          label="Name"
+          :label="t('profile.name')"
           required
           class="flex max-sm:flex-col justify-between items-start gap-4"
         >
@@ -53,8 +56,8 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
         <USeparator />
         <UFormField
           name="email"
-          label="Email"
-          description="Used to sign in."
+          :label="t('profile.email')"
+          :description="t('profile.emailHelp')"
           required
           class="flex max-sm:flex-col justify-between items-start gap-4"
         >
@@ -64,13 +67,27 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
     </UForm>
 
     <UPageCard
-      title="Session"
-      description="Sign out of Balise on this device."
+      :title="t('profile.language.title')"
+      :description="t('profile.language.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelect
+        :model-value="locale"
+        :items="localeItems"
+        class="w-40 lg:ms-auto"
+        @update:model-value="setLocale"
+      />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('profile.session.title')"
+      :description="t('profile.session.description')"
       variant="subtle"
       orientation="horizontal"
     >
       <UButton
-        label="Log out"
+        :label="t('profile.session.logout')"
         icon="i-lucide-log-out"
         color="neutral"
         variant="outline"

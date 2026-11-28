@@ -110,7 +110,7 @@ ActivityLog sur toutes les entités
 
 ## Conventions
 
-- Langue : code, UI et messages d'erreur API en anglais. Docs, commits et PR en français.
+- Langue : code et messages d'erreur API en anglais. UI en anglais et en français (voir Traductions). Docs, commits et PR en français.
 - Imports serveur depuis `nuxt/server` (`defineEventHandler`, `readValidatedBody`, `getValidatedQuery`, `createError`).
 - Paramètres de route validés avec `readValidatedParams(event, schema)` (`server/utils/params.ts`).
 - Un service prend `(db, actorId, workspaceId, ...)`, commence par `requireRole(...)` et filtre par `workspaceId`.
@@ -141,6 +141,16 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
   Les entrées utilisent les types des schémas Zod de `shared/schemas/`.
 - Les mutations lèvent l'erreur ; le composant l'affiche (`toast.add({ title: errorMessage(error), color: 'error' })`).
 - Un nouveau domaine = un nouveau composable `useX.ts`, pas une requête dans un composant.
+
+### Front : traductions
+
+- `@nuxtjs/i18n`, sans préfixe d'URL. Langue par défaut : celle du navigateur, puis le choix du profil (cookie `balise_locale`).
+  La locale Nuxt UI suit la langue (`UApp :locale` dans `app/app.vue`).
+- Aucun texte visible en dur dans `app/` : `t('cle')` (via `useI18n()`) dans le script, `$t('cle')` dans le template.
+- Clés dans `i18n/locales/en.json` et `fr.json`, toujours ajoutées dans les deux fichiers, groupées par page ou composant
+  (`profile.password.title`), libellés réutilisés dans `common` (`common.save`, `common.cancel`).
+- Les messages d'erreur de l'API restent en anglais ; `errorMessage` ne traduit que le message de repli.
+- Dates et nombres : `useI18n().d()` / `n()` ou `Intl` avec la locale courante, jamais un format en dur.
 
 ## Outils Claude Code
 
