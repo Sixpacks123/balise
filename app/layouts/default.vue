@@ -24,6 +24,7 @@ const open = ref(false)
 
 const { projects } = useProjects()
 const { canEdit } = usePermissions()
+const { t } = useI18n()
 const { requests: pendingRequests } = useIntake()
 
 const close = () => {
@@ -36,12 +37,12 @@ const links = computed(() => [{
   to: '/',
   onSelect: close
 }, {
-  label: 'My to-dos',
+  label: t('nav.todos'),
   icon: 'i-lucide-list-todo',
   to: '/todos',
   onSelect: close
 }, {
-  label: 'Triage',
+  label: t('nav.triage'),
   icon: 'i-lucide-inbox',
   to: '/triage',
   badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,

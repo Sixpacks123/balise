@@ -9,6 +9,7 @@ const emit = defineEmits<{ close: [] }>()
 const { projects } = useProjects()
 const { convert } = useTodos()
 const toast = useToast()
+const { t } = useI18n()
 
 const projectItems = computed(() => projects.value.filter(p => !p.archivedAt).map(p => ({ label: `${p.key} · ${p.name}`, value: p.id })))
 const statusItems = taskStatuses.map(value => ({ label: statusMeta[value].label, icon: statusMeta[value].icon, value }))
@@ -25,7 +26,7 @@ async function onSubmit(event: FormSubmitEvent<ConvertTodoInput>) {
   try {
     const task = await convert(props.todo!.id, event.data)
     emit('close')
-    toast.add({ title: `${task.ref} created`, color: 'success', actions: [{ label: 'Open', to: { path: '/tasks', query: { task: task.ref } } }] })
+    toast.add({ title: t('common.taskCreated', { ref: task.ref }), color: 'success', actions: [{ label: t('common.open'), to: { path: '/tasks', query: { task: task.ref } } }] })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -35,8 +36,8 @@ async function onSubmit(event: FormSubmitEvent<ConvertTodoInput>) {
 <template>
   <UModal
     v-model:open="open"
-    title="Move to a project"
-    description="The to-do becomes a task assigned to you, with its notes and due date."
+    :title="t('todos.convert.title')"
+    :description="t('todos.convert.description')"
   >
     <template #body>
       <UForm
@@ -45,23 +46,23 @@ async function onSubmit(event: FormSubmitEvent<ConvertTodoInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Project" name="projectId">
+        <UFormField :label="t('todos.convert.project')" name="projectId">
           <USelect
             v-model="state.projectId"
             :items="projectItems"
-            placeholder="Choose a project"
+            :placeholder="t('todos.convert.projectPlaceholder')"
             class="w-full"
           />
         </UFormField>
         <div class="grid grid-cols-2 gap-4">
-          <UFormField label="Status" name="status">
+          <UFormField :label="t('todos.convert.status')" name="status">
             <USelect v-model="state.status" :items="statusItems" class="w-full" />
           </UFormField>
-          <UFormField label="Priority" name="priority">
+          <UFormField :label="t('todos.convert.priority')" name="priority">
             <USelect v-model="state.priority" :items="priorityItems" class="w-full" />
           </UFormField>
         </div>
-        <UButton type="submit" label="Create task" :disabled="!state.projectId" />
+        <UButton type="submit" :label="t('todos.convert.submit')" :disabled="!state.projectId" />
       </UForm>
     </template>
   </UModal>
