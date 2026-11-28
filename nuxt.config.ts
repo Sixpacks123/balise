@@ -22,6 +22,10 @@ export default defineNuxtConfig({
     }
   },
 
+  runtimeConfig: {
+    databaseUrl: ''
+  },
+
   routeRules: {
     '/settings': { redirect: '/settings/members' }
   },
