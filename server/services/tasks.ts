@@ -287,6 +287,7 @@ export async function assertNewTask(db: Db, actorId: string, workspaceId: string
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, input.projectId, input)
   await assertParent(db, workspaceId, input.projectId, input.parentId)
+  await assertEpic(db, workspaceId, input.epicId)
 }
 
 export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {

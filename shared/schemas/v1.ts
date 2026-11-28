@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
+import { epicStatuses } from './epics'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -39,6 +40,7 @@ export const v1CreateTaskSchema = z.object({
   labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names'),
   milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
+  epic: z.string().trim().min(1).max(200).nullable().default(null).describe('Epic id or title'),
   releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project')
 })
 
@@ -54,6 +56,7 @@ export const v1UpdateTaskSchema = z.object({
   labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels'),
   milestone: z.string().trim().min(1).nullable().optional().describe('Milestone name, or null to clear'),
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
+  epic: z.string().trim().min(1).max(200).nullable().optional().describe('Epic id or title, or null to clear'),
   releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases'),
   blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]')
 })
@@ -127,6 +130,7 @@ export const v1Task = z.object({
   labels: z.array(z.string()),
   milestone: z.string().nullable(),
   cycle: z.string().nullable(),
+  epic: z.string().nullable().describe('Epic title'),
   releases: z.array(z.string()),
   blockedBy: z.array(z.string()).describe('References of unfinished or finished tasks blocking this one'),
   updated: z.string()
@@ -282,6 +286,43 @@ export const v1Todo = z.object({
   done: z.boolean()
 })
 
+const epicRef = z.string().trim().min(1).max(200)
+
+export const v1EpicParamsSchema = z.object({
+  epic: epicRef.describe('Epic id or title')
+})
+
+export const v1CreateEpicSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(20000).default('').describe('Markdown'),
+  status: z.enum(epicStatuses).default('planned'),
+  parent: epicRef.nullable().default(null).describe('Parent epic id or title, to nest this epic')
+})
+
+export const v1UpdateEpicFields = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(20000).optional(),
+  status: z.enum(epicStatuses).optional(),
+  parent: epicRef.nullable().optional().describe('Parent epic id or title, or null for the top level')
+})
+
+export const v1UpdateEpicSchema = v1UpdateEpicFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1Epic = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(epicStatuses),
+  parent: z.string().nullable().describe('Parent epic title'),
+  done: z.number().describe('Tasks done, sub-epics included'),
+  total: z.number().describe('Tasks, canceled excluded, sub-epics included')
+})
+
+export const v1EpicDetail = v1Epic.extend({
+  description: z.string(),
+  epics: z.array(z.string()).describe('Titles of the direct sub-epics'),
+  tasks: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks directly in this epic')
+})
+
 export const v1Error = z.object({
   status: z.number(),
   message: z.string()
@@ -293,5 +334,7 @@ export type V1UpdateTask = z.output<typeof v1UpdateTaskSchema>
 export type V1Task = z.output<typeof v1Task>
 export type V1TaskDetail = z.output<typeof v1TaskDetail>
 export type V1GitlabQuery = z.output<typeof v1GitlabQuerySchema>
+export type V1CreateEpic = z.output<typeof v1CreateEpicSchema>
+export type V1UpdateEpic = z.output<typeof v1UpdateEpicFields>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>

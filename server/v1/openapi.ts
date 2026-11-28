@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import {
-  v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
+  v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
 
@@ -18,7 +18,8 @@ const pathParameters = {
   ref: { name: 'ref', in: 'path', required: true, description: 'Task reference, e.g. BAL-12', schema: { type: 'string' } },
   key: { name: 'key', in: 'path', required: true, description: 'Project key, e.g. BAL', schema: { type: 'string' } },
   id: { name: 'id', in: 'path', required: true, description: 'To-do id', schema: { type: 'string', format: 'uuid' } },
-  name: { name: 'name', in: 'path', required: true, description: 'Milestone or release name', schema: { type: 'string' } }
+  name: { name: 'name', in: 'path', required: true, description: 'Milestone or release name', schema: { type: 'string' } },
+  epic: { name: 'epic', in: 'path', required: true, description: 'Epic id or title', schema: { type: 'string' } }
 }
 
 export const operations: Operation[] = [
@@ -35,6 +36,10 @@ export const operations: Operation[] = [
   { method: 'post', path: '/projects/{key}/releases', summary: 'Create a planned release', body: v1CreateReleaseSchema, response: v1Release, status: 201 },
   { method: 'patch', path: '/projects/{key}/releases/{name}', summary: 'Update a release, or mark it released', body: v1UpdateReleaseSchema, response: v1Release },
   { method: 'post', path: '/projects/{key}/releases/{name}/gitlab', summary: 'Publish the release in GitLab: creates the tag from the default branch if missing and the GitLab release, then marks it released (admin, project synced two-way)', response: v1Release },
+  { method: 'get', path: '/epics', summary: 'Epics of the workspace, with task progress (not for guests)', response: z.array(v1Epic) },
+  { method: 'post', path: '/epics', summary: 'Create an epic, a goal grouping tasks across projects', body: v1CreateEpicSchema, response: v1EpicDetail, status: 201 },
+  { method: 'get', path: '/epics/{epic}', summary: 'An epic with its description, sub-epics and tasks', response: v1EpicDetail },
+  { method: 'patch', path: '/epics/{epic}', summary: 'Update an epic. Only the given fields change.', body: v1UpdateEpicSchema, response: v1EpicDetail },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks', query: v1TaskQuerySchema, response: z.array(v1Task) },
