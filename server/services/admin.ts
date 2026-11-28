@@ -5,6 +5,7 @@ import { apiTokens, instanceSettings, members, sessions, userIdentities, users, 
 import { clearRateLimit, isLocked, lockKey } from './limits'
 import { createPasswordResetForUser } from './passwords'
 import { listSessions, revokeSessions } from './sessions'
+import { deleteAccount } from './account'
 
 export type RegistrationMode = typeof instanceSettings.$inferSelect.registration
 
@@ -151,23 +152,7 @@ export async function deleteUser(db: Db, actorId: string, userId: string) {
   if (userId === actorId) {
     throw createError({ status: 409, message: 'You cannot delete your own account here' })
   }
-  await db.transaction(async (tx) => {
-    const owned = await tx
-      .select({ workspaceId: members.workspaceId, name: workspaces.name })
-      .from(members)
-      .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
-      .where(and(eq(members.userId, userId), eq(members.role, 'owner')))
-    for (const workspace of owned) {
-      const [owners] = await tx.select({ count: count() }).from(members).where(and(eq(members.workspaceId, workspace.workspaceId), eq(members.role, 'owner')))
-      if (owners!.count <= 1) {
-        throw createError({ status: 409, message: `Sole owner of workspace ${workspace.name}: transfer ownership first` })
-      }
-    }
-    const [deleted] = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id })
-    if (!deleted) {
-      throw createError({ status: 404, message: 'User not found' })
-    }
-  })
+  await deleteAccount(db, userId)
 }
 
 export async function updateUser(db: Db, actorId: string, userId: string, input: { disabled?: boolean, isAdmin?: boolean }) {

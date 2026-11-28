@@ -70,6 +70,8 @@ export const auditActions = [
   'user.sessions_revoked',
   'user.created',
   'user.deleted',
+  'user.self_deleted',
+  'user.data_exported',
   'user.reset_link_created',
   'user.unlocked',
   'instance.registration_changed',
@@ -85,7 +87,9 @@ export const auditActions = [
   'token.created',
   'token.revoked',
   'workspace.deleted',
-  'workspace.ownership_transferred'
+  'workspace.ownership_transferred',
+  'workspace.owner_assigned',
+  'workspace.admin_joined'
 ] as const
 
 export type AuditAction = typeof auditActions[number]
@@ -96,3 +100,9 @@ export const auditQuerySchema = z.object({
   before: z.coerce.date().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50)
 })
+
+export const assignOwnerSchema = z.object({
+  email: z.email().trim().toLowerCase()
+})
+
+export type AssignOwnerInput = z.infer<typeof assignOwnerSchema>

@@ -11,6 +11,10 @@ const links = [{
   icon: 'i-lucide-users',
   to: '/admin/users'
 }, {
+  label: 'Workspaces',
+  icon: 'i-lucide-building-2',
+  to: '/admin/workspaces'
+}, {
   label: 'Audit log',
   icon: 'i-lucide-scroll-text',
   to: '/admin/audit'

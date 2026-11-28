@@ -15,6 +15,18 @@
       "title": "Session",
       "description": "Sign out of Balise on this device.",
       "logout": "Log out"
+    },
+    "data": {
+      "title": "Your data",
+      "description": "Download your profile, workspaces, tasks, comments and to-dos as JSON.",
+      "download": "Download"
+    },
+    "delete": {
+      "title": "Delete account",
+      "description": "Permanently delete your account. Your tasks and comments stay, shown as Former member.",
+      "button": "Delete account",
+      "confirm": "This cannot be undone. If you are the only owner of a workspace, transfer ownership first.",
+      "typeEmail": "Type {email} to confirm"
     }
   },
   "errors": {
@@ -25,7 +37,8 @@
     "email": "Email",
     "password": "Password",
     "taskCreated": "{ref} created",
-    "open": "Open"
+    "open": "Open",
+    "cancel": "Cancel"
   },
   "roles": {
     "owner": "owner",
@@ -211,5 +224,28 @@
     "confirmTitle": "Delete {count} task? | Delete {count} tasks?",
     "confirmDescription": "This cannot be undone.",
     "cancel": "Cancel"
+  },
+  "admin": {
+    "workspaces": {
+      "title": "Workspaces",
+      "description": "Every workspace on this instance. You only see their content once you are a member.",
+      "empty": "No workspace yet.",
+      "noOwner": "No owner",
+      "noActiveOwner": "No active owner",
+      "counts": "{members} members · {projects} projects · {tasks} tasks",
+      "lastActivity": "Last activity {date}",
+      "noActivity": "No activity",
+      "actions": "Actions",
+      "open": "Open",
+      "join": "Join as admin",
+      "joined": "You joined {name} as admin",
+      "assignOwner": "Name an owner",
+      "assignOwnerHelp": "{name} has no active owner. The account is added as owner, or promoted if already a member.",
+      "ownerAssigned": "New owner of {name} named",
+      "delete": "Delete workspace",
+      "deleteHelp": "Delete {name} with all its projects, tasks and comments. This cannot be undone.",
+      "typeName": "Type {name} to confirm",
+      "deleted": "{name} deleted"
+    }
   }
 }
