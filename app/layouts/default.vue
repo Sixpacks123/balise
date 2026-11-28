@@ -2,6 +2,7 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 
 useDashboard()
+const { t } = useI18n()
 
 const { current, refresh: refreshWorkspaces, ready } = useWorkspaces()
 await ready
@@ -31,28 +32,28 @@ const close = () => {
 }
 
 const links = computed(() => [{
-  label: 'Home',
+  label: t('nav.home'),
   icon: 'i-lucide-house',
   to: '/',
   onSelect: close
 }, {
-  label: 'My to-dos',
+  label: t('nav.todos'),
   icon: 'i-lucide-list-todo',
   to: '/todos',
   onSelect: close
 }, {
-  label: 'Triage',
+  label: t('nav.triage'),
   icon: 'i-lucide-inbox',
   to: '/triage',
   badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
-  label: 'Tasks',
+  label: t('nav.tasks'),
   icon: 'i-lucide-list-checks',
   to: '/tasks',
   onSelect: close
 }, {
-  label: 'Projects',
+  label: t('nav.projects'),
   icon: 'i-lucide-folder-kanban',
   to: '/projects',
   defaultOpen: true,
@@ -62,13 +63,13 @@ const links = computed(() => [{
     onSelect: close
   }))
 }, {
-  label: 'Settings',
+  label: t('nav.settings'),
   icon: 'i-lucide-settings',
   to: '/settings/general',
   onSelect: close
 }, ...(profile.value?.isAdmin
   ? [{
-      label: 'Administration',
+      label: t('nav.admin'),
       icon: 'i-lucide-shield',
       to: '/admin',
       onSelect: close
@@ -77,11 +78,11 @@ const links = computed(() => [{
 
 const groups = computed(() => [{
   id: 'links',
-  label: 'Go to',
+  label: t('nav.goTo'),
   items: links.value
 }, {
   id: 'projects',
-  label: 'Projects',
+  label: t('nav.projects'),
   items: projects.value.map(project => ({ label: `${project.key} · ${project.name}`, to: `/projects/${project.key}` }))
 }])
 </script>

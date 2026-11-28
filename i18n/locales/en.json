@@ -23,7 +23,8 @@
   "common": {
     "name": "Name",
     "email": "Email",
-    "password": "Password"
+    "password": "Password",
+    "create": "Create"
   },
   "roles": {
     "owner": "owner",
@@ -89,5 +90,96 @@
   "errorPage": {
     "title": "Page not found",
     "description": "We are sorry but this page could not be found."
+  },
+  "nav": {
+    "home": "Home",
+    "tasks": "Tasks",
+    "projects": "Projects",
+    "settings": "Settings",
+    "admin": "Administration",
+    "goTo": "Go to",
+    "todos": "My to-dos",
+    "triage": "Triage"
+  },
+  "workspaces": {
+    "new": "New workspace",
+    "none": "No workspace"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notification",
+    "emptyDescription": "Reminders and upcoming due dates show up here.",
+    "due": "Due {date}",
+    "reminder": "Reminder"
+  },
+  "userMenu": {
+    "theme": "Theme",
+    "primary": "Primary",
+    "neutral": "Neutral",
+    "appearance": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "language": "Language",
+    "logout": "Log out"
+  },
+  "activity": {
+    "title": "Activity",
+    "empty": "No activity yet.",
+    "someone": "Someone",
+    "formerUser": "a former user",
+    "workspace": {
+      "created": "{actor} created the workspace",
+      "renamed": "{actor} renamed the workspace to {name}"
+    },
+    "member": {
+      "joined": "{member} joined as {role}",
+      "ownership_transferred": "{actor} transferred ownership to {member}",
+      "added": "{actor} added {member} as {role}",
+      "role_changed": "{actor} changed {member}'s role to {role}",
+      "projects_changed": "{actor} changed the projects of guest {member}",
+      "left": "{member} left the workspace",
+      "removed": "{actor} removed {member}"
+    },
+    "invitation": {
+      "created": "{actor} invited {email} as {role}",
+      "canceled": "{actor} canceled the invitation of {email}"
+    },
+    "project": {
+      "created": "{actor} created project {name}",
+      "updated": "{actor} updated project {key}"
+    },
+    "task": {
+      "created": "{actor} created {ref} {title}",
+      "moved": "{actor} moved {ref} to {status}",
+      "updated": "{actor} updated {ref}",
+      "deleted": "{actor} deleted {ref} {title}"
+    },
+    "comment": {
+      "created": "{actor} commented on {ref}"
+    },
+    "label": {
+      "created": "{actor} created label {name}",
+      "deleted": "{actor} deleted label {name}"
+    },
+    "milestone": {
+      "created": "{actor} created milestone {name}",
+      "closed": "{actor} closed milestone {name}"
+    },
+    "cycle": {
+      "created": "{actor} created cycle {name}"
+    },
+    "release": {
+      "created": "{actor} planned release {name}",
+      "released": "{actor} released {name}"
+    },
+    "gitlab": {
+      "linked": "{actor} linked GitLab project {path}",
+      "synced": "GitLab sync: {count} update(s) from {path}"
+    },
+    "intake": {
+      "created": "{actor} sent the request {title}",
+      "accepted": "{actor} accepted the request {title}",
+      "declined": "{actor} declined the request {title}"
+    }
   }
 }
