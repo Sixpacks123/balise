@@ -28,7 +28,7 @@ export function fakeGitlab(id: number, scopes = ['api']) {
   const tags = new Map<string, string>()
   const releases: { tag_name: string, name: string, description: string, released_at: string, author: null, _links: { self: string } }[] = []
   let noteId = 7000
-  const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
+  const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown>, onCreate?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
   const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
     const url = new URL(input)
     const method = init?.method ?? 'GET'
@@ -81,12 +81,19 @@ export function fakeGitlab(id: number, scopes = ['api']) {
       mergeRequests.push(mergeRequest)
       return json(mergeRequest, 201)
     }
+    if (path === '/issues' && method === 'GET') {
+      const wanted = url.searchParams.get('labels')?.split(',') ?? []
+      const page = Number(url.searchParams.get('page') ?? 1)
+      const matching = [...issues.values()].filter(issue => (url.searchParams.get('state') === 'all' || issue.state === url.searchParams.get('state')) && wanted.every(label => issue.labels.includes(label)))
+      return json(matching.slice((page - 1) * 100, page * 100))
+    }
     if (path === '/issues' && method === 'POST') {
       state.writes++
       const iid = issues.size + 1
       const issue: Issue = { iid, title: body.title!, description: body.description ?? null, state: 'opened', web_url: `https://gitlab.test/group/balise/-/issues/${iid}`, due_date: body.due_date ?? null, updated_at: new Date().toISOString(), author: null, assignees: [], labels: [], milestone: null }
       apply(issue, body)
       issues.set(iid, issue)
+      await state.onCreate?.()
       return json(issue, 201)
     }
     const notesMatch = /^\/issues\/(\d+)\/notes(?:\/(\d+))?$/.exec(path)
@@ -132,8 +139,15 @@ export function fakeGitlab(id: number, scopes = ['api']) {
     if (body.labels !== undefined) issue.labels = body.labels ? body.labels.split(',') : []
     if (body.milestone_id !== undefined) issue.milestone = milestones.find(milestone => milestone.id === body.milestone_id) ?? null
   }
+  /** An issue written in GitLab by someone, not by Balise. */
+  function addIssue(fields: Partial<Issue> & { title: string }) {
+    const iid = issues.size + 1
+    const issue: Issue = { iid, description: '', state: 'opened', web_url: `https://gitlab.test/group/balise/-/issues/${iid}`, due_date: null, updated_at: new Date().toISOString(), author: null, assignees: [], labels: [], milestone: null, ...fields }
+    issues.set(iid, issue)
+    return issue
+  }
   vi.stubGlobal('fetch', fetch)
-  return { issues, milestones, notes, branches, mergeRequests, tags, releases, state, fetch }
+  return { issues, milestones, notes, branches, mergeRequests, tags, releases, state, fetch, addIssue }
 }
 
 /** GitLab bumps updated_at on every change; one second later keeps the order clear. */

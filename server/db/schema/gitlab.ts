@@ -5,6 +5,8 @@ import { comments, tasks } from './tasks'
 import { workspaces } from './workspaces'
 
 export const gitlabSyncMode = pgEnum('gitlab_sync_mode', ['read', 'two_way'])
+/** Which GitLab issues become tasks on their own in two-way mode: none, the open ones, or all */
+export const gitlabImportState = pgEnum('gitlab_import_state', ['none', 'opened', 'all'])
 
 export const gitlabLinks = pgTable('gitlab_links', {
   id: uuid().primaryKey().defaultRandom(),
@@ -16,6 +18,11 @@ export const gitlabLinks = pgTable('gitlab_links', {
   mode: gitlabSyncMode().notNull().default('read'),
   /** Task status advances with its merge requests: draft, ready for review, merged */
   followMergeRequests: boolean().notNull().default(false),
+  importState: gitlabImportState().notNull().default('opened'),
+  /** An issue is imported only if it has all these labels */
+  importLabels: text().array().notNull().default(sql`'{}'::text[]`),
+  /** Every matching issue is to be imported by the next push job: set when two-way or the filter is turned on */
+  importPendingAt: timestamp({ withTimezone: true }),
   lastSyncedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
@@ -94,4 +101,29 @@ export const gitlabCommentNotes = pgTable('gitlab_comment_notes', {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   unique().on(t.taskIssueId, t.noteId)
+])
+
+/** A task created in Balise, in a project synced two-way, waiting for the push job to create its issue */
+export const gitlabIssueQueue = pgTable('gitlab_issue_queue', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  linkId: uuid().notNull().references(() => gitlabLinks.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().unique().references(() => tasks.id, { onDelete: 'cascade' }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  attempts: integer().notNull().default(0),
+  nextAttemptAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  lastError: text()
+}, t => [
+  index().on(t.nextAttemptAt)
+])
+
+/** Issues whose task was unlinked or deleted in Balise: never imported again on their own */
+export const gitlabSkippedIssues = pgTable('gitlab_skipped_issues', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  linkId: uuid().notNull().references(() => gitlabLinks.id, { onDelete: 'cascade' }),
+  issueIid: integer().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  unique().on(t.linkId, t.issueIid)
 ])

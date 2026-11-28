@@ -36,7 +36,7 @@ const items = computed<Item[]>(() => [
     at: new Date(entry.createdAt).getTime(),
     title: describe(entry),
     date: new Date(entry.createdAt).toLocaleString(locale.value),
-    icon: entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-simple-icons-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
+    icon: entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
   })),
   ...comments.value.map(comment => ({
     at: new Date(comment.createdAt).getTime(),

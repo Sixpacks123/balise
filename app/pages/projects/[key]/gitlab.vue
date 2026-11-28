@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { h, resolveComponent } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
-import { gitlabItemKinds, linkGitlabSchema, type GitlabItemKind } from '#shared/schemas/gitlab'
+import { gitlabImportStates, gitlabItemKinds, linkGitlabSchema, type GitlabImportFilter, type GitlabItemKind } from '#shared/schemas/gitlab'
 
 defineOptions({ inheritAttrs: false })
 
@@ -12,7 +12,7 @@ const toast = useToast()
 const { canEdit, canManage } = usePermissions()
 
 const kind = ref<GitlabItemKind>()
-const { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, importIssue } = useProjectGitlab(() => props.project.id, kind)
+const { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, setImportFilter, importIssue } = useProjectGitlab(() => props.project.id, kind)
 
 type Item = GitlabItem
 
@@ -46,6 +46,18 @@ async function onFollow(value: boolean) {
   savingMode.value = true
   try {
     await setFollowMergeRequests(value)
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+  savingMode.value = false
+}
+
+const importStateItems = computed(() => gitlabImportStates.map(value => ({ label: t(`gitlab.autoImport.states.${value}`), value })))
+
+async function onImportFilter(filter: Partial<GitlabImportFilter>) {
+  savingMode.value = true
+  try {
+    await setImportFilter(filter)
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -175,6 +187,33 @@ const columns = computed<TableColumn<Item>[]>(() => [
             @click="disconnect"
           />
         </div>
+      </div>
+
+      <div v-if="twoWay" class="flex flex-wrap items-end gap-4">
+        <UFormField :label="t('gitlab.autoImport.label')" :description="t('gitlab.autoImport.description')">
+          <USelect
+            :model-value="link.importState"
+            :items="importStateItems"
+            :disabled="!canManage || savingMode"
+            class="min-w-48"
+            @update:model-value="value => onImportFilter({ importState: value })"
+          />
+        </UFormField>
+        <UFormField v-if="link.importState !== 'none'" :label="t('gitlab.autoImport.labels')" :description="t('gitlab.autoImport.labelsHelp')">
+          <UInputTags
+            :model-value="link.importLabels"
+            :placeholder="t('gitlab.autoImport.labelsPlaceholder')"
+            :disabled="!canManage || savingMode"
+            class="min-w-64"
+            @update:model-value="value => onImportFilter({ importLabels: value })"
+          />
+        </UFormField>
+        <UBadge
+          v-if="link.importPendingAt"
+          :label="t('gitlab.autoImport.pending')"
+          color="warning"
+          variant="subtle"
+        />
       </div>
 
       <UTable

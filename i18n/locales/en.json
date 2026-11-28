@@ -73,7 +73,32 @@
       "continueWith": "Continue with {provider}",
       "noAccount": "No account yet?",
       "createOne": "Create one",
-      "forgot": "Forgot password?"
+      "forgot": "Forgot password?",
+      "landing": {
+        "kicker": "Project management, self-hosted",
+        "hero": {
+          "plan": "Plan.",
+          "ship": "Ship.",
+          "repeat": "Repeat."
+        },
+        "lines": {
+          "one": "Projects, tasks and releases, in real time.",
+          "two": "Synced with GitLab, readable by Claude.",
+          "three": "Lists, boards, roadmap and cycles."
+        },
+        "features": {
+          "projects": "Projects",
+          "tasks": "Tasks",
+          "releases": "Releases",
+          "gitlab": "GitLab"
+        },
+        "stickers": {
+          "task": "BAL-42 · In progress",
+          "release": "v1.4 shipped",
+          "mr": "MR !128 merged",
+          "cycle": "Cycle 12 · 80%"
+        }
+      }
     },
     "twoFactor": {
       "title": "Two-factor authentication",
@@ -205,7 +230,8 @@
     },
     "gitlab": {
       "linked": "{actor} linked GitLab project {path}",
-      "synced": "GitLab sync: {count} update(s) from {path}"
+      "synced": "GitLab sync: {count} update(s) from {path}",
+      "imported": "GitLab import: {count} task(s) from {path}"
     },
     "intake": {
       "created": "{actor} sent the request {title}",
@@ -368,11 +394,12 @@
       "error": "Sync error",
       "none": "No linked issue.",
       "createMergeRequest": "Create branch and merge request",
-      "mergeRequestCreated": "Branch {branch} and its draft merge request were created"
+      "mergeRequestCreated": "Branch {branch} and its draft merge request were created",
+      "creating": "Creating the GitLab issue…"
     }
   },
   "gitlab": {
-    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. Read only.",
+    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. An admin can then turn on two-way sync.",
     "path": "GitLab project path",
     "link": "Link",
     "askAdmin": "An admin can link this project to GitLab.",
@@ -406,7 +433,20 @@
       "description": "A task moves to in progress, in review, then done with the merge requests that cite it."
     },
     "import": "Import",
-    "imported": "Task {ref} created from the issue"
+    "imported": "Task {ref} created from the issue",
+    "autoImport": {
+      "label": "GitLab issues become tasks",
+      "description": "Existing issues are imported once, then each new one. New tasks get their GitLab issue.",
+      "labels": "Only with the labels",
+      "labelsHelp": "An issue needs all these labels. Empty: every issue.",
+      "labelsPlaceholder": "Add a label",
+      "pending": "Import in progress",
+      "states": {
+        "none": "None, import by hand",
+        "opened": "Open issues",
+        "all": "All issues"
+      }
+    }
   },
   "todos": {
     "title": "My to-dos",
@@ -932,5 +972,58 @@
     "download": "Markdown",
     "saved": "Release notes saved",
     "copied": "Copied"
+  },
+  "home": {
+    "title": "Home",
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}"
+    },
+    "summary": {
+      "none": "No open task assigned to you.",
+      "open": "{n} open task | {n} open tasks",
+      "dueThisWeek": "{n} due this week",
+      "overdue": "{n} overdue"
+    },
+    "completed": {
+      "title": "Completed in the last 8 weeks",
+      "done": "Done",
+      "aria": "Tasks I completed per week"
+    },
+    "status": {
+      "title": "By status",
+      "description": "My open tasks.",
+      "empty": "Nothing open.",
+      "open": "open",
+      "aria": "My open tasks by status"
+    },
+    "workload": {
+      "title": "Workload",
+      "description": "Open tasks by due week.",
+      "late": "Late",
+      "overdue": "Overdue",
+      "due": "Due",
+      "aria": "My open tasks by due week"
+    },
+    "tasks": {
+      "title": "My open tasks",
+      "description": "Assigned to me in every workspace.",
+      "empty": "Nothing left. Well done.",
+      "overdue": "Overdue",
+      "nextWeek": "Next 7 days",
+      "later": "Later",
+      "noDate": "No due date"
+    },
+    "projects": {
+      "title": "My projects",
+      "description": "Progress of the tasks assigned to me.",
+      "empty": "No task assigned yet."
+    },
+    "noWorkspace": {
+      "title": "No workspace yet",
+      "description": "Create a workspace to start working with your team.",
+      "action": "New workspace"
+    }
   }
 }

@@ -12,7 +12,7 @@ const createOpen = ref(false)
 const items = computed<DropdownMenuItem[][]>(() => [
   workspaces.value.map(workspace => ({
     label: workspace.name,
-    avatar: { alt: workspace.name },
+    avatar: { alt: workspace.name, color: avatarColor(workspace.name) },
     type: 'checkbox' as const,
     checked: workspace.id === current.value?.id,
     onSelect() {
@@ -36,7 +36,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     :ui="{ content: collapsed ? 'w-40' : 'w-(--reka-dropdown-menu-trigger-width)' }"
   >
     <UButton
-      :avatar="{ alt: current?.name ?? 'Balise' }"
+      :avatar="{ alt: current?.name ?? 'Balise', color: avatarColor(current?.name ?? 'Balise') }"
       :label="collapsed ? undefined : (current?.name ?? t('workspaces.none'))"
       :trailing-icon="collapsed ? undefined : 'i-lucide-chevrons-up-down'"
       color="neutral"

@@ -40,4 +40,26 @@ describe('overview', () => {
     expect(overview.completedPerWeek).toHaveLength(8)
     expect(overview.completedPerWeek.at(-1)!.count).toBe(1)
   })
+
+  it('counts my open tasks by due week, overdue first', async () => {
+    const me = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, me.id)
+    const project = await createProject(db, me.id, workspace.id, { key: 'BAL', name: 'Balise', description: '' })
+    const task = (title: string, dueDate: string | null) => createTask(db, me.id, workspace.id, { ...base, projectId: project.id, title, assigneeId: me.id, dueDate })
+
+    await task('Late', '2026-11-20')
+    await task('Today', '2026-11-26')
+    await task('Next week', '2026-12-01')
+    await task('Far away', '2027-03-01')
+    await task('No date', null)
+    const done = await task('Done late', '2026-11-10')
+    await updateTask(db, me.id, workspace.id, done.id, { status: 'done' })
+
+    const { workload } = await getOverview(db, me.id, new Date('2026-11-26T12:00:00Z'))
+    expect(workload).toHaveLength(7)
+    expect(workload[0]).toEqual({ week: null, count: 1 })
+    expect(workload[1]).toEqual({ week: '2026-11-23', count: 1 })
+    expect(workload[2]).toEqual({ week: '2026-11-30', count: 1 })
+    expect(workload.slice(3).every(week => week.count === 0)).toBe(true)
+  })
 })

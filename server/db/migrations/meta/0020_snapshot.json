@@ -1,5 +1,5 @@
 {
-  "id": "417fa5cd-1f71-4605-ad57-1d8e1e8554e9",
+  "id": "9ba42bda-fd1d-4184-917e-eb7205c81005",
   "prevId": "73c21ca6-fca3-4abf-92cd-62d5f90dd31b",
   "version": "7",
   "dialect": "postgresql",
@@ -38,20 +38,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'all'"
-        },
-        "announcement": {
-          "name": "announcement",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "allowed_email_domains": {
-          "name": "allowed_email_domains",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         }
       },
       "indexes": {},
@@ -1079,121 +1065,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.project_members": {
-      "name": "project_members",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "member_role",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "project_members_workspace_id_user_id_index": {
-          "name": "project_members_workspace_id_user_id_index",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "project_members_workspace_id_workspaces_id_fk": {
-          "name": "project_members_workspace_id_workspaces_id_fk",
-          "tableFrom": "project_members",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "project_members_project_id_projects_id_fk": {
-          "name": "project_members_project_id_projects_id_fk",
-          "tableFrom": "project_members",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "project_members_user_id_users_id_fk": {
-          "name": "project_members_user_id_users_id_fk",
-          "tableFrom": "project_members",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "project_members_project_id_user_id_pk": {
-          "name": "project_members_project_id_user_id_pk",
-          "columns": [
-            "project_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.projects": {
       "name": "projects",
       "schema": "",
@@ -1236,13 +1107,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "is_private": {
-          "name": "is_private",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "archived_at": {
           "name": "archived_at",
@@ -1753,156 +1617,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.epics": {
-      "name": "epics",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent_id": {
-          "name": "parent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "status": {
-          "name": "status",
-          "type": "epic_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'planned'"
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "epics_workspace_id_status_index": {
-          "name": "epics_workspace_id_status_index",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "epics_parent_id_index": {
-          "name": "epics_parent_id_index",
-          "columns": [
-            {
-              "expression": "parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "epics_workspace_id_workspaces_id_fk": {
-          "name": "epics_workspace_id_workspaces_id_fk",
-          "tableFrom": "epics",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "epics_parent_id_epics_id_fk": {
-          "name": "epics_parent_id_epics_id_fk",
-          "tableFrom": "epics",
-          "tableTo": "epics",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "epics_created_by_id_users_id_fk": {
-          "name": "epics_created_by_id_users_id_fk",
-          "tableFrom": "epics",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2467,12 +2181,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "epic_id": {
-          "name": "epic_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "due_date": {
           "name": "due_date",
           "type": "date",
@@ -2578,21 +2286,6 @@
           "method": "btree",
           "with": {}
         },
-        "tasks_epic_id_index": {
-          "name": "tasks_epic_id_index",
-          "columns": [
-            {
-              "expression": "epic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "tasks_search_idx": {
           "name": "tasks_search_idx",
           "columns": [
@@ -2681,19 +2374,6 @@
           "tableTo": "cycles",
           "columnsFrom": [
             "cycle_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "tasks_epic_id_epics_id_fk": {
-          "name": "tasks_epic_id_epics_id_fk",
-          "tableFrom": "tasks",
-          "tableTo": "epics",
-          "columnsFrom": [
-            "epic_id"
           ],
           "columnsTo": [
             "id"
@@ -2843,6 +2523,135 @@
           "columns": [
             "task_issue_id",
             "note_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gitlab_issue_queue": {
+      "name": "gitlab_issue_queue",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gitlab_issue_queue_next_attempt_at_index": {
+          "name": "gitlab_issue_queue_next_attempt_at_index",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "gitlab_issue_queue_workspace_id_workspaces_id_fk": {
+          "name": "gitlab_issue_queue_workspace_id_workspaces_id_fk",
+          "tableFrom": "gitlab_issue_queue",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gitlab_issue_queue_link_id_gitlab_links_id_fk": {
+          "name": "gitlab_issue_queue_link_id_gitlab_links_id_fk",
+          "tableFrom": "gitlab_issue_queue",
+          "tableTo": "gitlab_links",
+          "columnsFrom": [
+            "link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gitlab_issue_queue_task_id_tasks_id_fk": {
+          "name": "gitlab_issue_queue_task_id_tasks_id_fk",
+          "tableFrom": "gitlab_issue_queue",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gitlab_issue_queue_taskId_unique": {
+          "name": "gitlab_issue_queue_taskId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "task_id"
           ]
         }
       },
@@ -3065,6 +2874,27 @@
           "notNull": true,
           "default": false
         },
+        "import_state": {
+          "name": "import_state",
+          "type": "gitlab_import_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'opened'"
+        },
+        "import_labels": {
+          "name": "import_labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "import_pending_at": {
+          "name": "import_pending_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_synced_at": {
           "name": "last_synced_at",
           "type": "timestamp with time zone",
@@ -3147,6 +2977,87 @@
           "nullsNotDistinct": false,
           "columns": [
             "project_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gitlab_skipped_issues": {
+      "name": "gitlab_skipped_issues",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_iid": {
+          "name": "issue_iid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gitlab_skipped_issues_workspace_id_workspaces_id_fk": {
+          "name": "gitlab_skipped_issues_workspace_id_workspaces_id_fk",
+          "tableFrom": "gitlab_skipped_issues",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gitlab_skipped_issues_link_id_gitlab_links_id_fk": {
+          "name": "gitlab_skipped_issues_link_id_gitlab_links_id_fk",
+          "tableFrom": "gitlab_skipped_issues",
+          "tableTo": "gitlab_links",
+          "columnsFrom": [
+            "link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gitlab_skipped_issues_linkId_issueIid_unique": {
+          "name": "gitlab_skipped_issues_linkId_issueIid_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "link_id",
+            "issue_iid"
           ]
         }
       },
@@ -4101,16 +4012,6 @@
         "write"
       ]
     },
-    "public.epic_status": {
-      "name": "epic_status",
-      "schema": "public",
-      "values": [
-        "planned",
-        "in_progress",
-        "done",
-        "canceled"
-      ]
-    },
     "public.task_priority": {
       "name": "task_priority",
       "schema": "public",
@@ -4141,6 +4042,15 @@
         "in_review",
         "done",
         "canceled"
+      ]
+    },
+    "public.gitlab_import_state": {
+      "name": "gitlab_import_state",
+      "schema": "public",
+      "values": [
+        "none",
+        "opened",
+        "all"
       ]
     },
     "public.gitlab_item_kind": {

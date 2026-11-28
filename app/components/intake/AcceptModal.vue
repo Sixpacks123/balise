@@ -13,8 +13,8 @@ const toast = useToast()
 const { t } = useI18n()
 
 const projectItems = computed(() => projects.value.filter(p => !p.archivedAt).map(p => ({ label: `${p.key} · ${p.name}`, value: p.id })))
-const statusItems = taskStatuses.map(value => ({ label: statusMeta[value].label, icon: statusMeta[value].icon, value }))
-const priorityItems = taskPriorities.map(value => ({ label: priorityMeta[value].label, icon: priorityMeta[value].icon, value }))
+const statusItems = taskStatuses.map(value => ({ ...metaItem(statusMeta[value]), value }))
+const priorityItems = taskPriorities.map(value => ({ ...metaItem(priorityMeta[value]), value }))
 const memberItems = computed(() => [{ label: t('triage.acceptModal.unassigned'), value: null }, ...members.value.map(m => ({ label: m.name, value: m.userId }))])
 
 const state = reactive<Partial<AcceptIntakeRequestInput>>({ status: 'backlog', priority: 'none', assigneeId: null })

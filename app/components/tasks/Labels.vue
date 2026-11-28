@@ -11,8 +11,10 @@ const items = computed(() => props.labels.filter(label => props.labelIds.include
       :key="label.id"
       :label="label.name"
       :color="label.color"
-      variant="subtle"
+      icon="i-lucide-tag"
+      variant="soft"
       size="sm"
+      class="rounded-full"
     />
   </div>
 </template>
