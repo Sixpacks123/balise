@@ -28,6 +28,7 @@ const viewItems = computed(() => ([
       <UDashboardNavbar :title="t('mergeRequests.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-git-pull-request" color="pop" />
         </template>
         <template #right>
           <NotificationsButton />

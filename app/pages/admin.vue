@@ -36,6 +36,7 @@ const links = computed(() => [{
       <UDashboardNavbar :title="t('nav.admin')">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-shield" color="neutral" />
         </template>
       </UDashboardNavbar>
 

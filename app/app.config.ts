@@ -79,6 +79,7 @@ export default defineAppConfig({
     },
     dashboardNavbar: {
       slots: {
+        left: 'gap-2.5',
         title: 'font-display text-xl'
       }
     },

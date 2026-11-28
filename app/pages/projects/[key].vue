@@ -104,6 +104,7 @@ if (typeof route.query.task === 'string') {
       <UDashboardNavbar :title="project?.name ?? key">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-folder" color="warning" />
         </template>
         <template #right>
           <NotificationsButton />
