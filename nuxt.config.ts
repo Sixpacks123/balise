@@ -25,6 +25,11 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     databaseUrl: '',
+    appUrl: '',
+    smtp: {
+      url: '',
+      from: 'Balise <balise@localhost>'
+    },
     gitlab: {
       url: '',
       token: '',
