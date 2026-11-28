@@ -1,5 +1,5 @@
 {
-  "id": "1c67af7f-6fc9-4fa4-bbeb-aeb280c7f62d",
+  "id": "9ba42bda-fd1d-4184-917e-eb7205c81005",
   "prevId": "73c21ca6-fca3-4abf-92cd-62d5f90dd31b",
   "version": "7",
   "dialect": "postgresql",
@@ -2530,6 +2530,135 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.gitlab_issue_queue": {
+      "name": "gitlab_issue_queue",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "gitlab_issue_queue_next_attempt_at_index": {
+          "name": "gitlab_issue_queue_next_attempt_at_index",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "gitlab_issue_queue_workspace_id_workspaces_id_fk": {
+          "name": "gitlab_issue_queue_workspace_id_workspaces_id_fk",
+          "tableFrom": "gitlab_issue_queue",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gitlab_issue_queue_link_id_gitlab_links_id_fk": {
+          "name": "gitlab_issue_queue_link_id_gitlab_links_id_fk",
+          "tableFrom": "gitlab_issue_queue",
+          "tableTo": "gitlab_links",
+          "columnsFrom": [
+            "link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gitlab_issue_queue_task_id_tasks_id_fk": {
+          "name": "gitlab_issue_queue_task_id_tasks_id_fk",
+          "tableFrom": "gitlab_issue_queue",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gitlab_issue_queue_taskId_unique": {
+          "name": "gitlab_issue_queue_taskId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "task_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.gitlab_items": {
       "name": "gitlab_items",
       "schema": "",
@@ -2599,45 +2728,6 @@
         "task_id": {
           "name": "task_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "draft": {
-          "name": "draft",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewers": {
-          "name": "reviewers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "assignees": {
-          "name": "assignees",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "target_branch": {
-          "name": "target_branch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "merge_status": {
-          "name": "merge_status",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -2784,6 +2874,27 @@
           "notNull": true,
           "default": false
         },
+        "import_state": {
+          "name": "import_state",
+          "type": "gitlab_import_state",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'opened'"
+        },
+        "import_labels": {
+          "name": "import_labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "import_pending_at": {
+          "name": "import_pending_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "last_synced_at": {
           "name": "last_synced_at",
           "type": "timestamp with time zone",
@@ -2866,6 +2977,87 @@
           "nullsNotDistinct": false,
           "columns": [
             "project_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gitlab_skipped_issues": {
+      "name": "gitlab_skipped_issues",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "link_id": {
+          "name": "link_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issue_iid": {
+          "name": "issue_iid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gitlab_skipped_issues_workspace_id_workspaces_id_fk": {
+          "name": "gitlab_skipped_issues_workspace_id_workspaces_id_fk",
+          "tableFrom": "gitlab_skipped_issues",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "gitlab_skipped_issues_link_id_gitlab_links_id_fk": {
+          "name": "gitlab_skipped_issues_link_id_gitlab_links_id_fk",
+          "tableFrom": "gitlab_skipped_issues",
+          "tableTo": "gitlab_links",
+          "columnsFrom": [
+            "link_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "gitlab_skipped_issues_linkId_issueIid_unique": {
+          "name": "gitlab_skipped_issues_linkId_issueIid_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "link_id",
+            "issue_iid"
           ]
         }
       },
@@ -3850,6 +4042,15 @@
         "in_review",
         "done",
         "canceled"
+      ]
+    },
+    "public.gitlab_import_state": {
+      "name": "gitlab_import_state",
+      "schema": "public",
+      "values": [
+        "none",
+        "opened",
+        "all"
       ]
     },
     "public.gitlab_item_kind": {

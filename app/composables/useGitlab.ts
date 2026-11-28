@@ -1,5 +1,5 @@
 import type { InternalApi } from 'nitropack/types'
-import type { GitlabItemKind, GitlabSyncMode, LinkGitlabInput } from '#shared/schemas/gitlab'
+import type { GitlabImportFilter, GitlabItemKind, GitlabSyncMode, LinkGitlabInput } from '#shared/schemas/gitlab'
 
 export type GitlabItem = InternalApi['/api/workspaces/:workspaceId/projects/:projectId/gitlab-items']['get'][number]
 
@@ -41,13 +41,18 @@ export function useProjectGitlab(projectId: MaybeRefOrGetter<string>, kind: Ref<
     await refresh()
   }
 
+  async function setImportFilter(filter: Partial<GitlabImportFilter>) {
+    await $fetch(`${url.value}/gitlab`, { method: 'PATCH', body: filter })
+    await refresh()
+  }
+
   async function importIssue(iid: number) {
     const task = await $fetch(`${url.value}/gitlab-import`, { method: 'POST', body: { iid } })
     await refreshItems()
     return task
   }
 
-  return { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, importIssue }
+  return { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, setImportFilter, importIssue }
 }
 
 export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
@@ -66,6 +71,7 @@ export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
   })
   const issue = computed(() => sync.value?.issue ?? null)
   const twoWay = computed(() => sync.value?.twoWay ?? false)
+  const creating = computed(() => sync.value?.creating ?? null)
   const openMergeRequest = computed(() => items.value.find(item => item.kind === 'merge_request' && item.state === 'opened') ?? null)
 
   function refresh() {
@@ -99,7 +105,7 @@ export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
     await refresh()
   }
 
-  return { items, issue, twoWay, openMergeRequest, createIssue, linkIssue, unlinkIssue, createMergeRequest }
+  return { items, issue, twoWay, creating, openMergeRequest, createIssue, linkIssue, unlinkIssue, createMergeRequest }
 }
 
 export type MyMergeRequest = InternalApi['/api/workspaces/:workspaceId/merge-requests']['get']['mergeRequests'][number]

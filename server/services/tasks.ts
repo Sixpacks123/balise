@@ -6,7 +6,7 @@ import type { Db } from '../db'
 import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
-import { queueTaskPush } from './gitlab-issues'
+import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -304,7 +304,8 @@ export async function createTask(db: Db, actorId: string, workspaceId: string, i
   })
 }
 
-export async function insertTask(tx: Tx, actorId: string | null, workspaceId: string, input: CreateTaskInput) {
+/** createIssue: false for a task that comes from a GitLab issue. */
+export async function insertTask(tx: Tx, actorId: string | null, workspaceId: string, input: CreateTaskInput, { createIssue = true } = {}) {
   const [project] = await tx
     .update(projects)
     .set({ taskCounter: sql`${projects.taskCounter} + 1` })
@@ -322,6 +323,9 @@ export async function insertTask(tx: Tx, actorId: string | null, workspaceId: st
   await setReleases(tx, workspaceId, row!.id, releaseIds)
   const ref = `${project.key}-${project.number}`
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row!.id, action: 'created', data: { ref, title: input.title } })
+  if (createIssue) {
+    await queueIssueCreation(tx, workspaceId, input.projectId, row!.id)
+  }
   return row!.id
 }
 
@@ -423,6 +427,7 @@ export async function deleteTask(db: Db, actorId: string, workspaceId: string, t
   await requireRole(db, workspaceId, actorId, 'member')
   const task = await findTask(db, workspaceId, eq(tasks.id, taskId))
   await db.transaction(async (tx) => {
+    await skipIssuesOf(tx, workspaceId, [taskId])
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'deleted', data: { ref: task.ref, title: task.title } })
   })
@@ -432,6 +437,7 @@ export async function deleteTasks(db: Db, actorId: string, workspaceId: string, 
   await requireRole(db, workspaceId, actorId, 'member')
   const found = await findTasks(db, workspaceId, taskIds)
   await db.transaction(async (tx) => {
+    await skipIssuesOf(tx, workspaceId, found.map(task => task.id))
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, found.map(task => task.id))))
     for (const task of found) {
       await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title } })
