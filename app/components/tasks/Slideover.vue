@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
+import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{
   task?: TaskItem
+  tasks: TaskItem[]
   members: MemberItem[]
   labels: LabelItem[]
   planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
   update: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
+
+const parent = computed(() => props.tasks.find(task => task.id === props.task?.parentId))
+const subtasks = computed(() => props.tasks.filter(task => task.parentId && task.parentId === props.task?.id))
+const subtasksDone = computed(() => subtasks.value.filter(task => task.status === 'done').length)
 
 const { current } = useWorkspaces()
 const toast = useToast()
@@ -143,6 +148,53 @@ async function removeTask() {
             @click="save({ description })"
           />
         </UFormField>
+
+        <section v-if="task.parentId" class="flex items-center gap-2 text-sm">
+          <span class="text-muted">Subtask of</span>
+          <UButton
+            :label="parent ? `${parent.ref} ${parent.title}` : task.parentRef ?? ''"
+            color="neutral"
+            variant="link"
+            class="p-0 truncate"
+            @click="parent && emit('open', parent)"
+          />
+          <UButton
+            v-if="canEdit"
+            icon="i-lucide-unlink"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            aria-label="Detach from parent"
+            @click="save({ parentId: null })"
+          />
+        </section>
+
+        <section v-else class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-medium text-highlighted">
+              Subtasks
+              <span v-if="subtasks.length" class="text-muted font-normal">{{ subtasksDone }}/{{ subtasks.length }}</span>
+            </h3>
+            <UButton
+              v-if="canEdit"
+              label="Add subtask"
+              icon="i-lucide-plus"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              @click="emit('create', { parentId: task.id, milestoneId: task.milestoneId, cycleId: task.cycleId })"
+            />
+          </div>
+          <ul v-if="subtasks.length" role="list" class="space-y-1">
+            <li v-for="subtask in subtasks" :key="subtask.id">
+              <button type="button" class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-start hover:bg-elevated" @click="emit('open', subtask)">
+                <UIcon :name="statusMeta[subtask.status].icon" class="size-4 text-muted shrink-0" />
+                <span class="text-muted shrink-0">{{ subtask.ref }}</span>
+                <span class="truncate" :class="{ 'line-through text-muted': subtask.status === 'done' || subtask.status === 'canceled' }">{{ subtask.title }}</span>
+              </button>
+            </li>
+          </ul>
+        </section>
 
         <section v-if="gitlabItems.length" class="space-y-2">
           <h3 class="text-sm font-medium text-highlighted">

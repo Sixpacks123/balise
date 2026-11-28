@@ -9,7 +9,7 @@ import { createTask, listTasks, updateTask } from './tasks'
 
 const db = useTestDb()
 
-const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 async function setup() {
   const owner = await createTestUser(db)

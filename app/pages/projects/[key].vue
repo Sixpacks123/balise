@@ -236,6 +236,17 @@ function openTask(task: TaskItem) {
         @filter="showTasks"
         @create="createTask"
       />
+      <TasksSlideover
+        :task="openTaskItem"
+        :tasks="tasks"
+        :members="members"
+        :labels="labels"
+        :planning="planning"
+        :update="update"
+        @close="openRef = undefined"
+        @open="openTask"
+        @create="createTask"
+      />
       <TasksCreateModal
         v-if="project"
         v-model:open="createOpen"
@@ -245,14 +256,6 @@ function openTask(task: TaskItem) {
         :planning="planning"
         :defaults="createDefaults"
         @created="openTask"
-      />
-      <TasksSlideover
-        :task="openTaskItem"
-        :members="members"
-        :labels="labels"
-        :planning="planning"
-        :update="update"
-        @close="openRef = undefined"
       />
       <UModal v-model:open="saveOpen" title="Save filter">
         <template #body>

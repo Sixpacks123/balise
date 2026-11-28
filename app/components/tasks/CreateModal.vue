@@ -16,7 +16,8 @@ const { current } = useWorkspaces()
 const toast = useToast()
 
 function initial(): CreateTaskInput {
-  return { projectId: props.project.id, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [], ...props.defaults }
+  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  return Object.assign(task, props.defaults)
 }
 
 const state = reactive(initial())
@@ -35,7 +36,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="`New task in ${project.name}`">
+  <UModal v-model:open="open" :title="state.parentId ? 'New subtask' : `New task in ${project.name}`">
     <template #body>
       <UForm
         :schema="createTaskSchema"
