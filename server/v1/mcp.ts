@@ -131,6 +131,12 @@ const tools: Record<string, Tool> = {
     readOnly: false,
     run: (db, a, { ref, iid }: { ref: string, iid: number }) => ops.linkGitlabIssue(db, useGitlabClient(), a, ref, iid)
   },
+  create_gitlab_merge_request: {
+    description: 'Create a branch and a draft merge request in GitLab for a task, from the default branch. The merge request closes the linked issue when merged. The project must be synced two-way.',
+    input: v1TaskRefParamsSchema,
+    readOnly: false,
+    run: (db, a, { ref }: { ref: string }) => ops.createGitlabMergeRequest(db, useGitlabClient(), a, ref)
+  },
   import_gitlab_issue: {
     description: 'Create a task from a GitLab issue of a project synced two-way, and keep both in sync.',
     input: v1GitlabIssueSchema.extend(v1ProjectParamsSchema.shape),

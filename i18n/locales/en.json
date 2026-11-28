@@ -226,6 +226,10 @@
       "label": "Two-way sync",
       "description": "Task changes are written to their linked GitLab issues."
     },
+    "followMergeRequests": {
+      "label": "Follow merge requests",
+      "description": "A task moves to in progress, in review, then done with the merge requests that cite it."
+    },
     "import": "Import",
     "imported": "Task {ref} created from the issue"
   },
@@ -239,7 +243,9 @@
       "unlink": "Unlink GitLab issue",
       "pending": "Syncing",
       "error": "Sync error",
-      "none": "No linked issue."
+      "none": "No linked issue.",
+      "createMergeRequest": "Create branch and merge request",
+      "mergeRequestCreated": "Branch {branch} and its draft merge request were created"
     },
     "timeline": {
       "gitlabLinked": "{actor} linked GitLab issue #{iid}",

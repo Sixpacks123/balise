@@ -226,6 +226,10 @@
       "label": "Synchro dans les deux sens",
       "description": "Les modifications des tâches sont écrites dans leurs issues GitLab."
     },
+    "followMergeRequests": {
+      "label": "Suivre les merge requests",
+      "description": "Une tâche passe en cours, en revue, puis terminée avec les merge requests qui la citent."
+    },
     "import": "Importer",
     "imported": "Tâche {ref} créée depuis l'issue"
   },
@@ -239,7 +243,9 @@
       "unlink": "Délier l'issue GitLab",
       "pending": "Synchro en cours",
       "error": "Erreur de synchro",
-      "none": "Aucune issue liée."
+      "none": "Aucune issue liée.",
+      "createMergeRequest": "Créer une branche et une merge request",
+      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées"
     },
     "timeline": {
       "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",

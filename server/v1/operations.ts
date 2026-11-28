@@ -11,6 +11,7 @@ import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import { listGitlabItems, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
+import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { createReminder } from '../services/notifications'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
@@ -260,6 +261,11 @@ export async function createGitlabIssue(db: Db, client: GitlabClient, auth: ApiA
 export async function linkGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, ref: string, iid: number) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   return compactIssue((await linkTaskIssue(db, client, auth.userId, auth.workspaceId, task.id, iid)).issue)!
+}
+
+export async function createGitlabMergeRequest(db: Db, client: GitlabClient, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return createTaskMergeRequest(db, client, auth.userId, auth.workspaceId, task.id)
 }
 
 export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {

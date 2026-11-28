@@ -5,6 +5,7 @@ import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { activityLog, gitlabTaskIssues, labels, milestones, users } from '../db/schema'
 import { createGitlabClient, handleWebhook, linkProject } from './gitlab'
+import { branchName, createTaskMergeRequest, setFollowMergeRequests } from './gitlab-merge-requests'
 import { createTaskIssue, getTaskIssue, refreshRemoteIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
 import { createProject } from './projects'
 import { createLabel } from './labels'
@@ -18,6 +19,7 @@ const TOKEN = 'glpat-secret-token'
 const client = createGitlabClient({ url: 'https://gitlab.test', token: TOKEN })
 
 type Note = { id: number, body: string, system: boolean, created_at: string, author: { id: number, username: string } }
+type MergeRequest = { iid: number, title: string, description: string, state: string, draft: boolean, web_url: string, source_branch: string, target_branch: string, updated_at: string, author: null }
 type Issue = { iid: number, title: string, description: string | null, state: string, web_url: string, due_date: string | null, updated_at: string, author: null, assignees: { id: number }[], labels: string[], milestone: { id: number, title: string } | null }
 
 function json(body: unknown, status = 200) {
@@ -30,6 +32,8 @@ function fakeGitlab(id: number, scopes = ['api']) {
   const milestones: { id: number, title: string }[] = []
   const users = [{ id: 501, username: 'ana' }, { id: 502, username: 'bob' }]
   const notes = new Map<number, Note[]>()
+  const branches = new Map<string, string>()
+  const mergeRequests: MergeRequest[] = []
   let noteId = 7000
   const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
   const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
@@ -46,7 +50,7 @@ function fakeGitlab(id: number, scopes = ['api']) {
       return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise' })
     }
     if (url.pathname === `/api/v4/projects/${id}` && !state.hideProject) {
-      return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise' })
+      return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise', default_branch: 'main' })
     }
     if (!url.pathname.startsWith(`/api/v4/projects/${id}/`) || state.hideProject) {
       return json({ message: '404 Not found' }, 404)
@@ -62,6 +66,17 @@ function fakeGitlab(id: number, scopes = ['api']) {
       const milestone = { id: 900 + milestones.length, title: body.title! }
       milestones.push(milestone)
       return json(milestone, 201)
+    }
+    if (path === '/repository/branches' && method === 'POST') {
+      if (branches.has(body.branch!)) return json({ message: 'Branch already exists' }, 400)
+      branches.set(body.branch!, body.ref!)
+      return json({ name: body.branch }, 201)
+    }
+    if (path === '/merge_requests' && method === 'POST') {
+      const iid = mergeRequests.length + 1
+      const mergeRequest: MergeRequest = { iid, title: body.title!, description: body.description!, state: 'opened', draft: body.title!.startsWith('Draft:'), web_url: `https://gitlab.test/group/balise/-/merge_requests/${iid}`, source_branch: body.source_branch!, target_branch: body.target_branch!, updated_at: new Date().toISOString(), author: null }
+      mergeRequests.push(mergeRequest)
+      return json(mergeRequest, 201)
     }
     if (path === '/issues' && method === 'POST') {
       state.writes++
@@ -115,7 +130,7 @@ function fakeGitlab(id: number, scopes = ['api']) {
     if (body.milestone_id !== undefined) issue.milestone = milestones.find(milestone => milestone.id === body.milestone_id) ?? null
   }
   vi.stubGlobal('fetch', fetch)
-  return { issues, milestones, notes, state, fetch }
+  return { issues, milestones, notes, branches, mergeRequests, state, fetch }
 }
 
 /** GitLab bumps updated_at on every change; one second later keeps the order clear. */
@@ -260,11 +275,11 @@ describe('gitlab two-way sync', () => {
     const ana = await addTestMember(db, workspace.id, 'member')
     await claimGitlabAccount(db, ana.id, 501, 'ana')
     await createTaskIssue(db, client, owner.id, workspace.id, task.id)
-    const later = new Date(Date.now() + 1000).toISOString()
+    const later = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString()
     gitlab.notes.set(1, [
-      { id: 1, body: 'From Ana', system: false, created_at: later, author: { id: 501, username: 'ana' } },
-      { id: 2, body: 'From a stranger', system: false, created_at: later, author: { id: 888, username: 'zoe' } },
-      { id: 3, body: 'added ~bug label', system: true, created_at: later, author: { id: 501, username: 'ana' } }
+      { id: 1, body: 'From Ana', system: false, created_at: later(1), author: { id: 501, username: 'ana' } },
+      { id: 2, body: 'From a stranger', system: false, created_at: later(2), author: { id: 888, username: 'zoe' } },
+      { id: 3, body: 'added ~bug label', system: true, created_at: later(3), author: { id: 501, username: 'ana' } }
     ])
 
     const note = gitlabWebhookSchema.parse({ object_kind: 'note', project: { id, web_url: 'https://gitlab.test/group/balise' }, issue: { iid: 1 } })
@@ -461,5 +476,46 @@ describe('gitlab two-way sync', () => {
     await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
 
     await expect(setSyncMode(db, client, owner.id, workspace.id, project.id, 'two_way')).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('opens a branch and a draft merge request that closes the linked issue', async () => {
+    const { owner, workspace, task, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+
+    const mergeRequest = await createTaskMergeRequest(db, client, owner.id, workspace.id, task.id)
+
+    expect(mergeRequest).toMatchObject({ iid: 1, branch: 'bal-1-export-roadmap' })
+    expect(gitlab.branches.get('bal-1-export-roadmap')).toBe('main')
+    expect(gitlab.mergeRequests[0]).toMatchObject({ title: 'Draft: BAL-1 Export roadmap', description: 'Closes #1', target_branch: 'main' })
+    await expect(createTaskMergeRequest(db, client, owner.id, workspace.id, task.id)).rejects.toMatchObject({ status: 409, message: 'This task already has an open merge request' })
+    expect(branchName('BAL-2', 'Évite les « doublons » !')).toBe('bal-2-evite-les-doublons')
+  })
+
+  it('moves the task forward with its merge request, only when asked', async () => {
+    const { owner, workspace, project, task, id } = await setup()
+    const hook = (state: string, draft: boolean) => gitlabWebhookSchema.parse({
+      object_kind: 'merge_request',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      object_attributes: { iid: 3, title: 'BAL-1 Export', description: null, state, url: 'https://gitlab.test/group/balise/-/merge_requests/3', source_branch: 'bal-1-export', draft, updated_at: new Date().toISOString() }
+    })
+    const status = async () => (await getTask(db, owner.id, workspace.id, task.id)).status
+
+    await handleWebhook(db, client, hook('opened', true))
+    expect(await status()).toBe('todo')
+
+    await setFollowMergeRequests(db, owner.id, workspace.id, project.id, true)
+    await handleWebhook(db, client, hook('opened', true))
+    expect(await status()).toBe('in_progress')
+    await handleWebhook(db, client, hook('opened', false))
+    expect(await status()).toBe('in_review')
+    await handleWebhook(db, client, hook('opened', true))
+    expect(await status()).toBe('in_review')
+    await handleWebhook(db, client, hook('merged', false))
+    expect(await status()).toBe('done')
+    expect((await mapping(task.id))).toBeUndefined()
+
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'canceled' })
+    await handleWebhook(db, client, hook('opened', false))
+    expect(await status()).toBe('canceled')
   })
 })

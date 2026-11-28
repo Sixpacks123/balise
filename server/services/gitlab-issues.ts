@@ -375,7 +375,7 @@ async function findLink(db: Db, workspaceId: string, projectId: string) {
   return link
 }
 
-async function twoWayLink(db: Db, workspaceId: string, projectId: string) {
+export async function twoWayLink(db: Db, workspaceId: string, projectId: string) {
   const link = await findLink(db, workspaceId, projectId)
   if (link?.mode !== 'two_way') {
     throw createError({ status: 400, message: 'This project is not synced two-way with GitLab' })

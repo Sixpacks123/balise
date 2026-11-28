@@ -12,7 +12,7 @@ const toast = useToast()
 const { canEdit, canManage } = usePermissions()
 
 const kind = ref<GitlabItemKind>()
-const { link, items, status, connect, disconnect, setMode, importIssue } = useProjectGitlab(() => props.project.id, kind)
+const { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, importIssue } = useProjectGitlab(() => props.project.id, kind)
 
 type Item = GitlabItem
 
@@ -36,6 +36,16 @@ async function onMode(value: boolean) {
   savingMode.value = true
   try {
     await setMode(value ? 'two_way' : 'read')
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+  savingMode.value = false
+}
+
+async function onFollow(value: boolean) {
+  savingMode.value = true
+  try {
+    await setFollowMergeRequests(value)
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -143,6 +153,15 @@ const columns = computed<TableColumn<Item>[]>(() => [
             :loading="savingMode"
             class="me-3"
             @update:model-value="onMode"
+          />
+          <USwitch
+            :model-value="link.followMergeRequests"
+            :label="t('gitlab.followMergeRequests.label')"
+            :description="t('gitlab.followMergeRequests.description')"
+            :disabled="!canManage"
+            :loading="savingMode"
+            class="me-3"
+            @update:model-value="onFollow"
           />
           <USelect
             v-model="kind"

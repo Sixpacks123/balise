@@ -36,13 +36,18 @@ export function useProjectGitlab(projectId: MaybeRefOrGetter<string>, kind: Ref<
     await refresh()
   }
 
+  async function setFollowMergeRequests(followMergeRequests: boolean) {
+    await $fetch(`${url.value}/gitlab`, { method: 'PATCH', body: { followMergeRequests } })
+    await refresh()
+  }
+
   async function importIssue(iid: number) {
     const task = await $fetch(`${url.value}/gitlab-import`, { method: 'POST', body: { iid } })
     await refreshItems()
     return task
   }
 
-  return { link, items, status, connect, disconnect, setMode, importIssue }
+  return { link, items, status, connect, disconnect, setMode, setFollowMergeRequests, importIssue }
 }
 
 export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
@@ -61,6 +66,7 @@ export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
   })
   const issue = computed(() => sync.value?.issue ?? null)
   const twoWay = computed(() => sync.value?.twoWay ?? false)
+  const openMergeRequest = computed(() => items.value.find(item => item.kind === 'merge_request' && item.state === 'opened') ?? null)
 
   function refresh() {
     return Promise.all([refreshItems(), refreshIssue()])
@@ -82,10 +88,16 @@ export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
     await refresh()
   }
 
+  async function createMergeRequest() {
+    const mergeRequest = await $fetch(`${url.value}/gitlab-merge-request`, { method: 'POST' })
+    await refreshItems()
+    return mergeRequest
+  }
+
   async function unlinkIssue() {
     await $fetch(`${url.value}/gitlab-issue`, { method: 'DELETE' })
     await refresh()
   }
 
-  return { items, issue, twoWay, createIssue, linkIssue, unlinkIssue }
+  return { items, issue, twoWay, openMergeRequest, createIssue, linkIssue, unlinkIssue, createMergeRequest }
 }

@@ -7,6 +7,7 @@ import { gitlabItems, gitlabLinks, gitlabTaskIssues, projects, tasks, type Gitla
 import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
 import { applyRemoteIssue, refreshRemoteIssue } from './gitlab-issues'
+import { followMergeRequest } from './gitlab-merge-requests'
 
 export type GitlabItemInput = {
   kind: GitlabItemKind
@@ -19,11 +20,13 @@ export type GitlabItemInput = {
   updatedAt: Date
   text: string
   issue?: GitlabIssueSnapshot
+  draft?: boolean
 }
 
 export type GitlabLink = typeof gitlabLinks.$inferSelect
 
-type GitlabProject = { id: number, path_with_namespace: string, web_url: string }
+type GitlabProject = { id: number, path_with_namespace: string, web_url: string, default_branch: string | null }
+export type GitlabMergeRequest = { iid: number, title: string, description: string | null, state: string, draft?: boolean, web_url: string, source_branch: string, updated_at: string, author: Author }
 type Author = { username?: string } | null | undefined
 
 export type GitlabIssue = {
@@ -60,6 +63,10 @@ export function issueSnapshot(issue: Pick<GitlabIssue, 'title' | 'description' |
   }
 }
 
+export function mergeRequestItem(m: GitlabMergeRequest): GitlabItemInput {
+  return { kind: 'merge_request', externalId: String(m.iid), title: m.title, state: m.state, url: m.web_url, ref: m.source_branch, author: m.author?.username ?? null, updatedAt: new Date(m.updated_at), text: `${m.title}\n${m.source_branch}\n${m.description ?? ''}`, draft: m.draft ?? false }
+}
+
 export function issueItem(i: Pick<GitlabIssue, 'iid' | 'title' | 'description' | 'state' | 'web_url' | 'due_date' | 'updated_at' | 'author'>): GitlabItemInput {
   return { kind: 'issue', externalId: String(i.iid), title: i.title, state: i.state, url: i.web_url, ref: null, author: i.author?.username ?? null, updatedAt: new Date(i.updated_at), text: `${i.title}\n${i.description ?? ''}`, issue: issueSnapshot(i) }
 }
@@ -77,11 +84,11 @@ function issueFields(fields: Partial<GitlabIssueSnapshot>, full: GitlabIssueSnap
   }
 }
 
-type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE', query?: Record<string, string>, body?: Record<string, unknown>, notFound?: string }
+type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE', query?: Record<string, string>, body?: Record<string, unknown>, notFound?: string, conflict?: string }
 
 // Errors carry a status and a fixed message only: never the token, nor GitLab's response body.
 export function createGitlabClient(config: { url: string, token: string }) {
-  async function request<T>(path: string, { method = 'GET', query = {}, body, notFound = 'Not found on GitLab' }: RequestOptions = {}): Promise<T> {
+  async function request<T>(path: string, { method = 'GET', query = {}, body, notFound = 'Not found on GitLab', conflict }: RequestOptions = {}): Promise<T> {
     if (!config.url || !config.token) {
       throw createError({ status: 503, message: 'GitLab is not configured' })
     }
@@ -101,6 +108,9 @@ export function createGitlabClient(config: { url: string, token: string }) {
     }
     if (response.status === 404) {
       throw createError({ status: 404, message: notFound })
+    }
+    if (conflict && (response.status === 400 || response.status === 409)) {
+      throw createError({ status: 409, message: conflict })
     }
     if (!response.ok) {
       throw createError({ status: 502, message: `GitLab answered ${response.status}` })
@@ -131,6 +141,11 @@ export function createGitlabClient(config: { url: string, token: string }) {
 
     getIssue: (projectId: number, iid: number) => request<GitlabIssue>(issuePath(projectId, iid), { notFound: 'GitLab issue not found' }),
 
+    createBranch: (projectId: number, branch: string, ref: string) => request<{ name: string }>(`/projects/${projectId}/repository/branches`, { method: 'POST', body: { branch, ref }, conflict: 'This branch already exists in GitLab' }),
+
+    createMergeRequest: (projectId: number, input: { source_branch: string, target_branch: string, title: string, description: string }) =>
+      request<GitlabMergeRequest>(`/projects/${projectId}/merge_requests`, { method: 'POST', body: input, conflict: 'A merge request already exists for this branch' }),
+
     findUser: async (username: string) => (await request<{ id: number, username: string }[]>('/users', { query: { username } }))[0] ?? null,
 
     async createIssue(projectId: number, fields: GitlabIssueSnapshot) {
@@ -155,21 +170,20 @@ export function createGitlabClient(config: { url: string, token: string }) {
     async listItems(link: Pick<GitlabLink, 'gitlabProjectId' | 'webUrl'>, since: Date | null): Promise<GitlabItemInput[]> {
       const base = `/projects/${link.gitlabProjectId}`
       const updated: Record<string, string> = since ? { updated_after: since.toISOString() } : {}
-      type MergeRequest = Omit<GitlabIssue, 'due_date'> & { source_branch: string }
       type Pipeline = { id: number, ref: string, status: string, web_url: string, updated_at: string }
       type Tag = { name: string, message: string | null, commit: { created_at: string, author_name?: string } }
       type Release = { tag_name: string, name: string | null, description: string | null, released_at: string, author: Author, _links: { self: string } }
 
       const [issues, mergeRequests, pipelines, tags, releases] = await Promise.all([
         get<GitlabIssue[]>(`${base}/issues`, updated),
-        get<MergeRequest[]>(`${base}/merge_requests`, updated),
+        get<GitlabMergeRequest[]>(`${base}/merge_requests`, updated),
         get<Pipeline[]>(`${base}/pipelines`, updated),
         get<Tag[]>(`${base}/repository/tags`),
         get<Release[]>(`${base}/releases`)
       ])
       return [
         ...issues.map(issueItem),
-        ...mergeRequests.map(m => ({ kind: 'merge_request' as const, externalId: String(m.iid), title: m.title, state: m.state, url: m.web_url, ref: m.source_branch, author: m.author?.username ?? null, updatedAt: new Date(m.updated_at), text: `${m.title}\n${m.source_branch}\n${m.description ?? ''}` })),
+        ...mergeRequests.map(mergeRequestItem),
         ...pipelines.map(p => ({ kind: 'pipeline' as const, externalId: String(p.id), title: `Pipeline #${p.id}`, state: p.status, url: p.web_url, ref: p.ref, author: null, updatedAt: new Date(p.updated_at), text: p.ref })),
         ...tags.map(t => ({ kind: 'tag' as const, externalId: t.name, title: t.name, state: 'created', url: `${link.webUrl}/-/tags/${encodeURIComponent(t.name)}`, ref: t.name, author: t.commit.author_name ?? null, updatedAt: new Date(t.commit.created_at), text: t.message ?? '' })),
         ...releases.map(r => ({ kind: 'release' as const, externalId: r.tag_name, title: r.name || r.tag_name, state: 'released', url: r._links.self, ref: r.tag_name, author: r.author?.username ?? null, updatedAt: new Date(r.released_at), text: r.description ?? '' }))
@@ -188,7 +202,7 @@ export function webhookItem(payload: Exclude<GitlabWebhook, { object_kind: 'note
     }
     case 'merge_request': {
       const a = payload.object_attributes
-      return { kind: 'merge_request', externalId: String(a.iid), title: a.title, state: a.state, url: a.url, ref: a.source_branch, author: payload.user?.username ?? null, updatedAt: new Date(a.updated_at), text: `${a.title}\n${a.source_branch}\n${a.description ?? ''}` }
+      return mergeRequestItem({ ...a, description: a.description ?? null, draft: a.draft ?? undefined, web_url: a.url, author: payload.user })
     }
     case 'pipeline': {
       const a = payload.object_attributes
@@ -238,7 +252,7 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
   }
   const taskIds = await resolveTaskIds(db, link, items)
   await db.transaction(async (tx) => {
-    for (const [index, { text: _text, issue: _issue, ...item }] of items.entries()) {
+    for (const [index, { text: _text, issue: _issue, draft: _draft, ...item }] of items.entries()) {
       const values = { ...item, workspaceId: link.workspaceId, linkId: link.id, taskId: taskIds[index] }
       await tx
         .insert(gitlabItems)
@@ -247,6 +261,9 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
           target: [gitlabItems.linkId, gitlabItems.kind, gitlabItems.externalId],
           set: { title: values.title, state: values.state, url: values.url, ref: values.ref, author: values.author, taskId: values.taskId, updatedAt: values.updatedAt }
         })
+      if (link.followMergeRequests && item.kind === 'merge_request' && values.taskId) {
+        await followMergeRequest(tx, link, values.taskId, items[index]!)
+      }
     }
     await logActivity(tx, { workspaceId: link.workspaceId, actorId: null, entityType: 'gitlab', entityId: link.projectId, action: 'synced', data: { path: link.path, count: items.length } })
   })
@@ -297,7 +314,7 @@ export async function handleWebhook(db: Db, client: GitlabClient, payload: Gitla
 export async function getLink(db: Db, actorId: string, workspaceId: string, projectId: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const [link] = await db
-    .select({ path: gitlabLinks.path, webUrl: gitlabLinks.webUrl, mode: gitlabLinks.mode, lastSyncedAt: gitlabLinks.lastSyncedAt })
+    .select({ path: gitlabLinks.path, webUrl: gitlabLinks.webUrl, mode: gitlabLinks.mode, followMergeRequests: gitlabLinks.followMergeRequests, lastSyncedAt: gitlabLinks.lastSyncedAt })
     .from(gitlabLinks)
     .where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId), visible(gitlabLinks.projectId)))
   return link ?? null

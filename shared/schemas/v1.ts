@@ -161,6 +161,12 @@ export const v1GitlabIssue = z.object({
   error: z.string().nullable().describe('Last error while writing to GitLab')
 })
 
+export const v1GitlabMergeRequest = z.object({
+  iid: z.number().describe('Merge request number in the GitLab project'),
+  url: z.string(),
+  branch: z.string()
+})
+
 export const v1GitlabIssueSchema = z.object({
   iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')
 })

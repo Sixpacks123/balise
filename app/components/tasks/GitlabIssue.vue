@@ -4,7 +4,7 @@ const props = defineProps<{ taskId: string }>()
 const { t } = useI18n()
 const toast = useToast()
 const { canEdit } = usePermissions()
-const { issue, twoWay, createIssue, linkIssue, unlinkIssue } = useTaskGitlab(() => props.taskId)
+const { issue, twoWay, openMergeRequest, createIssue, linkIssue, unlinkIssue, createMergeRequest } = useTaskGitlab(() => props.taskId)
 
 const iid = ref<number>()
 const busy = ref(false)
@@ -18,6 +18,13 @@ async function run(action: () => Promise<void>) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
   busy.value = false
+}
+
+async function onMergeRequest() {
+  await run(async () => {
+    const mergeRequest = await createMergeRequest()
+    toast.add({ title: t('tasks.gitlabIssue.mergeRequestCreated', { branch: mergeRequest.branch }), color: 'success' })
+  })
 }
 </script>
 
@@ -86,5 +93,25 @@ async function run(action: () => Promise<void>) {
     <p v-else class="text-sm text-muted">
       {{ t('tasks.gitlabIssue.none') }}
     </p>
+    <ULink
+      v-if="openMergeRequest"
+      :to="openMergeRequest.url"
+      target="_blank"
+      class="mt-2 flex items-center gap-2 text-sm"
+    >
+      <UIcon name="i-lucide-git-pull-request" class="size-4 text-muted" />
+      !{{ openMergeRequest.externalId }}
+    </ULink>
+    <UButton
+      v-else-if="canEdit"
+      :label="t('tasks.gitlabIssue.createMergeRequest')"
+      icon="i-lucide-git-branch"
+      size="sm"
+      color="neutral"
+      variant="outline"
+      class="mt-2"
+      :loading="busy"
+      @click="onMergeRequest"
+    />
   </UFormField>
 </template>

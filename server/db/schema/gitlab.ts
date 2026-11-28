@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { projects } from './projects'
 import { comments, tasks } from './tasks'
 import { workspaces } from './workspaces'
@@ -14,6 +14,8 @@ export const gitlabLinks = pgTable('gitlab_links', {
   path: text().notNull(),
   webUrl: text().notNull(),
   mode: gitlabSyncMode().notNull().default('read'),
+  /** Task status advances with its merge requests: draft, ready for review, merged */
+  followMergeRequests: boolean().notNull().default(false),
   lastSyncedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [

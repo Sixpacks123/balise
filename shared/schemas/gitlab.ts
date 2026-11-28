@@ -41,6 +41,7 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
       state: z.string(),
       url: z.string(),
       source_branch: z.string(),
+      draft: z.boolean().nullish(),
       updated_at: z.string()
     })
   }),
@@ -88,8 +89,9 @@ export const gitlabSyncModes = ['read', 'two_way'] as const
 export type GitlabSyncMode = typeof gitlabSyncModes[number]
 
 export const gitlabSyncModeSchema = z.object({
-  mode: z.enum(gitlabSyncModes).describe('read: follow GitLab. two_way: also write task changes to linked GitLab issues')
-})
+  mode: z.enum(gitlabSyncModes).optional().describe('read: follow GitLab. two_way: also write task changes to linked GitLab issues'),
+  followMergeRequests: z.boolean().optional().describe('Task status advances with the merge requests that cite it')
+}).refine(value => value.mode !== undefined || value.followMergeRequests !== undefined, { message: 'Nothing to update' })
 
 export const gitlabIssueSchema = z.object({
   iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')
