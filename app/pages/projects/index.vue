@@ -33,6 +33,7 @@ const columns = computed<TableColumn<ProjectItem>[]>(() => [
       <UDashboardNavbar :title="t('nav.projects')">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-folder-kanban" color="warning" />
         </template>
         <template #right>
           <NotificationsButton />

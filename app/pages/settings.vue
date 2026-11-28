@@ -40,6 +40,7 @@ const links = computed(() => [{
       <UDashboardNavbar :title="t('nav.settings')">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-settings" color="neutral" />
         </template>
         <template #right>
           <NotificationsButton />

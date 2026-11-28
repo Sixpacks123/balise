@@ -36,6 +36,7 @@ if (typeof route.query.task === 'string') {
       <UDashboardNavbar :title="t('myTasks.title')" :ui="{ title: 'font-display text-xl' }">
         <template #leading>
           <UDashboardSidebarCollapse />
+          <PageIcon icon="i-lucide-list-checks" color="info" />
         </template>
         <template #right>
           <NotificationsButton />
