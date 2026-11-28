@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{
+const { color = 'neutral' } = defineProps<{
   icon: string
   color?: 'primary' | 'accent' | 'pop' | 'info' | 'warning' | 'success' | 'neutral'
 }>()
@@ -16,7 +16,7 @@ const tints = {
 </script>
 
 <template>
-  <span class="flex size-8 shrink-0 items-center justify-center rounded-xl" :class="tints[props.color ?? 'neutral']">
+  <span class="flex size-8 shrink-0 items-center justify-center rounded-xl" :class="tints[color]">
     <UIcon :name="icon" class="size-4.5" />
   </span>
 </template>
