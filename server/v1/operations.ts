@@ -12,6 +12,7 @@ import { addComment as addTaskComment, listComments } from '../services/comments
 import { listGitlabItems, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
+import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
 import { createReminder } from '../services/notifications'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
@@ -305,8 +306,10 @@ function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]
   return { name: c.name, start: c.startDate, end: c.endDate, shared: c.projectId === null, ...c.progress }
 }
 
-function compactRelease(r: Awaited<ReturnType<typeof planning.listReleases>>[number]) {
-  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, ...r.progress }
+type ReleaseRow = Omit<Awaited<ReturnType<typeof planning.listReleases>>[number], 'gitlabUrl' | 'gitlabPublishable'> & { gitlabUrl?: string | null }
+
+function compactRelease(r: ReleaseRow) {
+  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl ?? null, ...r.progress }
 }
 
 export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
@@ -348,7 +351,14 @@ export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: st
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
-  return compactRelease({ ...row, progress: release.progress })
+  return compactRelease({ ...row, gitlabUrl: release.gitlabUrl, progress: release.progress })
+}
+
+export async function publishGitlabRelease(db: Db, client: GitlabClient, auth: ApiAuth, key: string, name: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
+  await publishRelease(db, client, auth.userId, auth.workspaceId, release.id)
+  return compactRelease(findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name))
 }
 
 export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string) {

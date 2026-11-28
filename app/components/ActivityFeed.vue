@@ -33,6 +33,7 @@ function describe(entry: typeof entries.value[number]) {
     case 'cycle.created': return `${actor} created cycle ${entry.data.name}`
     case 'release.created': return `${actor} planned release ${entry.data.name}`
     case 'release.released': return `${actor} released ${entry.data.name}`
+    case 'release.gitlab_published': return t('activity.gitlabPublished', { actor, name: String(entry.data.name) })
     case 'intake.created': return t('activity.intake.created', { actor, title: String(entry.data.title) })
     case 'intake.accepted': return t('activity.intake.accepted', { actor, title: String(entry.data.title) })
     case 'intake.declined': return t('activity.intake.declined', { actor, title: String(entry.data.title) })

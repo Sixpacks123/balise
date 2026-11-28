@@ -203,6 +203,7 @@ export const v1Release = z.object({
   description: z.string(),
   target: z.string().nullable(),
   released: z.string().nullable().describe('Release time, null while planned'),
+  gitlab: z.string().nullable().describe('GitLab release whose tag is the release name'),
   done: z.number(),
   total: z.number()
 })

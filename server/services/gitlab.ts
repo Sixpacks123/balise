@@ -8,6 +8,7 @@ import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
 import { applyRemoteIssue, refreshRemoteIssue } from './gitlab-issues'
 import { followMergeRequest } from './gitlab-merge-requests'
+import { followGitlabRelease } from './gitlab-releases'
 
 export type GitlabItemInput = {
   kind: GitlabItemKind
@@ -65,6 +66,12 @@ export function issueSnapshot(issue: Pick<GitlabIssue, 'title' | 'description' |
 
 export function mergeRequestItem(m: GitlabMergeRequest): GitlabItemInput {
   return { kind: 'merge_request', externalId: String(m.iid), title: m.title, state: m.state, url: m.web_url, ref: m.source_branch, author: m.author?.username ?? null, updatedAt: new Date(m.updated_at), text: `${m.title}\n${m.source_branch}\n${m.description ?? ''}`, draft: m.draft ?? false }
+}
+
+export type GitlabRelease = { tag_name: string, name: string | null, description: string | null, released_at: string, author: Author, _links: { self: string } }
+
+export function releaseItem(r: GitlabRelease): GitlabItemInput {
+  return { kind: 'release', externalId: r.tag_name, title: r.name || r.tag_name, state: 'released', url: r._links.self, ref: r.tag_name, author: r.author?.username ?? null, updatedAt: new Date(r.released_at), text: r.description ?? '' }
 }
 
 export function issueItem(i: Pick<GitlabIssue, 'iid' | 'title' | 'description' | 'state' | 'web_url' | 'due_date' | 'updated_at' | 'author'>): GitlabItemInput {
@@ -146,6 +153,9 @@ export function createGitlabClient(config: { url: string, token: string }) {
     createMergeRequest: (projectId: number, input: { source_branch: string, target_branch: string, title: string, description: string }) =>
       request<GitlabMergeRequest>(`/projects/${projectId}/merge_requests`, { method: 'POST', body: input, conflict: 'A merge request already exists for this branch' }),
 
+    createRelease: (projectId: number, input: { tag_name: string, name: string, description: string, ref: string }) =>
+      request<GitlabRelease>(`/projects/${projectId}/releases`, { method: 'POST', body: input, conflict: 'GitLab already has a release for this tag' }),
+
     findUser: async (username: string) => (await request<{ id: number, username: string }[]>('/users', { query: { username } }))[0] ?? null,
 
     async createIssue(projectId: number, fields: GitlabIssueSnapshot) {
@@ -172,21 +182,20 @@ export function createGitlabClient(config: { url: string, token: string }) {
       const updated: Record<string, string> = since ? { updated_after: since.toISOString() } : {}
       type Pipeline = { id: number, ref: string, status: string, web_url: string, updated_at: string }
       type Tag = { name: string, message: string | null, commit: { created_at: string, author_name?: string } }
-      type Release = { tag_name: string, name: string | null, description: string | null, released_at: string, author: Author, _links: { self: string } }
 
       const [issues, mergeRequests, pipelines, tags, releases] = await Promise.all([
         get<GitlabIssue[]>(`${base}/issues`, updated),
         get<GitlabMergeRequest[]>(`${base}/merge_requests`, updated),
         get<Pipeline[]>(`${base}/pipelines`, updated),
         get<Tag[]>(`${base}/repository/tags`),
-        get<Release[]>(`${base}/releases`)
+        get<GitlabRelease[]>(`${base}/releases`)
       ])
       return [
         ...issues.map(issueItem),
         ...mergeRequests.map(mergeRequestItem),
         ...pipelines.map(p => ({ kind: 'pipeline' as const, externalId: String(p.id), title: `Pipeline #${p.id}`, state: p.status, url: p.web_url, ref: p.ref, author: null, updatedAt: new Date(p.updated_at), text: p.ref })),
         ...tags.map(t => ({ kind: 'tag' as const, externalId: t.name, title: t.name, state: 'created', url: `${link.webUrl}/-/tags/${encodeURIComponent(t.name)}`, ref: t.name, author: t.commit.author_name ?? null, updatedAt: new Date(t.commit.created_at), text: t.message ?? '' })),
-        ...releases.map(r => ({ kind: 'release' as const, externalId: r.tag_name, title: r.name || r.tag_name, state: 'released', url: r._links.self, ref: r.tag_name, author: r.author?.username ?? null, updatedAt: new Date(r.released_at), text: r.description ?? '' }))
+        ...releases.map(releaseItem)
       ]
     }
   }
@@ -263,6 +272,9 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
         })
       if (link.followMergeRequests && item.kind === 'merge_request' && values.taskId) {
         await followMergeRequest(tx, link, values.taskId, items[index]!)
+      }
+      if (item.kind === 'release') {
+        await followGitlabRelease(tx, link, items[index]!)
       }
     }
     await logActivity(tx, { workspaceId: link.workspaceId, actorId: null, entityType: 'gitlab', entityId: link.projectId, action: 'synced', data: { path: link.path, count: items.length } })

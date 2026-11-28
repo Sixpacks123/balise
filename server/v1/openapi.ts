@@ -34,6 +34,7 @@ export const operations: Operation[] = [
   { method: 'post', path: '/projects/{key}/cycles', summary: 'Create a cycle', body: v1CreateCycleSchema, response: v1Cycle, status: 201 },
   { method: 'post', path: '/projects/{key}/releases', summary: 'Create a planned release', body: v1CreateReleaseSchema, response: v1Release, status: 201 },
   { method: 'patch', path: '/projects/{key}/releases/{name}', summary: 'Update a release, or mark it released', body: v1UpdateReleaseSchema, response: v1Release },
+  { method: 'post', path: '/projects/{key}/releases/{name}/gitlab', summary: 'Publish the release in GitLab: creates the tag from the default branch if missing and the GitLab release, then marks it released (admin, project synced two-way)', response: v1Release },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks', query: v1TaskQuerySchema, response: z.array(v1Task) },

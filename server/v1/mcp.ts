@@ -95,6 +95,12 @@ const tools: Record<string, Tool> = {
     readOnly: false,
     run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
   },
+  publish_gitlab_release: {
+    description: 'Publish a release in GitLab, for an admin of a project synced two-way: creates the tag named after the release from the default branch if missing, and the GitLab release, then marks it released. Ask the user to confirm first: a published GitLab release is public to the project.',
+    input: v1PlanningParamsSchema,
+    readOnly: false,
+    run: (db, a, { key, name }: { key: string, name: string }) => ops.publishGitlabRelease(db, useGitlabClient(), a, key, name)
+  },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',
     input: v1CreateTaskSchema,

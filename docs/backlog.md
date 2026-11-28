@@ -20,7 +20,7 @@ Ce qui reste à faire après les phases 1 et 2 (PR #8). Chaque point a son issue
 ## API
 
 - **Swagger UI** (#18) : page de documentation interactive de `/api/v1/openapi.json`.
-- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP, lien automatique entre releases Balise et tags GitLab.
+- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP. Lien entre releases Balise et tags GitLab : par le nom du tag (#74).
 
 ## Exports
 

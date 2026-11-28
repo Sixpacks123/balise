@@ -31,7 +31,7 @@ export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
   useActivityEvents((event) => {
     if (['task', 'milestone'].includes(event.entityType)) refreshMilestones()
     if (['task', 'cycle'].includes(event.entityType)) refreshCycles()
-    if (['task', 'release'].includes(event.entityType)) refreshReleases()
+    if (['task', 'release', 'gitlab'].includes(event.entityType)) refreshReleases()
   })
 
   async function create(kind: PlanningKind, input: PlanningInput[PlanningKind]['create']) {
@@ -46,7 +46,12 @@ export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
     await refreshers[kind]()
   }
 
-  return { milestones, cycles, releases, create, update }
+  async function publishRelease(id: string) {
+    await $fetch(`${base.value}/releases/${id}/gitlab`, { method: 'POST' })
+    await refreshReleases()
+  }
+
+  return { milestones, cycles, releases, create, update, publishRelease }
 }
 
 export type PlanningReport = InternalApi['/api/workspaces/:workspaceId/cycles/:id/report']['get']

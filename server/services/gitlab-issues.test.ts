@@ -6,10 +6,11 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { activityLog, gitlabTaskIssues, labels, milestones, users } from '../db/schema'
 import { createGitlabClient, handleWebhook, linkProject } from './gitlab'
 import { branchName, createTaskMergeRequest, setFollowMergeRequests } from './gitlab-merge-requests'
+import { publishGitlabRelease } from './gitlab-releases'
 import { createTaskIssue, getTaskIssue, refreshRemoteIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
 import { createProject } from './projects'
 import { createLabel } from './labels'
-import { createMilestone } from './planning'
+import { createMilestone, createRelease, listReleases } from './planning'
 import { addComment, deleteComment, listComments, updateComment } from './comments'
 import { createTask, getTask, updateTask } from './tasks'
 import { claimGitlabAccount, linkGitlabAccount } from './users'
@@ -34,6 +35,8 @@ function fakeGitlab(id: number, scopes = ['api']) {
   const notes = new Map<number, Note[]>()
   const branches = new Map<string, string>()
   const mergeRequests: MergeRequest[] = []
+  const tags = new Map<string, string>()
+  const releases: { tag_name: string, name: string, description: string, released_at: string, author: null, _links: { self: string } }[] = []
   let noteId = 7000
   const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
   const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
@@ -71,6 +74,13 @@ function fakeGitlab(id: number, scopes = ['api']) {
       if (branches.has(body.branch!)) return json({ message: 'Branch already exists' }, 400)
       branches.set(body.branch!, body.ref!)
       return json({ name: body.branch }, 201)
+    }
+    if (path === '/releases' && method === 'POST') {
+      if (releases.some(release => release.tag_name === body.tag_name)) return json({ message: 'Release already exists' }, 409)
+      if (!tags.has(body.tag_name!)) tags.set(body.tag_name!, body.ref!)
+      const release = { tag_name: body.tag_name!, name: body.name!, description: body.description!, released_at: new Date().toISOString(), author: null, _links: { self: `https://gitlab.test/group/balise/-/releases/${body.tag_name}` } }
+      releases.push(release)
+      return json(release, 201)
     }
     if (path === '/merge_requests' && method === 'POST') {
       const iid = mergeRequests.length + 1
@@ -130,7 +140,7 @@ function fakeGitlab(id: number, scopes = ['api']) {
     if (body.milestone_id !== undefined) issue.milestone = milestones.find(milestone => milestone.id === body.milestone_id) ?? null
   }
   vi.stubGlobal('fetch', fetch)
-  return { issues, milestones, notes, branches, mergeRequests, state, fetch }
+  return { issues, milestones, notes, branches, mergeRequests, tags, releases, state, fetch }
 }
 
 /** GitLab bumps updated_at on every change; one second later keeps the order clear. */
@@ -517,5 +527,26 @@ describe('gitlab two-way sync', () => {
     await updateTask(db, owner.id, workspace.id, task.id, { status: 'canceled' })
     await handleWebhook(db, client, hook('opened', false))
     expect(await status()).toBe('canceled')
+  })
+
+  it('publishes a release in GitLab once, for an admin, and follows releases published in GitLab', async () => {
+    const { owner, workspace, project, id, gitlab } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const planned = await createRelease(db, owner.id, workspace.id, { projectId: project.id, name: 'v1.2.0', description: 'Roadmap export', targetDate: null })
+    expect((await listReleases(db, owner.id, workspace.id, project.id))[0]).toMatchObject({ gitlabUrl: null, gitlabPublishable: true })
+
+    await expect(publishGitlabRelease(db, client, member.id, workspace.id, planned.id)).rejects.toMatchObject({ status: 403 })
+    await publishGitlabRelease(db, client, owner.id, workspace.id, planned.id)
+    expect(gitlab.tags.get('v1.2.0')).toBe('main')
+    expect(gitlab.releases[0]).toMatchObject({ tag_name: 'v1.2.0', description: 'Roadmap export' })
+    const [published] = await listReleases(db, owner.id, workspace.id, project.id)
+    expect(published).toMatchObject({ gitlabUrl: 'https://gitlab.test/group/balise/-/releases/v1.2.0', gitlabPublishable: false })
+    expect(published!.releasedAt).not.toBeNull()
+    await expect(publishGitlabRelease(db, client, owner.id, workspace.id, planned.id)).rejects.toMatchObject({ status: 409 })
+
+    const next = await createRelease(db, owner.id, workspace.id, { projectId: project.id, name: 'v1.3.0', description: '', targetDate: null })
+    await handleWebhook(db, client, gitlabWebhookSchema.parse({ object_kind: 'release', project: { id, web_url: 'https://gitlab.test/group/balise' }, action: 'create', tag: 'v1.3.0', name: 'v1.3.0', url: 'https://gitlab.test/group/balise/-/releases/v1.3.0', created_at: new Date().toISOString() }))
+    expect((await listReleases(db, owner.id, workspace.id, project.id)).find(release => release.id === next.id)).toMatchObject({ gitlabUrl: 'https://gitlab.test/group/balise/-/releases/v1.3.0' })
+    expect((await listReleases(db, owner.id, workspace.id, project.id)).find(release => release.id === next.id)!.releasedAt).not.toBeNull()
   })
 })

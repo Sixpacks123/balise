@@ -33,7 +33,8 @@
     "email": "E-mail",
     "password": "Mot de passe",
     "taskCreated": "{ref} créée",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "cancel": "Annuler"
   },
   "roles": {
     "owner": "propriétaire",
@@ -192,7 +193,8 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
-    }
+    },
+    "gitlabPublished": "{actor} a publié la release {name} dans GitLab"
   },
   "search": {
     "placeholder": "Rechercher des tâches, projets, jalons, membres...",
@@ -261,6 +263,14 @@
         "priority": "priorité",
         "milestone": "jalon"
       }
+    }
+  },
+  "roadmap": {
+    "gitlabRelease": {
+      "open": "GitLab",
+      "publish": "Publier dans GitLab",
+      "confirmTitle": "Publier {name} dans GitLab ?",
+      "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
     }
   }
 }

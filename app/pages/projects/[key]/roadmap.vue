@@ -8,7 +8,9 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
-const { canEdit } = usePermissions()
+const { t } = useI18n()
+const toast = useToast()
+const { canEdit, canManage } = usePermissions()
 const createKind = ref<'milestone' | 'release'>()
 const createOpen = computed({
   get: () => !!createKind.value,
@@ -44,7 +46,27 @@ const months = computed(() => {
   return [...groups.entries()]
 })
 
-const { update } = usePlanning(() => props.project.id)
+const { update, publishRelease } = usePlanning(() => props.project.id)
+
+const publishing = ref<ReleaseItem>()
+const publishOpen = computed({
+  get: () => !!publishing.value,
+  set: (open) => {
+    if (!open) publishing.value = undefined
+  }
+})
+const publishBusy = ref(false)
+
+async function onPublish() {
+  publishBusy.value = true
+  try {
+    await publishRelease(publishing.value!.id)
+    publishing.value = undefined
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+  publishBusy.value = false
+}
 
 function toggle(entry: Entry) {
   return entry.kind === 'milestone'
@@ -173,6 +195,25 @@ function show(entry: Entry) {
                   variant="ghost"
                   @click="show(entry)"
                 />
+                <template v-if="entry.kind === 'release'">
+                  <UButton
+                    v-if="entry.item.gitlabUrl"
+                    :to="entry.item.gitlabUrl"
+                    target="_blank"
+                    :label="t('roadmap.gitlabRelease.open')"
+                    icon="i-simple-icons-gitlab"
+                    color="neutral"
+                    variant="ghost"
+                  />
+                  <UButton
+                    v-else-if="canManage && entry.item.gitlabPublishable"
+                    :label="t('roadmap.gitlabRelease.publish')"
+                    icon="i-simple-icons-gitlab"
+                    color="neutral"
+                    variant="outline"
+                    @click="publishing = entry.item"
+                  />
+                </template>
                 <UButton
                   v-if="canEdit"
                   :label="entry.done ? 'Reopen' : (entry.kind === 'milestone' ? 'Close' : 'Mark released')"
@@ -208,6 +249,20 @@ function show(entry: Entry) {
         </ul>
       </UPageCard>
     </section>
+
+    <UModal v-model:open="publishOpen" :title="t('roadmap.gitlabRelease.confirmTitle', { name: publishing?.name ?? '' })" :description="t('roadmap.gitlabRelease.confirmDescription')">
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton
+            :label="t('common.cancel')"
+            color="neutral"
+            variant="ghost"
+            @click="publishOpen = false"
+          />
+          <UButton :label="t('roadmap.gitlabRelease.publish')" :loading="publishBusy" @click="onPublish" />
+        </div>
+      </template>
+    </UModal>
 
     <PlanningReportSlideover
       v-if="reportId"
