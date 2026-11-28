@@ -47,8 +47,15 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1795887766297,
-      "tag": "0006_admin",
+      "when": 1795887773855,
+      "tag": "0006_recurring_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795888174429,
+      "tag": "0007_admin",
       "breakpoints": true
     }
   ]

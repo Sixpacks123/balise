@@ -25,10 +25,13 @@ export function useTasks(projectId: MaybeRefOrGetter<string | undefined>) {
     return task
   }
 
+  // A string URL: `/tasks/${id}` would also match the `/tasks/export` route type.
+  const taskUrl = (id: string): string => `${base.value}/tasks/${id}`
+
   async function update(task: TaskItem, changes: TaskChanges) {
     Object.assign(task, changes)
     try {
-      Object.assign(task, await $fetch(`${base.value}/tasks/${task.id}`, { method: 'PATCH', body: changes }))
+      Object.assign(task, await $fetch<TaskItem>(taskUrl(task.id), { method: 'PATCH', body: changes }))
     } catch (error) {
       toast.add({ title: errorMessage(error), color: 'error' })
       await refresh()
@@ -36,7 +39,7 @@ export function useTasks(projectId: MaybeRefOrGetter<string | undefined>) {
   }
 
   async function remove(id: string) {
-    await $fetch(`${base.value}/tasks/${id}`, { method: 'DELETE' })
+    await $fetch(taskUrl(id), { method: 'DELETE' })
     await refresh()
   }
 

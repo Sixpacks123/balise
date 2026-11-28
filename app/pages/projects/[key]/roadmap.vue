@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { TaskFilter } from '#shared/schemas/planning'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 
@@ -15,6 +16,12 @@ const createOpen = computed({
     if (!open) createKind.value = undefined
   }
 })
+
+const { roadmapUrl } = useExports()
+const exportItems = computed<DropdownMenuItem[]>(() => [
+  { label: 'Markdown', icon: 'i-lucide-file-text', to: roadmapUrl(props.project.id, 'md'), external: true, download: '' },
+  { label: 'Word', icon: 'i-lucide-file-type', to: roadmapUrl(props.project.id, 'docx'), external: true, download: '' }
+])
 
 const today = new Date().toISOString().slice(0, 10)
 
@@ -66,8 +73,18 @@ function show(entry: Entry) {
 
 <template>
   <div class="space-y-6">
-    <div v-if="canEdit" class="flex justify-end gap-1.5">
+    <div class="flex justify-end gap-1.5">
+      <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
+        <UButton
+          label="Export"
+          icon="i-lucide-download"
+          color="neutral"
+          variant="outline"
+          trailing-icon="i-lucide-chevron-down"
+        />
+      </UDropdownMenu>
       <UButton
+        v-if="canEdit"
         label="New milestone"
         icon="i-lucide-milestone"
         color="neutral"
@@ -75,6 +92,7 @@ function show(entry: Entry) {
         @click="createKind = 'milestone'"
       />
       <UButton
+        v-if="canEdit"
         label="New release"
         icon="i-lucide-package"
         color="neutral"

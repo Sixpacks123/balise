@@ -39,6 +39,19 @@ Hors des phases prévues : demandés par Aubin le 2026-11-28.
 
 - **Déploiement** (#24) : Dockerfile, compose de production, liste des variables d'environnement, sauvegarde de la base.
 
+## Pilotage de portefeuille (inspiré de GitLab Ultimate)
+
+Demandé par Aubin le 2026-11-28. ⚠️ indique ce qui touche le hors-périmètre de CLAUDE.md ou la phase 4.
+
+- **Epics multi-niveaux et tableau d'epics** (#28) : objectifs, programmes, puis tâches, sur plusieurs projets ; kanban des epics. À arbitrer avec les sous-tâches et les jalons.
+- **Roadmap chronologique avec progression pondérée** (#29) ⚠️ : frise des jalons, releases et epics. Le poids (story points) est un champ d'estimation proche du time tracking et des champs custom ; la frise ressemble au Gantt de la phase 4.
+- **Dépendances entre tâches** (#30) : bloque / est bloquée par, alerte sur le chemin critique.
+- **Value Stream Analytics** (#31) ⚠️ phase 4 : temps passé par statut jusqu'au déploiement.
+- **Métriques DORA** (#32) ⚠️ phase 4 : à partir des pipelines et déploiements GitLab.
+- **Insights** (#33) ⚠️ phase 4 : vélocité, bugs, respect des échéances.
+- **Rôle invité** (#34) : lecture et commentaire pour les parties prenantes, en complément du rôle viewer.
+- **Cycles sur plusieurs projets, burndown et burnup** (#35).
+
 ## Phase 4 — seulement si le besoin est réel
 
 - Pages collaboratives, Gantt, analytics (#25).

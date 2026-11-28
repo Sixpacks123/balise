@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
+import type { CreateTaskInput, TaskPriority, TaskRecurrence, TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{
   task?: TaskItem
@@ -79,6 +79,7 @@ async function removeTask() {
           :priority="task.priority"
           :assignee-id="task.assigneeId"
           :due-date="task.dueDate"
+          :recurrence="task.recurrence"
           :label-ids="task.labelIds"
           :milestone-id="task.milestoneId"
           :cycle-id="task.cycleId"
@@ -91,6 +92,7 @@ async function removeTask() {
           @update:priority="(priority: TaskPriority) => save({ priority })"
           @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
           @update:due-date="(dueDate: string | null) => save({ dueDate })"
+          @update:recurrence="(recurrence: TaskRecurrence | null) => save({ recurrence })"
           @update:label-ids="(labelIds: string[]) => save({ labelIds })"
           @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
           @update:cycle-id="(cycleId: string | null) => save({ cycleId })"

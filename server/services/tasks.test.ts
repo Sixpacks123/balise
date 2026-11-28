@@ -4,6 +4,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { addComment, deleteComment, listComments, updateComment } from './comments'
 import { createLabel } from './labels'
 import { createProject } from './projects'
+import { nextDueDate } from '#shared/schemas/tasks'
 import { createTask, deleteTask, getTaskByRef, listTasks, updateTask } from './tasks'
 
 const db = useTestDb()
@@ -15,7 +16,7 @@ async function setup() {
   return { owner, workspace, project }
 }
 
-const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 describe('tasks', () => {
   it('numbers tasks per project and finds them by reference', async () => {
@@ -105,6 +106,30 @@ describe('subtasks', () => {
     const outsider = await setup()
     const foreign = await createTask(db, outsider.owner.id, outsider.workspace.id, { ...base, projectId: outsider.project.id, title: 'Foreign' })
     await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, parentId: foreign.id, title: 'Child' })).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe('recurring tasks', () => {
+  it('computes the next due date', () => {
+    expect(nextDueDate('2026-12-31', 'daily')).toBe('2027-01-01')
+    expect(nextDueDate('2026-02-25', 'weekly')).toBe('2026-03-04')
+    expect(nextDueDate('2026-01-31', 'monthly')).toBe('2026-02-28')
+    expect(nextDueDate('2026-12-15', 'monthly')).toBe('2027-01-15')
+  })
+
+  it('creates the next occurrence once when a recurring task is done', async () => {
+    const { owner, workspace, project } = await setup()
+    const bug = await createLabel(db, owner.id, workspace.id, { name: 'ops', color: 'info' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Weekly backup check', dueDate: '2026-12-07', recurrence: 'weekly', assigneeId: owner.id, labelIds: [bug.id] })
+
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'done' })
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'todo' })
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'done' })
+
+    const all = await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 50 })
+    expect(all).toHaveLength(2)
+    expect(all.find(t => t.id === task.id)).toMatchObject({ recurrence: null, status: 'done' })
+    expect(all.find(t => t.id !== task.id)).toMatchObject({ ref: 'BAL-2', title: 'Weekly backup check', status: 'todo', dueDate: '2026-12-14', recurrence: 'weekly', assigneeId: owner.id, labelIds: [bug.id] })
   })
 })
 

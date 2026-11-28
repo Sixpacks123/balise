@@ -27,6 +27,7 @@ describe('api v1', () => {
       priority: 'none',
       assignee: owner.email,
       due: '2026-12-24',
+      repeat: null,
       labels: ['bug'],
       milestone: null,
       cycle: null,

@@ -7,6 +7,7 @@ import { workspaces } from './workspaces'
 
 export const taskStatus = pgEnum('task_status', ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'])
 export const taskPriority = pgEnum('task_priority', ['none', 'low', 'medium', 'high', 'urgent'])
+export const taskRecurrence = pgEnum('task_recurrence', ['daily', 'weekly', 'monthly'])
 
 export const tasks = pgTable('tasks', {
   id: uuid().primaryKey().defaultRandom(),
@@ -22,6 +23,7 @@ export const tasks = pgTable('tasks', {
   milestoneId: uuid().references(() => milestones.id, { onDelete: 'set null' }),
   cycleId: uuid().references(() => cycles.id, { onDelete: 'set null' }),
   dueDate: date(),
+  recurrence: taskRecurrence(),
   position: doublePrecision().notNull().default(0),
   createdById: uuid().references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

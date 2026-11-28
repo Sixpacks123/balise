@@ -16,7 +16,7 @@ const { create } = useTasks(() => props.project.id)
 const toast = useToast()
 
 function initial(): CreateTaskInput {
-  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
   return Object.assign(task, props.defaults)
 }
 
@@ -55,6 +55,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
           v-model:priority="state.priority"
           v-model:assignee-id="state.assigneeId"
           v-model:due-date="state.dueDate"
+          v-model:recurrence="state.recurrence"
           v-model:label-ids="state.labelIds"
           v-model:milestone-id="state.milestoneId"
           v-model:cycle-id="state.cycleId"
