@@ -2,8 +2,11 @@ import * as z from 'zod'
 
 export const registrationModes = ['open', 'invite', 'closed'] as const
 
+export const twoFactorPolicies = ['optional', 'admins', 'all'] as const
+
 export const instanceSettingsSchema = z.object({
-  registration: z.enum(registrationModes)
+  registration: z.enum(registrationModes).optional(),
+  twoFactor: z.enum(twoFactorPolicies).optional()
 })
 
 export const updateUserSchema = z.object({
@@ -36,6 +39,7 @@ export const tokenIdParamsSchema = z.object({
 export type CreateUserInput = z.output<typeof createUserSchema>
 
 export type RegistrationMode = typeof registrationModes[number]
+export type TwoFactorPolicy = typeof twoFactorPolicies[number]
 export type InstanceSettingsInput = z.output<typeof instanceSettingsSchema>
 
 export const auditActions = [
@@ -57,6 +61,12 @@ export const auditActions = [
   'user.reset_link_created',
   'user.unlocked',
   'instance.registration_changed',
+  'instance.two_factor_policy_changed',
+  'auth.two_factor_enabled',
+  'auth.two_factor_disabled',
+  'auth.two_factor_failed',
+  'auth.recovery_codes_regenerated',
+  'user.two_factor_reset',
   'token.created',
   'token.revoked',
   'workspace.deleted',

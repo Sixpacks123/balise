@@ -2,7 +2,7 @@
 const route = useRoute()
 const userId = String(route.params.id)
 const { profile } = useProfile()
-const { user, error, update, createResetLink, revokeSessions, revokeToken, unlock, remove } = useAdminUser(userId)
+const { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, unlock, remove } = useAdminUser(userId)
 const toast = useToast()
 
 const isSelf = computed(() => profile.value?.id === userId)
@@ -65,6 +65,13 @@ function formatDate(value: string | null) {
             size="sm"
           />
           <UBadge
+            v-if="user.totpEnabledAt"
+            label="2FA"
+            color="success"
+            variant="subtle"
+            size="sm"
+          />
+          <UBadge
             v-if="user.locked"
             label="Locked"
             color="warning"
@@ -111,6 +118,13 @@ function formatDate(value: string | null) {
           color="neutral"
           variant="outline"
           @click="run(unlock, 'Sign-in unlocked')"
+        />
+        <UButton
+          v-if="user.totpEnabledAt"
+          label="Reset 2FA"
+          color="neutral"
+          variant="outline"
+          @click="run(resetTwoFactor, 'Two-factor authentication reset')"
         />
         <UButton
           v-if="!user.disabledAt"

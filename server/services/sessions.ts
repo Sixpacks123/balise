@@ -17,17 +17,17 @@ export async function createSession(db: Db, userId: string, client: ClientInfo, 
 
 export async function resolveSession(db: Db, sessionId: string, userId: string) {
   const [row] = await db
-    .select({ id: sessions.id, lastSeenAt: sessions.lastSeenAt })
+    .select({ id: sessions.id, lastSeenAt: sessions.lastSeenAt, isAdmin: users.isAdmin, totpEnabledAt: users.totpEnabledAt })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId), gt(sessions.expiresAt, new Date()), isNull(users.disabledAt)))
   if (!row) {
-    return false
+    return null
   }
   if (Date.now() - row.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
     await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, sessionId))
   }
-  return true
+  return { isAdmin: row.isAdmin, twoFactorEnabled: !!row.totpEnabledAt }
 }
 
 const columns = { id: sessions.id, ip: sessions.ip, userAgent: sessions.userAgent, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt }

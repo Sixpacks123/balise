@@ -20,13 +20,23 @@ export async function getRegistrationMode(db: Db): Promise<RegistrationMode> {
   return settings?.registration ?? 'open'
 }
 
-export async function setRegistrationMode(db: Db, actorId: string, registration: RegistrationMode) {
+export async function getInstanceSettings(db: Db, actorId: string) {
   await requireInstanceAdmin(db, actorId)
-  await db.insert(instanceSettings).values({ id: 1, registration }).onConflictDoUpdate({ target: instanceSettings.id, set: { registration } })
-  return { registration }
+  const settings = await db.query.instanceSettings.findFirst({ columns: { registration: true, twoFactor: true } })
+  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const }
 }
 
-const userColumns = { id: users.id, name: users.name, email: users.email, isAdmin: users.isAdmin, disabledAt: users.disabledAt, lastLoginAt: users.lastLoginAt, createdAt: users.createdAt }
+export async function updateInstanceSettings(db: Db, actorId: string, input: Partial<Omit<typeof instanceSettings.$inferInsert, 'id'>>) {
+  await requireInstanceAdmin(db, actorId)
+  const [settings] = await db
+    .insert(instanceSettings)
+    .values({ id: 1, ...input })
+    .onConflictDoUpdate({ target: instanceSettings.id, set: input })
+    .returning({ registration: instanceSettings.registration, twoFactor: instanceSettings.twoFactor })
+  return settings!
+}
+
+const userColumns = { id: users.id, name: users.name, email: users.email, isAdmin: users.isAdmin, disabledAt: users.disabledAt, lastLoginAt: users.lastLoginAt, totpEnabledAt: users.totpEnabledAt, createdAt: users.createdAt }
 
 export type UserQuery = { q?: string, status?: 'active' | 'disabled' | 'admin', offset: number, limit: number }
 

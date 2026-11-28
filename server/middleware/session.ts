@@ -1,5 +1,8 @@
 import { createError, defineEventHandler } from 'nuxt/server'
 import { resolveSession } from '../services/sessions'
+import { getTwoFactorPolicy, isTwoFactorRequired } from '../services/two-factor'
+
+const allowedWithoutTwoFactor = ['/api/me', '/api/me/two-factor']
 
 export default defineEventHandler(async (event) => {
   const path = event.url.pathname
@@ -7,8 +10,18 @@ export default defineEventHandler(async (event) => {
     return
   }
   const { user, secure } = await getUserSession(event)
-  if (user && !(secure?.sessionId && await resolveSession(useDb(), secure.sessionId, user.id))) {
+  if (!user) {
+    return
+  }
+  const db = useDb()
+  const session = secure?.sessionId ? await resolveSession(db, secure.sessionId, user.id) : null
+  if (!session) {
     await clearUserSession(event)
     throw createError({ status: 401, message: 'Session expired' })
+  }
+  if (!session.twoFactorEnabled && !allowedWithoutTwoFactor.some(prefix => path === prefix || path.startsWith(`${prefix}/`))) {
+    if (isTwoFactorRequired(await getTwoFactorPolicy(db), session.isAdmin)) {
+      throw createError({ status: 403, message: 'Two-factor authentication required' })
+    }
   }
 })

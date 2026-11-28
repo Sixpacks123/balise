@@ -22,11 +22,11 @@ describe('sessions', () => {
     const other = await createTestUser(db)
     const id = await createSession(db, user.id, client, 30)
 
-    expect(await resolveSession(db, id, user.id)).toBe(true)
-    expect(await resolveSession(db, id, other.id)).toBe(false)
+    expect(await resolveSession(db, id, user.id)).toBeTruthy()
+    expect(await resolveSession(db, id, other.id)).toBeNull()
 
     await db.update(sessions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(sessions.id, id))
-    expect(await resolveSession(db, id, user.id)).toBe(false)
+    expect(await resolveSession(db, id, user.id)).toBeNull()
   })
 
   it('lists and revokes sessions', async () => {
@@ -38,8 +38,8 @@ describe('sessions', () => {
     await expect(revokeSession(db, (await createTestUser(db)).id, other)).rejects.toMatchObject({ status: 404 })
 
     expect(await revokeSessions(db, user.id, { except: current })).toBe(1)
-    expect(await resolveSession(db, current, user.id)).toBe(true)
-    expect(await resolveSession(db, other, user.id)).toBe(false)
+    expect(await resolveSession(db, current, user.id)).toBeTruthy()
+    expect(await resolveSession(db, other, user.id)).toBeNull()
   })
 
   it('ends other sessions when the password changes, and all of them on reset', async () => {
@@ -48,11 +48,11 @@ describe('sessions', () => {
     const other = await createSession(db, user.id, client, 30)
 
     await setPassword(db, user.id, 'new', { keepSessionId: current })
-    expect([await resolveSession(db, current, user.id), await resolveSession(db, other, user.id)]).toEqual([true, false])
+    expect([await resolveSession(db, current, user.id), await resolveSession(db, other, user.id)]).toEqual([expect.anything(), null])
 
     const token = await createPasswordReset(db, user.email)
     await resetPassword(db, token!, 'newer')
-    expect(await resolveSession(db, current, user.id)).toBe(false)
+    expect(await resolveSession(db, current, user.id)).toBeNull()
   })
 
   it('lets an instance admin force a logout, and disabling ends the sessions', async () => {
@@ -63,11 +63,11 @@ describe('sessions', () => {
     expect(await listUserSessions(db, admin.id, user.id)).toHaveLength(1)
     await expect(revokeUserSessions(db, user.id, admin.id)).rejects.toMatchObject({ status: 403 })
     expect(await revokeUserSessions(db, admin.id, user.id)).toEqual({ revoked: 1 })
-    expect(await resolveSession(db, first, user.id)).toBe(false)
+    expect(await resolveSession(db, first, user.id)).toBeNull()
 
     const second = await createSession(db, user.id, client, 30)
     await updateUser(db, admin.id, user.id, { disabled: true })
     expect(await listSessions(db, user.id)).toEqual([])
-    expect(await resolveSession(db, second, user.id)).toBe(false)
+    expect(await resolveSession(db, second, user.id)).toBeNull()
   })
 })

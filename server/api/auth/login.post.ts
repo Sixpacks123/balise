@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { loginSchema } from '#shared/schemas/auth'
 import { assertNotLocked, clearRateLimit, lockKey, recordFailedLogin } from '../../services/limits'
-import { ensureInstanceAdmin, findUserByEmail, recordLogin } from '../../services/users'
+import { ensureInstanceAdmin, findUserByEmail } from '../../services/users'
 
 export default defineEventHandler(async (event) => {
   await limitByIp(event, 'login')
@@ -22,8 +22,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 403, message: 'This account is disabled' })
   }
   await ensureInstanceAdmin(db)
-  await startSession(event, user)
-  await recordLogin(db, user.id)
-  await audit(event, { actorId: user.id, action: 'auth.login' })
-  return { id: user.id }
+  if (user.totpEnabledAt) {
+    await requireSecondFactor(event, user.id)
+    return { twoFactor: true as const }
+  }
+  await completeLogin(event, user)
+  return { twoFactor: false as const }
 })

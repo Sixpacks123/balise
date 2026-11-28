@@ -6,7 +6,8 @@ declare module '#auth-utils' {
   }
 
   interface SecureSessionData {
-    sessionId: string
+    sessionId?: string
+    pendingTwoFactor?: { userId: string, expiresAt: number }
   }
 }
 

@@ -29,6 +29,8 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
 
 <template>
   <div class="space-y-6">
+    <SettingsTwoFactorCard />
+
     <UPageCard title="Password" description="Changing it signs out your other sessions." variant="subtle">
       <UForm
         :schema="changePasswordSchema"

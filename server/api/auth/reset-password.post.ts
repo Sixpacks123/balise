@@ -8,7 +8,10 @@ export default defineEventHandler(async (event) => {
   const input = await readValidatedBody(event, resetPasswordSchema)
   assertPasswordPolicy(input.password, passwordPolicy())
   const user = await resetPassword(useDb(), input.token, await hashPassword(input.password))
-  await startSession(event, user)
   await audit(event, { actorId: user.id, action: 'auth.password_reset' })
-  return { id: user.id }
+  if (user.totpEnabledAt) {
+    return { signIn: true }
+  }
+  await startSession(event, user)
+  return { signIn: false }
 })

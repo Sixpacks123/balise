@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { registrationModes, type RegistrationMode } from '#shared/schemas/admin'
+import { registrationModes, twoFactorPolicies, type RegistrationMode, type TwoFactorPolicy } from '#shared/schemas/admin'
 
-const { settings, setRegistration } = useAdminSettings()
+const { settings, update } = useAdminSettings()
 const toast = useToast()
 
 const registrationLabels: Record<RegistrationMode, string> = {
@@ -11,9 +11,16 @@ const registrationLabels: Record<RegistrationMode, string> = {
 }
 const registrationItems = registrationModes.map(value => ({ value, label: registrationLabels[value] }))
 
-async function onChange(value: RegistrationMode) {
+const twoFactorLabels: Record<TwoFactorPolicy, string> = {
+  optional: 'Optional',
+  admins: 'Required for administrators',
+  all: 'Required for everyone'
+}
+const twoFactorItems = twoFactorPolicies.map(value => ({ value, label: twoFactorLabels[value] }))
+
+async function onChange(input: { registration?: RegistrationMode, twoFactor?: TwoFactorPolicy }) {
   try {
-    await setRegistration(value)
+    await update(input)
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -21,17 +28,33 @@ async function onChange(value: RegistrationMode) {
 </script>
 
 <template>
-  <UPageCard
-    title="Registration"
-    description="Who can create an account on this instance."
-    variant="subtle"
-    orientation="horizontal"
-  >
-    <USelect
-      :model-value="settings?.registration"
-      :items="registrationItems"
-      class="w-72 lg:ms-auto"
-      @update:model-value="value => onChange(value as RegistrationMode)"
-    />
-  </UPageCard>
+  <div class="space-y-6">
+    <UPageCard
+      title="Registration"
+      description="Who can create an account on this instance."
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelect
+        :model-value="settings?.registration"
+        :items="registrationItems"
+        class="w-72 lg:ms-auto"
+        @update:model-value="value => onChange({ registration: value as RegistrationMode })"
+      />
+    </UPageCard>
+
+    <UPageCard
+      title="Two-factor authentication"
+      description="Accounts it applies to must set it up before using Balise."
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelect
+        :model-value="settings?.twoFactor"
+        :items="twoFactorItems"
+        class="w-72 lg:ms-auto"
+        @update:model-value="value => onChange({ twoFactor: value as TwoFactorPolicy })"
+      />
+    </UPageCard>
+  </div>
 </template>

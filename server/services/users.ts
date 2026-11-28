@@ -53,7 +53,7 @@ export async function ensureInstanceAdmin(db: Db) {
 }
 
 export function toProfile(user: typeof users.$inferSelect) {
-  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin }
+  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, twoFactorEnabled: !!user.totpEnabledAt }
 }
 
 export async function getProfile(db: Db, userId: string) {

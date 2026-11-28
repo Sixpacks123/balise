@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { users } from '../db/schema'
 import { getMemberRole } from './access'
-import { createResetLinkForUser, createUserByAdmin, deleteUser, getUserDetail, listUsers, setRegistrationMode, updateUser } from './admin'
+import { createResetLinkForUser, createUserByAdmin, deleteUser, getUserDetail, listUsers, updateInstanceSettings, updateUser } from './admin'
 import { resetPassword } from './passwords'
 import { createApiToken, resolveApiToken } from './tokens'
 
@@ -23,7 +23,7 @@ describe('instance administration', () => {
 
     await expect(listUsers(db, user.id, { offset: 0, limit: 10 })).rejects.toMatchObject({ status: 403 })
     await expect(updateUser(db, user.id, other.id, { disabled: true })).rejects.toMatchObject({ status: 403 })
-    await expect(setRegistrationMode(db, user.id, 'closed')).rejects.toMatchObject({ status: 403 })
+    await expect(updateInstanceSettings(db, user.id, { registration: 'closed' })).rejects.toMatchObject({ status: 403 })
   })
 
   it('disables an account, which cuts its workspace access and API tokens', async () => {
