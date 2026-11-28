@@ -78,7 +78,7 @@ export async function describeInvitation(db: Db, token: string) {
 
 export async function joinFromInvitation(db: Db, userId: string, invitation: Invitation) {
   await db.transaction(async (tx) => {
-    const [removed] = await tx.delete(invitations).where(eq(invitations.id, invitation.id)).returning({ id: invitations.id })
+    const [removed] = await tx.delete(invitations).where(and(eq(invitations.workspaceId, invitation.workspaceId), eq(invitations.id, invitation.id))).returning({ id: invitations.id })
     if (!removed) {
       throw createError({ status: 404, message: 'Invitation not found or expired' })
     }

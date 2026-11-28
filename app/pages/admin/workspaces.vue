@@ -3,24 +3,13 @@ import type { DropdownMenuItem, FormSubmitEvent } from '@nuxt/ui'
 import { assignOwnerSchema, type AssignOwnerInput } from '#shared/schemas/admin'
 
 const { workspaces, assignOwner, join, remove } = useAdminWorkspaces()
-const toast = useToast()
+const { run } = useToastAction()
 const { t, d } = useI18n()
 
 const ownerTarget = ref<AdminWorkspace>()
 const ownerState = reactive<AssignOwnerInput>({ email: '' })
 const deleteTarget = ref<AdminWorkspace>()
 const deleteConfirm = ref('')
-
-async function run(action: () => Promise<unknown>, success: string) {
-  try {
-    await action()
-    toast.add({ title: success, color: 'success' })
-    return true
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-    return false
-  }
-}
 
 function actions(workspace: AdminWorkspace): DropdownMenuItem[][] {
   return [[

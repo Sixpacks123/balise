@@ -1,10 +1,8 @@
 import { and, eq, inArray, isNotNull, or } from 'drizzle-orm'
-import type { Db } from '../db'
+import type { Tx } from '../db'
 import { gitlabItems, members, notifications, users } from '../db/schema'
 import { notifyUser } from './notifications'
 import type { GitlabLink } from './gitlab'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /** Members of the workspace behind GitLab user ids, through the GitLab account linked to their profile. */
 async function membersOf(tx: Tx, workspaceId: string, gitlabUserIds: number[]) {

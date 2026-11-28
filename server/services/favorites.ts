@@ -1,22 +1,14 @@
-import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, max, notInArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { AddFavoriteInput, FavoriteKind, RecordRecentInput } from '#shared/schemas/favorites'
 import type { Db } from '../db'
 import { favorites, projects, recentItems, savedFilters, tasks } from '../db/schema'
 import { requireReader, type ProjectScope } from './access'
-import { publishEvent } from './activity'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+import { publishPersonalEvent } from './activity'
 
 const RECENT_LIMIT = 10
 
 export type ShortcutTarget = { title: string, projectKey: string, ref: string | null }
-
-// Personal data: no activity log, the event only tells the owner's other tabs to refresh.
-function notifyOwner(tx: Db | Tx, workspaceId: string, userId: string, action: string) {
-  return publishEvent(tx, workspaceId, { id: randomUUID(), entityType: 'favorite', entityId: userId, action, actorId: userId, createdAt: new Date() })
-}
 
 /**
  * Titles of the items the actor can still see. A deleted or hidden item is left out,
@@ -73,7 +65,7 @@ export async function addFavorite(db: Db, actorId: string, workspaceId: string, 
     await tx.insert(favorites)
       .values({ workspaceId, userId: actorId, ...input, position: (last?.position ?? -1) + 1 })
       .onConflictDoNothing()
-    await notifyOwner(tx, workspaceId, actorId, 'created')
+    await publishPersonalEvent(tx, workspaceId, 'favorite', actorId, 'created')
   })
 }
 
@@ -84,7 +76,7 @@ export async function removeFavorite(db: Db, actorId: string, workspaceId: strin
     if (!row) {
       throw createError({ status: 404, message: 'Favorite not found' })
     }
-    await notifyOwner(tx, workspaceId, actorId, 'deleted')
+    await publishPersonalEvent(tx, workspaceId, 'favorite', actorId, 'deleted')
   })
 }
 
@@ -98,7 +90,7 @@ export async function reorderFavorites(db: Db, actorId: string, workspaceId: str
     for (const [position, id] of order.entries()) {
       await tx.update(favorites).set({ position }).where(and(own(workspaceId, actorId), eq(favorites.id, id)))
     }
-    await notifyOwner(tx, workspaceId, actorId, 'updated')
+    await publishPersonalEvent(tx, workspaceId, 'favorite', actorId, 'updated')
   })
 }
 

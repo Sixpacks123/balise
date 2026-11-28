@@ -1,4 +1,5 @@
 import type { TaskFilter } from '#shared/schemas/planning'
+import type { TaskSelectionExport } from '#shared/schemas/tasks'
 
 export function useExports() {
   const { base } = useWorkspaceApi()
@@ -16,5 +17,23 @@ export function useExports() {
     return `${base.value}/exports/tasks?${query}`
   }
 
-  return { roadmapUrl, tasksUrl }
+  function exportSelection(input: TaskSelectionExport) {
+    return $fetch<Blob>(`${base.value}/exports/selection`, { method: 'POST', body: input, responseType: 'blob' })
+  }
+
+  async function downloadSelection(input: TaskSelectionExport) {
+    const url = URL.createObjectURL(await exportSelection(input))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `tasks-${new Date().toISOString().slice(0, 10)}.${input.format}`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function copySelectionMarkdown(taskIds: string[]) {
+    const markdown = await (await exportSelection({ taskIds, format: 'md' })).text()
+    await navigator.clipboard.writeText(markdown)
+  }
+
+  return { roadmapUrl, tasksUrl, downloadSelection, copySelectionMarkdown }
 }

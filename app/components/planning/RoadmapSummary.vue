@@ -3,7 +3,7 @@ const props = defineProps<{ entries: RoadmapEntry[] }>()
 const emit = defineEmits<{ select: [entry: RoadmapEntry] }>()
 
 const { t, locale } = useI18n()
-const today = new Date().toISOString().slice(0, 10)
+const today = localDay()
 
 const columns = computed(() => ([
   { horizon: 'now', icon: 'i-lucide-zap', color: 'text-primary' },

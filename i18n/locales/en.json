@@ -74,28 +74,34 @@
       "noAccount": "No account yet?",
       "createOne": "Create one",
       "forgot": "Forgot password?",
+      "welcome": "Welcome back",
       "landing": {
         "kicker": "Project management, self-hosted",
         "hero": {
-          "plan": "Plan.",
-          "ship": "Ship.",
-          "repeat": "Repeat."
+          "plan": "Humans.",
+          "ship": "Agents.",
+          "repeat": "Same page."
         },
         "lines": {
-          "one": "Projects, tasks and releases, in real time.",
-          "two": "Synced with GitLab, readable by Claude.",
-          "three": "Lists, boards, roadmap and cycles."
+          "one": "Claude Code reads and moves your tasks through MCP.",
+          "two": "GitLab issues, MRs and pipelines, both ways.",
+          "three": "Epics, roadmap, cycles and releases, in real time."
         },
         "features": {
           "projects": "Projects",
           "tasks": "Tasks",
+          "agents": "Agents",
+          "epics": "Epics",
           "releases": "Releases",
           "gitlab": "GitLab"
         },
         "stickers": {
+          "agent": "Claude · BAL-42 → In review",
           "task": "BAL-42 · In progress",
-          "release": "v1.4 shipped",
           "mr": "MR !128 merged",
+          "pipeline": "Pipeline #881 passed",
+          "release": "v1.4 shipped",
+          "epic": "Epic Onboarding · 3/5",
           "cycle": "Cycle 12 · 80%"
         }
       }
@@ -636,7 +642,11 @@
     "selectTask": "Select task",
     "confirmTitle": "Delete {count} task? | Delete {count} tasks?",
     "confirmDescription": "This cannot be undone.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "exportExcel": "Excel (.xlsx)",
+    "exportMarkdown": "Markdown (.md)",
+    "copyMarkdown": "Copy as Markdown",
+    "copied": "Copied to clipboard"
   },
   "admin": {
     "workspaces": {
@@ -1064,7 +1074,6 @@
     }
   },
   "epics": {
-    "title": "Epics",
     "new": "New epic",
     "create": "Create epic",
     "empty": "No epic yet",
@@ -1203,5 +1212,38 @@
     "recents": "Recent",
     "add": "Add to favorites",
     "remove": "Remove from favorites"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Shortcuts of the current page. They are off while you type in a field or the editor.",
+    "then": "then",
+    "groups": {
+      "global": "Everywhere",
+      "project": "Project",
+      "list": "Task list",
+      "board": "Board",
+      "task": "Task"
+    },
+    "search": "Search",
+    "goHome": "Go to home",
+    "goTasks": "Go to my tasks",
+    "goInbox": "Go to the requests to triage",
+    "goProjects": "Go to projects",
+    "goSettings": "Go to settings",
+    "notifications": "Show notifications",
+    "help": "Show keyboard shortcuts",
+    "createTask": "Create a task",
+    "next": "Next task",
+    "previous": "Previous task",
+    "open": "Open the task",
+    "select": "Select the task",
+    "editTitle": "Edit the title",
+    "assign": "Assign",
+    "assignMe": "Assign to me",
+    "status": "Change the status",
+    "priority": "Change the priority",
+    "labels": "Change the labels",
+    "dueDate": "Change the due date",
+    "comment": "Comment"
   }
 }

@@ -4,20 +4,12 @@ import { createLabelSchema, labelColors, type CreateLabelInput } from '#shared/s
 
 const { current } = useWorkspaces()
 const { labels, create, remove: removeLabel } = useLabels()
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 const { canEdit: canCreate, canManage: canDelete } = usePermissions()
 
 const state = reactive<CreateLabelInput>({ name: '', color: 'neutral' })
 const colorItems = labelColors.map(color => ({ label: color, value: color, chip: { color } }))
-
-async function run(request: () => Promise<unknown>) {
-  try {
-    await request()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function onSubmit(event: FormSubmitEvent<CreateLabelInput>) {
   return run(async () => {

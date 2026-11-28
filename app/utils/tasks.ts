@@ -56,8 +56,8 @@ export function dueColor(dueDate: string, done = false): BadgeColor {
   if (done) {
     return 'neutral'
   }
-  const today = new Date().toISOString().slice(0, 10)
-  const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  const today = localDay()
+  const soon = localDay(1)
   return dueDate < today ? 'error' : dueDate <= soon ? 'warning' : 'neutral'
 }
 
