@@ -17,7 +17,7 @@ const subtasksDone = computed(() => subtasks.value.filter(task => task.status ==
 
 const toast = useToast()
 const { user } = useUserSession()
-const { canEdit, canManage } = usePermissions()
+const { canEdit, canComment, canManage } = usePermissions()
 
 const taskId = () => props.task?.id
 const { remove } = useTasks(() => props.task?.projectId)
@@ -298,7 +298,7 @@ async function removeTask() {
               <div class="flex items-center justify-between text-muted">
                 <span><span class="text-highlighted font-medium">{{ comment.authorName ?? 'Former member' }}</span> · {{ new Date(comment.createdAt).toLocaleString() }}</span>
                 <UButton
-                  v-if="canEdit && (canManage || comment.authorId === user?.id)"
+                  v-if="canComment && (canManage || comment.authorId === user?.id)"
                   icon="i-lucide-trash"
                   size="xs"
                   color="neutral"
@@ -312,7 +312,7 @@ async function removeTask() {
               </p>
             </li>
           </ul>
-          <form v-if="canEdit" class="space-y-2" @submit.prevent="addComment">
+          <form v-if="canComment" class="space-y-2" @submit.prevent="addComment">
             <UTextarea v-model="newComment" placeholder="Write a comment" class="w-full" />
             <UButton type="submit" label="Comment" :disabled="!newComment.trim()" />
           </form>

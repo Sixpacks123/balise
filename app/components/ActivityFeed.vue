@@ -17,6 +17,7 @@ function describe(entry: typeof entries.value[number]) {
     case 'invitation.canceled': return `${actor} canceled the invitation of ${entry.data.email}`
     case 'member.added': return `${actor} added ${member} as ${entry.data.role}`
     case 'member.role_changed': return `${actor} changed ${member}'s role to ${entry.data.to}`
+    case 'member.projects_changed': return `${actor} changed the projects of guest ${member}`
     case 'member.removed': return entry.actorName === entry.memberName ? `${member} left the workspace` : `${actor} removed ${member}`
     case 'project.created': return `${actor} created project ${entry.data.name}`
     case 'project.updated': return `${actor} updated project ${entry.data.key}`

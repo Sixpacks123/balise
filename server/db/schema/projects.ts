@@ -1,4 +1,5 @@
-import { index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { users } from './users'
 import { workspaces } from './workspaces'
 
 export const projects = pgTable('projects', {
@@ -13,4 +14,12 @@ export const projects = pgTable('projects', {
 }, t => [
   unique().on(t.workspaceId, t.key),
   index().on(t.workspaceId)
+])
+
+export const guestProjects = pgTable('guest_projects', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' })
+}, t => [
+  primaryKey({ columns: [t.workspaceId, t.userId, t.projectId] })
 ])

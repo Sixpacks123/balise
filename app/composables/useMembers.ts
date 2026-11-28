@@ -30,10 +30,15 @@ export function useMembers() {
     await refresh()
   }
 
+  async function setProjects(userId: string, projectIds: string[]) {
+    await $fetch(`${base.value}/members/${userId}/projects`, { method: 'PUT', body: { projectIds } })
+    await refresh()
+  }
+
   async function remove(userId: string) {
     await $fetch(`${base.value}/members/${userId}`, { method: 'DELETE' })
     await refresh()
   }
 
-  return { members, refresh, add, changeRole, remove }
+  return { members, refresh, add, changeRole, setProjects, remove }
 }

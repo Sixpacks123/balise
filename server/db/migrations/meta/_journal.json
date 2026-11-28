@@ -71,6 +71,13 @@
       "when": 1795889038903,
       "tag": "0009_task_dependencies",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795889861242,
+      "tag": "0010_guest_role",
+      "breakpoints": true
     }
   ]
 }

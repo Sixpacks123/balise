@@ -5,13 +5,13 @@ import type {
 } from '#shared/schemas/planning'
 import type { Db } from '../db'
 import { cycles, milestones, projects, releases, savedFilters, taskReleases, tasks } from '../db/schema'
-import { requireRole } from './access'
+import { requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
 type Progress = { total: number, done: number }
 
-async function assertProject(db: Db, workspaceId: string, projectId: string) {
-  const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
+async function assertProject(db: Db, workspaceId: string, projectId: string, visible?: ProjectScope) {
+  const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId), visible?.(projects.id)))
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
@@ -44,8 +44,8 @@ function withProgress<T extends { id: string }>(rows: T[], progress: Map<string,
   return rows.map(row => ({ ...row, progress: progress.get(row.id) ?? { total: 0, done: 0 } }))
 }
 
-function projectFilter(table: typeof milestones | typeof cycles | typeof releases, workspaceId: string, projectId?: string): SQL {
-  return and(eq(table.workspaceId, workspaceId), projectId ? eq(table.projectId, projectId) : undefined)!
+function projectFilter(table: typeof milestones | typeof cycles | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
+  return and(eq(table.workspaceId, workspaceId), visible(table.projectId), projectId ? eq(table.projectId, projectId) : undefined)!
 }
 
 function notFound(name: string): never {
@@ -55,8 +55,8 @@ function notFound(name: string): never {
 const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, description: milestones.description, targetDate: milestones.targetDate, closedAt: milestones.closedAt }
 
 export async function listMilestones(db: Db, actorId: string, workspaceId: string, projectId?: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
   return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id)))
 }
 
@@ -101,8 +101,8 @@ export async function deleteMilestone(db: Db, actorId: string, workspaceId: stri
 const cycleColumns = { id: cycles.id, projectId: cycles.projectId, name: cycles.name, startDate: cycles.startDate, endDate: cycles.endDate }
 
 export async function listCycles(db: Db, actorId: string, workspaceId: string, projectId?: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  const rows = await db.select(cycleColumns).from(cycles).where(projectFilter(cycles, workspaceId, projectId)).orderBy(asc(cycles.startDate))
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const rows = await db.select(cycleColumns).from(cycles).where(projectFilter(cycles, workspaceId, visible, projectId)).orderBy(asc(cycles.startDate))
   return withProgress(rows, await progressBy(db, workspaceId, tasks.cycleId, rows.map(r => r.id)))
 }
 
@@ -145,8 +145,8 @@ export async function deleteCycle(db: Db, actorId: string, workspaceId: string, 
 const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, targetDate: releases.targetDate, releasedAt: releases.releasedAt }
 
 export async function listReleases(db: Db, actorId: string, workspaceId: string, projectId?: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  const rows = await db.select(releaseColumns).from(releases).where(projectFilter(releases, workspaceId, projectId)).orderBy(asc(releases.targetDate), asc(releases.name))
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const rows = await db.select(releaseColumns).from(releases).where(projectFilter(releases, workspaceId, visible, projectId)).orderBy(asc(releases.targetDate), asc(releases.name))
   const ids = rows.map(r => r.id)
   const counts = ids.length
     ? await db
@@ -209,8 +209,8 @@ export async function listSavedFilters(db: Db, actorId: string, workspaceId: str
 }
 
 export async function createSavedFilter(db: Db, actorId: string, workspaceId: string, input: CreateSavedFilterInput) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  await assertProject(db, workspaceId, input.projectId)
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  await assertProject(db, workspaceId, input.projectId, visible)
   const [row] = await db.insert(savedFilters).values({ workspaceId, userId: actorId, ...input }).returning(filterColumns)
   return row!
 }
