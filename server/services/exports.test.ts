@@ -10,7 +10,7 @@ import { createTask } from './tasks'
 
 const db = useTestDb()
 
-const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 function unzip(buffer: Buffer) {
   const files: Record<string, string> = {}

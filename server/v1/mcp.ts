@@ -10,7 +10,7 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
-Split a task into subtasks with create_task and parent (one level only). Assignees are member emails, or "me" for the token owner.`
+Split a task into subtasks with create_task and parent (one level only). Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.`
 
 type Tool = {
   description: string
