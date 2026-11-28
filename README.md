@@ -16,7 +16,7 @@ Pour un compte de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis co
 
 ## API et MCP
 
-- API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`.
+- API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`, documentation interactive (Swagger UI) sur `/api/v1/docs`.
 - Authentification par token (Paramètres > API tokens), scopes `read` et `write`, limité à un workspace.
 - Serveur MCP sur `/mcp` (HTTP). Pour Claude Code :
 

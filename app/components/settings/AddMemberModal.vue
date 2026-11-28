@@ -2,19 +2,17 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { addMemberSchema, roles, type AddMemberInput } from '#shared/schemas/workspaces'
 
-const props = defineProps<{ workspaceId: string }>()
-const emit = defineEmits<{ added: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
+const { add } = useMembers()
 const toast = useToast()
 const state = reactive<AddMemberInput>({ email: '', role: 'member' })
 
 async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
   try {
-    await $fetch(`/api/workspaces/${props.workspaceId}/members`, { method: 'POST', body: event.data })
+    await add(event.data)
     state.email = ''
     open.value = false
-    emit('added')
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }

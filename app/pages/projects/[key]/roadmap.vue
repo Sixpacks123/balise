@@ -45,10 +45,12 @@ const months = computed(() => {
   return [...groups.entries()]
 })
 
-async function toggle(entry: Entry) {
-  const url = entry.kind === 'milestone' ? 'milestones' : 'releases'
-  const body = entry.kind === 'milestone' ? { closed: !entry.done } : { released: !entry.done }
-  await $fetch(`/api/workspaces/${current.value?.id}/${url}/${entry.item.id}`, { method: 'PATCH', body })
+const { update } = usePlanning(() => props.project.id)
+
+function toggle(entry: Entry) {
+  return entry.kind === 'milestone'
+    ? update('milestone', entry.item.id, { closed: !entry.done })
+    : update('release', entry.item.id, { released: !entry.done })
 }
 
 const expanded = ref<string[]>([])

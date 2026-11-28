@@ -6,6 +6,14 @@
       "headers": {
         "Authorization": "Bearer ${BALISE_TOKEN}"
       }
+    },
+    "nuxt": {
+      "type": "http",
+      "url": "https://nuxt.com/mcp"
+    },
+    "nuxt-ui": {
+      "type": "http",
+      "url": "https://ui.nuxt.com/mcp"
     }
   }
 }

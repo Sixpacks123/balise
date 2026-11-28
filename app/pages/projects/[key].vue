@@ -8,19 +8,14 @@ const route = useRoute()
 const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
-const { current } = useWorkspaces()
 const toast = useToast()
 const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
 const project = computed(() => projects.value.find(p => p.key === key.value))
 const { tasks, update } = useTasks(() => project.value?.id)
-const planningData = usePlanning(() => project.value?.id)
-const planning = computed(() => ({
-  milestones: planningData.milestones.value,
-  cycles: planningData.cycles.value,
-  releases: planningData.releases.value
-}))
+const { milestones, cycles, releases } = usePlanning(() => project.value?.id)
+const planning = computed(() => ({ milestones: milestones.value, cycles: cycles.value, releases: releases.value }))
 
 const filter = ref<TaskFilter>({})
 const { tasksUrl } = useExports()
@@ -59,31 +54,18 @@ const milestoneItems = computed(() => planning.value.milestones.map(m => ({ labe
 const cycleItems = computed(() => planning.value.cycles.map(c => ({ label: c.name, value: c.id })))
 const releaseItems = computed(() => planning.value.releases.map(r => ({ label: r.name, value: r.id })))
 
-type SavedFilter = { id: string, name: string, filter: TaskFilter }
-const filtersUrl = computed(() => `/api/workspaces/${current.value?.id}/saved-filters`)
-const { data: savedFilters, refresh: refreshSavedFilters } = useFetch<SavedFilter[]>(filtersUrl, {
-  query: computed(() => ({ projectId: project.value?.id })),
-  default: () => [],
-  immediate: !!project.value,
-  watch: [() => project.value?.id]
-})
+const { savedFilters, save, remove: deleteFilter } = useSavedFilters(() => project.value?.id)
 const saveOpen = ref(false)
 const filterName = ref('')
 
 async function saveFilter() {
   try {
-    await $fetch(filtersUrl.value, { method: 'POST', body: { projectId: project.value?.id, name: filterName.value, filter: filter.value } })
+    await save(filterName.value, filter.value)
     filterName.value = ''
     saveOpen.value = false
-    await refreshSavedFilters()
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
-}
-
-async function deleteFilter(id: string) {
-  await $fetch(`${filtersUrl.value}/${id}`, { method: 'DELETE' })
-  await refreshSavedFilters()
 }
 
 const savedFilterItems = computed<DropdownMenuItem[][]>(() => [

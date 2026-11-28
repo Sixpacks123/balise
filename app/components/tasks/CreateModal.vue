@@ -12,7 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{ created: [task: TaskItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const { current } = useWorkspaces()
+const { create } = useTasks(() => props.project.id)
 const toast = useToast()
 
 function initial(): CreateTaskInput {
@@ -25,7 +25,7 @@ watch([() => props.project.id, () => props.defaults], () => Object.assign(state,
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
   try {
-    const task = await $fetch<TaskItem>(`/api/workspaces/${current.value?.id}/tasks`, { method: 'POST', body: event.data })
+    const task = await create(event.data)
     Object.assign(state, initial())
     open.value = false
     emit('created', task)

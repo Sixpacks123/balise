@@ -5,13 +5,13 @@ const props = defineProps<{ kind: 'milestone' | 'cycle' | 'release', projectId: 
 const emit = defineEmits<{ created: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const { current } = useWorkspaces()
+const { create } = usePlanning(() => props.projectId)
 const toast = useToast()
 
 const config = {
-  milestone: { title: 'New milestone', url: 'milestones', schema: createMilestoneSchema },
-  cycle: { title: 'New cycle', url: 'cycles', schema: createCycleSchema },
-  release: { title: 'New release', url: 'releases', schema: createReleaseSchema }
+  milestone: { title: 'New milestone', schema: createMilestoneSchema },
+  cycle: { title: 'New cycle', schema: createCycleSchema },
+  release: { title: 'New release', schema: createReleaseSchema }
 }[props.kind]
 
 const state = reactive({ name: '', description: '', targetDate: '', startDate: '', endDate: '' })
@@ -30,8 +30,7 @@ async function onSubmit() {
     return
   }
   try {
-    const url: string = `/api/workspaces/${current.value?.id}/${config.url}`
-    await $fetch(url, { method: 'POST', body: parsed.data })
+    await create(props.kind, parsed.data)
     Object.assign(state, { name: '', description: '', targetDate: '', startDate: '', endDate: '' })
     open.value = false
     emit('created')
