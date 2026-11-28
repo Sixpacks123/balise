@@ -140,7 +140,9 @@
     "empty": "Aucune notification",
     "emptyDescription": "Les rappels et les échéances proches apparaissent ici.",
     "due": "Échéance le {date}",
-    "reminder": "Rappel"
+    "reminder": "Rappel",
+    "review_requested": "On vous demande une relecture",
+    "pipeline_failed": "Le pipeline de votre merge request a échoué"
   },
   "userMenu": {
     "theme": "Thème",
@@ -449,7 +451,9 @@
       "reviewers": "Reviewers",
       "noReviewer": "Aucun reviewer",
       "copyBranch": "Copier le nom de la branche",
-      "branchCopied": "Branche {branch} copiée"
+      "branchCopied": "Branche {branch} copiée",
+      "opened": "ouverte {when}",
+      "stale": "En attente depuis {days} j"
     }
   },
   "todos": {
@@ -727,7 +731,12 @@
     "reportSummary": "{start} → {end} · {done}/{total} terminées",
     "chartHelp": "En nombre de tâches, annulées exclues. Une tâche compte à partir de sa création, et comme terminée à partir du dernier jour où elle a été marquée terminée.",
     "load": "Charge par personne",
-    "personLoad": "{open} ouvertes · {done} terminées"
+    "personLoad": "{open} ouvertes · {done} terminées",
+    "health": {
+      "on_track": "En bonne voie",
+      "needs_attention": "À surveiller",
+      "at_risk": "En danger"
+    }
   },
   "settings": {
     "nav": {
@@ -855,6 +864,7 @@
       "title": "Liez votre compte GitLab",
       "description": "Balise retrouve vos merge requests grâce à votre nom d'utilisateur GitLab.",
       "action": "Ouvrir mon profil"
-    }
+    },
+    "oldestFirst": "Plus anciennes d'abord"
   }
 }

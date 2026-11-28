@@ -3,7 +3,8 @@ import type { BulkTaskChanges } from '#shared/schemas/tasks'
 
 defineOptions({ inheritAttrs: false })
 
-defineProps<{
+const props = defineProps<{
+  project: ProjectItem
   tasks: TaskItem[]
   members: MemberItem[]
   labels: LabelItem[]
@@ -11,6 +12,7 @@ defineProps<{
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
+const mergeRequests = useTaskMergeRequests(() => props.project.id)
 </script>
 
 <template>
@@ -20,6 +22,7 @@ const emit = defineEmits<{ open: [task: TaskItem] }>()
     :labels="labels"
     :bulk="bulk"
     :milestones="planning.milestones"
+    :merge-requests="mergeRequests"
     @open="task => emit('open', task)"
   />
 </template>

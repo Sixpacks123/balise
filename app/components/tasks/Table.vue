@@ -11,6 +11,7 @@ const props = defineProps<{
   /** Enables multi-select and bulk actions. */
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
+  mergeRequests?: Record<string, TaskMergeRequest>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -23,6 +24,7 @@ const ULink = resolveComponent('ULink')
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
+const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
 
 function sortable(label: string): TableColumn<TaskItem>['header'] {
   return ({ column }) => {
@@ -84,7 +86,8 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     header: t('tasks.fields.title'),
     cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [
       h(ULink, { to: taskPath(row.original.ref), class: 'text-highlighted font-medium', onClick: (event: MouseEvent) => event.stopPropagation() }, () => row.original.title),
-      openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null
+      openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null,
+      props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
     ])
   },
   { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : priorityMeta[row.original.priority].label },

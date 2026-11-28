@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
@@ -265,9 +265,23 @@ async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseI
   }
 }
 
+/** Of several labels in the same scope, the last one given wins, like a scoped label in GitLab. */
+async function exclusiveLabels(tx: Tx, workspaceId: string, labelIds: string[]) {
+  const ids = [...new Set(labelIds)]
+  if (ids.length < 2) {
+    return ids
+  }
+  const rows = await tx.select({ id: labels.id, name: labels.name }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, ids)))
+  const scopeOf = (id: string) => labelScope(rows.find(row => row.id === id)?.name ?? '')
+  return ids.filter((id, index) => {
+    const scope = scopeOf(id)
+    return !scope || !ids.slice(index + 1).some(other => scopeOf(other) === scope)
+  })
+}
+
 export async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
   await tx.delete(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.taskId, taskId)))
-  const unique = [...new Set(labelIds)]
+  const unique = await exclusiveLabels(tx, workspaceId, labelIds)
   if (unique.length) {
     await tx.insert(taskLabels).values(unique.map(labelId => ({ workspaceId, taskId, labelId })))
   }

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 const props = defineProps<{
-  mergeRequest: Pick<GitlabItem, 'externalId' | 'title' | 'state' | 'draft' | 'url' | 'ref' | 'targetBranch' | 'author' | 'reviewers' | 'mergeStatus' | 'pipeline'>
+  mergeRequest: Pick<GitlabItem, 'externalId' | 'title' | 'state' | 'draft' | 'url' | 'ref' | 'targetBranch' | 'author' | 'reviewers' | 'mergeStatus' | 'pipeline' | 'openedAt'>
 }>()
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const toast = useToast()
 
 const state = computed(() => mergeRequestState(props.mergeRequest))
 const pipelineLabel = (status: string) => te(`gitlab.pipelineStatus.${status}`) ? t(`gitlab.pipelineStatus.${status}`) : status
+const age = computed(() => props.mergeRequest.openedAt ? daysSince(props.mergeRequest.openedAt) : null)
+const stale = computed(() => props.mergeRequest.state === 'opened' && age.value !== null && age.value >= staleMergeRequestDays)
+const openedLabel = computed(() => age.value === null ? null : new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }).format(-age.value, 'day'))
 const showMergeStatus = computed(() => props.mergeRequest.state === 'opened' && !!props.mergeRequest.mergeStatus && props.mergeRequest.mergeStatus in mergeStatusColors)
 
 async function copyBranch() {
@@ -25,6 +28,8 @@ async function copyBranch() {
         <p class="text-xs text-muted">
           {{ t('gitlab.kinds.merge_request') }} !{{ mergeRequest.externalId }}<template v-if="mergeRequest.author">
             · @{{ mergeRequest.author }}
+          </template><template v-if="openedLabel">
+            · {{ t('gitlab.mergeRequest.opened', { when: openedLabel }) }}
           </template>
         </p>
         <ULink :to="mergeRequest.url" target="_blank" class="font-medium text-highlighted">
@@ -32,6 +37,14 @@ async function copyBranch() {
           <UIcon name="i-lucide-arrow-up-right" class="size-3.5 align-middle text-muted" />
         </ULink>
       </div>
+      <UBadge
+        v-if="stale"
+        :label="t('gitlab.mergeRequest.stale', { days: age })"
+        icon="i-lucide-hourglass"
+        color="warning"
+        variant="subtle"
+        size="sm"
+      />
       <UBadge
         :label="t(`gitlab.states.${state}`)"
         :color="state === 'draft' ? 'neutral' : gitlabStateColors[state] ?? 'neutral'"

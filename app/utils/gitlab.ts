@@ -33,3 +33,10 @@ export function gitlabRef(item: { kind: keyof typeof gitlabKindIcons, externalId
 export function mergeRequestState(item: { state: string, draft: boolean }) {
   return item.state === 'opened' && item.draft ? 'draft' : item.state
 }
+
+/** An open merge request waiting longer than this deserves attention. */
+export const staleMergeRequestDays = 7
+
+export function daysSince(date: string | Date, now = Date.now()) {
+  return Math.floor((now - new Date(date).getTime()) / 86_400_000)
+}

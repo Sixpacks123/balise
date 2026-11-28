@@ -48,6 +48,7 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
       author_id: z.number().int().nullish(),
       draft: z.boolean().nullish(),
       detailed_merge_status: z.string().nullish(),
+      created_at: z.string().nullish(),
       updated_at: z.string()
     })
   }),

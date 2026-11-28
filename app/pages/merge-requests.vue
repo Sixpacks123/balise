@@ -6,10 +6,14 @@ useSeoMeta({ title: () => t('mergeRequests.title') })
 
 type View = 'review' | 'assigned' | 'authored'
 const view = ref<View>('review')
+const oldestFirst = ref(false)
+const sorted = (items: MyMergeRequest[]) => oldestFirst.value
+  ? [...items].sort((a, b) => new Date(a.openedAt ?? a.updatedAt).getTime() - new Date(b.openedAt ?? b.updatedAt).getTime())
+  : items
 const lists = computed<Record<View, MyMergeRequest[]>>(() => ({
-  review: mergeRequests.value.filter(m => m.reviewing),
-  assigned: mergeRequests.value.filter(m => m.assigned),
-  authored: mergeRequests.value.filter(m => m.authored)
+  review: sorted(mergeRequests.value.filter(m => m.reviewing)),
+  assigned: sorted(mergeRequests.value.filter(m => m.assigned)),
+  authored: sorted(mergeRequests.value.filter(m => m.authored))
 }))
 const viewItems = computed(() => ([
   { value: 'review', icon: 'i-lucide-eye' },
@@ -38,6 +42,9 @@ const viewItems = computed(() => ([
             :content="false"
             size="xs"
           />
+        </template>
+        <template #right>
+          <USwitch v-model="oldestFirst" :label="t('mergeRequests.oldestFirst')" />
         </template>
       </UDashboardToolbar>
     </template>

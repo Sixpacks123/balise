@@ -148,6 +148,13 @@
       "when": 1795899090393,
       "tag": "0020_living_tag",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795899960152,
+      "tag": "0021_premium_shadow_king",
+      "breakpoints": true
     }
   ]
 }

@@ -98,6 +98,11 @@ function addTask(entry: Entry) {
 function show(entry: Entry) {
   emit('filter', entry.kind === 'milestone' ? { milestoneId: entry.item.id } : { releaseId: entry.item.id })
 }
+const healthMeta = {
+  on_track: { icon: 'i-lucide-circle-check', color: 'success' },
+  needs_attention: { icon: 'i-lucide-circle-alert', color: 'warning' },
+  at_risk: { icon: 'i-lucide-triangle-alert', color: 'error' }
+} as const
 </script>
 
 <template>
@@ -176,6 +181,13 @@ function show(entry: Entry) {
                   v-else-if="entry.date && entry.date < today"
                   :label="t('planning.late')"
                   color="warning"
+                  variant="subtle"
+                />
+                <UBadge
+                  v-else-if="entry.item.health"
+                  :label="t(`planning.health.${entry.item.health}`)"
+                  :icon="healthMeta[entry.item.health].icon"
+                  :color="healthMeta[entry.item.health].color"
                   variant="subtle"
                 />
               </div>

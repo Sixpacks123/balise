@@ -121,3 +121,28 @@ export function useMyMergeRequests() {
 
   return { linked, mergeRequests, status }
 }
+
+export type TaskMergeRequest = Pick<GitlabItem, 'externalId' | 'state' | 'draft' | 'url' | 'pipeline'>
+
+/** The merge request to show for each task of a project: its latest open one, else its latest. */
+export function useTaskMergeRequests(projectId: MaybeRefOrGetter<string>) {
+  const { base } = useWorkspaceApi()
+  const { data, refresh } = useFetch(() => `${base.value}/projects/${toValue(projectId)}/gitlab-items`, {
+    key: computed(() => `merge-requests-${toValue(projectId)}`),
+    query: { kind: 'merge_request', limit: 200 },
+    default: () => []
+  })
+
+  useActivityEvents((event) => {
+    if (event.entityType === 'gitlab' && event.entityId === toValue(projectId)) refresh()
+  })
+
+  return computed(() => {
+    const byTask: Record<string, TaskMergeRequest> = {}
+    for (const item of data.value) {
+      const current = item.taskId ? byTask[item.taskId] : undefined
+      if (item.taskId && (!current || (current.state !== 'opened' && item.state === 'opened'))) byTask[item.taskId] = item
+    }
+    return byTask
+  })
+}

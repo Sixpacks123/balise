@@ -5,6 +5,7 @@ import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { users } from '../db/schema'
 import { createGitlabClient, getLink, handleWebhook, linkProject, listGitlabItems, listMyMergeRequests, syncLink, unlinkProject } from './gitlab'
+import { listNotifications } from './notifications'
 import { createProject } from './projects'
 import { createTask } from './tasks'
 
@@ -127,6 +128,34 @@ describe('gitlab', () => {
 
     const outsider = await createTestUser(db)
     await expect(listMyMergeRequests(db, outsider.id, workspace.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('notifies a member asked to review and the author of a merge request whose pipeline fails', async () => {
+    const { owner, workspace, project, id } = await setup()
+    fakeGitlab(id)
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+    const reviewer = await addTestMember(db, workspace.id, 'member')
+    const [reviewerId, authorId] = [randomInt(1, 2 ** 31 - 1), randomInt(1, 2 ** 31 - 1)]
+    await db.update(users).set({ gitlabUserId: reviewerId }).where(eq(users.id, reviewer.id))
+    await db.update(users).set({ gitlabUserId: authorId }).where(eq(users.id, owner.id))
+    const hook = (reviewers: { id: number, username: string }[]) => gitlabWebhookSchema.parse({
+      object_kind: 'merge_request',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      reviewers,
+      object_attributes: { ...mergeRequest, url: mergeRequest.web_url, author_id: authorId }
+    })
+
+    await handleWebhook(db, client, hook([{ id: reviewerId, username: 'rev' }]))
+    await handleWebhook(db, client, hook([{ id: reviewerId, username: 'rev' }]))
+    expect(await listNotifications(db, reviewer.id, workspace.id)).toMatchObject([{ kind: 'review_requested', ref: null, mergeRequest: { iid: '42', projectKey: 'BAL', url: mergeRequest.web_url } }])
+
+    await handleWebhook(db, client, gitlabWebhookSchema.parse({
+      object_kind: 'pipeline',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      object_attributes: { id: 9, ref: 'bal-1-sync', status: 'failed', created_at: '2026-11-28T11:00:00Z', finished_at: '2026-11-28T11:05:00Z' }
+    }))
+    expect(await listNotifications(db, owner.id, workspace.id)).toMatchObject([{ kind: 'pipeline_failed', mergeRequest: { iid: '42' } }])
+    expect(await listNotifications(db, reviewer.id, workspace.id)).toHaveLength(1)
   })
 
   it('syncs only what changed since the last sync', async () => {

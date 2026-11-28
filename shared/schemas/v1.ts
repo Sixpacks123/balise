@@ -167,6 +167,7 @@ export const v1MyMergeRequest = z.object({
   roles: z.array(z.enum(['reviewer', 'assignee', 'author'])).describe('Why it is yours'),
   task: z.string().nullable(),
   url: z.string(),
+  opened: z.string().nullable().describe('When the merge request was opened'),
   updated: z.string()
 })
 
@@ -207,7 +208,8 @@ export const v1Milestone = z.object({
   target: z.string().nullable().describe('Target date'),
   closed: z.boolean(),
   done: z.number().describe('Tasks done'),
-  total: z.number().describe('Tasks, canceled excluded')
+  total: z.number().describe('Tasks, canceled excluded'),
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished')
 })
 
 export const v1Cycle = z.object({
@@ -226,7 +228,8 @@ export const v1Release = z.object({
   released: z.string().nullable().describe('Release time, null while planned'),
   gitlab: z.string().nullable().describe('GitLab release whose tag is the release name'),
   done: z.number(),
-  total: z.number()
+  total: z.number(),
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished')
 })
 
 export const v1Roadmap = z.object({

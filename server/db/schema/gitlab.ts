@@ -47,6 +47,7 @@ export const gitlabItems = pgTable('gitlab_items', {
   targetBranch: text(),
   /** GitLab detailed_merge_status: mergeable, conflict, ci_still_running, discussions_not_resolved… */
   mergeStatus: text(),
+  openedAt: timestamp({ withTimezone: true }),
   updatedAt: timestamp({ withTimezone: true }).notNull()
 }, t => [
   unique().on(t.linkId, t.kind, t.externalId),

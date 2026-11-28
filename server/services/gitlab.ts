@@ -8,6 +8,7 @@ import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
 import { applyRemoteIssue, refreshRemoteIssue } from './gitlab-issues'
 import { followMergeRequest } from './gitlab-merge-requests'
+import { notifyFailedPipeline, notifyReviewers } from './gitlab-notifications'
 import { followGitlabRelease } from './gitlab-releases'
 
 export type GitlabItemInput = {
@@ -27,6 +28,7 @@ export type GitlabItemInput = {
   assignees?: GitlabPerson[]
   targetBranch?: string | null
   mergeStatus?: string | null
+  openedAt?: Date | null
 }
 
 export type GitlabLink = typeof gitlabLinks.$inferSelect
@@ -42,6 +44,7 @@ export type GitlabMergeRequest = {
   source_branch: string
   target_branch?: string
   detailed_merge_status?: string | null
+  created_at?: string | null
   updated_at: string
   author: Author
   reviewers?: GitlabUser[]
@@ -102,7 +105,8 @@ export function mergeRequestItem(m: GitlabMergeRequest): GitlabItemInput {
     reviewers: (m.reviewers ?? []).map(person),
     assignees: (m.assignees ?? []).map(person),
     targetBranch: m.target_branch ?? null,
-    mergeStatus: m.detailed_merge_status ?? null
+    mergeStatus: m.detailed_merge_status ?? null,
+    openedAt: m.created_at ? new Date(m.created_at) : null
   }
 }
 
@@ -305,14 +309,14 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
   const taskIds = await resolveTaskIds(db, link, items)
   // The catch-up job reads every release again: only a new state may move a task or a release.
   const known = await db
-    .select({ kind: gitlabItems.kind, externalId: gitlabItems.externalId, state: gitlabItems.state, title: gitlabItems.title })
+    .select({ kind: gitlabItems.kind, externalId: gitlabItems.externalId, state: gitlabItems.state, title: gitlabItems.title, reviewers: gitlabItems.reviewers })
     .from(gitlabItems)
     .where(and(eq(gitlabItems.workspaceId, link.workspaceId), eq(gitlabItems.linkId, link.id), inArray(gitlabItems.externalId, items.map(item => item.externalId))))
   const changed = (item: GitlabItemInput) => !known.some(row => row.kind === item.kind && row.externalId === item.externalId && row.state === item.state && row.title === item.title)
   await db.transaction(async (tx) => {
     for (const [index, { text: _text, issue: _issue, ...item }] of items.entries()) {
       const values = { ...item, workspaceId: link.workspaceId, linkId: link.id, taskId: taskIds[index] }
-      await tx
+      const [row] = await tx
         .insert(gitlabItems)
         .values(values)
         .onConflictDoUpdate({
@@ -325,11 +329,21 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
             author: sql`coalesce(excluded.author, ${gitlabItems.author})`,
             taskId: values.taskId,
             updatedAt: values.updatedAt,
-            ...(item.kind === 'merge_request' && { draft: values.draft, authorId: values.authorId, reviewers: values.reviewers, assignees: values.assignees, targetBranch: values.targetBranch, mergeStatus: values.mergeStatus })
+            ...(item.kind === 'merge_request' && { draft: values.draft, authorId: values.authorId, reviewers: values.reviewers, assignees: values.assignees, targetBranch: values.targetBranch, mergeStatus: values.mergeStatus, ...(values.openedAt && { openedAt: values.openedAt }) })
           }
         })
+        .returning({ id: gitlabItems.id })
+      // The first sync of a link reads the past: it notifies nobody.
+      if (link.lastSyncedAt && item.kind === 'merge_request' && item.state === 'opened') {
+        const before = known.find(k => k.kind === 'merge_request' && k.externalId === item.externalId)?.reviewers ?? []
+        const added = (item.reviewers ?? []).filter(person => !before.some(old => old.id === person.id))
+        await notifyReviewers(tx, link.workspaceId, row!.id, added.map(person => person.id))
+      }
       if (!changed(items[index]!)) {
         continue
+      }
+      if (link.lastSyncedAt && item.kind === 'pipeline' && item.state === 'failed') {
+        await notifyFailedPipeline(tx, link, item.externalId, item.ref)
       }
       if (link.followMergeRequests && item.kind === 'merge_request' && values.taskId) {
         await followMergeRequest(tx, link, values.taskId, items[index]!)
@@ -442,6 +456,7 @@ const itemColumns = {
   assignees: gitlabItems.assignees,
   targetBranch: gitlabItems.targetBranch,
   mergeStatus: gitlabItems.mergeStatus,
+  openedAt: gitlabItems.openedAt,
   updatedAt: gitlabItems.updatedAt
 }
 

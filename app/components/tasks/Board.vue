@@ -6,6 +6,7 @@ const props = defineProps<{
   members: MemberItem[]
   labels: LabelItem[]
   update: (task: TaskItem, changes: TaskChanges) => Promise<void>
+  mergeRequests?: Record<string, TaskMergeRequest>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -76,7 +77,10 @@ function assigneeName(task: TaskItem) {
         </p>
         <TasksLabels :label-ids="task.labelIds" :labels="labels" />
         <div class="flex items-center justify-between text-xs text-muted">
-          <span>{{ task.ref }}</span>
+          <span class="flex items-center gap-2">
+            {{ task.ref }}
+            <GitlabMergeRequestBadge v-if="mergeRequests?.[task.id]" :merge-request="mergeRequests[task.id]!" />
+          </span>
           <span class="flex items-center gap-2">
             <UIcon v-if="task.priority !== 'none'" :name="priorityMeta[task.priority].icon" class="size-4" />
             <span v-if="task.dueDate">{{ task.dueDate }}</span>
