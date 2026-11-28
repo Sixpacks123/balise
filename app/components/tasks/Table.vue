@@ -74,6 +74,37 @@ const selectColumn: TableColumn<TaskItem> = {
   meta: { class: { th: 'w-10', td: 'w-10' } }
 }
 
+const table = useTemplateRef('table')
+const activeId = ref<string>()
+
+/** Rows in their displayed order, after sorting. */
+function rows() {
+  return table.value?.tableApi.getRowModel().rows ?? []
+}
+
+function move(step: number) {
+  const list = rows()
+  if (!list.length) return
+  const index = list.findIndex(row => row.id === activeId.value)
+  const target = index === -1 ? 0 : Math.min(list.length - 1, Math.max(0, index + step))
+  activeId.value = list[target]!.id
+  nextTick(() => table.value?.$el.querySelectorAll('tbody tr')[target]?.scrollIntoView({ block: 'nearest' }))
+}
+
+function active() {
+  return rows().find(row => row.id === activeId.value)
+}
+
+useShortcuts('shortcuts.groups.list', () => props.tasks.length
+  ? [
+      { keys: 'j', label: 'shortcuts.next', run: () => move(1) },
+      { keys: 'k', label: 'shortcuts.previous', run: () => move(-1) },
+      { keys: 'enter', label: 'shortcuts.open', run: () => active() && emit('open', active()!.original) },
+      ...props.bulk ? [{ keys: 'x', label: 'shortcuts.select', run: () => active()?.toggleSelected() }] : [],
+      { keys: 'e', label: 'shortcuts.editTitle', run: () => active() && navigateTo({ path: taskPath(active()!.original.ref), query: { edit: 'title' } }) }
+    ]
+  : [])
+
 const columns = computed<TableColumn<TaskItem>[]>(() => [
   ...props.bulk ? [selectColumn] : [],
   { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
@@ -130,6 +161,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
   />
   <UTable
     v-if="tasks.length"
+    ref="table"
     v-model:sorting="sorting"
     v-model:row-selection="selection"
     :data="tasks"
@@ -137,6 +169,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     :get-row-id="(task: TaskItem) => task.id"
     class="shrink-0 cursor-pointer"
     :ui="{ base: 'table-fixed' }"
+    :meta="{ class: { tr: row => row.id === activeId ? 'bg-elevated/70' : '' } }"
     @select="(_, row) => emit('open', row.original)"
   />
 </template>

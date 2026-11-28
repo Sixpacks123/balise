@@ -1196,5 +1196,38 @@
     "recents": "Recent",
     "add": "Add to favorites",
     "remove": "Remove from favorites"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Shortcuts of the current page. They are off while you type in a field or the editor.",
+    "then": "then",
+    "groups": {
+      "global": "Everywhere",
+      "project": "Project",
+      "list": "Task list",
+      "board": "Board",
+      "task": "Task"
+    },
+    "search": "Search",
+    "goHome": "Go to home",
+    "goTasks": "Go to my tasks",
+    "goInbox": "Go to the requests to triage",
+    "goProjects": "Go to projects",
+    "goSettings": "Go to settings",
+    "notifications": "Show notifications",
+    "help": "Show keyboard shortcuts",
+    "createTask": "Create a task",
+    "next": "Next task",
+    "previous": "Previous task",
+    "open": "Open the task",
+    "select": "Select the task",
+    "editTitle": "Edit the title",
+    "assign": "Assign",
+    "assignMe": "Assign to me",
+    "status": "Change the status",
+    "priority": "Change the priority",
+    "labels": "Change the labels",
+    "dueDate": "Change the due date",
+    "comment": "Comment"
   }
 }
