@@ -1,8 +1,8 @@
-import { and, asc, eq, isNull, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import type { projectRoles } from '#shared/schemas/projects'
-import { projectMembers, projects, users } from '../db/schema'
+import type { projectRoles, UpdateProjectInput } from '#shared/schemas/projects'
+import { labels, projectMembers, projects, users } from '../db/schema'
 import { getMemberRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
@@ -12,6 +12,7 @@ const columns = {
   name: projects.name,
   description: projects.description,
   isPrivate: projects.isPrivate,
+  releaseNoteSections: projects.releaseNoteSections,
   archivedAt: projects.archivedAt,
   createdAt: projects.createdAt
 }
@@ -62,8 +63,15 @@ export async function createProject(db: Db, actorId: string, workspaceId: string
   return project
 }
 
-export async function updateProject(db: Db, actorId: string, workspaceId: string, projectId: string, input: { name?: string, description?: string, archived?: boolean, isPrivate?: boolean }) {
+export async function updateProject(db: Db, actorId: string, workspaceId: string, projectId: string, input: UpdateProjectInput) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
+  const labelIds = [...new Set(input.releaseNoteSections?.map(section => section.labelId) ?? [])]
+  if (labelIds.length) {
+    const found = await db.select({ id: labels.id }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, labelIds)))
+    if (found.length !== labelIds.length) {
+      throw createError({ status: 400, message: 'Unknown label in release note sections' })
+    }
+  }
   const { archived, ...fields } = input
   const values = { ...fields, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) }
   if (!Object.keys(values).length) {

@@ -45,6 +45,7 @@ export const updateReleaseSchema = z.object({
   name: name.optional(),
   description: description.optional(),
   targetDate: optionalDate.optional(),
+  notes: z.string().max(50000).optional(),
   released: z.boolean().optional()
 })
 
@@ -68,6 +69,13 @@ export const createSavedFilterSchema = z.object({
   filter: taskFilterSchema
 })
 
+export const releaseNotesLocales = ['en', 'fr'] as const
+
+export const releaseNotesQuerySchema = z.object({
+  locale: z.enum(releaseNotesLocales).default('en'),
+  refs: z.stringbool().default(true)
+})
+
 export const planningParamsSchema = z.object({
   workspaceId: z.uuid(),
   id: z.uuid()
@@ -78,6 +86,7 @@ export type UpdateMilestoneInput = z.output<typeof updateMilestoneSchema>
 export type CreateCycleInput = z.output<typeof createCycleSchema>
 export type UpdateCycleInput = z.output<typeof updateCycleSchema>
 export type CreateReleaseInput = z.output<typeof createReleaseSchema>
+export type ReleaseNotesOptions = z.output<typeof releaseNotesQuerySchema>
 export type UpdateReleaseInput = z.output<typeof updateReleaseSchema>
 export type TaskFilter = z.output<typeof taskFilterSchema>
 export type CreateSavedFilterInput = z.output<typeof createSavedFilterSchema>

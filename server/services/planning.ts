@@ -169,7 +169,7 @@ export async function deleteCycle(db: Db, actorId: string, workspaceId: string, 
   })
 }
 
-const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, targetDate: releases.targetDate, releasedAt: releases.releasedAt }
+const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, notes: releases.notes, targetDate: releases.targetDate, releasedAt: releases.releasedAt }
 
 export async function listReleases(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)

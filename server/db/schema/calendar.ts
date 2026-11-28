@@ -1,5 +1,5 @@
 import { index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
-import type { CalendarContent, CalendarLocale } from '#shared/schemas/calendar'
+import type { CalendarContent, CalendarLocale } from '../../../shared/schemas/calendar'
 import { projects } from './projects'
 import { users } from './users'
 import { workspaces } from './workspaces'

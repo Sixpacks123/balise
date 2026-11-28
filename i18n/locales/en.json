@@ -878,6 +878,16 @@
       "add": "Add",
       "empty": "No project role yet: everyone keeps their workspace role.",
       "remove": "Remove"
+    },
+    "sections": {
+      "title": "Release note sections",
+      "description": "Group the finished tasks of a release by label, in this order. The other tasks go under \"Other changes\". Without sections, each label makes its own.",
+      "label": "Label",
+      "name": "Section title",
+      "add": "Add a section",
+      "remove": "Remove",
+      "save": "Save sections",
+      "saved": "Sections saved"
     }
   },
   "epics": {
@@ -909,5 +919,18 @@
       "description": "Description",
       "status": "Status"
     }
+  },
+  "releaseNotes": {
+    "open": "Release notes",
+    "title": "Release notes of {name}",
+    "description": "Generate a draft from the finished tasks, edit it, then save it on the release. Saved notes describe the GitLab release when it is published.",
+    "language": "Language",
+    "refs": "Task references and merge requests",
+    "generate": "Generate draft",
+    "placeholder": "## New",
+    "copy": "Copy",
+    "download": "Markdown",
+    "saved": "Release notes saved",
+    "copied": "Copied"
   }
 }

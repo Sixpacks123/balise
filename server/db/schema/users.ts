@@ -1,4 +1,4 @@
-import type { InviteRole } from '#shared/schemas/admin'
+import type { InviteRole } from '../../../shared/schemas/admin'
 import { boolean, index, integer, pgEnum, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {

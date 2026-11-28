@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -95,6 +95,12 @@ const tools: Record<string, Tool> = {
     input: v1UpdateReleaseFields.extend(v1PlanningParamsSchema.shape),
     readOnly: false,
     run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
+  },
+  get_release_notes: {
+    description: 'Release notes of a release: the saved ones and a Markdown draft from its finished tasks, grouped by label. Reword the draft for the audience, then save it with update_release notes.',
+    input: v1ReleaseNotesQuerySchema.extend({ refs: z.boolean().default(true) }).extend(v1PlanningParamsSchema.shape),
+    readOnly: true,
+    run: (db, a, { key, name, ...options }: { key: string, name: string, locale: 'en' | 'fr', refs: boolean }) => ops.getReleaseNotes(db, a, key, name, options)
   },
   publish_gitlab_release: {
     description: 'Publish a release in GitLab, for an admin of a project synced two-way: creates the tag named after the release from the default branch if missing, and the GitLab release, then marks it released. Ask the user to confirm first: a published GitLab release is public to the project.',

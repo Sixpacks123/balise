@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { projectRoles } from '#shared/schemas/projects'
+import { projectRoles, type ReleaseNoteSection } from '#shared/schemas/projects'
 
 defineOptions({ inheritAttrs: false })
 
@@ -11,6 +11,21 @@ const { canManage } = usePermissions()
 const { update } = useProjects()
 const { members: workspaceMembers } = useMembers()
 const { members, set, remove } = useProjectMembers(() => props.project.id)
+const { labels } = useLabels()
+
+const labelItems = computed(() => labels.value.map(label => ({ label: label.name, value: label.id })))
+const sections = ref<Partial<ReleaseNoteSection>[]>([])
+watch(() => props.project.releaseNoteSections, (value) => {
+  sections.value = value.map(section => ({ ...section }))
+}, { immediate: true })
+
+function saveSections() {
+  const complete = sections.value.filter((s): s is ReleaseNoteSection => !!s.labelId && !!s.title?.trim())
+  return run(async () => {
+    await update(props.project.id, { releaseNoteSections: complete })
+    toast.add({ title: t('projectSettings.sections.saved'), color: 'success' })
+  })
+}
 
 const roleItems = computed(() => projectRoles.map(value => ({ label: t(`roles.${value}`), value })))
 const candidates = computed(() => workspaceMembers.value
@@ -55,6 +70,45 @@ async function add() {
         class="lg:ms-auto"
         @update:model-value="setPrivate"
       />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('projectSettings.sections.title')"
+      :description="t('projectSettings.sections.description')"
+      variant="subtle"
+    >
+      <div v-for="(section, index) in sections" :key="index" class="flex flex-wrap gap-2">
+        <USelect
+          v-model="section.labelId"
+          :items="labelItems"
+          :placeholder="t('projectSettings.sections.label')"
+          class="w-48"
+        />
+        <UInput
+          v-model="section.title"
+          :placeholder="t('projectSettings.sections.name')"
+          :maxlength="60"
+          class="flex-1 min-w-40"
+        />
+        <UButton
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          :aria-label="t('projectSettings.sections.remove')"
+          @click="sections.splice(index, 1)"
+        />
+      </div>
+      <div class="flex gap-2">
+        <UButton
+          :label="t('projectSettings.sections.add')"
+          icon="i-lucide-plus"
+          color="neutral"
+          variant="outline"
+          :disabled="sections.length >= 20"
+          @click="sections.push({ title: '' })"
+        />
+        <UButton :label="t('projectSettings.sections.save')" color="neutral" @click="saveSections" />
+      </div>
     </UPageCard>
 
     <div>

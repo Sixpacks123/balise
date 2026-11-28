@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import {
-  v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
+  v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
 
@@ -35,6 +35,7 @@ export const operations: Operation[] = [
   { method: 'post', path: '/projects/{key}/cycles', summary: 'Create a cycle', body: v1CreateCycleSchema, response: v1Cycle, status: 201 },
   { method: 'post', path: '/projects/{key}/releases', summary: 'Create a planned release', body: v1CreateReleaseSchema, response: v1Release, status: 201 },
   { method: 'patch', path: '/projects/{key}/releases/{name}', summary: 'Update a release, or mark it released', body: v1UpdateReleaseSchema, response: v1Release },
+  { method: 'get', path: '/projects/{key}/releases/{name}/notes', summary: 'Release notes: the saved ones and a Markdown draft from the finished tasks, grouped by label', query: v1ReleaseNotesQuerySchema, response: v1ReleaseNotes },
   { method: 'post', path: '/projects/{key}/releases/{name}/gitlab', summary: 'Publish the release in GitLab: creates the tag from the default branch if missing and the GitLab release, then marks it released (admin, project synced two-way)', response: v1Release },
   { method: 'get', path: '/epics', summary: 'Epics of the workspace, with task progress (not for guests)', response: z.array(v1Epic) },
   { method: 'post', path: '/epics', summary: 'Create an epic, a goal grouping tasks across projects', body: v1CreateEpicSchema, response: v1EpicDetail, status: 201 },

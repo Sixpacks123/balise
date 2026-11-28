@@ -162,6 +162,13 @@
       "when": 1795900216117,
       "tag": "0022_calendar_feeds",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795900465871,
+      "tag": "0023_release_notes",
+      "breakpoints": true
     }
   ]
 }

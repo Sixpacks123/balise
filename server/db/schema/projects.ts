@@ -1,6 +1,6 @@
-import { boolean, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { users } from './users'
-import type { projectRoles } from '../../../shared/schemas/projects'
+import type { projectRoles, ReleaseNoteSection } from '../../../shared/schemas/projects'
 import { memberRole, workspaces } from './workspaces'
 
 export const projects = pgTable('projects', {
@@ -11,6 +11,7 @@ export const projects = pgTable('projects', {
   description: text().notNull().default(''),
   taskCounter: integer().notNull().default(0),
   isPrivate: boolean().notNull().default(false),
+  releaseNoteSections: jsonb().$type<ReleaseNoteSection[]>().notNull().default([]),
   archivedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [

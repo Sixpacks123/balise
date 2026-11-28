@@ -42,10 +42,10 @@ export async function gitlabReleaseLinks(db: Db, workspaceId: string, rows: { pr
   }
 }
 
-/** Creates the tag from the default branch, if missing, and the GitLab release; marks the Balise release released. Never deletes. */
+/** Creates the tag from the default branch, if missing, and the GitLab release, described by the release notes when saved; marks the Balise release released. Never deletes. */
 export async function publishGitlabRelease(db: Db, client: GitlabClient, actorId: string, workspaceId: string, releaseId: string) {
   const [release] = await db
-    .select({ projectId: releases.projectId, name: releases.name, description: releases.description })
+    .select({ projectId: releases.projectId, name: releases.name, description: releases.description, notes: releases.notes })
     .from(releases)
     .where(and(eq(releases.workspaceId, workspaceId), eq(releases.id, releaseId)))
   if (!release) {
@@ -60,7 +60,7 @@ export async function publishGitlabRelease(db: Db, client: GitlabClient, actorId
   if (!project.default_branch) {
     throw createError({ status: 400, message: 'The GitLab project has no default branch' })
   }
-  const published = await client.createRelease(link.gitlabProjectId, { tag_name: release.name, name: release.name, description: release.description, ref: project.default_branch })
+  const published = await client.createRelease(link.gitlabProjectId, { tag_name: release.name, name: release.name, description: release.notes || release.description, ref: project.default_branch })
   const item = releaseItem(published)
   await db.transaction(async (tx) => {
     await tx.update(releases).set({ releasedAt: item.updatedAt }).where(and(eq(releases.workspaceId, workspaceId), eq(releases.id, releaseId), isNull(releases.releasedAt)))

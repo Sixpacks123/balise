@@ -34,6 +34,7 @@ export const releases = pgTable('releases', {
   projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
   name: text().notNull(),
   description: text().notNull().default(''),
+  notes: text().notNull().default(''),
   targetDate: date(),
   releasedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()

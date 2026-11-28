@@ -15,6 +15,7 @@ import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIs
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
 import { createReminder } from '../services/notifications'
+import { generateReleaseNotes } from '../services/release-notes'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
@@ -377,8 +378,15 @@ export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z
 export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateReleaseSchema>) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
-  const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
+  const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released, notes: input.notes })
   return compactRelease({ ...row, gitlabUrl: release.gitlabUrl, progress: release.progress })
+}
+
+export async function getReleaseNotes(db: Db, auth: ApiAuth, key: string, name: string, options: { locale: 'en' | 'fr', refs: boolean }) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
+  const { markdown } = await generateReleaseNotes(db, auth.userId, auth.workspaceId, release.id, options)
+  return { release: release.name, saved: release.notes, draft: markdown }
 }
 
 export async function publishGitlabRelease(db: Db, client: GitlabClient, auth: ApiAuth, key: string, name: string) {

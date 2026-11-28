@@ -878,6 +878,16 @@
       "add": "Ajouter",
       "empty": "Aucun rôle de projet : chacun garde son rôle de workspace.",
       "remove": "Retirer"
+    },
+    "sections": {
+      "title": "Sections des notes de version",
+      "description": "Regroupe les tâches terminées d'une release par label, dans cet ordre. Les autres tâches vont dans « Autres changements ». Sans section, chaque label fait la sienne.",
+      "label": "Label",
+      "name": "Titre de la section",
+      "add": "Ajouter une section",
+      "remove": "Retirer",
+      "save": "Enregistrer les sections",
+      "saved": "Sections enregistrées"
     }
   },
   "epics": {
@@ -909,5 +919,18 @@
       "description": "Description",
       "status": "Statut"
     }
+  },
+  "releaseNotes": {
+    "open": "Notes de version",
+    "title": "Notes de version de {name}",
+    "description": "Générez un brouillon depuis les tâches terminées, modifiez-le, puis enregistrez-le sur la release. Les notes enregistrées décrivent la release GitLab à sa publication.",
+    "language": "Langue",
+    "refs": "Références des tâches et merge requests",
+    "generate": "Générer un brouillon",
+    "placeholder": "## Nouveautés",
+    "copy": "Copier",
+    "download": "Markdown",
+    "saved": "Notes de version enregistrées",
+    "copied": "Copié"
   }
 }

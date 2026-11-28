@@ -247,10 +247,22 @@ export const v1CreateReleaseSchema = z.object({
 export const v1UpdateReleaseFields = z.object({
   description: z.string().max(5000).optional(),
   target: z.iso.date().nullable().optional(),
-  released: z.boolean().optional().describe('true marks the release as shipped now')
+  released: z.boolean().optional().describe('true marks the release as shipped now'),
+  notes: z.string().max(50000).optional().describe('Release notes in Markdown, used as the GitLab release description when published')
 })
 
 export const v1UpdateReleaseSchema = v1UpdateReleaseFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1ReleaseNotesQuerySchema = z.object({
+  locale: z.enum(['en', 'fr']).default('en').describe('Language of the section titles'),
+  refs: z.stringbool().default(true).describe('false hides task references and merge requests, for a customer-facing version')
+})
+
+export const v1ReleaseNotes = z.object({
+  release: z.string(),
+  saved: z.string().describe('Notes saved on the release, empty if none'),
+  draft: z.string().describe('Markdown generated from the finished tasks, grouped by label')
+})
 
 export const v1PlanningParamsSchema = z.object({
   key: projectKeySchema,
