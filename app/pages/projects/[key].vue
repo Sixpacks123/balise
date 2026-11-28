@@ -86,15 +86,13 @@ function createTask(defaults?: Partial<CreateTaskInput>) {
   createDefaults.value = defaults
   createOpen.value = true
 }
-const openRef = computed({
-  get: () => typeof route.query.task === 'string' ? route.query.task : undefined,
-  set: ref => router.replace({ query: { ...route.query, task: ref } })
-})
-
-const openTaskItem = computed(() => tasks.value.find(task => task.ref === openRef.value))
-
 function openTask(task: TaskItem) {
-  openRef.value = task.ref
+  return navigateTo(taskPath(task.ref))
+}
+
+// Older links open the task through ?task=REF.
+if (typeof route.query.task === 'string') {
+  await navigateTo(taskPath(route.query.task), { replace: true })
 }
 </script>
 
@@ -227,14 +225,6 @@ function openTask(task: TaskItem) {
         @open="openTask"
         @filter="showTasks"
         @create="createTask"
-      />
-      <TasksSlideover
-        :task="openTaskItem"
-        :members="members"
-        :labels="labels"
-        :planning="planning"
-        :update="update"
-        @close="openRef = undefined"
       />
       <TasksCreateModal
         v-if="project"

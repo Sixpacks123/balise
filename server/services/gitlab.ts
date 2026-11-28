@@ -1,13 +1,14 @@
-import { and, desc, eq, inArray, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
 import type { Db } from '../db'
-import { gitlabIssueQueue, gitlabItems, gitlabLinks, gitlabSkippedIssues, gitlabTaskIssues, projects, tasks, type GitlabIssueSnapshot } from '../db/schema'
+import { gitlabIssueQueue, gitlabItems, gitlabLinks, gitlabSkippedIssues, gitlabTaskIssues, projects, tasks, users, type GitlabIssueSnapshot, type GitlabPerson } from '../db/schema'
 import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
 import { applyRemoteIssue, importNewIssue, refreshRemoteIssue } from './gitlab-issues'
 import { followMergeRequest } from './gitlab-merge-requests'
+import { notifyFailedPipeline, notifyReviewers } from './gitlab-notifications'
 import { followGitlabRelease } from './gitlab-releases'
 
 export type GitlabItemInput = {
@@ -22,13 +23,37 @@ export type GitlabItemInput = {
   text: string
   issue?: GitlabIssueSnapshot
   draft?: boolean
+  authorId?: number | null
+  reviewers?: GitlabPerson[]
+  assignees?: GitlabPerson[]
+  targetBranch?: string | null
+  mergeStatus?: string | null
+  openedAt?: Date | null
 }
 
 export type GitlabLink = typeof gitlabLinks.$inferSelect
 
 type GitlabProject = { id: number, path_with_namespace: string, web_url: string, default_branch: string | null }
-export type GitlabMergeRequest = { iid: number, title: string, description: string | null, state: string, draft?: boolean, web_url: string, source_branch: string, updated_at: string, author: Author }
-type Author = { username?: string } | null | undefined
+export type GitlabMergeRequest = {
+  iid: number
+  title: string
+  description: string | null
+  state: string
+  draft?: boolean
+  web_url: string
+  source_branch: string
+  target_branch?: string
+  detailed_merge_status?: string | null
+  created_at?: string | null
+  updated_at: string
+  author: Author
+  reviewers?: GitlabUser[]
+  assignees?: GitlabUser[]
+}
+type Author = { id?: number, username?: string } | null | undefined
+type GitlabUser = { id: number, username: string, name?: string | null }
+
+const person = (user: GitlabUser): GitlabPerson => ({ id: user.id, username: user.username, name: user.name || user.username })
 
 export type GitlabIssue = {
   iid: number
@@ -65,7 +90,24 @@ export function issueSnapshot(issue: Pick<GitlabIssue, 'title' | 'description' |
 }
 
 export function mergeRequestItem(m: GitlabMergeRequest): GitlabItemInput {
-  return { kind: 'merge_request', externalId: String(m.iid), title: m.title, state: m.state, url: m.web_url, ref: m.source_branch, author: m.author?.username ?? null, updatedAt: new Date(m.updated_at), text: `${m.title}\n${m.source_branch}\n${m.description ?? ''}`, draft: m.draft ?? false }
+  return {
+    kind: 'merge_request',
+    externalId: String(m.iid),
+    title: m.title,
+    state: m.state,
+    url: m.web_url,
+    ref: m.source_branch,
+    author: m.author?.username ?? null,
+    updatedAt: new Date(m.updated_at),
+    text: `${m.title}\n${m.source_branch}\n${m.description ?? ''}`,
+    draft: m.draft ?? false,
+    authorId: m.author?.id ?? null,
+    reviewers: (m.reviewers ?? []).map(person),
+    assignees: (m.assignees ?? []).map(person),
+    targetBranch: m.target_branch ?? null,
+    mergeStatus: m.detailed_merge_status ?? null,
+    openedAt: m.created_at ? new Date(m.created_at) : null
+  }
 }
 
 export type GitlabRelease = { tag_name: string, name: string | null, description: string | null, released_at: string, author: Author, _links: { self: string } }
@@ -195,13 +237,16 @@ export function createGitlabClient(config: { url: string, token: string }) {
       type Pipeline = { id: number, ref: string, status: string, web_url: string, updated_at: string }
       type Tag = { name: string, message: string | null, commit: { created_at: string, author_name?: string } }
 
-      const [issues, mergeRequests, pipelines, tags, releases] = await Promise.all([
+      // Open merge requests are always read again: their reviewers and merge status matter for as long as they are open.
+      const [issues, changedMergeRequests, openMergeRequests, pipelines, tags, releases] = await Promise.all([
         get<GitlabIssue[]>(`${base}/issues`, updated),
         get<GitlabMergeRequest[]>(`${base}/merge_requests`, updated),
+        since ? get<GitlabMergeRequest[]>(`${base}/merge_requests`, { state: 'opened' }) : [],
         get<Pipeline[]>(`${base}/pipelines`, updated),
         get<Tag[]>(`${base}/repository/tags`),
         get<GitlabRelease[]>(`${base}/releases`)
       ])
+      const mergeRequests = [...changedMergeRequests, ...openMergeRequests.filter(open => !changedMergeRequests.some(m => m.iid === open.iid))]
       return [
         ...issues.map(issueItem),
         ...mergeRequests.map(mergeRequestItem),
@@ -223,7 +268,9 @@ export function webhookItem(payload: Exclude<GitlabWebhook, { object_kind: 'note
     }
     case 'merge_request': {
       const a = payload.object_attributes
-      return mergeRequestItem({ ...a, description: a.description ?? null, draft: a.draft ?? undefined, web_url: a.url, author: payload.user })
+      // The hook names who acted, not the author: the author's name is kept from the last read when they differ.
+      const author = payload.user?.id === a.author_id ? payload.user : { id: a.author_id ?? undefined }
+      return mergeRequestItem({ ...a, description: a.description ?? null, draft: a.draft ?? undefined, target_branch: a.target_branch ?? undefined, web_url: a.url, author, reviewers: payload.reviewers ?? undefined, assignees: payload.assignees ?? undefined })
     }
     case 'pipeline': {
       const a = payload.object_attributes
@@ -274,22 +321,41 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
   const taskIds = await resolveTaskIds(db, link, items)
   // The catch-up job reads every release again: only a new state may move a task or a release.
   const known = await db
-    .select({ kind: gitlabItems.kind, externalId: gitlabItems.externalId, state: gitlabItems.state, title: gitlabItems.title })
+    .select({ kind: gitlabItems.kind, externalId: gitlabItems.externalId, state: gitlabItems.state, title: gitlabItems.title, reviewers: gitlabItems.reviewers })
     .from(gitlabItems)
     .where(and(eq(gitlabItems.workspaceId, link.workspaceId), eq(gitlabItems.linkId, link.id), inArray(gitlabItems.externalId, items.map(item => item.externalId))))
   const changed = (item: GitlabItemInput) => !known.some(row => row.kind === item.kind && row.externalId === item.externalId && row.state === item.state && row.title === item.title)
   await db.transaction(async (tx) => {
-    for (const [index, { text: _text, issue: _issue, draft: _draft, ...item }] of items.entries()) {
+    for (const [index, { text: _text, issue: _issue, ...item }] of items.entries()) {
       const values = { ...item, workspaceId: link.workspaceId, linkId: link.id, taskId: taskIds[index] }
-      await tx
+      const [row] = await tx
         .insert(gitlabItems)
         .values(values)
         .onConflictDoUpdate({
           target: [gitlabItems.linkId, gitlabItems.kind, gitlabItems.externalId],
-          set: { title: values.title, state: values.state, url: values.url, ref: values.ref, author: values.author, taskId: values.taskId, updatedAt: values.updatedAt }
+          set: {
+            title: values.title,
+            state: values.state,
+            url: values.url,
+            ref: values.ref,
+            author: sql`coalesce(excluded.author, ${gitlabItems.author})`,
+            taskId: values.taskId,
+            updatedAt: values.updatedAt,
+            ...(item.kind === 'merge_request' && { draft: values.draft, authorId: values.authorId, reviewers: values.reviewers, assignees: values.assignees, targetBranch: values.targetBranch, mergeStatus: values.mergeStatus, ...(values.openedAt && { openedAt: values.openedAt }) })
+          }
         })
+        .returning({ id: gitlabItems.id })
+      // The first sync of a link reads the past: it notifies nobody.
+      if (link.lastSyncedAt && item.kind === 'merge_request' && item.state === 'opened') {
+        const before = known.find(k => k.kind === 'merge_request' && k.externalId === item.externalId)?.reviewers ?? []
+        const added = (item.reviewers ?? []).filter(person => !before.some(old => old.id === person.id))
+        await notifyReviewers(tx, link.workspaceId, row!.id, added.map(person => person.id))
+      }
       if (!changed(items[index]!)) {
         continue
+      }
+      if (link.lastSyncedAt && item.kind === 'pipeline' && item.state === 'failed') {
+        await notifyFailedPipeline(tx, link, item.externalId, item.ref)
       }
       if (link.followMergeRequests && item.kind === 'merge_request' && values.taskId) {
         await followMergeRequest(tx, link, values.taskId, items[index]!)
@@ -397,6 +463,50 @@ export async function unlinkProject(db: Db, actorId: string, workspaceId: string
   })
 }
 
+const itemColumns = {
+  id: gitlabItems.id,
+  linkId: gitlabItems.linkId,
+  kind: gitlabItems.kind,
+  externalId: gitlabItems.externalId,
+  title: gitlabItems.title,
+  state: gitlabItems.state,
+  url: gitlabItems.url,
+  ref: gitlabItems.ref,
+  author: gitlabItems.author,
+  taskId: gitlabItems.taskId,
+  draft: gitlabItems.draft,
+  reviewers: gitlabItems.reviewers,
+  assignees: gitlabItems.assignees,
+  targetBranch: gitlabItems.targetBranch,
+  mergeStatus: gitlabItems.mergeStatus,
+  openedAt: gitlabItems.openedAt,
+  updatedAt: gitlabItems.updatedAt
+}
+
+type ItemRow = { linkId: string, kind: GitlabItemKind, externalId: string, ref: string | null }
+
+/** The latest pipeline of each merge request: on its source branch, or on its merge request ref. */
+async function withPipelines<T extends ItemRow>(db: Db, workspaceId: string, rows: T[]) {
+  const mergeRequests = rows.filter(row => row.kind === 'merge_request')
+  const refsOf = (row: Omit<ItemRow, 'linkId'>) => [...row.ref ? [row.ref] : [], `refs/merge-requests/${row.externalId}/head`]
+  const pipelines = mergeRequests.length
+    ? await db
+        .select({ linkId: gitlabItems.linkId, ref: gitlabItems.ref, status: gitlabItems.state, url: gitlabItems.url })
+        .from(gitlabItems)
+        .where(and(
+          eq(gitlabItems.workspaceId, workspaceId),
+          eq(gitlabItems.kind, 'pipeline'),
+          inArray(gitlabItems.linkId, [...new Set(mergeRequests.map(row => row.linkId))]),
+          inArray(gitlabItems.ref, mergeRequests.flatMap(refsOf))
+        ))
+        .orderBy(desc(gitlabItems.updatedAt))
+    : []
+  return rows.map(({ linkId, ...row }) => {
+    const pipeline = row.kind === 'merge_request' ? pipelines.find(p => p.linkId === linkId && p.ref !== null && refsOf(row).includes(p.ref)) : undefined
+    return { ...row, pipeline: pipeline ? { status: pipeline.status, url: pipeline.url } : null }
+  })
+}
+
 export async function listGitlabItems(db: Db, actorId: string, workspaceId: string, filter: { projectId?: string, taskId?: string, kind?: GitlabItemKind, limit: number }) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const conditions: (SQL | undefined)[] = [
@@ -406,22 +516,46 @@ export async function listGitlabItems(db: Db, actorId: string, workspaceId: stri
     filter.taskId ? eq(gitlabItems.taskId, filter.taskId) : undefined,
     filter.kind ? eq(gitlabItems.kind, filter.kind) : undefined
   ]
-  return db
-    .select({
-      id: gitlabItems.id,
-      kind: gitlabItems.kind,
-      externalId: gitlabItems.externalId,
-      title: gitlabItems.title,
-      state: gitlabItems.state,
-      url: gitlabItems.url,
-      ref: gitlabItems.ref,
-      author: gitlabItems.author,
-      taskId: gitlabItems.taskId,
-      updatedAt: gitlabItems.updatedAt
-    })
+  const rows = await db
+    .select(itemColumns)
     .from(gitlabItems)
     .innerJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
     .where(and(...conditions))
     .orderBy(desc(gitlabItems.updatedAt))
     .limit(filter.limit)
+  return withPipelines(db, workspaceId, rows)
+}
+
+/** Open merge requests of the workspace that the actor wrote, reviews or is assigned, through their linked GitLab account. */
+export async function listMyMergeRequests(db: Db, actorId: string, workspaceId: string) {
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const [user] = await db.select({ gitlabUserId: users.gitlabUserId }).from(users).where(eq(users.id, actorId))
+  const gitlabUserId = user?.gitlabUserId
+  if (!gitlabUserId) {
+    return { linked: false, mergeRequests: [] }
+  }
+  const includes = (column: typeof gitlabItems.reviewers | typeof gitlabItems.assignees) => sql`${column} @> ${JSON.stringify([{ id: gitlabUserId }])}::jsonb`
+  const rows = await db
+    .select({ ...itemColumns, authorId: gitlabItems.authorId, projectKey: projects.key, projectName: projects.name, taskNumber: tasks.number, taskTitle: tasks.title })
+    .from(gitlabItems)
+    .innerJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
+    .innerJoin(projects, and(eq(projects.id, gitlabLinks.projectId), eq(projects.workspaceId, workspaceId)))
+    .leftJoin(tasks, and(eq(tasks.id, gitlabItems.taskId), eq(tasks.workspaceId, workspaceId)))
+    .where(and(
+      eq(gitlabItems.workspaceId, workspaceId),
+      visible(gitlabLinks.projectId),
+      eq(gitlabItems.kind, 'merge_request'),
+      eq(gitlabItems.state, 'opened'),
+      or(eq(gitlabItems.authorId, gitlabUserId), includes(gitlabItems.reviewers), includes(gitlabItems.assignees))
+    ))
+    .orderBy(desc(gitlabItems.updatedAt))
+    .limit(200)
+  const mergeRequests = (await withPipelines(db, workspaceId, rows)).map(({ authorId, taskNumber, taskTitle, ...row }) => ({
+    ...row,
+    task: taskNumber === null ? null : { ref: `${row.projectKey}-${taskNumber}`, title: taskTitle! },
+    reviewing: row.reviewers.some(person => person.id === gitlabUserId),
+    assigned: row.assignees.some(person => person.id === gitlabUserId),
+    authored: authorId === gitlabUserId
+  }))
+  return { linked: true, mergeRequests }
 }
