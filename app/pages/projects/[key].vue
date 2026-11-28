@@ -220,14 +220,11 @@ function openTask(task: TaskItem) {
       />
       <TasksSlideover
         :task="openTaskItem"
-        :tasks="tasks"
         :members="members"
         :labels="labels"
         :planning="planning"
         :update="update"
         @close="openRef = undefined"
-        @open="openTask"
-        @create="createTask"
       />
       <TasksCreateModal
         v-if="project"

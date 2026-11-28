@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { listActivity, logActivity, workspaceChannel } from './activity'
 import { addMember, removeMember } from './members'
+import { createProject } from './projects'
+import { createTask, updateTask } from './tasks'
 
 const db = useTestDb()
 
@@ -39,5 +42,21 @@ describe('activity', () => {
       ['member', 'added', newcomer.id]
     ])
     await expect(listActivity(db, outsider.id, workspace.id, { limit: 10 })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('lists the history of one task', async () => {
+    const owner = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, owner.id)
+    const project = await createProject(db, owner.id, workspace.id, { key: 'ACT', name: 'Activity', description: '' })
+    const input: Omit<CreateTaskInput, 'title'> = { projectId: project.id, parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+    const task = await createTask(db, owner.id, workspace.id, { ...input, title: 'Tracked' })
+    await createTask(db, owner.id, workspace.id, { ...input, title: 'Other' })
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'in_progress' })
+
+    const entries = await listActivity(db, owner.id, workspace.id, { limit: 10, taskId: task.id })
+    expect(entries.map(e => [e.action, e.data.status])).toEqual([
+      ['updated', 'in_progress'],
+      ['created', undefined]
+    ])
   })
 })

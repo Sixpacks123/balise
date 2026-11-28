@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import type { BreadcrumbItem } from '@nuxt/ui'
+import type { CreateTaskInput, TaskPriority, TaskRecurrence, TaskStatus } from '#shared/schemas/tasks'
+
+defineOptions({ inheritAttrs: false })
+
+const props = defineProps<{
+  project: ProjectItem
+  tasks: TaskItem[]
+  members: MemberItem[]
+  labels: LabelItem[]
+  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  update: (task: TaskItem, changes: TaskChanges) => Promise<void>
+}>()
+const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
+
+const route = useRoute()
+const toast = useToast()
+const { canEdit } = usePermissions()
+
+const taskRef = computed(() => `${props.project.key}-${route.params.number}`)
+const task = computed(() => props.tasks.find(item => item.ref === taskRef.value))
+const parent = computed(() => props.tasks.find(item => item.id === task.value?.parentId))
+
+const { status, remove } = useTasks(() => props.project.id)
+const { tasks: workspaceTasks } = useTasks('all')
+const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
+
+useSeoMeta({ title: () => task.value ? `${task.value.ref} ${task.value.title}` : taskRef.value })
+
+const breadcrumb = computed<BreadcrumbItem[]>(() => [
+  { label: props.project.name, to: `/projects/${props.project.key}` },
+  ...(parent.value ? [{ label: parent.value.ref, to: taskPath(parent.value.ref) }] : []),
+  { label: taskRef.value }
+])
+
+const blockerItems = computed(() => workspaceTasks.value
+  .filter(item => item.id !== task.value?.id)
+  .map(item => ({ label: `${item.ref} ${item.title}`, value: item.id })))
+
+const title = ref('')
+const description = ref('')
+const editingDescription = ref(false)
+watch(task, (value) => {
+  title.value = value?.title ?? ''
+  if (!editingDescription.value) {
+    description.value = value?.description ?? ''
+  }
+}, { immediate: true })
+
+function save(changes: TaskChanges) {
+  if (task.value) {
+    props.update(task.value, changes)
+  }
+}
+
+async function saveDescription() {
+  await save({ description: description.value })
+  editingDescription.value = false
+}
+
+function cancelDescription() {
+  description.value = task.value?.description ?? ''
+  editingDescription.value = false
+}
+
+async function removeTask() {
+  if (!task.value) {
+    return
+  }
+  try {
+    await remove(task.value.id)
+    await navigateTo(`/projects/${props.project.key}`)
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+</script>
+
+<template>
+  <UEmpty
+    v-if="!task"
+    :icon="status === 'pending' ? 'i-lucide-loader' : 'i-lucide-file-x'"
+    :title="status === 'pending' ? 'Loading task' : 'Task not found'"
+  />
+  <div v-else class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="min-w-0 space-y-8">
+      <div class="space-y-2">
+        <UBreadcrumb :items="breadcrumb" />
+        <UInput
+          v-model="title"
+          size="xl"
+          variant="ghost"
+          class="w-full"
+          :ui="{ base: 'text-2xl font-semibold px-0' }"
+          :disabled="!canEdit"
+          @change="title.trim() && title !== task.title && save({ title: title.trim() })"
+        />
+        <div class="flex items-center gap-2 text-sm text-muted">
+          <UBadge
+            :label="statusMeta[task.status].label"
+            :icon="statusMeta[task.status].icon"
+            color="neutral"
+            variant="subtle"
+          />
+          <span>Created {{ new Date(task.createdAt).toLocaleDateString() }}</span>
+        </div>
+      </div>
+
+      <section class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="font-medium text-highlighted">
+            Description
+          </h2>
+          <UButton
+            v-if="canEdit && !editingDescription"
+            label="Edit"
+            icon="i-lucide-pencil"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            @click="editingDescription = true"
+          />
+        </div>
+        <template v-if="editingDescription">
+          <TasksEditor v-model="description" placeholder="Describe the task" />
+          <div class="flex gap-2">
+            <UButton label="Save" size="sm" @click="saveDescription" />
+            <UButton
+              label="Cancel"
+              size="sm"
+              color="neutral"
+              variant="ghost"
+              @click="cancelDescription"
+            />
+          </div>
+        </template>
+        <TasksMarkdown v-else-if="task.description" :value="task.description" />
+        <p v-else class="text-sm text-muted">
+          No description.
+        </p>
+      </section>
+
+      <TasksSubtasks
+        v-if="!task.parentId"
+        :task="task"
+        :tasks="tasks"
+        @create="defaults => emit('create', defaults)"
+      />
+
+      <TasksDependencies :task="task" />
+
+      <section v-if="gitlabItems.length" class="space-y-2">
+        <h2 class="font-medium text-highlighted">
+          GitLab
+        </h2>
+        <ul role="list" class="space-y-1 text-sm">
+          <li v-for="item in gitlabItems" :key="item.id" class="flex items-center gap-2">
+            <UIcon :name="item.kind === 'merge_request' ? 'i-lucide-git-pull-request' : 'i-lucide-circle-dot'" class="size-4 text-muted" />
+            <ULink :to="item.url" target="_blank" class="truncate">
+              {{ item.kind === 'merge_request' ? '!' : '#' }}{{ item.externalId }} {{ item.title }}
+            </ULink>
+            <UBadge
+              :label="item.state"
+              variant="subtle"
+              color="neutral"
+              size="sm"
+            />
+          </li>
+        </ul>
+      </section>
+
+      <TasksTimeline :task="task" />
+    </div>
+
+    <aside class="space-y-6 lg:border-s lg:border-default lg:ps-6">
+      <TasksFields
+        :status="task.status"
+        :priority="task.priority"
+        :assignee-id="task.assigneeId"
+        :due-date="task.dueDate"
+        :recurrence="task.recurrence"
+        :label-ids="task.labelIds"
+        :milestone-id="task.milestoneId"
+        :cycle-id="task.cycleId"
+        :release-ids="task.releaseIds"
+        :members="members"
+        :labels="labels"
+        :planning="planning"
+        :class="{ 'pointer-events-none opacity-75': !canEdit }"
+        @update:status="(status: TaskStatus) => save({ status })"
+        @update:priority="(priority: TaskPriority) => save({ priority })"
+        @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
+        @update:due-date="(dueDate: string | null) => save({ dueDate })"
+        @update:recurrence="(recurrence: TaskRecurrence | null) => save({ recurrence })"
+        @update:label-ids="(labelIds: string[]) => save({ labelIds })"
+        @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
+        @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
+        @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
+      />
+
+      <UFormField label="Blocked by">
+        <USelectMenu
+          :model-value="task.blockedBy.map(blocker => blocker.id)"
+          :items="blockerItems"
+          value-key="value"
+          multiple
+          placeholder="No blocking task"
+          class="w-full"
+          :disabled="!canEdit"
+          @update:model-value="(blockedByIds: string[]) => save({ blockedByIds })"
+        />
+      </UFormField>
+
+      <UFormField v-if="task.parentId && canEdit" label="Parent task">
+        <UButton
+          label="Detach from parent"
+          icon="i-lucide-unlink"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          @click="save({ parentId: null })"
+        />
+      </UFormField>
+
+      <TasksReminders :task-id="task.id" />
+
+      <UButton
+        v-if="canEdit"
+        label="Delete task"
+        color="error"
+        variant="ghost"
+        icon="i-lucide-trash"
+        @click="removeTask"
+      />
+    </aside>
+  </div>
+</template>

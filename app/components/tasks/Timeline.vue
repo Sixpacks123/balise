@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import type { TimelineItem } from '@nuxt/ui'
+import type { TaskStatus } from '#shared/schemas/tasks'
+
+const props = defineProps<{ task: TaskItem }>()
+
+const toast = useToast()
+const { user } = useUserSession()
+const { canComment, canManage } = usePermissions()
+const { comments, add, remove } = useTaskComments(() => props.task.id)
+const { entries } = useTaskActivity(() => props.task.id)
+
+const fieldNames: Record<string, string> = {
+  title: 'the title',
+  description: 'the description',
+  priority: 'the priority',
+  assigneeId: 'the assignee',
+  dueDate: 'the due date',
+  recurrence: 'the recurrence',
+  labelIds: 'the labels',
+  milestoneId: 'the milestone',
+  cycleId: 'the cycle',
+  releaseIds: 'the releases',
+  blockedByIds: 'the dependencies',
+  parentId: 'the parent task'
+}
+
+function describe(entry: typeof entries.value[number]) {
+  const actor = entry.actorName ?? 'Someone'
+  if (entry.action === 'created') {
+    return `${actor} created the task`
+  }
+  if (entry.data.status) {
+    return `${actor} moved it to ${statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status}`
+  }
+  const fields = (entry.data.fields as string[] | undefined ?? []).map(field => fieldNames[field]).filter(Boolean)
+  return fields.length ? `${actor} changed ${fields.join(', ')}` : `${actor} updated the task`
+}
+
+type Item = TimelineItem & { at: number } & ({ slot?: undefined } | { slot: 'comment', commentId: string, authorId: string | null, body: string })
+
+const items = computed<Item[]>(() => [
+  ...entries.value.map(entry => ({
+    at: new Date(entry.createdAt).getTime(),
+    title: describe(entry),
+    date: new Date(entry.createdAt).toLocaleString(),
+    icon: entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
+  })),
+  ...comments.value.map(comment => ({
+    at: new Date(comment.createdAt).getTime(),
+    title: comment.authorName ?? 'Former member',
+    date: new Date(comment.createdAt).toLocaleString(),
+    icon: 'i-lucide-message-square',
+    slot: 'comment' as const,
+    commentId: comment.id,
+    authorId: comment.authorId,
+    body: comment.body
+  }))
+].sort((a, b) => a.at - b.at))
+
+const newComment = ref('')
+
+async function onComment() {
+  try {
+    await add(newComment.value)
+    newComment.value = ''
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+
+async function onRemove(id: string) {
+  try {
+    await remove(id)
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+</script>
+
+<template>
+  <section class="space-y-4">
+    <h2 class="font-medium text-highlighted">
+      Activity
+    </h2>
+    <UTimeline
+      :items="items"
+      color="neutral"
+      size="xs"
+      :ui="{ wrapper: 'w-full min-w-0' }"
+    >
+      <template #comment-description="{ item }">
+        <div class="mt-1 rounded-md border border-default px-4 py-2 text-default">
+          <TasksMarkdown :value="item.body" />
+        </div>
+      </template>
+      <template #comment-title="{ item }">
+        <div class="flex items-center justify-between gap-2">
+          <span>{{ item.title }}</span>
+          <UButton
+            v-if="canComment && (canManage || item.authorId === user?.id)"
+            icon="i-lucide-trash"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            aria-label="Delete comment"
+            @click="onRemove(item.commentId)"
+          />
+        </div>
+      </template>
+    </UTimeline>
+    <form v-if="canComment" class="space-y-2" @submit.prevent="onComment">
+      <TasksEditor v-model="newComment" placeholder="Write a comment" />
+      <UButton type="submit" label="Comment" :disabled="!newComment.trim()" />
+    </form>
+  </section>
+</template>
