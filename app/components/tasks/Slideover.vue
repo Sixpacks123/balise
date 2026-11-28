@@ -23,6 +23,19 @@ const taskId = () => props.task?.id
 const { remove } = useTasks(() => props.task?.projectId)
 const { comments, add: addTaskComment, remove: removeComment } = useTaskComments(taskId)
 const { items: gitlabItems } = useTaskGitlab(taskId)
+const { tasks: workspaceTasks } = useTasks('all')
+const blockerItems = computed(() => workspaceTasks.value
+  .filter(task => task.id !== props.task?.id)
+  .map(task => ({ label: `${task.ref} ${task.title}`, value: task.id })))
+const lateBlockers = computed(() => {
+  const due = props.task?.dueDate
+  return due ? props.task!.blockedBy.filter(blocker => blocker.dueDate && blocker.dueDate > due && !['done', 'canceled'].includes(blocker.status)) : []
+})
+
+function taskLink(ref: string) {
+  return `/projects/${ref.split('-')[0]}?task=${ref}`
+}
+
 const { reminders, add: addReminder, remove: removeReminder } = useTaskReminders(taskId)
 
 const remindAt = ref('')
@@ -173,6 +186,53 @@ async function removeTask() {
               </button>
             </li>
           </ul>
+        </section>
+
+        <section class="space-y-2">
+          <h3 class="text-sm font-medium text-highlighted">
+            Dependencies
+          </h3>
+          <UFormField label="Blocked by">
+            <USelectMenu
+              :model-value="task.blockedBy.map(blocker => blocker.id)"
+              :items="blockerItems"
+              value-key="value"
+              multiple
+              placeholder="No blocking task"
+              class="w-full"
+              :disabled="!canEdit"
+              @update:model-value="(blockedByIds: string[]) => save({ blockedByIds })"
+            />
+          </UFormField>
+          <UAlert
+            v-for="blocker in lateBlockers"
+            :key="blocker.id"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="`${blocker.ref} is due ${blocker.dueDate}, after this task.`"
+          />
+          <ul role="list" class="space-y-1 text-sm">
+            <li v-for="blocker in task.blockedBy" :key="blocker.id" class="flex items-center gap-2">
+              <UIcon :name="statusMeta[blocker.status].icon" class="size-4 text-muted" />
+              <ULink :to="taskLink(blocker.ref)" class="truncate">
+                {{ blocker.ref }} {{ blocker.title }}
+              </ULink>
+            </li>
+          </ul>
+          <div v-if="task.blocks.length" class="space-y-1 text-sm">
+            <p class="text-muted">
+              Blocks
+            </p>
+            <ul role="list" class="space-y-1">
+              <li v-for="blocked in task.blocks" :key="blocked.id" class="flex items-center gap-2">
+                <UIcon :name="statusMeta[blocked.status].icon" class="size-4 text-muted" />
+                <ULink :to="taskLink(blocked.ref)" class="truncate">
+                  {{ blocked.ref }} {{ blocked.title }}
+                </ULink>
+              </li>
+            </ul>
+          </div>
         </section>
 
         <section class="space-y-2">

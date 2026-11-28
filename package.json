@@ -18,6 +18,8 @@
     "@iconify-json/lucide": "^1.2.158",
     "@iconify-json/simple-icons": "^1.2.103",
     "@nuxt/ui": "^4.13.0",
+    "@unovis/ts": "^1.8.1",
+    "@unovis/vue": "^1.8.1",
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",
     "drizzle-orm": "^0.45.4",

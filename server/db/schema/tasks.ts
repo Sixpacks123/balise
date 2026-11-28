@@ -74,3 +74,12 @@ export const comments = pgTable('comments', {
 }, t => [
   index().on(t.taskId, t.createdAt)
 ])
+
+export const taskDependencies = pgTable('task_dependencies', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  blockerId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  blockedId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' })
+}, t => [
+  primaryKey({ columns: [t.blockerId, t.blockedId] }),
+  index().on(t.blockedId)
+])
