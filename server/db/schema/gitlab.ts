@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { projects } from './projects'
-import { tasks } from './tasks'
+import { comments, tasks } from './tasks'
 import { workspaces } from './workspaces'
 
 export const gitlabSyncMode = pgEnum('gitlab_sync_mode', ['read', 'two_way'])
@@ -65,6 +65,7 @@ export const gitlabTaskIssues = pgTable('gitlab_task_issues', {
   issueIid: integer().notNull(),
   url: text().notNull(),
   snapshot: jsonb().$type<GitlabIssueSnapshot>().notNull(),
+  linkedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   remoteUpdatedAt: timestamp({ withTimezone: true }).notNull(),
   pendingAt: timestamp({ withTimezone: true }),
@@ -74,4 +75,21 @@ export const gitlabTaskIssues = pgTable('gitlab_task_issues', {
 }, t => [
   unique().on(t.linkId, t.issueIid),
   index().on(t.nextAttemptAt)
+])
+
+/** Who wrote a comment: its side is the source of truth, the other side mirrors it. */
+export const gitlabNoteOrigin = pgEnum('gitlab_note_origin', ['balise', 'gitlab'])
+
+export const gitlabCommentNotes = pgTable('gitlab_comment_notes', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskIssueId: uuid().notNull().references(() => gitlabTaskIssues.id, { onDelete: 'cascade' }),
+  commentId: uuid().unique().references(() => comments.id, { onDelete: 'set null' }),
+  noteId: integer().notNull(),
+  origin: gitlabNoteOrigin().notNull(),
+  /** Text last synced, as the source side has it */
+  body: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  unique().on(t.taskIssueId, t.noteId)
 ])

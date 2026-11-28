@@ -6,6 +6,7 @@ import type { Db } from '../db'
 import { gitlabLinks, gitlabTaskIssues, labels, members, milestones, projects, taskLabels, tasks, users, type GitlabIssueSnapshot } from '../db/schema'
 import { requireRole } from './access'
 import { logActivity } from './activity'
+import { syncComments } from './gitlab-comments'
 import { getLink, issueItem, issueSnapshot, upsertItems, type GitlabClient, type GitlabLink } from './gitlab'
 import { getTask, insertTask, scheduleNextOccurrenceOf, setLabels } from './tasks'
 
@@ -267,6 +268,7 @@ async function pushTaskIssue(db: Db, client: GitlabClient, link: GitlabLink, iss
       })
       .where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.id, issue.id)))
   })
+  await syncComments(db, client, link, issue)
 }
 
 // No workspace filter: the push job acts for no user, on every two-way link.
@@ -340,19 +342,31 @@ export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, re
   })
 }
 
-/** For a webhook, which lacks assignees, labels and milestone titles: reads a linked issue again from the API. */
-export async function refreshRemoteIssue(db: Db, client: GitlabClient, link: GitlabLink, iid: number) {
+async function findTaskIssue(db: Db, link: GitlabLink, iid: number) {
   if (link.mode !== 'two_way') {
-    return
+    return undefined
   }
-  const [linked] = await db.select({ id: gitlabTaskIssues.id }).from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
+  const [issue] = await db.select().from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
+  return issue
+}
+
+/**
+ * For a webhook, which lacks assignees, labels and milestone titles: reads a linked issue and its notes again from the API.
+ * A failure is caught up by the scheduled sync, and the webhook still succeeds.
+ */
+export async function refreshRemoteIssue(db: Db, client: GitlabClient, link: GitlabLink, iid: number, { fields = true } = {}) {
+  const linked = await findTaskIssue(db, link, iid)
   if (!linked) {
     return
   }
-  // A failure here is caught up by the scheduled sync; the webhook still succeeds.
-  const issue = await client.getIssue(link.gitlabProjectId, iid).catch(() => null)
-  if (issue) {
-    await applyRemoteIssue(db, link, iid, issueSnapshot(issue), new Date(issue.updated_at))
+  try {
+    if (fields) {
+      const issue = await client.getIssue(link.gitlabProjectId, iid)
+      await applyRemoteIssue(db, link, iid, issueSnapshot(issue), new Date(issue.updated_at))
+    }
+    await syncComments(db, client, link, linked)
+  } catch (error) {
+    console.error(`[gitlab] cannot refresh ${link.path}#${iid}`, (error as { message?: string }).message)
   }
 }
 

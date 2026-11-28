@@ -85,7 +85,7 @@ ActivityLog sur toutes les entités
 ### GitLab
 - Lecture par défaut : projets, issues, MR, pipelines, tags et releases.
 - Synchro dans les deux sens, activée par projet par un admin (`gitlab_links.mode = two_way`, token au scope `api`) : une tâche ↔ une issue
-  (titre, description, état, échéance, assigné, labels, priorité en label scopé `priority::`, jalon). Décidé par Aubin le 2026-11-28, suite dans `docs/backlog.md` (#66 à #74).
+  (titre, description, état, échéance, assigné, labels, priorité en label scopé `priority::`, jalon), et ses commentaires ↔ les notes (chaque commentaire a une seule source). Décidé par Aubin le 2026-11-28, suite dans `docs/backlog.md` (#66 à #74).
 - Écriture vers GitLab : la modif Balise est enregistrée d'abord, puis poussée par le job `gitlab:push` (reprises espacées).
   Fusion à trois voies sur le dernier état commun (`snapshot`), qui sert aussi à ignorer l'écho des webhooks. Jamais de suppression côté GitLab.
 - Synchro par webhook GitLab + job planifié de rattrapage.

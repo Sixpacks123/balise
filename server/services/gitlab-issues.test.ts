@@ -5,10 +5,11 @@ import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { activityLog, gitlabTaskIssues, labels, milestones, users } from '../db/schema'
 import { createGitlabClient, handleWebhook, linkProject } from './gitlab'
-import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
+import { createTaskIssue, getTaskIssue, refreshRemoteIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
 import { createProject } from './projects'
 import { createLabel } from './labels'
 import { createMilestone } from './planning'
+import { addComment, deleteComment, listComments, updateComment } from './comments'
 import { createTask, getTask, updateTask } from './tasks'
 import { claimGitlabAccount, linkGitlabAccount } from './users'
 
@@ -16,6 +17,7 @@ const db = useTestDb()
 const TOKEN = 'glpat-secret-token'
 const client = createGitlabClient({ url: 'https://gitlab.test', token: TOKEN })
 
+type Note = { id: number, body: string, system: boolean, created_at: string, author: { id: number, username: string } }
 type Issue = { iid: number, title: string, description: string | null, state: string, web_url: string, due_date: string | null, updated_at: string, author: null, assignees: { id: number }[], labels: string[], milestone: { id: number, title: string } | null }
 
 function json(body: unknown, status = 200) {
@@ -27,6 +29,8 @@ function fakeGitlab(id: number, scopes = ['api']) {
   const issues = new Map<number, Issue>()
   const milestones: { id: number, title: string }[] = []
   const users = [{ id: 501, username: 'ana' }, { id: 502, username: 'bob' }]
+  const notes = new Map<number, Note[]>()
+  let noteId = 7000
   const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
   const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
     const url = new URL(input)
@@ -67,6 +71,26 @@ function fakeGitlab(id: number, scopes = ['api']) {
       issues.set(iid, issue)
       return json(issue, 201)
     }
+    const notesMatch = /^\/issues\/(\d+)\/notes(?:\/(\d+))?$/.exec(path)
+    if (notesMatch) {
+      const list = notes.get(Number(notesMatch[1])) ?? []
+      notes.set(Number(notesMatch[1]), list)
+      const note = list.find(n => n.id === Number(notesMatch[2]))
+      if (method === 'POST') {
+        const created: Note = { id: noteId++, body: body.body!, system: false, created_at: new Date().toISOString(), author: { id: 999, username: 'balise-bot' } }
+        list.push(created)
+        return json(created, 201)
+      }
+      if (method === 'PUT' && note) {
+        note.body = body.body!
+        return json(note)
+      }
+      if (method === 'DELETE' && note) {
+        list.splice(list.indexOf(note), 1)
+        return new Response(null, { status: 204 })
+      }
+      return note || method !== 'GET' ? json(note ?? { message: '404 Not found' }, note ? 200 : 404) : json(list)
+    }
     const match = /^\/issues\/(\d+)$/.exec(path)
     const issue = match && issues.get(Number(match[1]))
     if (match && !issue) {
@@ -91,7 +115,7 @@ function fakeGitlab(id: number, scopes = ['api']) {
     if (body.milestone_id !== undefined) issue.milestone = milestones.find(milestone => milestone.id === body.milestone_id) ?? null
   }
   vi.stubGlobal('fetch', fetch)
-  return { issues, milestones, state, fetch }
+  return { issues, milestones, notes, state, fetch }
 }
 
 /** GitLab bumps updated_at on every change; one second later keeps the order clear. */
@@ -207,6 +231,53 @@ describe('gitlab two-way sync', () => {
     await claimGitlabAccount(db, other.id, 501, 'ana')
     expect(await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, ana.id) })).toMatchObject({ gitlabUserId: null })
     expect(await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, other.id) })).toMatchObject({ gitlabUserId: 501 })
+  })
+
+  it('mirrors Balise comments as notes, then their edits and deletion, without echo', async () => {
+    const { owner, workspace, project, task, gitlab } = await setup()
+    await addComment(db, owner.id, workspace.id, task.id, 'Before the link')
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+
+    const comment = await addComment(db, owner.id, workspace.id, task.id, 'Started on it')
+    await pushPending(db, client)
+    expect(gitlab.notes.get(1)).toHaveLength(1)
+    expect(gitlab.notes.get(1)![0]!.body).toContain('**Test** via Balise:\n\nStarted on it')
+
+    await updateComment(db, owner.id, workspace.id, task.id, comment.id, 'Started on it, half done')
+    await pushPending(db, client)
+    expect(gitlab.notes.get(1)![0]!.body).toContain('half done')
+
+    await refreshRemoteIssue(db, client, (await db.query.gitlabLinks.findFirst({ where: (l, { eq }) => eq(l.projectId, project.id) }))!, 1)
+    expect(await listComments(db, owner.id, workspace.id, task.id)).toHaveLength(2)
+
+    await deleteComment(db, owner.id, workspace.id, task.id, comment.id)
+    await pushPending(db, client)
+    expect(gitlab.notes.get(1)).toEqual([])
+  })
+
+  it('imports GitLab notes as comments, with their author when known, and follows their edits', async () => {
+    const { owner, workspace, task, id, gitlab } = await setup()
+    const ana = await addTestMember(db, workspace.id, 'member')
+    await claimGitlabAccount(db, ana.id, 501, 'ana')
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    const later = new Date(Date.now() + 1000).toISOString()
+    gitlab.notes.set(1, [
+      { id: 1, body: 'From Ana', system: false, created_at: later, author: { id: 501, username: 'ana' } },
+      { id: 2, body: 'From a stranger', system: false, created_at: later, author: { id: 888, username: 'zoe' } },
+      { id: 3, body: 'added ~bug label', system: true, created_at: later, author: { id: 501, username: 'ana' } }
+    ])
+
+    const note = gitlabWebhookSchema.parse({ object_kind: 'note', project: { id, web_url: 'https://gitlab.test/group/balise' }, issue: { iid: 1 } })
+    await handleWebhook(db, client, note)
+    expect(await listComments(db, owner.id, workspace.id, task.id)).toMatchObject([
+      { authorId: ana.id, body: 'From Ana' },
+      { authorId: null, body: '**@zoe** on GitLab:\n\nFrom a stranger' }
+    ])
+
+    gitlab.notes.get(1)![0]!.body = 'From Ana, edited'
+    await handleWebhook(db, client, note)
+    expect((await listComments(db, owner.id, workspace.id, task.id))[0]).toMatchObject({ body: 'From Ana, edited' })
+    expect(await listComments(db, owner.id, workspace.id, task.id)).toHaveLength(2)
   })
 
   it('ignores a GitLab state older than the last one it applied', async () => {

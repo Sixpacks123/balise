@@ -40,6 +40,8 @@ export type GitlabIssue = {
   milestone?: { title: string } | null
 }
 
+export type GitlabNote = { id: number, body: string, system: boolean, internal?: boolean, confidential?: boolean, created_at: string, author: { id: number, username: string } }
+
 const priorities = ['low', 'medium', 'high', 'urgent'] as const
 const priorityPrefix = 'priority::'
 
@@ -75,7 +77,7 @@ function issueFields(fields: Partial<GitlabIssueSnapshot>, full: GitlabIssueSnap
   }
 }
 
-type RequestOptions = { method?: 'GET' | 'POST' | 'PUT', query?: Record<string, string>, body?: Record<string, unknown>, notFound?: string }
+type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE', query?: Record<string, string>, body?: Record<string, unknown>, notFound?: string }
 
 // Errors carry a status and a fixed message only: never the token, nor GitLab's response body.
 export function createGitlabClient(config: { url: string, token: string }) {
@@ -103,7 +105,7 @@ export function createGitlabClient(config: { url: string, token: string }) {
     if (!response.ok) {
       throw createError({ status: 502, message: `GitLab answered ${response.status}` })
     }
-    return response.json() as Promise<T>
+    return (response.status === 204 ? undefined : response.json()) as Promise<T>
   }
 
   function get<T>(path: string, query: Record<string, string> = {}) {
@@ -142,6 +144,14 @@ export function createGitlabClient(config: { url: string, token: string }) {
       return request<GitlabIssue>(issuePath(projectId, iid), { method: 'PUT', body: issueFields(fields, full, milestone), notFound: 'GitLab issue not found' })
     },
 
+    listNotes: (projectId: number, iid: number) => request<GitlabNote[]>(`${issuePath(projectId, iid)}/notes`, { query: { sort: 'asc', order_by: 'created_at' }, notFound: 'GitLab issue not found' }),
+
+    createNote: (projectId: number, iid: number, body: string) => request<GitlabNote>(`${issuePath(projectId, iid)}/notes`, { method: 'POST', body: { body } }),
+
+    updateNote: (projectId: number, iid: number, noteId: number, body: string) => request<GitlabNote>(`${issuePath(projectId, iid)}/notes/${noteId}`, { method: 'PUT', body: { body } }),
+
+    deleteNote: (projectId: number, iid: number, noteId: number) => request<undefined>(`${issuePath(projectId, iid)}/notes/${noteId}`, { method: 'DELETE' }),
+
     async listItems(link: Pick<GitlabLink, 'gitlabProjectId' | 'webUrl'>, since: Date | null): Promise<GitlabItemInput[]> {
       const base = `/projects/${link.gitlabProjectId}`
       const updated: Record<string, string> = since ? { updated_after: since.toISOString() } : {}
@@ -170,7 +180,7 @@ export function createGitlabClient(config: { url: string, token: string }) {
 
 export type GitlabClient = ReturnType<typeof createGitlabClient>
 
-export function webhookItem(payload: GitlabWebhook): GitlabItemInput {
+export function webhookItem(payload: Exclude<GitlabWebhook, { object_kind: 'note' }>): GitlabItemInput {
   switch (payload.object_kind) {
     case 'issue': {
       const a = payload.object_attributes
@@ -250,6 +260,7 @@ export async function syncLink(db: Db, client: GitlabClient, link: GitlabLink) {
   for (const item of items) {
     if (item.issue) {
       await applyRemoteIssue(db, link, Number(item.externalId), item.issue, item.updatedAt)
+      await refreshRemoteIssue(db, client, link, Number(item.externalId), { fields: false })
     }
   }
   await db.update(gitlabLinks).set({ lastSyncedAt: startedAt }).where(and(eq(gitlabLinks.workspaceId, link.workspaceId), eq(gitlabLinks.id, link.id)))
@@ -265,6 +276,14 @@ export async function listAllLinks(db: Db) {
 // An issue hook lacks assignees, labels and milestone titles: a linked issue is read again from the API.
 export async function handleWebhook(db: Db, client: GitlabClient, payload: GitlabWebhook) {
   const links = await db.select().from(gitlabLinks).where(eq(gitlabLinks.gitlabProjectId, payload.project.id))
+  if (payload.object_kind === 'note') {
+    for (const link of links) {
+      if (payload.issue) {
+        await refreshRemoteIssue(db, client, link, payload.issue.iid, { fields: false })
+      }
+    }
+    return links.length
+  }
   const item = webhookItem(payload)
   for (const link of links) {
     await upsertItems(db, link, [item])

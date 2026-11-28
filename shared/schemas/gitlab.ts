@@ -66,6 +66,12 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
     message: z.string().nullish()
   }),
   z.object({
+    object_kind: z.literal('note'),
+    project,
+    user,
+    issue: z.object({ iid: z.number().int() }).nullish()
+  }),
+  z.object({
     object_kind: z.literal('release'),
     project,
     action: z.string(),

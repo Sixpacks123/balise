@@ -127,6 +127,13 @@
       "when": 1795893624726,
       "tag": "0017_far_kid_colt",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795894015760,
+      "tag": "0018_glamorous_iron_patriot",
+      "breakpoints": true
     }
   ]
 }
