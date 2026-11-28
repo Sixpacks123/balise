@@ -7,16 +7,17 @@ definePageMeta({ layout: false })
 const route = useRoute()
 const invitationToken = route.query.invitation ? String(route.query.invitation) : undefined
 const invitedEmail = route.query.email ? String(route.query.email) : undefined
+const { t } = useI18n()
 const { register } = useAuth()
 const { registration, passwordLogin } = useAuthMethods()
 const closed = computed(() => passwordLogin.value === 'admins' || (!invitationToken && registration.value !== 'open'))
 const error = ref('')
 
-const fields: AuthFormField[] = [
-  { name: 'name', type: 'text', label: 'Name', required: true },
-  { name: 'email', type: 'email', label: 'Email', required: true, defaultValue: invitedEmail, disabled: !!invitedEmail },
-  { name: 'password', type: 'password', label: 'Password', description: 'At least 8 characters', required: true }
-]
+const fields = computed<AuthFormField[]>(() => [
+  { name: 'name', type: 'text', label: t('common.name'), required: true },
+  { name: 'email', type: 'email', label: t('common.email'), required: true, defaultValue: invitedEmail, disabled: !!invitedEmail },
+  { name: 'password', type: 'password', label: t('common.password'), description: t('auth.passwordRule'), required: true }
+])
 
 async function onSubmit(event: FormSubmitEvent<RegisterInput>) {
   error.value = ''
@@ -36,22 +37,22 @@ async function onSubmit(event: FormSubmitEvent<RegisterInput>) {
         v-if="closed"
         color="neutral"
         variant="subtle"
-        title="Registration is closed"
-        :description="passwordLogin === 'admins' ? 'Sign in with single sign-on to create your account.' : registration === 'invite' ? 'Ask a workspace admin for an invitation.' : 'Ask the administrator of this instance for an account.'"
+        :title="t('auth.register.closed')"
+        :description="passwordLogin === 'admins' ? t('auth.register.closedSso') : registration === 'invite' ? t('auth.register.closedInvite') : t('auth.register.closedAdmin')"
       />
       <ULink v-if="closed" to="/login" class="text-sm text-primary text-center">
-        Back to sign in
+        {{ t('auth.backToSignIn') }}
       </ULink>
       <UAuthForm
         v-else
-        title="Create your account"
+        :title="t('auth.register.title')"
         :schema="registerSchema"
         :fields="fields"
-        :submit="{ label: 'Create account' }"
+        :submit="{ label: t('auth.register.submit') }"
         @submit="onSubmit"
       >
         <template #description>
-          Already registered? <ULink to="/login" class="text-primary">Sign in</ULink>
+          {{ t('auth.register.already') }} <ULink to="/login" class="text-primary">{{ t('auth.register.signIn') }}</ULink>
         </template>
         <template v-if="error" #validation>
           <UAlert color="error" :title="error" />

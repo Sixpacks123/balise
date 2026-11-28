@@ -20,6 +20,172 @@
   "errors": {
     "generic": "Something went wrong"
   },
+  "common": {
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "taskCreated": "{ref} created",
+    "open": "Open"
+  },
+  "roles": {
+    "owner": "owner",
+    "admin": "admin",
+    "member": "member",
+    "viewer": "viewer",
+    "guest": "guest"
+  },
+  "auth": {
+    "backToSignIn": "Back to sign in",
+    "passwordRule": "At least 8 characters",
+    "login": {
+      "title": "Sign in to Balise",
+      "submit": "Sign in",
+      "or": "or",
+      "orAdmins": "or, for administrators",
+      "continueWith": "Continue with {provider}",
+      "noAccount": "No account yet?",
+      "createOne": "Create one",
+      "forgot": "Forgot password?"
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication",
+      "description": "Enter the code from your authenticator app, or one of your recovery codes.",
+      "code": "Code",
+      "placeholder": "123456 or a recovery code",
+      "submit": "Verify"
+    },
+    "register": {
+      "title": "Create your account",
+      "submit": "Create account",
+      "already": "Already registered?",
+      "signIn": "Sign in",
+      "closed": "Registration is closed",
+      "closedSso": "Sign in with single sign-on to create your account.",
+      "closedInvite": "Ask a workspace admin for an invitation.",
+      "closedAdmin": "Ask the administrator of this instance for an account."
+    },
+    "forgot": {
+      "title": "Forgot your password?",
+      "description": "We will email you a link to choose a new one.",
+      "submit": "Send reset link",
+      "sentTitle": "Check your inbox",
+      "sentDescription": "If an account exists for this email, we sent a link to reset the password. It expires in one hour."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "password": "New password",
+      "submit": "Save password",
+      "newLink": "Ask for a new link"
+    },
+    "invite": {
+      "invalid": "This invitation is not valid",
+      "invalidDescription": "It may have expired or been canceled. Ask for a new one.",
+      "title": "Join {workspace}",
+      "description": "You are invited as {role} with {email}.",
+      "join": "Join workspace",
+      "otherAccount": "You are signed in as {email}",
+      "otherAccountDescription": "Sign out, then open this link again with the invited account.",
+      "signIn": "Sign in to join"
+    }
+  },
+  "errorPage": {
+    "title": "Page not found",
+    "description": "We are sorry but this page could not be found."
+  },
+  "nav": {
+    "todos": "My to-dos",
+    "triage": "Triage"
+  },
+  "todos": {
+    "title": "My to-dos",
+    "tabs": {
+      "open": "To do",
+      "done": "Done"
+    },
+    "addPlaceholder": "Add a to-do and press Enter",
+    "add": "Add",
+    "empty": {
+      "title": "Nothing to do",
+      "description": "Your to-dos are private: day-to-day things that belong to no project."
+    },
+    "emptyDone": "Nothing done yet",
+    "sections": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "someday": "No date"
+    },
+    "markDone": "Mark {title} as done",
+    "markOpen": "Mark {title} as not done",
+    "actions": {
+      "label": "Actions",
+      "edit": "Edit",
+      "convert": "Move to a project",
+      "delete": "Delete"
+    },
+    "edit": {
+      "title": "Edit to-do",
+      "name": "Title",
+      "notes": "Notes",
+      "dueDate": "Due date",
+      "save": "Save"
+    },
+    "convert": {
+      "title": "Move to a project",
+      "description": "The to-do becomes a task assigned to you, with its notes and due date.",
+      "project": "Project",
+      "projectPlaceholder": "Choose a project",
+      "status": "Status",
+      "priority": "Priority",
+      "submit": "Create task"
+    }
+  },
+  "triage": {
+    "title": "Triage",
+    "newRequest": "New request",
+    "tabs": {
+      "pending": "Pending",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "empty": {
+      "pending": "Nothing to triage",
+      "accepted": "No accepted request",
+      "declined": "No declined request",
+      "member": "Requests sent by members and guests land here, until someone turns them into tasks.",
+      "guest": "Send a request: a member will turn it into a task of the right project."
+    },
+    "formerUser": "A former user",
+    "triagedAccepted": "accepted by {name} on {date}",
+    "triagedDeclined": "declined by {name} on {date}",
+    "decline": "Decline",
+    "accept": "Accept",
+    "create": {
+      "title": "New request",
+      "description": "A member will turn it into a task of the right project, or decline it.",
+      "name": "Title",
+      "details": "Description",
+      "submit": "Send"
+    },
+    "acceptModal": {
+      "title": "Accept the request",
+      "description": "Creates the task « {title} » with the request's description.",
+      "project": "Project",
+      "projectPlaceholder": "Choose a project",
+      "status": "Status",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "unassigned": "Unassigned",
+      "submit": "Create task"
+    }
+  },
+  "activity": {
+    "intake": {
+      "created": "{actor} sent the request {title}",
+      "accepted": "{actor} accepted the request {title}",
+      "declined": "{actor} declined the request {title}"
+    }
+  },
   "search": {
     "placeholder": "Search tasks, projects, milestones, members...",
     "tasks": "Tasks",

@@ -23,6 +23,9 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
+const { canEdit } = usePermissions()
+const { t } = useI18n()
+const { requests: pendingRequests } = useIntake()
 
 const close = () => {
   open.value = false
@@ -32,6 +35,17 @@ const links = computed(() => [{
   label: 'Home',
   icon: 'i-lucide-house',
   to: '/',
+  onSelect: close
+}, {
+  label: t('nav.todos'),
+  icon: 'i-lucide-list-todo',
+  to: '/todos',
+  onSelect: close
+}, {
+  label: t('nav.triage'),
+  icon: 'i-lucide-inbox',
+  to: '/triage',
+  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
   label: 'Tasks',
@@ -62,7 +76,6 @@ const links = computed(() => [{
     }]
   : [])] satisfies NavigationMenuItem[])
 
-const { t } = useI18n()
 const { term, results, loading } = useSearch()
 
 const groups = computed(() => [{
