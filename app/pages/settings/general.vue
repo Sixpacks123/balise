@@ -7,6 +7,7 @@ const { members } = useMembers()
 const { canManage, isOwner } = usePermissions()
 const { rename, transfer, remove } = useWorkspaceSettings()
 const toast = useToast()
+const { t } = useI18n()
 
 const state = reactive<CreateWorkspaceInput>({ name: '' })
 watch(() => current.value?.name, (name) => {
@@ -28,14 +29,14 @@ async function run(action: () => Promise<unknown>, success: string) {
 }
 
 function onRename(event: FormSubmitEvent<CreateWorkspaceInput>) {
-  return run(() => rename(event.data.name), 'Workspace renamed')
+  return run(() => rename(event.data.name), t('settings.general.renamed'))
 }
 
 function onTransfer() {
   return run(async () => {
     await transfer(transferTo.value!)
     transferTo.value = undefined
-  }, 'Ownership transferred')
+  }, t('settings.general.transferred'))
 }
 
 function onDelete() {
@@ -43,7 +44,7 @@ function onDelete() {
     await remove()
     deleteOpen.value = false
     await navigateTo('/')
-  }, 'Workspace deleted')
+  }, t('settings.general.deleted'))
 }
 </script>
 
@@ -56,8 +57,8 @@ function onDelete() {
       @submit="onRename"
     >
       <UPageCard
-        title="Workspace"
-        description="Settings shared by all members of this workspace."
+        :title="t('settings.general.title')"
+        :description="t('settings.general.description')"
         variant="naked"
         orientation="horizontal"
         class="mb-4"
@@ -65,7 +66,7 @@ function onDelete() {
         <UButton
           v-if="canManage"
           type="submit"
-          label="Save changes"
+          :label="t('profile.save')"
           color="neutral"
           class="w-fit lg:ms-auto"
         />
@@ -74,7 +75,7 @@ function onDelete() {
       <UPageCard variant="subtle">
         <UFormField
           name="name"
-          label="Name"
+          :label="t('common.name')"
           required
           class="flex max-sm:flex-col justify-between items-start gap-4"
         >
@@ -84,16 +85,16 @@ function onDelete() {
     </UForm>
 
     <template v-if="isOwner">
-      <UPageCard title="Transfer ownership" description="The new owner gets full control. You stay in the workspace as admin." variant="subtle">
+      <UPageCard :title="t('settings.general.transferTitle')" :description="t('settings.general.transferDescription')" variant="subtle">
         <div class="flex flex-wrap items-center gap-4">
           <USelect
             v-model="transferTo"
             :items="transferItems"
-            placeholder="Choose a member"
+            :placeholder="t('settings.general.chooseMember')"
             class="w-72"
           />
           <UButton
-            label="Transfer"
+            :label="t('settings.general.transfer')"
             color="neutral"
             :disabled="!transferTo"
             @click="onTransfer"
@@ -102,25 +103,25 @@ function onDelete() {
       </UPageCard>
 
       <UPageCard
-        title="Delete workspace"
-        description="Deletes all projects, tasks and settings of this workspace. This cannot be undone."
+        :title="t('settings.general.deleteTitle')"
+        :description="t('settings.general.deleteDescription')"
         variant="subtle"
         orientation="horizontal"
       >
         <UButton
-          label="Delete workspace"
+          :label="t('settings.general.deleteTitle')"
           color="error"
           class="w-fit lg:ms-auto"
           @click="deleteOpen = true"
         />
       </UPageCard>
 
-      <UModal v-model:open="deleteOpen" title="Delete workspace" :description="`Type ${current.name} to confirm.`">
+      <UModal v-model:open="deleteOpen" :title="t('settings.general.deleteTitle')" :description="t('settings.general.confirm', { name: current.name })">
         <template #body>
           <div class="space-y-4">
             <UInput v-model="confirmName" :placeholder="current.name" class="w-full" />
             <UButton
-              label="Delete forever"
+              :label="t('settings.general.deleteForever')"
               color="error"
               :disabled="confirmName !== current.name"
               @click="onDelete"

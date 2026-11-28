@@ -43,7 +43,9 @@
     "taskCreated": "{ref} créée",
     "open": "Ouvrir",
     "cancel": "Annuler",
-    "edit": "Modifier"
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "add": "Ajouter"
   },
   "roles": {
     "owner": "propriétaire",
@@ -551,5 +553,106 @@
     "chartHelp": "En nombre de tâches, annulées exclues. Une tâche compte à partir de sa création, et comme terminée à partir du dernier jour où elle a été marquée terminée.",
     "load": "Charge par personne",
     "personLoad": "{open} ouvertes · {done} terminées"
+  },
+  "settings": {
+    "nav": {
+      "general": "Général",
+      "profile": "Profil",
+      "security": "Sécurité",
+      "members": "Membres",
+      "labels": "Labels",
+      "tokens": "Tokens API"
+    },
+    "general": {
+      "title": "Espace de travail",
+      "description": "Paramètres partagés par tous les membres de cet espace de travail.",
+      "renamed": "Espace de travail renommé",
+      "transferred": "Propriété transférée",
+      "deleted": "Espace de travail supprimé",
+      "transferTitle": "Transférer la propriété",
+      "transferDescription": "Le nouveau propriétaire obtient tous les droits. Vous restez dans l'espace de travail en tant qu'admin.",
+      "chooseMember": "Choisir un membre",
+      "transfer": "Transférer",
+      "deleteTitle": "Supprimer l'espace de travail",
+      "deleteDescription": "Supprime tous les projets, tâches et paramètres de cet espace de travail. Action irréversible.",
+      "confirm": "Tapez {name} pour confirmer.",
+      "deleteForever": "Supprimer définitivement"
+    },
+    "labels": {
+      "description": "Les labels sont partagés par tous les projets de l'espace de travail.",
+      "color": "Couleur",
+      "add": "Ajouter le label",
+      "empty": "Aucun label pour l'instant."
+    },
+    "members": {
+      "description": "Personnes ayant accès à cet espace de travail.",
+      "add": "Ajouter un membre",
+      "search": "Rechercher un membre",
+      "added": "{name} ajouté",
+      "addDescription": "Les personnes qui ont déjà un compte sont ajoutées directement. Les autres reçoivent une invitation valable 7 jours.",
+      "invitationSent": "Invitation envoyée par e-mail",
+      "invitationCreated": "Invitation créée",
+      "shareLink": "Vous pouvez aussi partager ce lien :",
+      "shareLinkNoEmail": "Aucun e-mail n'a été envoyé. Partagez ce lien avec la personne :",
+      "role": "Rôle",
+      "guestProjects": "Un invité ne voit que ces projets. Il peut lire et commenter, pas modifier.",
+      "chooseProjects": "Choisir des projets",
+      "pending": "Invitations en attente",
+      "pendingDescription": "Personnes invitées qui n'ont pas encore rejoint.",
+      "expired": "expirée",
+      "expires": "expire le {date}",
+      "noProject": "Aucun projet",
+      "guestProjectsLabel": "Projets visibles par cet invité",
+      "leave": "Quitter",
+      "remove": "Retirer le membre"
+    },
+    "security": {
+      "passwordChanged": "Mot de passe modifié. Vos autres sessions ont été déconnectées.",
+      "passwordDescription": "Le changer déconnecte vos autres sessions.",
+      "current": "Mot de passe actuel",
+      "change": "Changer le mot de passe",
+      "sessions": "Sessions",
+      "sessionsDescription": "Appareils connectés à votre compte.",
+      "signOutOthers": "Déconnecter les autres sessions",
+      "othersSignedOut": "Autres sessions déconnectées",
+      "thisDevice": "Cet appareil",
+      "unknownIp": "IP inconnue",
+      "lastActive": "dernière activité le {date}",
+      "signOut": "Déconnecter"
+    },
+    "twoFactor": {
+      "description": "Demander un code d'une application d'authentification à la connexion.",
+      "required": "Votre administrateur exige la double authentification. Configurez-la pour continuer à utiliser Balise.",
+      "saveCodes": "Enregistrez ces codes de secours maintenant, ils ne seront plus affichés. Chacun ne sert qu'une fois.",
+      "scan": "Scannez ce QR code avec votre application d'authentification, ou saisissez la clé à la main, puis tapez le code à 6 chiffres.",
+      "enable": "Activer",
+      "enabled": "Activée",
+      "codesLeft": "Plus aucun code de secours | {count} code de secours restant | {count} codes de secours restants",
+      "codePlaceholder": "Code ou code de secours",
+      "disable": "Désactiver",
+      "newCodes": "Nouveaux codes",
+      "newRecoveryCodes": "Nouveaux codes de secours",
+      "setup": "Configurer la double authentification"
+    },
+    "tokens": {
+      "days": "{count} jours",
+      "never": "Jamais",
+      "expired": "expiré",
+      "stale": "inutilisé depuis 90 jours",
+      "description": "Tokens pour la CLI et le serveur MCP, limités à cet espace de travail et à votre rôle.",
+      "docs": "Documentation de l'API",
+      "scopes": "Scopes",
+      "expiresAfter": "Expire après",
+      "create": "Créer le token",
+      "copy": "Copiez ce token maintenant, il ne sera plus affiché.",
+      "connect": "Connecter Claude Code à cet espace de travail :",
+      "showAll": "Afficher les tokens de tous les membres",
+      "empty": "Aucun token pour l'instant.",
+      "lastUsed": "utilisé le {date}",
+      "neverUsed": "jamais utilisé",
+      "expires": "expire le {date}",
+      "noExpiry": "sans expiration",
+      "revoke": "Révoquer"
+    }
   }
 }

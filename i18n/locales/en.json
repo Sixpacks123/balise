@@ -43,7 +43,9 @@
     "taskCreated": "{ref} created",
     "open": "Open",
     "cancel": "Cancel",
-    "edit": "Edit"
+    "edit": "Edit",
+    "delete": "Delete",
+    "add": "Add"
   },
   "roles": {
     "owner": "owner",
@@ -551,5 +553,106 @@
     "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
     "load": "Load per person",
     "personLoad": "{open} open · {done} done"
+  },
+  "settings": {
+    "nav": {
+      "general": "General",
+      "profile": "Profile",
+      "security": "Security",
+      "members": "Members",
+      "labels": "Labels",
+      "tokens": "API tokens"
+    },
+    "general": {
+      "title": "Workspace",
+      "description": "Settings shared by all members of this workspace.",
+      "renamed": "Workspace renamed",
+      "transferred": "Ownership transferred",
+      "deleted": "Workspace deleted",
+      "transferTitle": "Transfer ownership",
+      "transferDescription": "The new owner gets full control. You stay in the workspace as admin.",
+      "chooseMember": "Choose a member",
+      "transfer": "Transfer",
+      "deleteTitle": "Delete workspace",
+      "deleteDescription": "Deletes all projects, tasks and settings of this workspace. This cannot be undone.",
+      "confirm": "Type {name} to confirm.",
+      "deleteForever": "Delete forever"
+    },
+    "labels": {
+      "description": "Labels are shared by all projects of the workspace.",
+      "color": "Color",
+      "add": "Add label",
+      "empty": "No labels yet."
+    },
+    "members": {
+      "description": "People who can access this workspace.",
+      "add": "Add member",
+      "search": "Search members",
+      "added": "{name} added",
+      "addDescription": "People who already have an account are added right away. Others receive an invitation valid for 7 days.",
+      "invitationSent": "Invitation sent by email",
+      "invitationCreated": "Invitation created",
+      "shareLink": "You can also share this link:",
+      "shareLinkNoEmail": "No email was sent. Share this link with the person:",
+      "role": "Role",
+      "guestProjects": "A guest only sees these projects. They can read and comment, not edit.",
+      "chooseProjects": "Choose projects",
+      "pending": "Pending invitations",
+      "pendingDescription": "People invited who have not joined yet.",
+      "expired": "expired",
+      "expires": "expires {date}",
+      "noProject": "No project",
+      "guestProjectsLabel": "Projects visible to this guest",
+      "leave": "Leave",
+      "remove": "Remove member"
+    },
+    "security": {
+      "passwordChanged": "Password changed. Your other sessions were signed out.",
+      "passwordDescription": "Changing it signs out your other sessions.",
+      "current": "Current password",
+      "change": "Change password",
+      "sessions": "Sessions",
+      "sessionsDescription": "Devices signed in to your account.",
+      "signOutOthers": "Sign out other sessions",
+      "othersSignedOut": "Other sessions signed out",
+      "thisDevice": "This device",
+      "unknownIp": "Unknown IP",
+      "lastActive": "last active {date}",
+      "signOut": "Sign out"
+    },
+    "twoFactor": {
+      "description": "Ask for a code from an authenticator app at sign-in.",
+      "required": "Your administrator requires two-factor authentication. Set it up to continue using Balise.",
+      "saveCodes": "Save these recovery codes now, they will not be shown again. Each one works once.",
+      "scan": "Scan this QR code with your authenticator app, or enter the key by hand, then type the 6-digit code.",
+      "enable": "Enable",
+      "enabled": "Enabled",
+      "codesLeft": "No recovery code left | {count} recovery code left | {count} recovery codes left",
+      "codePlaceholder": "Code or recovery code",
+      "disable": "Disable",
+      "newCodes": "New codes",
+      "newRecoveryCodes": "New recovery codes",
+      "setup": "Set up two-factor authentication"
+    },
+    "tokens": {
+      "days": "{count} days",
+      "never": "Never",
+      "expired": "expired",
+      "stale": "unused for 90 days",
+      "description": "Tokens for the CLI and the MCP server, limited to this workspace and to your role.",
+      "docs": "API documentation",
+      "scopes": "Scopes",
+      "expiresAfter": "Expires after",
+      "create": "Create token",
+      "copy": "Copy this token now, it will not be shown again.",
+      "connect": "Connect Claude Code to this workspace:",
+      "showAll": "Show the tokens of all members",
+      "empty": "No tokens yet.",
+      "lastUsed": "last used {date}",
+      "neverUsed": "never used",
+      "expires": "expires {date}",
+      "noExpiry": "no expiry",
+      "revoke": "Revoke"
+    }
   }
 }

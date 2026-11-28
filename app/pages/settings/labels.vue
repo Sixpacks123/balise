@@ -5,6 +5,7 @@ import { createLabelSchema, labelColors, type CreateLabelInput } from '#shared/s
 const { current } = useWorkspaces()
 const { labels, create, remove: removeLabel } = useLabels()
 const toast = useToast()
+const { t } = useI18n()
 const { canEdit: canCreate, canManage: canDelete } = usePermissions()
 
 const state = reactive<CreateLabelInput>({ name: '', color: 'neutral' })
@@ -32,8 +33,8 @@ function remove(id: string) {
 <template>
   <div v-if="current" class="space-y-6">
     <UPageCard
-      title="Labels"
-      description="Labels are shared by all projects of the workspace."
+      :title="t('settings.nav.labels')"
+      :description="t('settings.labels.description')"
       variant="naked"
     />
 
@@ -44,26 +45,26 @@ function remove(id: string) {
         class="flex flex-wrap items-end gap-4"
         @submit="onSubmit"
       >
-        <UFormField label="Name" name="name">
+        <UFormField :label="t('common.name')" name="name">
           <UInput v-model="state.name" placeholder="bug" />
         </UFormField>
-        <UFormField label="Color" name="color">
+        <UFormField :label="t('settings.labels.color')" name="color">
           <USelect v-model="state.color" :items="[...labelColors]" class="w-32" />
         </UFormField>
-        <UButton type="submit" label="Add label" color="neutral" />
+        <UButton type="submit" :label="t('settings.labels.add')" color="neutral" />
       </UForm>
     </UPageCard>
 
     <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
       <p v-if="!labels.length" class="p-4 text-sm text-muted">
-        No labels yet.
+        {{ t('settings.labels.empty') }}
       </p>
       <ul v-else role="list" class="divide-y divide-default">
         <li v-for="label in labels" :key="label.id" class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6">
           <UBadge :label="label.name" :color="label.color" variant="subtle" />
           <UButton
             v-if="canDelete"
-            label="Delete"
+            :label="t('common.delete')"
             color="error"
             variant="ghost"
             @click="remove(label.id)"
