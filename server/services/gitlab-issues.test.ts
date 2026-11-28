@@ -3,30 +3,38 @@ import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { activityLog, gitlabTaskIssues } from '../db/schema'
+import { activityLog, gitlabTaskIssues, labels, milestones, users } from '../db/schema'
 import { createGitlabClient, handleWebhook, linkProject } from './gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, mergeIssue, pushPending, setSyncMode, unlinkTaskIssue } from './gitlab-issues'
 import { createProject } from './projects'
+import { createLabel } from './labels'
+import { createMilestone } from './planning'
 import { createTask, getTask, updateTask } from './tasks'
+import { claimGitlabAccount, linkGitlabAccount } from './users'
 
 const db = useTestDb()
 const TOKEN = 'glpat-secret-token'
 const client = createGitlabClient({ url: 'https://gitlab.test', token: TOKEN })
 
-type Issue = { iid: number, title: string, description: string | null, state: string, web_url: string, due_date: string | null, updated_at: string, author: null }
+type Issue = { iid: number, title: string, description: string | null, state: string, web_url: string, due_date: string | null, updated_at: string, author: null, assignees: { id: number }[], labels: string[], milestone: { id: number, title: string } | null }
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-/** An in-memory GitLab project: enough of the API for issues. */
+/** An in-memory GitLab project: enough of the API for issues, milestones and users. */
 function fakeGitlab(id: number, scopes = ['api']) {
   const issues = new Map<number, Issue>()
+  const milestones: { id: number, title: string }[] = []
+  const users = [{ id: 501, username: 'ana' }, { id: 502, username: 'bob' }]
   const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
   const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
     const url = new URL(input)
     const method = init?.method ?? 'GET'
-    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, string> : {}
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, string> & { assignee_ids?: number[], milestone_id?: number } : {}
+    if (url.pathname === '/api/v4/users') {
+      return json(users.filter(user => user.username === url.searchParams.get('username')))
+    }
     if (url.pathname === '/api/v4/personal_access_tokens/self') {
       return json({ scopes })
     }
@@ -43,10 +51,19 @@ function fakeGitlab(id: number, scopes = ['api']) {
     if (method !== 'GET' && state.failWrites) {
       return json({ message: `token ${TOKEN} rejected` }, 500)
     }
+    if (path === '/milestones' && method === 'GET') {
+      return json(milestones.filter(milestone => milestone.title === url.searchParams.get('title')))
+    }
+    if (path === '/milestones' && method === 'POST') {
+      const milestone = { id: 900 + milestones.length, title: body.title! }
+      milestones.push(milestone)
+      return json(milestone, 201)
+    }
     if (path === '/issues' && method === 'POST') {
       state.writes++
       const iid = issues.size + 1
-      const issue: Issue = { iid, title: body.title!, description: body.description ?? null, state: 'opened', web_url: `https://gitlab.test/group/balise/-/issues/${iid}`, due_date: body.due_date ?? null, updated_at: new Date().toISOString(), author: null }
+      const issue: Issue = { iid, title: body.title!, description: body.description ?? null, state: 'opened', web_url: `https://gitlab.test/group/balise/-/issues/${iid}`, due_date: body.due_date ?? null, updated_at: new Date().toISOString(), author: null, assignees: [], labels: [], milestone: null }
+      apply(issue, body)
       issues.set(iid, issue)
       return json(issue, 201)
     }
@@ -62,12 +79,19 @@ function fakeGitlab(id: number, scopes = ['api']) {
       if (body.description !== undefined) issue.description = body.description
       if (body.due_date !== undefined) issue.due_date = body.due_date || null
       if (body.state_event) issue.state = body.state_event === 'close' ? 'closed' : 'opened'
+      apply(issue, body)
       touch(issue)
     }
     return json(issue ?? [])
   })
+
+  function apply(issue: Issue, body: { assignee_ids?: number[], labels?: string, milestone_id?: number }) {
+    if (body.assignee_ids) issue.assignees = body.assignee_ids.map(userId => ({ id: userId }))
+    if (body.labels !== undefined) issue.labels = body.labels ? body.labels.split(',') : []
+    if (body.milestone_id !== undefined) issue.milestone = milestones.find(milestone => milestone.id === body.milestone_id) ?? null
+  }
   vi.stubGlobal('fetch', fetch)
-  return { issues, state, fetch }
+  return { issues, milestones, state, fetch }
 }
 
 /** GitLab bumps updated_at on every change; one second later keeps the order clear. */
@@ -115,7 +139,7 @@ async function actions(workspaceId: string, taskId: string) {
 }
 
 describe('mergeIssue', () => {
-  const base = { title: 'A', description: '', closed: false, dueDate: null }
+  const base = { title: 'A', description: '', closed: false, dueDate: null, assignee: null, labels: [], priority: null, milestone: null }
 
   it('takes each change from the side that made it', () => {
     expect(mergeIssue(base, { ...base, title: 'B' }, { ...base, closed: true })).toEqual({ merged: { ...base, title: 'B', closed: true }, conflicts: [] })
@@ -132,14 +156,67 @@ describe('mergeIssue', () => {
 })
 
 describe('gitlab two-way sync', () => {
+  it('syncs assignee, labels, priority and milestone both ways', async () => {
+    const { owner, workspace, project, task, id, gitlab } = await setup()
+    const ana = await addTestMember(db, workspace.id, 'member')
+    await claimGitlabAccount(db, ana.id, 501, 'ana')
+    const bug = await createLabel(db, owner.id, workspace.id, { name: 'bug', color: 'error' })
+    const beta = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'Beta', description: '', targetDate: null })
+    await updateTask(db, owner.id, workspace.id, task.id, { assigneeId: ana.id, labelIds: [bug.id], priority: 'high', milestoneId: beta.id })
+
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    expect(gitlab.issues.get(1)).toMatchObject({ assignees: [{ id: 501 }], labels: ['bug', 'priority::high'], milestone: { title: 'Beta' } })
+
+    touch(gitlab.issues.get(1)!, { assignees: [], labels: ['Bug', 'backend', 'priority::urgent'], milestone: { id: 990, title: 'GA' } })
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
+
+    const updated = await getTask(db, owner.id, workspace.id, task.id)
+    const [backend] = await db.select().from(labels).where(and(eq(labels.workspaceId, workspace.id), eq(labels.name, 'backend')))
+    const [ga] = await db.select().from(milestones).where(and(eq(milestones.projectId, project.id), eq(milestones.name, 'GA')))
+    expect(updated).toMatchObject({ assigneeId: null, priority: 'urgent', milestoneId: ga!.id })
+    expect(updated.labelIds.sort()).toEqual([bug.id, backend!.id].sort())
+    expect((await mapping(task.id))!.pendingAt).toBeNull()
+  })
+
+  it('keeps an assignee the other side cannot know', async () => {
+    const { owner, workspace, task, id, gitlab } = await setup()
+    const carl = await addTestMember(db, workspace.id, 'member')
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    touch(gitlab.issues.get(1)!, { assignees: [{ id: 777 }] })
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
+
+    await updateTask(db, owner.id, workspace.id, task.id, { title: 'Renamed' })
+    await pushPending(db, client)
+    expect(gitlab.issues.get(1)).toMatchObject({ title: 'Renamed', assignees: [{ id: 777 }] })
+
+    await updateTask(db, owner.id, workspace.id, task.id, { assigneeId: carl.id })
+    await pushPending(db, client)
+    expect(gitlab.issues.get(1)).toMatchObject({ assignees: [{ id: 777 }] })
+  })
+
+  it('links one GitLab account per user, and a GitLab sign-in takes it over', async () => {
+    const { workspace } = await setup()
+    const [ana, other] = [await addTestMember(db, workspace.id, 'member'), await addTestMember(db, workspace.id, 'member')]
+
+    await claimGitlabAccount(db, other.id, 502, 'bob')
+    await db.update(users).set({ gitlabUserId: null }).where(eq(users.gitlabUserId, 501))
+    expect(await linkGitlabAccount(db, client, ana.id, 'ana')).toMatchObject({ gitlabUsername: 'ana', gitlabLinked: true })
+    await expect(linkGitlabAccount(db, client, other.id, 'ana')).rejects.toMatchObject({ status: 409 })
+    await expect(linkGitlabAccount(db, client, other.id, 'nobody')).rejects.toMatchObject({ status: 404 })
+
+    await claimGitlabAccount(db, other.id, 501, 'ana')
+    expect(await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, ana.id) })).toMatchObject({ gitlabUserId: null })
+    expect(await db.query.users.findFirst({ where: (u, { eq }) => eq(u.id, other.id) })).toMatchObject({ gitlabUserId: 501 })
+  })
+
   it('ignores a GitLab state older than the last one it applied', async () => {
     const { owner, workspace, task, id, gitlab } = await setup()
     await createTaskIssue(db, client, owner.id, workspace.id, task.id)
     const old = { ...gitlab.issues.get(1)!, title: 'Old title' }
     touch(gitlab.issues.get(1)!, { title: 'New title' })
-    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
 
-    await handleWebhook(db, issueHook(id, old))
+    await handleWebhook(db, client, issueHook(id, old))
 
     expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'New title' })
   })
@@ -168,7 +245,7 @@ describe('gitlab two-way sync', () => {
     await createTaskIssue(db, client, owner.id, workspace.id, task.id)
     touch(gitlab.issues.get(1)!, { state: 'closed' })
 
-    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
 
     const [next] = await db.query.tasks.findMany({ where: (t, { and, eq, ne }) => and(eq(t.projectId, project.id), ne(t.id, task.id), eq(t.title, task.title)) })
     expect(next).toMatchObject({ status: 'todo', dueDate: '2026-12-08', recurrence: 'weekly' })
@@ -216,7 +293,7 @@ describe('gitlab two-way sync', () => {
     expect((await getTaskIssue(db, owner.id, workspace.id, task.id)).issue).toMatchObject({ pending: false })
 
     const writes = gitlab.state.writes
-    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
     expect((await mapping(task.id))!.pendingAt).toBeNull()
     await pushPending(db, client)
     expect(gitlab.state.writes).toBe(writes)
@@ -227,7 +304,7 @@ describe('gitlab two-way sync', () => {
     await createTaskIssue(db, client, owner.id, workspace.id, task.id)
     touch(gitlab.issues.get(1)!, { title: 'Renamed in GitLab', state: 'closed' })
 
-    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
 
     expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'Renamed in GitLab', status: 'done' })
     expect((await mapping(task.id))!.pendingAt).toBeNull()

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { updateProfileSchema, type UpdateProfileInput } from '#shared/schemas/auth'
+import { gitlabAccountSchema, updateProfileSchema, type GitlabAccountInput, type UpdateProfileInput } from '#shared/schemas/auth'
 
-const { profile, update } = useProfile()
+const { profile, update, linkGitlab, unlinkGitlab } = useProfile()
 const { logout } = useAuth()
 const toast = useToast()
 const { t, locale, locales, setLocale } = useI18n()
@@ -20,6 +20,17 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
   try {
     await update(event.data)
     toast.add({ title: t('profile.updated'), color: 'success' })
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+
+const gitlab = reactive<GitlabAccountInput>({ username: '' })
+
+async function onGitlab(action: () => Promise<void>) {
+  try {
+    await action()
+    gitlab.username = ''
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
@@ -65,6 +76,40 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
         </UFormField>
       </UPageCard>
     </UForm>
+
+    <UPageCard
+      :title="t('profile.gitlab.title')"
+      :description="t('profile.gitlab.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <div v-if="profile?.gitlabLinked" class="flex items-center gap-2 lg:ms-auto">
+        <UBadge
+          icon="i-simple-icons-gitlab"
+          :label="profile.gitlabUsername ? `@${profile.gitlabUsername}` : t('profile.gitlab.linked')"
+          color="neutral"
+          variant="subtle"
+        />
+        <UButton
+          :label="t('profile.gitlab.unlink')"
+          color="neutral"
+          variant="ghost"
+          @click="onGitlab(unlinkGitlab)"
+        />
+      </div>
+      <UForm
+        v-else
+        :schema="gitlabAccountSchema"
+        :state="gitlab"
+        class="flex items-start gap-2 lg:ms-auto"
+        @submit="onGitlab(() => linkGitlab(gitlab))"
+      >
+        <UFormField name="username">
+          <UInput v-model="gitlab.username" :placeholder="t('profile.gitlab.username')" />
+        </UFormField>
+        <UButton type="submit" :label="t('profile.gitlab.link')" color="neutral" />
+      </UForm>
+    </UPageCard>
 
     <UPageCard
       :title="t('profile.language.title')"

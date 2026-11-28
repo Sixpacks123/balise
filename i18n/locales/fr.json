@@ -15,6 +15,14 @@
       "title": "Session",
       "description": "Se déconnecter de Balise sur cet appareil.",
       "logout": "Se déconnecter"
+    },
+    "gitlab": {
+      "title": "Compte GitLab",
+      "description": "Votre nom d'utilisateur GitLab, pour que les issues qui vous sont assignées dans GitLab le soient dans Balise, et inversement. La connexion avec GitLab le renseigne.",
+      "linked": "Lié",
+      "unlink": "Délier",
+      "username": "Nom d'utilisateur GitLab",
+      "link": "Lier"
     }
   },
   "errors": {
@@ -224,7 +232,7 @@
   "tasks": {
     "gitlabIssue": {
       "label": "Issue GitLab",
-      "description": "Le titre, la description, l'état et l'échéance restent synchronisés.",
+      "description": "Titre, description, état, échéance, assigné, labels, priorité et jalon restent synchronisés.",
       "create": "Créer l'issue GitLab",
       "number": "Numéro de l'issue",
       "link": "Lier",
@@ -241,7 +249,11 @@
         "title": "titre",
         "description": "description",
         "closed": "état",
-        "dueDate": "échéance"
+        "dueDate": "échéance",
+        "assignee": "assigné",
+        "labels": "labels",
+        "priority": "priorité",
+        "milestone": "jalon"
       }
     }
   }

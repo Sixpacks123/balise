@@ -1,32 +1,104 @@
-import { and, asc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { GitlabSyncMode } from '#shared/schemas/gitlab'
-import type { CreateTaskInput, TaskStatus } from '#shared/schemas/tasks'
+import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { gitlabLinks, gitlabTaskIssues, projects, tasks, type GitlabIssueSnapshot } from '../db/schema'
+import { gitlabLinks, gitlabTaskIssues, labels, members, milestones, projects, taskLabels, tasks, users, type GitlabIssueSnapshot } from '../db/schema'
 import { requireRole } from './access'
 import { logActivity } from './activity'
 import { getLink, issueItem, issueSnapshot, upsertItems, type GitlabClient, type GitlabLink } from './gitlab'
-import { getTask, insertTask, scheduleNextOccurrenceOf } from './tasks'
+import { getTask, insertTask, scheduleNextOccurrenceOf, setLabels } from './tasks'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type TaskIssue = typeof gitlabTaskIssues.$inferSelect
-type LocalTask = { id: string, ref: string, title: string, description: string, status: TaskStatus, dueDate: string | null }
+type LocalTask = {
+  id: string
+  projectId: string
+  ref: string
+  title: string
+  description: string
+  status: TaskStatus
+  dueDate: string | null
+  priority: TaskPriority
+  assigneeId: string | null
+  milestoneId: string | null
+  labelIds: string[]
+}
 type Field = keyof GitlabIssueSnapshot
 type Conflict = { field: Field, kept: unknown, lost: unknown }
 
 export const gitlabPushChannel = 'gitlab_push'
 
-const fields: Field[] = ['title', 'description', 'closed', 'dueDate']
+const fields: Field[] = ['title', 'description', 'closed', 'dueDate', 'assignee', 'labels', 'priority', 'milestone']
 // When both sides changed a field, GitLab keeps what developers write there; Balise keeps the planning.
-const gitlabWins = new Set<Field>(['title', 'description', 'closed'])
+const gitlabWins = new Set<Field>(['title', 'description', 'closed', 'labels'])
+
+const emptySnapshot: GitlabIssueSnapshot = { title: '', description: '', closed: false, dueDate: null, assignee: null, labels: [], priority: null, milestone: null }
+
+// Snapshots saved before a field was synced lack it.
+function normalize(snapshot: Partial<GitlabIssueSnapshot>): GitlabIssueSnapshot {
+  return { ...emptySnapshot, ...snapshot }
+}
+
+// GitLab matches label and milestone names without case.
+function same(field: Field, a: unknown, b: unknown) {
+  if (field === 'labels') {
+    const key = (names: unknown) => JSON.stringify((names as string[]).map(name => name.toLowerCase()).sort())
+    return key(a) === key(b)
+  }
+  if (field === 'milestone') {
+    return (a as string | null)?.toLowerCase() === (b as string | null)?.toLowerCase()
+  }
+  return a === b
+}
 
 function isClosed(status: TaskStatus) {
   return status === 'done' || status === 'canceled'
 }
 
-export function taskSnapshot(task: Omit<LocalTask, 'id' | 'ref'>): GitlabIssueSnapshot {
-  return { title: task.title, description: task.description, closed: isClosed(task.status), dueDate: task.dueDate }
+/** Balise users with a GitLab account, labels and milestones, to translate a task to GitLab and back. */
+type Directory = {
+  gitlabUserOf: Map<string, number>
+  userOfGitlab: Map<number, string>
+  labels: { id: string, name: string }[]
+  milestones: { id: string, name: string }[]
+}
+
+async function loadDirectory(db: Db | Tx, workspaceId: string, projectId: string): Promise<Directory> {
+  const [people, labelRows, milestoneRows] = await Promise.all([
+    db
+      .select({ userId: members.userId, gitlabUserId: users.gitlabUserId })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(and(eq(members.workspaceId, workspaceId), ne(members.role, 'guest'), isNotNull(users.gitlabUserId))),
+    db.select({ id: labels.id, name: labels.name }).from(labels).where(eq(labels.workspaceId, workspaceId)),
+    db.select({ id: milestones.id, name: milestones.name }).from(milestones).where(and(eq(milestones.workspaceId, workspaceId), eq(milestones.projectId, projectId)))
+  ])
+  return {
+    gitlabUserOf: new Map(people.map(p => [p.userId, p.gitlabUserId!])),
+    userOfGitlab: new Map(people.map(p => [p.gitlabUserId!, p.userId])),
+    labels: labelRows,
+    milestones: milestoneRows
+  }
+}
+
+/**
+ * The task in GitLab terms. An assignee GitLab cannot know (no GitLab account) or Balise cannot know (no Balise account)
+ * keeps the agreed value, so neither side erases the other.
+ */
+export function taskSnapshot(task: Omit<LocalTask, 'id' | 'ref' | 'projectId'>, directory: Directory, base: GitlabIssueSnapshot): GitlabIssueSnapshot {
+  const unknownRemote = base.assignee !== null && !directory.userOfGitlab.has(base.assignee)
+  const assignee = task.assigneeId ? directory.gitlabUserOf.get(task.assigneeId) ?? base.assignee : unknownRemote ? base.assignee : null
+  return {
+    title: task.title,
+    description: task.description,
+    closed: isClosed(task.status),
+    dueDate: task.dueDate,
+    assignee,
+    labels: task.labelIds.flatMap(id => directory.labels.find(label => label.id === id)?.name ?? []).sort(),
+    priority: task.priority === 'none' ? null : task.priority,
+    milestone: task.milestoneId ? directory.milestones.find(milestone => milestone.id === task.milestoneId)?.name ?? null : null
+  }
 }
 
 /** Three-way merge of one task and its issue, from the snapshot both sides last agreed on. */
@@ -34,25 +106,39 @@ export function mergeIssue(base: GitlabIssueSnapshot, local: GitlabIssueSnapshot
   const merged = { ...base }
   const conflicts: Conflict[] = []
   for (const field of fields) {
-    const value = local[field] === base[field] ? remote[field] : remote[field] === base[field] || remote[field] === local[field] ? local[field] : undefined
-    if (value !== undefined) {
-      Object.assign(merged, { [field]: value })
-      continue
+    const [b, l, r] = [base[field], local[field], remote[field]]
+    if (same(field, l, b) || same(field, l, r)) {
+      Object.assign(merged, { [field]: r })
+    } else if (same(field, r, b)) {
+      Object.assign(merged, { [field]: l })
+    } else {
+      const [kept, lost] = gitlabWins.has(field) ? [r, l] : [l, r]
+      Object.assign(merged, { [field]: kept })
+      conflicts.push({ field, kept, lost })
     }
-    const [kept, lost] = gitlabWins.has(field) ? [remote[field], local[field]] : [local[field], remote[field]]
-    Object.assign(merged, { [field]: kept })
-    conflicts.push({ field, kept, lost })
   }
   return { merged, conflicts }
 }
 
 export function changedFields(from: GitlabIssueSnapshot, to: GitlabIssueSnapshot): Partial<GitlabIssueSnapshot> {
-  return Object.fromEntries(fields.filter(field => from[field] !== to[field]).map(field => [field, to[field]]))
+  return Object.fromEntries(fields.filter(field => !same(field, from[field], to[field])).map(field => [field, to[field]]))
 }
 
 async function loadTask(db: Db | Tx, workspaceId: string, taskId: string, lock = false): Promise<LocalTask> {
   const query = db
-    .select({ id: tasks.id, key: projects.key, number: tasks.number, title: tasks.title, description: tasks.description, status: tasks.status, dueDate: tasks.dueDate })
+    .select({
+      id: tasks.id,
+      projectId: tasks.projectId,
+      key: projects.key,
+      number: tasks.number,
+      title: tasks.title,
+      description: tasks.description,
+      status: tasks.status,
+      dueDate: tasks.dueDate,
+      priority: tasks.priority,
+      assigneeId: tasks.assigneeId,
+      milestoneId: tasks.milestoneId
+    })
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
@@ -60,8 +146,9 @@ async function loadTask(db: Db | Tx, workspaceId: string, taskId: string, lock =
   if (!task) {
     throw createError({ status: 404, message: 'Task not found' })
   }
+  const labelRows = await db.select({ id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.taskId, taskId)))
   const { key, number, ...rest } = task
-  return { ...rest, ref: `${key}-${number}` }
+  return { ...rest, ref: `${key}-${number}`, labelIds: labelRows.map(row => row.id) }
 }
 
 function isUniqueViolation(error: unknown) {
@@ -69,23 +156,64 @@ function isUniqueViolation(error: unknown) {
   return code === '23505' || cause?.code === '23505'
 }
 
-/**
- * Writes the merge result straight to the task, without queuing a push back.
- * `read` is the task the merge was computed from: a field edited since then keeps its newer value and goes out with the next push.
- */
-async function applyToTask(tx: Tx, workspaceId: string, read: LocalTask, result: GitlabIssueSnapshot, conflicts: Conflict[]) {
-  const task = await loadTask(tx, workspaceId, read.id, true)
-  const [before, now] = [taskSnapshot(read), taskSnapshot(task)]
-  const merged = Object.fromEntries(fields.map(field => [field, before[field] === now[field] ? result[field] : now[field]])) as GitlabIssueSnapshot
-  const changes: Partial<Pick<LocalTask, 'title' | 'description' | 'status' | 'dueDate'>> = {
-    ...(merged.title !== task.title && { title: merged.title }),
-    ...(merged.description !== task.description && { description: merged.description }),
-    ...(merged.dueDate !== task.dueDate && { dueDate: merged.dueDate }),
-    ...(merged.closed !== isClosed(task.status) && { status: merged.closed ? 'done' : 'todo' })
+async function labelIdsFor(tx: Tx, workspaceId: string, directory: Directory, names: string[]) {
+  const ids: string[] = []
+  for (const name of names) {
+    const known = directory.labels.find(label => label.name.toLowerCase() === name.toLowerCase())
+    if (known) {
+      ids.push(known.id)
+      continue
+    }
+    const [created] = await tx.insert(labels).values({ workspaceId, name, color: 'neutral' }).returning({ id: labels.id })
+    await logActivity(tx, { workspaceId, actorId: null, entityType: 'label', entityId: created!.id, action: 'created', data: { name, source: 'gitlab' } })
+    directory.labels.push({ id: created!.id, name })
+    ids.push(created!.id)
   }
+  return ids
+}
+
+async function milestoneIdFor(tx: Tx, workspaceId: string, projectId: string, directory: Directory, name: string | null) {
+  if (!name) {
+    return null
+  }
+  const known = directory.milestones.find(milestone => milestone.name.toLowerCase() === name.toLowerCase())
+  if (known) {
+    return known.id
+  }
+  const [created] = await tx.insert(milestones).values({ workspaceId, projectId, name: name.slice(0, 100) }).returning({ id: milestones.id })
+  await logActivity(tx, { workspaceId, actorId: null, entityType: 'milestone', entityId: created!.id, action: 'created', data: { name, source: 'gitlab' } })
+  return created!.id
+}
+
+/**
+ * Writes the merge result straight to the task, without queuing a push back. Labels and milestones GitLab knows and
+ * Balise does not are created. `read` is the task the merge was computed from: a field edited since then keeps its
+ * newer value and goes out with the next push.
+ */
+async function applyToTask(tx: Tx, workspaceId: string, read: LocalTask, result: GitlabIssueSnapshot, conflicts: Conflict[], base: GitlabIssueSnapshot) {
+  const task = await loadTask(tx, workspaceId, read.id, true)
+  const directory = await loadDirectory(tx, workspaceId, task.projectId)
+  const [before, now] = [taskSnapshot(read, directory, base), taskSnapshot(task, directory, base)]
+  const merged = Object.fromEntries(fields.map(field => [field, same(field, before[field], now[field]) ? result[field] : now[field]])) as GitlabIssueSnapshot
+  const differs = (field: Field) => !same(field, merged[field], now[field])
+  const changes: Partial<Omit<LocalTask, 'id' | 'ref' | 'projectId' | 'labelIds'>> = {
+    ...(differs('title') && { title: merged.title }),
+    ...(differs('description') && { description: merged.description }),
+    ...(differs('dueDate') && { dueDate: merged.dueDate }),
+    ...(differs('closed') && { status: merged.closed ? 'done' : 'todo' }),
+    ...(differs('priority') && { priority: merged.priority ?? 'none' }),
+    ...(differs('assignee') && { assigneeId: merged.assignee === null ? null : directory.userOfGitlab.get(merged.assignee) ?? null }),
+    ...(differs('milestone') && { milestoneId: await milestoneIdFor(tx, workspaceId, task.projectId, directory, merged.milestone) })
+  }
+  const changed = [...Object.keys(changes), ...(differs('labels') ? ['labelIds'] : [])]
   if (Object.keys(changes).length) {
     await tx.update(tasks).set({ ...changes, updatedAt: new Date() }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, task.id)))
-    await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: task.id, action: 'updated', data: { ref: task.ref, title: merged.title, fields: Object.keys(changes), source: 'gitlab', ...(changes.status && { status: changes.status }) } })
+  }
+  if (differs('labels')) {
+    await setLabels(tx, workspaceId, task.id, await labelIdsFor(tx, workspaceId, directory, merged.labels))
+  }
+  if (changed.length) {
+    await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: task.id, action: 'updated', data: { ref: task.ref, title: merged.title, fields: changed, source: 'gitlab', ...(changes.status && { status: changes.status }) } })
     if (changes.status === 'done') {
       await scheduleNextOccurrenceOf(tx, null, workspaceId, task.id)
     }
@@ -115,15 +243,17 @@ export async function queueTaskPush(tx: Db | Tx, workspaceId: string, taskId: st
 async function pushTaskIssue(db: Db, client: GitlabClient, link: GitlabLink, issue: TaskIssue) {
   const startedAt = new Date()
   const task = await loadTask(db, link.workspaceId, issue.taskId)
+  const directory = await loadDirectory(db, link.workspaceId, task.projectId)
+  const base = normalize(issue.snapshot)
   const current = await client.getIssue(link.gitlabProjectId, issue.issueIid)
   const remote = issueSnapshot(current)
-  const { merged, conflicts } = mergeIssue(issue.snapshot, taskSnapshot(task), remote)
+  const { merged, conflicts } = mergeIssue(base, taskSnapshot(task, directory, base), remote)
   const outgoing = changedFields(remote, merged)
-  const written = Object.keys(outgoing).length ? await client.updateIssue(link.gitlabProjectId, issue.issueIid, outgoing) : current
+  const written = Object.keys(outgoing).length ? await client.updateIssue(link.gitlabProjectId, issue.issueIid, outgoing, merged) : current
   const agreed = issueSnapshot(written)
   const changedSince = sql`${gitlabTaskIssues.pendingAt} > ${startedAt.toISOString()}`
   await db.transaction(async (tx) => {
-    await applyToTask(tx, link.workspaceId, task, merged, conflicts)
+    await applyToTask(tx, link.workspaceId, task, merged, conflicts, base)
     await tx
       .update(gitlabTaskIssues)
       .set({
@@ -190,14 +320,16 @@ export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, re
     return
   }
   const [issue] = await db.select().from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
-  if (!issue || updatedAt <= issue.remoteUpdatedAt || Object.keys(changedFields(issue.snapshot, remote)).length === 0) {
+  const base = issue && normalize(issue.snapshot)
+  if (!issue || !base || updatedAt <= issue.remoteUpdatedAt || Object.keys(changedFields(base, remote)).length === 0) {
     return
   }
   const task = await loadTask(db, link.workspaceId, issue.taskId)
-  const { merged, conflicts } = mergeIssue(issue.snapshot, taskSnapshot(task), remote)
+  const directory = await loadDirectory(db, link.workspaceId, task.projectId)
+  const { merged, conflicts } = mergeIssue(base, taskSnapshot(task, directory, base), remote)
   const outgoing = Object.keys(changedFields(remote, merged)).length > 0
   await db.transaction(async (tx) => {
-    await applyToTask(tx, link.workspaceId, task, merged, conflicts)
+    await applyToTask(tx, link.workspaceId, task, merged, conflicts, base)
     await tx
       .update(gitlabTaskIssues)
       .set({ snapshot: remote, remoteUpdatedAt: updatedAt, syncedAt: new Date(), ...(outgoing && { pendingAt: new Date(), nextAttemptAt: new Date() }) })
@@ -206,6 +338,22 @@ export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, re
       await notifyPush(tx)
     }
   })
+}
+
+/** For a webhook, which lacks assignees, labels and milestone titles: reads a linked issue again from the API. */
+export async function refreshRemoteIssue(db: Db, client: GitlabClient, link: GitlabLink, iid: number) {
+  if (link.mode !== 'two_way') {
+    return
+  }
+  const [linked] = await db.select({ id: gitlabTaskIssues.id }).from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
+  if (!linked) {
+    return
+  }
+  // A failure here is caught up by the scheduled sync; the webhook still succeeds.
+  const issue = await client.getIssue(link.gitlabProjectId, iid).catch(() => null)
+  if (issue) {
+    await applyRemoteIssue(db, link, iid, issueSnapshot(issue), new Date(issue.updated_at))
+  }
 }
 
 async function findLink(db: Db, workspaceId: string, projectId: string) {
@@ -271,13 +419,14 @@ export async function createTaskIssue(db: Db, client: GitlabClient, actorId: str
   const task = await getTask(db, actorId, workspaceId, taskId)
   const link = await twoWayLink(db, workspaceId, task.projectId)
   await assertFree(db, workspaceId, link, taskId, null)
-  const issue = await client.createIssue(link.gitlabProjectId, taskSnapshot(task))
+  const directory = await loadDirectory(db, workspaceId, task.projectId)
+  const issue = await client.createIssue(link.gitlabProjectId, taskSnapshot(task, directory, emptySnapshot))
   await uniqueTransaction(db, tx => insertLink(tx, actorId, link, task, issue, 'created'))
   await upsertItems(db, link, [issueItem(issue)])
   return getTaskIssue(db, actorId, workspaceId, taskId)
 }
 
-/** Links an existing issue: the task takes the issue's title, description, state and due date. */
+/** Links an existing issue: the task takes the issue's fields. */
 export async function linkTaskIssue(db: Db, client: GitlabClient, actorId: string, workspaceId: string, taskId: string, iid: number) {
   await requireRole(db, workspaceId, actorId, 'member')
   const task = await getTask(db, actorId, workspaceId, taskId)
@@ -287,7 +436,7 @@ export async function linkTaskIssue(db: Db, client: GitlabClient, actorId: strin
   const issue = await client.getIssue(link.gitlabProjectId, iid)
   await uniqueTransaction(db, async (tx) => {
     await insertLink(tx, actorId, link, task, issue, 'linked')
-    await applyToTask(tx, workspaceId, task, issueSnapshot(issue), [])
+    await applyToTask(tx, workspaceId, task, issueSnapshot(issue), [], issueSnapshot(issue))
   })
   await upsertItems(db, link, [issueItem(issue)])
   return getTaskIssue(db, actorId, workspaceId, taskId)
@@ -318,7 +467,7 @@ export async function importIssue(db: Db, client: GitlabClient, actorId: string,
     title: remote.title.slice(0, 300),
     description: remote.description,
     status: remote.closed ? 'done' : 'todo',
-    priority: 'none',
+    priority: remote.priority ?? 'none',
     assigneeId: null,
     dueDate: remote.dueDate,
     recurrence: null,
@@ -329,7 +478,9 @@ export async function importIssue(db: Db, client: GitlabClient, actorId: string,
   }
   const taskId = await uniqueTransaction(db, async (tx) => {
     const id = await insertTask(tx, actorId, workspaceId, input)
-    await insertLink(tx, actorId, link, await loadTask(tx, workspaceId, id), issue, 'imported')
+    const task = await loadTask(tx, workspaceId, id)
+    await insertLink(tx, actorId, link, task, issue, 'imported')
+    await applyToTask(tx, workspaceId, task, remote, [], remote)
     return id
   })
   await upsertItems(db, link, [issueItem(issue)])

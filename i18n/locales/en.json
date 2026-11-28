@@ -15,6 +15,14 @@
       "title": "Session",
       "description": "Sign out of Balise on this device.",
       "logout": "Log out"
+    },
+    "gitlab": {
+      "title": "GitLab account",
+      "description": "Your GitLab username, so that issues assigned to you in GitLab are assigned to you in Balise, and the other way round. Signing in with GitLab sets it.",
+      "linked": "Linked",
+      "unlink": "Unlink",
+      "username": "GitLab username",
+      "link": "Link"
     }
   },
   "errors": {
@@ -224,7 +232,7 @@
   "tasks": {
     "gitlabIssue": {
       "label": "GitLab issue",
-      "description": "Title, description, state and due date stay in sync.",
+      "description": "Title, description, state, due date, assignee, labels, priority and milestone stay in sync.",
       "create": "Create GitLab issue",
       "number": "Issue number",
       "link": "Link",
@@ -241,7 +249,11 @@
         "title": "title",
         "description": "description",
         "closed": "state",
-        "dueDate": "due date"
+        "dueDate": "due date",
+        "assignee": "assignee",
+        "labels": "labels",
+        "priority": "priority",
+        "milestone": "milestone"
       }
     }
   }

@@ -42,7 +42,20 @@ export const gitlabItems = pgTable('gitlab_items', {
 ])
 
 /** Fields kept equal on both sides, as last agreed: the base of the three-way merge and the echo filter. */
-export type GitlabIssueSnapshot = { title: string, description: string, closed: boolean, dueDate: string | null }
+export type GitlabIssueSnapshot = {
+  title: string
+  description: string
+  closed: boolean
+  dueDate: string | null
+  /** GitLab user id of the first assignee */
+  assignee: number | null
+  /** Label names, without the scoped priority label */
+  labels: string[]
+  /** From the scoped label priority::low|medium|high|urgent */
+  priority: 'low' | 'medium' | 'high' | 'urgent' | null
+  /** Milestone title */
+  milestone: string | null
+}
 
 export const gitlabTaskIssues = pgTable('gitlab_task_issues', {
   id: uuid().primaryKey().defaultRandom(),

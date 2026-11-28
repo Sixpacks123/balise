@@ -265,7 +265,7 @@ async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseI
   }
 }
 
-async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
+export async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
   await tx.delete(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.taskId, taskId)))
   const unique = [...new Set(labelIds)]
   if (unique.length) {
@@ -372,7 +372,7 @@ async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before:
     data.status = input.status
   }
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
-  if (['title', 'description', 'status', 'dueDate'].some(field => field in fields)) {
+  if (['title', 'description', 'status', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
     await queueTaskPush(tx, workspaceId, taskId)
   }
   return findTask(tx, workspaceId, eq(tasks.id, taskId))

@@ -120,6 +120,13 @@
       "when": 1795892267571,
       "tag": "0016_curly_sugar_man",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795893624726,
+      "tag": "0017_far_kid_colt",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,7 @@ import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, gitlabTaskIssues, projects, tasks, type GitlabIssueSnapshot } from '../db/schema'
 import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
-import { applyRemoteIssue } from './gitlab-issues'
+import { applyRemoteIssue, refreshRemoteIssue } from './gitlab-issues'
 
 export type GitlabItemInput = {
   kind: GitlabItemKind
@@ -26,22 +26,52 @@ export type GitlabLink = typeof gitlabLinks.$inferSelect
 type GitlabProject = { id: number, path_with_namespace: string, web_url: string }
 type Author = { username?: string } | null | undefined
 
-export type GitlabIssue = { iid: number, title: string, description: string | null, state: string, web_url: string, due_date: string | null, updated_at: string, author: Author }
+export type GitlabIssue = {
+  iid: number
+  title: string
+  description: string | null
+  state: string
+  web_url: string
+  due_date: string | null
+  updated_at: string
+  author: Author
+  assignees?: { id: number }[]
+  labels?: string[]
+  milestone?: { title: string } | null
+}
 
-export function issueSnapshot(issue: { title: string, description?: string | null, state: string, due_date?: string | null }): GitlabIssueSnapshot {
-  return { title: issue.title, description: issue.description ?? '', closed: issue.state === 'closed', dueDate: issue.due_date ?? null }
+const priorities = ['low', 'medium', 'high', 'urgent'] as const
+const priorityPrefix = 'priority::'
+
+export function issueSnapshot(issue: Pick<GitlabIssue, 'title' | 'description' | 'state' | 'due_date' | 'assignees' | 'labels' | 'milestone'>): GitlabIssueSnapshot {
+  const labels = issue.labels ?? []
+  const priority = priorities.find(value => labels.some(label => label.toLowerCase() === `${priorityPrefix}${value}`)) ?? null
+  return {
+    title: issue.title,
+    description: issue.description ?? '',
+    closed: issue.state === 'closed',
+    dueDate: issue.due_date ?? null,
+    assignee: issue.assignees?.[0]?.id ?? null,
+    labels: labels.filter(label => label.toLowerCase() !== `${priorityPrefix}${priority}`).sort(),
+    priority,
+    milestone: issue.milestone?.title ?? null
+  }
 }
 
 export function issueItem(i: Pick<GitlabIssue, 'iid' | 'title' | 'description' | 'state' | 'web_url' | 'due_date' | 'updated_at' | 'author'>): GitlabItemInput {
   return { kind: 'issue', externalId: String(i.iid), title: i.title, state: i.state, url: i.web_url, ref: null, author: i.author?.username ?? null, updatedAt: new Date(i.updated_at), text: `${i.title}\n${i.description ?? ''}`, issue: issueSnapshot(i) }
 }
 
-function issueFields(fields: Partial<GitlabIssueSnapshot>) {
+/** GitLab parameters for the changed fields; labels and priority share one parameter, so both come from the full state. */
+function issueFields(fields: Partial<GitlabIssueSnapshot>, full: GitlabIssueSnapshot, milestoneId: number | null) {
   return {
     ...(fields.title !== undefined && { title: fields.title }),
     ...(fields.description !== undefined && { description: fields.description }),
     ...(fields.dueDate !== undefined && { due_date: fields.dueDate ?? '' }),
-    ...(fields.closed !== undefined && { state_event: fields.closed ? 'close' : 'reopen' })
+    ...(fields.closed !== undefined && { state_event: fields.closed ? 'close' : 'reopen' }),
+    ...(fields.assignee !== undefined && { assignee_ids: fields.assignee === null ? [] : [fields.assignee] }),
+    ...((fields.labels !== undefined || fields.priority !== undefined) && { labels: [...full.labels, ...(full.priority ? [`${priorityPrefix}${full.priority}`] : [])].join(',') }),
+    ...(fields.milestone !== undefined && { milestone_id: milestoneId ?? 0 })
   }
 }
 
@@ -82,6 +112,16 @@ export function createGitlabClient(config: { url: string, token: string }) {
 
   const issuePath = (projectId: number, iid: number) => `/projects/${projectId}/issues/${iid}`
 
+  // Milestones are matched by title, the project's own or its groups'; a missing one is created in the project.
+  async function milestoneId(projectId: number, title: string | null) {
+    if (!title) {
+      return null
+    }
+    const found = await request<{ id: number, title: string }[]>(`/projects/${projectId}/milestones`, { query: { title, include_ancestors: 'true' } })
+    const match = found.find(milestone => milestone.title.toLowerCase() === title.toLowerCase())
+    return (match ?? await request<{ id: number }>(`/projects/${projectId}/milestones`, { method: 'POST', body: { title } })).id
+  }
+
   return {
     getProject: (path: string) => request<GitlabProject>(`/projects/${encodeURIComponent(path)}`, { notFound: 'GitLab project not found' }),
 
@@ -89,14 +129,18 @@ export function createGitlabClient(config: { url: string, token: string }) {
 
     getIssue: (projectId: number, iid: number) => request<GitlabIssue>(issuePath(projectId, iid), { notFound: 'GitLab issue not found' }),
 
+    findUser: async (username: string) => (await request<{ id: number, username: string }[]>('/users', { query: { username } }))[0] ?? null,
+
     async createIssue(projectId: number, fields: GitlabIssueSnapshot) {
-      const { state_event: _state, due_date: _due, ...create } = issueFields(fields)
+      const { state_event: _state, due_date: _due, ...create } = issueFields(fields, fields, await milestoneId(projectId, fields.milestone))
       const issue = await request<GitlabIssue>(`/projects/${projectId}/issues`, { method: 'POST', body: { ...create, ...(fields.dueDate && { due_date: fields.dueDate }) } })
       return fields.closed ? request<GitlabIssue>(issuePath(projectId, issue.iid), { method: 'PUT', body: { state_event: 'close' } }) : issue
     },
 
-    updateIssue: (projectId: number, iid: number, fields: Partial<GitlabIssueSnapshot>) =>
-      request<GitlabIssue>(issuePath(projectId, iid), { method: 'PUT', body: issueFields(fields), notFound: 'GitLab issue not found' }),
+    async updateIssue(projectId: number, iid: number, fields: Partial<GitlabIssueSnapshot>, full: GitlabIssueSnapshot) {
+      const milestone = fields.milestone === undefined ? null : await milestoneId(projectId, fields.milestone)
+      return request<GitlabIssue>(issuePath(projectId, iid), { method: 'PUT', body: issueFields(fields, full, milestone), notFound: 'GitLab issue not found' })
+    },
 
     async listItems(link: Pick<GitlabLink, 'gitlabProjectId' | 'webUrl'>, since: Date | null): Promise<GitlabItemInput[]> {
       const base = `/projects/${link.gitlabProjectId}`
@@ -130,7 +174,7 @@ export function webhookItem(payload: GitlabWebhook): GitlabItemInput {
   switch (payload.object_kind) {
     case 'issue': {
       const a = payload.object_attributes
-      return { kind: 'issue', externalId: String(a.iid), title: a.title, state: a.state, url: a.url, ref: null, author: payload.user?.username ?? null, updatedAt: new Date(a.updated_at), text: `${a.title}\n${a.description ?? ''}`, issue: issueSnapshot(a) }
+      return { kind: 'issue', externalId: String(a.iid), title: a.title, state: a.state, url: a.url, ref: null, author: payload.user?.username ?? null, updatedAt: new Date(a.updated_at), text: `${a.title}\n${a.description ?? ''}` }
     }
     case 'merge_request': {
       const a = payload.object_attributes
@@ -218,13 +262,14 @@ export async function listAllLinks(db: Db) {
 }
 
 // A GitLab project can be linked in several workspaces: each link gets the item in its own workspace.
-export async function handleWebhook(db: Db, payload: GitlabWebhook) {
+// An issue hook lacks assignees, labels and milestone titles: a linked issue is read again from the API.
+export async function handleWebhook(db: Db, client: GitlabClient, payload: GitlabWebhook) {
   const links = await db.select().from(gitlabLinks).where(eq(gitlabLinks.gitlabProjectId, payload.project.id))
   const item = webhookItem(payload)
   for (const link of links) {
     await upsertItems(db, link, [item])
-    if (item.issue) {
-      await applyRemoteIssue(db, link, Number(item.externalId), item.issue, item.updatedAt)
+    if (item.kind === 'issue') {
+      await refreshRemoteIssue(db, client, link, Number(item.externalId))
     }
   }
   return links.length

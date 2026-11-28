@@ -120,13 +120,13 @@ const tools: Record<string, Tool> = {
     run: (db, a, args: { ref: string, at: string }) => ops.remindTask(db, a, args.ref, args.at)
   },
   create_gitlab_issue: {
-    description: 'Create a GitLab issue from a task and keep both in sync (title, description, open or closed, due date). The project must be synced two-way.',
+    description: 'Create a GitLab issue from a task and keep both in sync (title, description, open or closed, due date, assignee, labels, priority, milestone). The project must be synced two-way.',
     input: v1TaskRefParamsSchema,
     readOnly: false,
     run: (db, a, { ref }: { ref: string }) => ops.createGitlabIssue(db, useGitlabClient(), a, ref)
   },
   link_gitlab_issue: {
-    description: 'Link a task to an existing GitLab issue of its project. The task takes the issue title, description, state and due date, then both stay in sync.',
+    description: 'Link a task to an existing GitLab issue of its project. The task takes the issue fields, then both stay in sync.',
     input: v1GitlabIssueSchema.extend(v1TaskRefParamsSchema.shape),
     readOnly: false,
     run: (db, a, { ref, iid }: { ref: string, iid: number }) => ops.linkGitlabIssue(db, useGitlabClient(), a, ref, iid)
