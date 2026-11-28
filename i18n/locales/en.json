@@ -828,10 +828,9 @@
     "chartDone": "Done",
     "chartRemaining": "Remaining",
     "chartIdeal": "Ideal",
-    "burnup": "Burnup",
-    "burndown": "Burndown",
+    "burnup": "Done vs scope",
+    "burndown": "Left to do",
     "progress": "Progress",
-    "reportSummary": "{start} → {end} · {done}/{total} done",
     "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
     "load": "Load per person",
     "personLoad": "{open} open · {done} done",
@@ -839,6 +838,19 @@
       "on_track": "On track",
       "needs_attention": "Needs attention",
       "at_risk": "At risk"
+    },
+    "reportDates": "{start} → {end}",
+    "chartTasks": "Tasks",
+    "chartExplain": {
+      "burndown": "Tasks left to do each day (burndown). Below the grey line, the even pace that finishes on the end date, you are on time; above it, you are late.",
+      "burnup": "Tasks done each day (burnup), against the scope. Done should reach the scope by the end date; a rising scope means tasks were added along the way."
+    },
+    "pace": {
+      "title": "Pace",
+      "onTrack": "On time",
+      "behind": "{n} task behind | {n} tasks behind",
+      "ahead": "{n} task ahead | {n} tasks ahead",
+      "finished": "All done"
     }
   },
   "settings": {

@@ -304,6 +304,12 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
       : { date, scope: created.filter(day => day <= date).length, done: completed.filter(day => day <= date).length })
   }
 
+  // The ideal pace burns today's scope evenly down to zero on the end date. `behind` compares it with what is left today.
+  const last = Math.max(days.length - 1, 1)
+  const idealLeft = (i: number) => Math.round(rows.length * (1 - i / last) * 10) / 10
+  const todayIndex = today > endDate ? days.length - 1 : days.findIndex(day => day.date === today)
+  const behind = todayIndex === -1 ? null : Math.round(rows.length - completed.length - idealLeft(todayIndex))
+
   const load = new Map<string | null, { assigneeId: string | null, name: string | null, open: number, done: number }>()
   for (const row of rows) {
     const entry = load.get(row.assigneeId) ?? { assigneeId: row.assigneeId, name: row.assigneeName, open: 0, done: 0 }
@@ -317,7 +323,8 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
     endDate,
     total: rows.length,
     done: completed.length,
-    days,
+    behind,
+    days: days.map((day, i) => ({ ...day, idealLeft: idealLeft(i) })),
     load: [...load.values()].sort((a, b) => b.open + b.done - a.open - a.done)
   }
 }
