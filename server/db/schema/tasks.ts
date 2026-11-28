@@ -105,3 +105,12 @@ export const taskRelations = pgTable('task_relations', {
   primaryKey({ columns: [t.taskId, t.relatedId] }),
   index().on(t.relatedId)
 ])
+
+export const epicLabels = pgTable('epic_labels', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  epicId: uuid().notNull().references(() => epics.id, { onDelete: 'cascade' }),
+  labelId: uuid().notNull().references(() => labels.id, { onDelete: 'cascade' })
+}, t => [
+  primaryKey({ columns: [t.epicId, t.labelId] }),
+  index().on(t.labelId)
+])

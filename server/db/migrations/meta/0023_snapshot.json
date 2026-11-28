@@ -1,5 +1,5 @@
 {
-  "id": "eb2a3f96-5c4f-4f3c-93dc-0838bb299824",
+  "id": "4b762c21-81de-472d-a27f-7e16ecb3bc62",
   "prevId": "51103233-b419-477e-8e8b-a4d4b51116e8",
   "version": "7",
   "dialect": "postgresql",
@@ -1244,14 +1244,6 @@
           "notNull": true,
           "default": "''"
         },
-        "kind": {
-          "name": "kind",
-          "type": "project_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'development'"
-        },
         "task_counter": {
           "name": "task_counter",
           "type": "integer",
@@ -1815,6 +1807,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "parent_id": {
           "name": "parent_id",
           "type": "uuid",
@@ -1864,11 +1862,11 @@
         }
       },
       "indexes": {
-        "epics_workspace_id_status_index": {
-          "name": "epics_workspace_id_status_index",
+        "epics_project_id_status_index": {
+          "name": "epics_project_id_status_index",
           "columns": [
             {
-              "expression": "workspace_id",
+              "expression": "project_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1908,6 +1906,19 @@
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "epics_project_id_projects_id_fk": {
+          "name": "epics_project_id_projects_id_fk",
+          "tableFrom": "epics",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
           ],
           "columnsTo": [
             "id"
@@ -2063,6 +2074,101 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.epic_labels": {
+      "name": "epic_labels",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "epic_id": {
+          "name": "epic_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label_id": {
+          "name": "label_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "epic_labels_label_id_index": {
+          "name": "epic_labels_label_id_index",
+          "columns": [
+            {
+              "expression": "label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "epic_labels_workspace_id_workspaces_id_fk": {
+          "name": "epic_labels_workspace_id_workspaces_id_fk",
+          "tableFrom": "epic_labels",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "epic_labels_epic_id_epics_id_fk": {
+          "name": "epic_labels_epic_id_epics_id_fk",
+          "tableFrom": "epic_labels",
+          "tableTo": "epics",
+          "columnsFrom": [
+            "epic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "epic_labels_label_id_labels_id_fk": {
+          "name": "epic_labels_label_id_labels_id_fk",
+          "tableFrom": "epic_labels",
+          "tableTo": "labels",
+          "columnsFrom": [
+            "label_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "epic_labels_epic_id_label_id_pk": {
+          "name": "epic_labels_epic_id_label_id_pk",
+          "columns": [
+            "epic_id",
+            "label_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -4682,14 +4788,6 @@
       "values": [
         "read",
         "write"
-      ]
-    },
-    "public.project_kind": {
-      "name": "project_kind",
-      "schema": "public",
-      "values": [
-        "development",
-        "general"
       ]
     },
     "public.epic_status": {

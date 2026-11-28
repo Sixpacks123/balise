@@ -24,7 +24,7 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
-const { canEdit, role } = usePermissions()
+const { canEdit } = usePermissions()
 const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
@@ -51,14 +51,7 @@ const links = computed(() => [{
   to: '/merge-requests',
   badge: toReview.value ? String(toReview.value) : undefined,
   onSelect: close
-}, ...(role.value === 'guest'
-  ? []
-  : [{
-      label: t('nav.epics'),
-      icon: 'i-lucide-layers',
-      to: '/epics',
-      onSelect: close
-    }]), {
+}, {
   label: t('nav.projects'),
   icon: 'i-lucide-folder-kanban',
   to: '/projects',

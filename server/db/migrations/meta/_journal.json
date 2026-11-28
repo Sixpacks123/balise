@@ -166,8 +166,29 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1795906202149,
-      "tag": "0023_amusing_devos",
+      "when": 1795906475967,
+      "tag": "0023_epics_in_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795906488179,
+      "tag": "0024_epics_backfill_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795906489101,
+      "tag": "0025_epics_project_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795907277719,
+      "tag": "0026_hot_goliath",
       "breakpoints": true
     }
   ]

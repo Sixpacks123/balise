@@ -38,6 +38,7 @@ const links = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
   { label: t('projects.views.roadmap'), icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
   ...(enabled('cycles') ? [{ label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` }] : []),
+  { label: t('projects.views.epics'), icon: 'i-lucide-layers', to: `/projects/${key.value}/epics` },
   ...(enabled('gitlab') ? [{ label: 'GitLab', icon: 'i-lucide-gitlab', to: `/projects/${key.value}/gitlab` }] : []),
   ...(canManage.value ? [{ label: t('projectSettings.tab'), icon: 'i-lucide-settings', to: `/projects/${key.value}/settings` }] : [])
 ])

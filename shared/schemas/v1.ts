@@ -40,7 +40,7 @@ export const v1CreateTaskSchema = z.object({
   labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names'),
   milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
-  epic: z.string().trim().min(1).max(200).nullable().default(null).describe('Epic id or title'),
+  epic: z.string().trim().min(1).max(200).nullable().default(null).describe('Epic id or title, in the same project'),
   releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project')
 })
 
@@ -56,7 +56,7 @@ export const v1UpdateTaskSchema = z.object({
   labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels'),
   milestone: z.string().trim().min(1).nullable().optional().describe('Milestone name, or null to clear'),
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
-  epic: z.string().trim().min(1).max(200).nullable().optional().describe('Epic id or title, or null to clear'),
+  epic: z.string().trim().min(1).max(200).nullable().optional().describe('Epic id or title in the same project, or null to clear'),
   releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases'),
   blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]')
 })
@@ -338,6 +338,7 @@ export const v1Todo = z.object({
 const epicRef = z.string().trim().min(1).max(200)
 
 export const v1EpicParamsSchema = z.object({
+  key: projectKeySchema.describe('Project key, e.g. BAL'),
   epic: epicRef.describe('Epic id or title')
 })
 
@@ -345,14 +346,16 @@ export const v1CreateEpicSchema = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(20000).default('').describe('Markdown'),
   status: z.enum(epicStatuses).default('planned'),
-  parent: epicRef.nullable().default(null).describe('Parent epic id or title, to nest this epic')
+  parent: epicRef.nullable().default(null).describe('Parent epic id or title, to nest this epic'),
+  labels: z.array(z.string().trim().min(1)).max(20).default([]).describe('Existing label names, to group epics by label')
 })
 
 export const v1UpdateEpicFields = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   description: z.string().max(20000).optional(),
   status: z.enum(epicStatuses).optional(),
-  parent: epicRef.nullable().optional().describe('Parent epic id or title, or null for the top level')
+  parent: epicRef.nullable().optional().describe('Parent epic id or title, or null for the top level'),
+  labels: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all labels')
 })
 
 export const v1UpdateEpicSchema = v1UpdateEpicFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
@@ -362,6 +365,7 @@ export const v1Epic = z.object({
   title: z.string(),
   status: z.enum(epicStatuses),
   parent: z.string().nullable().describe('Parent epic title'),
+  labels: z.array(z.string()).describe('Label names'),
   done: z.number().describe('Tasks done, sub-epics included'),
   total: z.number().describe('Tasks, canceled excluded, sub-epics included')
 })

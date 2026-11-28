@@ -11,7 +11,7 @@ const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
-Epics (list_epics, get_epic) group tasks of several projects under one goal; put a task in one with update_task epic.
+Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
 type Tool = {
@@ -115,28 +115,28 @@ const tools: Record<string, Tool> = {
     run: (db, a, { key, name }: { key: string, name: string }) => ops.publishGitlabRelease(db, useGitlabClient(), a, key, name)
   },
   list_epics: {
-    description: 'Epics of the workspace: goals grouping tasks across projects, with how many of their tasks are done.',
-    input: none,
+    description: 'Epics of a project: goals grouping its tasks, possibly nested, with how many of their tasks are done.',
+    input: v1ProjectParamsSchema,
     readOnly: true,
-    run: (db, a) => ops.listEpics(db, a)
+    run: (db, a, { key }: { key: string }) => ops.listEpics(db, a, key)
   },
   get_epic: {
     description: 'An epic with its description, sub-epics and tasks.',
     input: v1EpicParamsSchema,
     readOnly: true,
-    run: (db, a, { epic }: { epic: string }) => ops.getEpic(db, a, epic)
+    run: (db, a, { key, epic }: { key: string, epic: string }) => ops.getEpic(db, a, key, epic)
   },
   create_epic: {
-    description: 'Create an epic. Put tasks in it with update_task epic.',
-    input: v1CreateEpicSchema,
+    description: 'Create an epic in a project. Put tasks of the project in it with update_task epic.',
+    input: v1CreateEpicSchema.extend(v1ProjectParamsSchema.shape),
     readOnly: false,
-    run: (db, a, args: z.output<typeof v1CreateEpicSchema>) => ops.createEpic(db, a, args)
+    run: (db, a, { key, ...args }: z.output<typeof v1CreateEpicSchema> & { key: string }) => ops.createEpic(db, a, key, args)
   },
   update_epic: {
-    description: 'Update an epic: title, description, status or parent epic.',
+    description: 'Update an epic: title, description, status, parent epic or labels.',
     input: v1UpdateEpicFields.extend(v1EpicParamsSchema.shape),
     readOnly: false,
-    run: (db, a, { epic, ...args }: z.output<typeof v1UpdateEpicFields> & { epic: string }) => ops.updateEpic(db, a, epic, args)
+    run: (db, a, { key, epic, ...args }: z.output<typeof v1UpdateEpicFields> & { key: string, epic: string }) => ops.updateEpic(db, a, key, epic, args)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',
