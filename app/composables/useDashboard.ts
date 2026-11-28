@@ -5,6 +5,7 @@ const _useDashboard = () => {
 
   defineShortcuts({
     'g-h': () => router.push('/'),
+    'g-p': () => router.push('/projects'),
     'g-s': () => router.push('/settings/members')
   })
 }
