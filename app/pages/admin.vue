@@ -28,10 +28,14 @@ const links = computed(() => [{
   icon: 'i-lucide-sliders-horizontal',
   to: '/admin/settings'
 }] satisfies NavigationMenuItem[])
+
+// Tables use the full width, forms stay narrow.
+const route = useRoute()
+const narrow = computed(() => route.path === '/admin/settings' || 'id' in route.params)
 </script>
 
 <template>
-  <UDashboardPanel id="admin" :ui="{ body: 'lg:py-12' }">
+  <UDashboardPanel id="admin">
     <template #header>
       <UDashboardNavbar :title="t('nav.admin')">
         <template #leading>
@@ -46,7 +50,7 @@ const links = computed(() => [{
     </template>
 
     <template #body>
-      <div class="flex flex-col gap-4 sm:gap-6 lg:gap-12 w-full lg:max-w-3xl mx-auto">
+      <div class="flex w-full flex-col gap-4 sm:gap-6" :class="narrow && 'mx-auto lg:max-w-3xl lg:py-6'">
         <NuxtPage />
       </div>
     </template>

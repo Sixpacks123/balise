@@ -127,13 +127,13 @@ const groups = computed(() => [{
 </script>
 
 <template>
-  <UDashboardGroup unit="rem" class="bg-primary/5">
+  <UDashboardGroup unit="rem">
     <UDashboardSidebar
       id="default"
       v-model:open="open"
       collapsible
       resizable
-      class="border-e-0"
+      class="bg-primary/5"
     >
       <template #header="{ collapsed }">
         <NuxtLink to="/" class="flex items-center gap-2 px-2.5 font-display text-2xl font-semibold text-highlighted" :class="collapsed && 'mx-auto px-0'">

@@ -54,12 +54,11 @@ function assigneeName(task: TaskItem) {
 
 <template>
   <LayoutGroup>
-    <div class="flex h-full gap-4 overflow-x-auto">
-      <motion.section
+    <motion.div layout-scroll class="flex shrink-0 grow gap-4 overflow-x-auto">
+      <section
         v-for="status in columns"
         :key="status"
-        layout-scroll
-        class="flex min-w-60 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl p-2 ring-2 ring-transparent transition-shadow"
+        class="flex min-w-60 flex-1 flex-col gap-2 rounded-2xl p-2 ring-2 ring-transparent transition-shadow"
         :class="[columnTints[status], target === status && 'ring-primary/40']"
         @dragover.prevent="target = status"
         @dragleave.self="target = undefined"
@@ -80,7 +79,7 @@ function assigneeName(task: TaskItem) {
           :key="task.id"
           :layout-id="task.id"
           layout="position"
-          :initial="{ opacity: 0, y: 12, scale: 0.97 }"
+          :initial="{ opacity: 0, scale: 0.97 }"
           :animate="{ opacity: dragged?.id === task.id ? 0.4 : 1, y: 0, scale: 1 }"
           :while-hover="{ y: -2 }"
           class="shrink-0"
@@ -125,7 +124,7 @@ function assigneeName(task: TaskItem) {
             </div>
           </UCard>
         </motion.div>
-      </motion.section>
-    </div>
+      </section>
+    </motion.div>
   </LayoutGroup>
 </template>
