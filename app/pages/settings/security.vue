@@ -60,7 +60,6 @@ function onPassword(event: FormSubmitEvent<ChangePasswordInput>) {
         <UButton
           type="submit"
           :label="t('settings.security.change')"
-          color="neutral"
           class="w-fit"
         />
       </UForm>

@@ -5,7 +5,7 @@ const props = defineProps<{
   statuses: ProjectStatusItem[]
   members: MemberItem[]
   labels: LabelItem[]
-  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  planning: { milestones: MilestoneItem[], cycles?: CycleItem[], releases?: ReleaseItem[] }
   /** Shows the epic field when given. */
   epics?: EpicItem[]
 }>()
@@ -36,9 +36,9 @@ const memberItems = computed(() => [
 const assignee = computed(() => props.members.find(m => m.userId === assigneeId.value))
 const labelItems = computed(() => props.labels.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => [{ label: t('tasks.noMilestone'), value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
-const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...props.planning.cycles.map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
+const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...(props.planning.cycles ?? []).map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
 const epicItems = computed(() => [{ label: t('tasks.noEpic'), value: null }, ...(props.epics ?? []).filter(e => e.status !== 'canceled' || e.id === epicId.value).map(e => ({ label: e.title, value: e.id }))])
-const releaseItems = computed(() => props.planning.releases.map(r => ({ label: r.name, value: r.id })))
+const releaseItems = computed(() => (props.planning.releases ?? []).map(r => ({ label: r.name, value: r.id })))
 
 const recurrenceItems = computed(() => [
   { label: t('tasks.recurrence.none'), value: null },
@@ -112,7 +112,7 @@ const due = computed({
           class="w-full"
         />
       </UFormField>
-      <UFormField :label="t('tasks.fields.cycle')" name="cycleId">
+      <UFormField v-if="planning.cycles" :label="t('tasks.fields.cycle')" name="cycleId">
         <USelect
           v-model="cycleId"
           :items="cycleItems"
@@ -133,7 +133,12 @@ const due = computed({
           class="w-full"
         />
       </UFormField>
-      <UFormField :label="t('tasks.fields.releases')" name="releaseIds" class="@sm:col-span-2">
+      <UFormField
+        v-if="planning.releases"
+        :label="t('tasks.fields.releases')"
+        name="releaseIds"
+        class="@sm:col-span-2"
+      >
         <USelect
           v-model="releaseIds"
           :items="releaseItems"

@@ -14,7 +14,6 @@ Projets, tâches, roadmap et releases sur votre propre serveur. Multi-utilisateu
 #links
   :::u-button
   ---
-  color: neutral
   size: xl
   to: /demarrer/introduction
   trailing-icon: i-lucide-arrow-right

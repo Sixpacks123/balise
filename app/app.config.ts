@@ -72,11 +72,6 @@ export default defineAppConfig({
         title: 'font-display text-lg'
       }
     },
-    dashboardPanel: {
-      slots: {
-        root: 'bg-default lg:my-2 lg:me-2 lg:min-h-0 lg:rounded-2xl lg:shadow-xs lg:ring lg:ring-default lg:not-last:border-e-0'
-      }
-    },
     dashboardNavbar: {
       slots: {
         left: 'gap-2.5',

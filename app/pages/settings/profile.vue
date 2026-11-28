@@ -63,7 +63,6 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
         <UButton
           type="submit"
           :label="t('profile.save')"
-          color="neutral"
           class="w-fit lg:ms-auto"
         />
       </UPageCard>
@@ -132,7 +131,7 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
         <UFormField name="username">
           <UInput v-model="gitlab.username" :placeholder="t('profile.gitlab.username')" />
         </UFormField>
-        <UButton type="submit" :label="t('profile.gitlab.link')" color="neutral" />
+        <UButton type="submit" :label="t('profile.gitlab.link')" />
       </UForm>
     </UPageCard>
 

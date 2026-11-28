@@ -80,7 +80,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
         <UFormField :label="t('settings.tokens.expiresAfter')" name="expiresInDays">
           <USelect v-model="state.expiresInDays" :items="expirationItems" class="w-32" />
         </UFormField>
-        <UButton type="submit" :label="t('settings.tokens.create')" color="neutral" />
+        <UButton type="submit" :label="t('settings.tokens.create')" />
       </UForm>
 
       <UAlert

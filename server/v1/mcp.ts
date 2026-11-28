@@ -32,7 +32,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.me(db, a)
   },
   list_projects: {
-    description: 'Active projects of the workspace, with their keys.',
+    description: 'Active projects of the workspace, with their keys. A general project has no cycles, GitLab or releases.',
     input: none,
     readOnly: true,
     run: (db, a) => ops.listProjects(db, a)

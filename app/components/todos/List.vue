@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AnimatePresence, motion } from 'motion-v'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { CreateTodoInput } from '#shared/schemas/todos'
 
@@ -108,10 +109,11 @@ function formatDate(value: string) {
           {{ t(`todos.sections.${section.id}`) }}
           <span class="text-muted font-normal">{{ section.items.length }}</span>
         </h2>
-        <ul class="divide-y divide-default rounded-md border border-default">
-          <li
-            v-for="todo in section.items"
+        <AnimatePresence as="ul" class="divide-y divide-default overflow-hidden rounded-xl border border-default">
+          <motion.li
+            v-for="(todo, index) in section.items"
             :key="todo.id"
+            v-bind="listItem(index)"
             class="flex items-center gap-3 px-3 py-2 transition-colors hover:bg-elevated/50"
           >
             <UCheckbox :model-value="false" :aria-label="t('todos.markDone', { title: todo.title })" @update:model-value="setDone(todo, true)" />
@@ -135,8 +137,8 @@ function formatDate(value: string) {
                 :aria-label="t('todos.actions.label')"
               />
             </UDropdownMenu>
-          </li>
-        </ul>
+          </motion.li>
+        </AnimatePresence>
       </section>
     </template>
 
@@ -146,17 +148,18 @@ function formatDate(value: string) {
         icon="i-lucide-circle-check"
         :title="t('todos.emptyDone')"
       />
-      <ul v-else class="divide-y divide-default rounded-md border border-default">
-        <li
-          v-for="todo in doneTodos"
+      <AnimatePresence v-else as="ul" class="divide-y divide-default overflow-hidden rounded-xl border border-default">
+        <motion.li
+          v-for="(todo, index) in doneTodos"
           :key="todo.id"
+          v-bind="listItem(index)"
           class="flex items-center gap-3 px-3 py-2"
         >
           <UCheckbox :model-value="true" :aria-label="t('todos.markOpen', { title: todo.title })" @update:model-value="setDone(todo, false)" />
           <span class="min-w-0 flex-1 truncate text-muted line-through">{{ todo.title }}</span>
           <span class="text-sm text-muted">{{ d(new Date(todo.doneAt!)) }}</span>
-        </li>
-      </ul>
+        </motion.li>
+      </AnimatePresence>
     </template>
 
     <TodosEditModal :todo="editing" @close="editing = undefined" />

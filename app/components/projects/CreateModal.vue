@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { createProjectSchema, type CreateProjectInput } from '#shared/schemas/projects'
+import { createProjectSchema, type CreateProjectInput, type ProjectKind } from '#shared/schemas/projects'
 
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const { create } = useProjects()
 const toast = useToast()
-const state = reactive<CreateProjectInput>({ key: '', name: '', description: '' })
+const state = reactive<CreateProjectInput & { kind: ProjectKind }>({ key: '', name: '', description: '', kind: 'development' })
 
 async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
   try {
     const project = await create(event.data)
-    Object.assign(state, { key: '', name: '', description: '' })
+    Object.assign(state, { key: '', name: '', description: '', kind: 'development' })
     open.value = false
     await navigateTo(`/projects/${project.key}`)
   } catch (error) {
@@ -39,6 +39,7 @@ async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
         <UFormField :label="t('projects.description')" name="description">
           <UTextarea v-model="state.description" class="w-full" />
         </UFormField>
+        <ProjectsKindField v-model="state.kind" />
         <UButton type="submit" :label="t('common.create')" />
       </UForm>
     </template>

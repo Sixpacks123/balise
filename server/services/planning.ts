@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
 import { requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
+import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
 
 type Progress = { total: number, done: number }
@@ -78,6 +79,23 @@ export function healthOf(item: { createdAt: Date, targetDate: string | null, fin
   return gap <= 0.15 ? 'on_track' : gap <= 0.35 ? 'needs_attention' : 'at_risk'
 }
 
+export type Horizon = 'now' | 'next' | 'later' | 'done'
+
+/**
+ * Where an item sits on a roadmap that is not drawn month by month: due within a month (or late) is now,
+ * within three months is next, beyond is later. Without a date, a started item is now and the others later.
+ */
+export function horizonOf(item: { targetDate: string | null, finished: boolean, progress: Progress }, now = new Date()): Horizon {
+  if (item.finished) {
+    return 'done'
+  }
+  if (!item.targetDate) {
+    return item.progress.done ? 'now' : 'later'
+  }
+  const days = (new Date(`${item.targetDate}T00:00:00Z`).getTime() - new Date(`${isoDay(now)}T00:00:00Z`).getTime()) / DAY
+  return days <= 31 ? 'now' : days <= 92 ? 'next' : 'later'
+}
+
 function projectFilter(table: typeof milestones | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
   return and(eq(table.workspaceId, workspaceId), visible(table.projectId), projectId ? eq(table.projectId, projectId) : undefined)!
 }
@@ -92,7 +110,10 @@ export async function listMilestones(db: Db, actorId: string, workspaceId: strin
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
   return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible))
-    .map(row => ({ ...row, health: healthOf({ ...row, finished: row.closedAt !== null }) }))
+    .map((row) => {
+      const finished = row.closedAt !== null
+      return { ...row, health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
+    })
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
@@ -154,7 +175,7 @@ export async function listCycles(db: Db, actorId: string, workspaceId: string, p
 export async function createCycle(db: Db, actorId: string, workspaceId: string, input: CreateCycleInput) {
   await requireOn(db, actorId, workspaceId, input.projectId, 'member')
   if (input.projectId) {
-    await assertProject(db, workspaceId, input.projectId)
+    await requireModule(db, workspaceId, input.projectId, 'cycles')
   }
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(cycles).values({ workspaceId, ...input }).returning(cycleColumns)
@@ -204,12 +225,15 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
   const gitlab = await gitlabReleaseLinks(db, workspaceId, rows)
-  return withProgress(rows, toProgress(counts)).map(row => ({ ...row, ...gitlab(row), health: healthOf({ ...row, finished: row.releasedAt !== null }) }))
+  return withProgress(rows, toProgress(counts)).map((row) => {
+    const finished = row.releasedAt !== null
+    return { ...row, ...gitlab(row), health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
+  })
 }
 
 export async function createRelease(db: Db, actorId: string, workspaceId: string, input: CreateReleaseInput) {
   await requireOn(db, actorId, workspaceId, input.projectId, 'member')
-  await assertProject(db, workspaceId, input.projectId)
+  await requireModule(db, workspaceId, input.projectId, 'releases')
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(releases).values({ workspaceId, ...input }).returning(releaseColumns)
     await logActivity(tx, { workspaceId, actorId, entityType: 'release', entityId: row!.id, action: 'created', data: { name: row!.name } })
@@ -304,6 +328,12 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
       : { date, scope: created.filter(day => day <= date).length, done: completed.filter(day => day <= date).length })
   }
 
+  // The ideal pace burns today's scope evenly down to zero on the end date. `behind` compares it with what is left today.
+  const last = Math.max(days.length - 1, 1)
+  const idealLeft = (i: number) => Math.round(rows.length * (1 - i / last) * 10) / 10
+  const todayIndex = today > endDate ? days.length - 1 : days.findIndex(day => day.date === today)
+  const behind = todayIndex === -1 ? null : Math.round(rows.length - completed.length - idealLeft(todayIndex))
+
   const load = new Map<string | null, { assigneeId: string | null, name: string | null, open: number, done: number }>()
   for (const row of rows) {
     const entry = load.get(row.assigneeId) ?? { assigneeId: row.assigneeId, name: row.assigneeName, open: 0, done: 0 }
@@ -317,7 +347,8 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
     endDate,
     total: rows.length,
     done: completed.length,
-    days,
+    behind,
+    days: days.map((day, i) => ({ ...day, idealLeft: idealLeft(i) })),
     load: [...load.values()].sort((a, b) => b.open + b.done - a.open - a.done)
   }
 }

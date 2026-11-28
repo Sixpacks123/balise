@@ -48,7 +48,6 @@ async function onTestEmail() {
       <UButton
         :label="t('admin.status.testEmail')"
         icon="i-lucide-mail"
-        color="neutral"
         :loading="sending"
         class="w-fit lg:ms-auto"
         @click="onTestEmail"

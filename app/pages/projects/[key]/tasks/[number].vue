@@ -9,7 +9,7 @@ const props = defineProps<{
   tasks: TaskItem[]
   members: MemberItem[]
   labels: LabelItem[]
-  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  planning: { milestones: MilestoneItem[], cycles?: CycleItem[], releases?: ReleaseItem[] }
   update: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
@@ -27,6 +27,11 @@ const parent = computed(() => props.tasks.find(item => item.id === task.value?.p
 const { status, remove } = useTasks(() => props.project.id)
 const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
+
+const { record } = useFavorites()
+watch(() => task.value?.id, (id) => {
+  if (id && import.meta.client) record({ kind: 'task', itemId: id }).catch(() => {})
+}, { immediate: true })
 
 useSeoMeta({ title: () => task.value ? `${task.value.ref} ${task.value.title}` : taskRef.value })
 
@@ -85,16 +90,19 @@ async function removeTask() {
     :icon="status === 'pending' ? 'i-lucide-loader' : 'i-lucide-file-x'"
     :title="status === 'pending' ? t('tasks.loading') : t('tasks.notFound')"
   />
-  <div v-else class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <div class="min-w-0 space-y-8">
-      <div class="space-y-2">
+  <div v-else class="grid gap-8 lg:-my-6 lg:-me-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-0">
+    <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-6 lg:pb-6">
+      <div class="sticky -top-4 z-10 -mb-2 flex items-center justify-between gap-2 bg-default py-2 sm:-top-6 lg:top-0 lg:pt-6">
         <UBreadcrumb :items="breadcrumb" />
+        <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+      </div>
+      <div class="space-y-2">
         <UInput
           v-model="title"
           size="xl"
           variant="ghost"
           class="w-full"
-          :ui="{ base: 'text-2xl font-semibold px-0' }"
+          :ui="{ base: 'font-display text-3xl font-semibold px-0' }"
           :disabled="!canEdit"
           @change="title.trim() && title !== task.title && save({ title: title.trim() })"
         />
@@ -107,7 +115,7 @@ async function removeTask() {
 
       <section class="space-y-2">
         <div class="flex items-center justify-between">
-          <h2 class="font-medium text-highlighted">
+          <h2 class="font-display text-lg font-semibold text-highlighted">
             {{ t('tasks.fields.description') }}
           </h2>
           <UButton
@@ -153,7 +161,7 @@ async function removeTask() {
       <TasksTimeline :task="task" />
     </div>
 
-    <aside class="space-y-6 lg:border-s lg:border-default lg:ps-6">
+    <aside class="space-y-6 lg:overflow-y-auto lg:border-s lg:border-default lg:p-6">
       <TasksFields
         :status-id="task.statusId"
         :statuses="project.statuses"

@@ -5,7 +5,7 @@ import type { CreateTaskInput } from '#shared/schemas/tasks'
 
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases: ReleaseItem[] } }>()
+const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: { milestones: MilestoneItem[], releases?: ReleaseItem[] } }>()
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
 const { t, locale } = useI18n()
@@ -27,17 +27,19 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
 
 const today = new Date().toISOString().slice(0, 10)
 
-type Entry
-  = | { kind: 'milestone', item: MilestoneItem, date: string | null, done: boolean }
-    | { kind: 'release', item: ReleaseItem, date: string | null, done: boolean }
+type Entry = RoadmapEntry
+
+const view = ref<'summary' | 'months'>('summary')
+const views = computed(() => [
+  { label: t('roadmap.views.summary'), icon: 'i-lucide-layout-dashboard', value: 'summary' },
+  { label: t('roadmap.views.months'), icon: 'i-lucide-calendar-range', value: 'months' }
+])
+
+const entries = computed(() => roadmapEntries(props.planning.milestones, props.planning.releases ?? []))
 
 const months = computed(() => {
-  const entries: Entry[] = [
-    ...props.planning.milestones.map(item => ({ kind: 'milestone' as const, item, date: item.targetDate, done: !!item.closedAt })),
-    ...props.planning.releases.map(item => ({ kind: 'release' as const, item, date: item.targetDate, done: !!item.releasedAt }))
-  ].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
   const groups = new Map<string, Entry[]>()
-  for (const entry of entries) {
+  for (const entry of entries.value) {
     const month = entry.date
       ? new Date(`${entry.date}T00:00:00`).toLocaleDateString(locale.value, { month: 'long', year: 'numeric' })
       : t('planning.noDate')
@@ -106,57 +108,67 @@ function addTask(entry: Entry) {
 function show(entry: Entry) {
   emit('filter', entry.kind === 'milestone' ? { milestoneId: entry.item.id } : { releaseId: entry.item.id })
 }
-const healthMeta = {
-  on_track: { icon: 'i-lucide-circle-check', color: 'success' },
-  needs_attention: { icon: 'i-lucide-circle-alert', color: 'warning' },
-  at_risk: { icon: 'i-lucide-triangle-alert', color: 'error' }
-} as const
+
+async function select(entry: Entry) {
+  view.value = 'months'
+  if (!expanded.value.includes(entry.item.id)) {
+    toggleTasks(entry.item.id)
+  }
+  await nextTick()
+  document.getElementById(`roadmap-${entry.item.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 </script>
 
 <template>
   <div class="space-y-6">
-    <div class="flex justify-end gap-1.5">
-      <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <UTabs
+        v-model="view"
+        :items="views"
+        :content="false"
+        size="sm"
+        class="w-auto"
+      />
+      <div class="flex gap-1.5">
+        <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
+          <UButton
+            :label="t('common.export')"
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            trailing-icon="i-lucide-chevron-down"
+          />
+        </UDropdownMenu>
         <UButton
-          :label="t('common.export')"
-          icon="i-lucide-download"
-          color="neutral"
-          variant="outline"
-          trailing-icon="i-lucide-chevron-down"
+          v-if="canEdit"
+          :label="t('planning.newMilestone')"
+          icon="i-lucide-plus"
+          @click="createKind = 'milestone'"
         />
-      </UDropdownMenu>
-      <UButton
-        v-if="canEdit"
-        :label="t('planning.newMilestone')"
-        icon="i-lucide-milestone"
-        color="neutral"
-        variant="outline"
-        @click="createKind = 'milestone'"
-      />
-      <UButton
-        v-if="canEdit"
-        :label="t('planning.newRelease')"
-        icon="i-lucide-rocket"
-        color="neutral"
-        variant="outline"
-        @click="createKind = 'release'"
-      />
+      </div>
     </div>
 
     <UEmpty
-      v-if="!months.length"
+      v-if="!entries.length"
       icon="i-lucide-milestone"
       :title="t('planning.roadmapEmpty')"
       :description="t('planning.roadmapEmptyDescription')"
     />
 
-    <section v-for="[month, entries] in months" :key="month" class="space-y-2">
-      <h2 class="text-sm font-medium text-muted capitalize">
+    <PlanningRoadmapSummary v-else-if="view === 'summary'" :entries="entries" @select="select" />
+
+    <section v-for="[month, monthEntries] in view === 'months' ? months : []" :key="month" class="space-y-2">
+      <h2 class="font-display text-base font-semibold text-highlighted capitalize">
         {{ month }}
       </h2>
       <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
         <ul role="list" class="divide-y divide-default">
-          <li v-for="entry in entries" :key="entry.item.id" class="py-3 px-4 sm:px-6">
+          <li
+            v-for="entry in monthEntries"
+            :id="`roadmap-${entry.item.id}`"
+            :key="entry.item.id"
+            class="py-3 px-4 sm:px-6"
+          >
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
                 <UButton
@@ -168,8 +180,8 @@ const healthMeta = {
                   @click="toggleTasks(entry.item.id)"
                 />
                 <UAvatar
-                  :icon="entry.kind === 'milestone' ? 'i-lucide-milestone' : 'i-lucide-rocket'"
-                  :color="entry.done ? 'success' : entry.kind === 'milestone' ? 'info' : 'secondary'"
+                  :icon="roadmapKindMeta[entry.kind].icon"
+                  :color="entry.done ? 'success' : roadmapKindMeta[entry.kind].color"
                   size="md"
                 />
                 <div class="text-sm min-w-0">
@@ -177,7 +189,7 @@ const healthMeta = {
                     {{ entry.item.name }}
                   </p>
                   <p class="text-muted truncate">
-                    {{ entry.date ?? t('planning.noTargetDate') }}
+                    {{ t(`roadmap.kind.${entry.kind}`) }} · {{ entry.date ? shortDate(entry.date, locale) : t('planning.noTargetDate') }}
                     <template v-if="entry.item.description">
                       · {{ entry.item.description }}
                     </template>
@@ -326,6 +338,7 @@ const healthMeta = {
       v-model:open="createOpen"
       :kind="createKind"
       :project-id="project.id"
+      :no-release="!planning.releases"
     />
   </div>
 </template>

@@ -107,7 +107,6 @@ function lastUsed(date: string | Date | null) {
         <UButton
           :label="personal ? t('settings.calendar.regenerate') : t('settings.calendar.create')"
           :disabled="!include.length"
-          color="neutral"
           @click="newUrl({ projectId: null }, t('settings.calendar.mine'))"
         />
         <UButton
@@ -131,7 +130,6 @@ function lastUsed(date: string | Date | null) {
         <UButton
           :label="t('settings.calendar.create')"
           :disabled="!projectId"
-          color="neutral"
           @click="newUrl({ projectId }, projectItems.find(item => item.value === projectId)?.label ?? '')"
         />
       </div>

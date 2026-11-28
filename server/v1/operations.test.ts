@@ -12,7 +12,7 @@ async function setup() {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
   const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'] }
-  await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '' })
+  await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development' })
   await createLabel(db, auth, { name: 'bug', color: 'error' })
   return { owner, workspace, auth }
 }

@@ -261,6 +261,15 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics"
+    },
+    "kinds": {
+      "label": "Type",
+      "development": "Development",
+      "developmentDescription": "Everything, including cycles, GitLab and releases.",
+      "general": "General",
+      "generalDescription": "Tasks, board, calendar and roadmap with milestones. No cycles, GitLab or releases.",
+      "viewOff": "Not used in this project",
+      "viewOffDescription": "This is a general project: cycles, GitLab and releases are turned off. An admin can change its type in the project settings."
     }
   },
   "filters": {
@@ -795,10 +804,9 @@
   "planning": {
     "noDate": "No date",
     "newMilestone": "New milestone",
-    "newRelease": "New release",
     "newCycle": "New cycle",
     "roadmapEmpty": "Nothing planned",
-    "roadmapEmptyDescription": "Add milestones and releases to see the roadmap.",
+    "roadmapEmptyDescription": "Add milestones, or releases for what you ship, to see the roadmap.",
     "hideTasks": "Hide tasks",
     "showTasks": "Show tasks",
     "noTargetDate": "No target date",
@@ -828,10 +836,9 @@
     "chartDone": "Done",
     "chartRemaining": "Remaining",
     "chartIdeal": "Ideal",
-    "burnup": "Burnup",
-    "burndown": "Burndown",
+    "burnup": "Done vs scope",
+    "burndown": "Left to do",
     "progress": "Progress",
-    "reportSummary": "{start} → {end} · {done}/{total} done",
     "chartHelp": "In tasks, canceled excluded. A task counts from the day it was created, and as done from the day it was last marked done.",
     "load": "Load per person",
     "personLoad": "{open} open · {done} done",
@@ -839,6 +846,19 @@
       "on_track": "On track",
       "needs_attention": "Needs attention",
       "at_risk": "At risk"
+    },
+    "reportDates": "{start} → {end}",
+    "chartTasks": "Tasks",
+    "chartExplain": {
+      "burndown": "Tasks left to do each day (burndown). Below the grey line, the even pace that finishes on the end date, you are on time; above it, you are late.",
+      "burnup": "Tasks done each day (burnup), against the scope. Done should reach the scope by the end date; a rising scope means tasks were added along the way."
+    },
+    "pace": {
+      "title": "Pace",
+      "onTrack": "On time",
+      "behind": "{n} task behind | {n} tasks behind",
+      "ahead": "{n} task ahead | {n} tasks ahead",
+      "finished": "All done"
     }
   },
   "settings": {
@@ -971,6 +991,38 @@
       "publish": "Publish to GitLab",
       "confirmTitle": "Publish {name} to GitLab?",
       "confirmDescription": "GitLab gets a tag with this name from the default branch, if it does not exist yet, and a release with this description. Balise never deletes them afterwards."
+    },
+    "views": {
+      "summary": "Overview",
+      "months": "By month"
+    },
+    "type": "Type",
+    "kind": {
+      "milestone": "Milestone",
+      "release": "Release"
+    },
+    "kindDescription": {
+      "milestone": "A goal or a step of the project.",
+      "release": "A version you ship, with release notes and a GitLab tag."
+    },
+    "summary": {
+      "empty": "Nothing here.",
+      "now": {
+        "title": "Now",
+        "hint": "Due within a month, late, or started without a date."
+      },
+      "next": {
+        "title": "Next",
+        "hint": "Due in one to three months."
+      },
+      "later": {
+        "title": "Later",
+        "hint": "Due beyond three months, or not dated yet."
+      },
+      "done": {
+        "title": "Done",
+        "hint": "Closed milestones and shipped releases."
+      }
     }
   },
   "projectSettings": {
@@ -998,6 +1050,10 @@
       "remove": "Remove",
       "save": "Save sections",
       "saved": "Sections saved"
+    },
+    "kind": {
+      "title": "Project type",
+      "description": "Changing the type hides or shows features, without deleting anything."
     },
     "statuses": {
       "title": "Statuses",
@@ -1149,5 +1205,11 @@
       "todos": "Small everyday things, private, outside any project.",
       "requests": "Requests waiting to become tasks, or to be declined."
     }
+  },
+  "favorites": {
+    "title": "Favorites",
+    "recents": "Recent",
+    "add": "Add to favorites",
+    "remove": "Remove from favorites"
   }
 }

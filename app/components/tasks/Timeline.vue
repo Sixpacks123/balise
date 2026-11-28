@@ -75,7 +75,7 @@ async function onRemove(id: string) {
 
 <template>
   <section class="space-y-4">
-    <h2 class="font-medium text-highlighted">
+    <h2 class="font-display text-lg font-semibold text-highlighted">
       {{ t('activity.title') }}
     </h2>
     <UTimeline

@@ -1,8 +1,8 @@
 import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
+import { hasModule, type ProjectKind, type ProjectModule, type projectRoles, type UpdateProjectInput } from '#shared/schemas/projects'
 import type { Db } from '../db'
-import type { projectRoles, UpdateProjectInput } from '#shared/schemas/projects'
-import { labels, projectMembers, projects, users } from '../db/schema'
+import { gitlabLinks, labels, projectMembers, projects, users } from '../db/schema'
 import { getMemberRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
 import { insertDefaultStatuses, statusesOf } from './statuses'
@@ -12,6 +12,7 @@ const columns = {
   key: projects.key,
   name: projects.name,
   description: projects.description,
+  kind: projects.kind,
   isPrivate: projects.isPrivate,
   releaseNoteSections: projects.releaseNoteSections,
   archivedAt: projects.archivedAt,
@@ -54,7 +55,7 @@ export async function getProjectByKey(db: Db, actorId: string, workspaceId: stri
   return findProject(db, workspaceId, eq(projects.key, key.toUpperCase()), visible)
 }
 
-export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string }) {
+export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string, kind?: ProjectKind }) {
   await requireRole(db, workspaceId, actorId, 'admin')
   const project = await db.transaction(async (tx) => {
     const [row] = await tx.insert(projects).values({ workspaceId, ...input }).onConflictDoNothing().returning(columns)
@@ -77,6 +78,12 @@ export async function updateProject(db: Db, actorId: string, workspaceId: string
     const found = await db.select({ id: labels.id }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, labelIds)))
     if (found.length !== labelIds.length) {
       throw createError({ status: 400, message: 'Unknown label in release note sections' })
+    }
+  }
+  if (input.kind && !hasModule({ kind: input.kind }, 'gitlab')) {
+    const [link] = await db.select({ id: gitlabLinks.id }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId)))
+    if (link) {
+      throw createError({ status: 409, message: 'Unlink GitLab before making this a general project' })
     }
   }
   const { archived, ...fields } = input
@@ -142,4 +149,17 @@ export async function removeProjectMember(db: Db, actorId: string, workspaceId: 
     const [project] = await tx.select({ key: projects.key }).from(projects).where(eq(projects.id, projectId))
     await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: projectId, action: 'updated', data: { key: project!.key, fields: ['members'], userId } })
   })
+}
+
+const moduleNames: Record<ProjectModule, string> = { cycles: 'Cycles are', gitlab: 'GitLab is', releases: 'Releases are' }
+
+/** Refuses a write to a module that the kind of the project turns off. Data already there stays. */
+export async function requireModule(db: Db, workspaceId: string, projectId: string, module: ProjectModule) {
+  const [project] = await db.select({ kind: projects.kind }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
+  if (!project) {
+    throw createError({ status: 404, message: 'Project not found' })
+  }
+  if (!hasModule(project, module)) {
+    throw createError({ status: 400, message: `${moduleNames[module]} turned off for this general project` })
+  }
 }

@@ -6,7 +6,7 @@ const props = defineProps<{
   project: ProjectItem
   members: MemberItem[]
   labels: LabelItem[]
-  planning: { milestones: MilestoneItem[], cycles: CycleItem[], releases: ReleaseItem[] }
+  planning: { milestones: MilestoneItem[], cycles?: CycleItem[], releases?: ReleaseItem[] }
   defaults?: Partial<CreateTaskInput>
 }>()
 const emit = defineEmits<{ created: [task: TaskItem] }>()

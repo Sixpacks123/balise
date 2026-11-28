@@ -89,10 +89,7 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
     </ClientOnly>
 
     <header class="flex items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
-      <p class="flex items-center gap-2 text-2xl font-semibold text-highlighted">
-        <span class="size-3 animate-bounce rounded-full bg-secondary" />
-        balise
-      </p>
+      <AppLogo class="h-9" />
       <p class="rounded-full bg-elevated px-4 py-1.5 text-sm text-muted">
         {{ t('auth.login.landing.kicker') }}
       </p>
