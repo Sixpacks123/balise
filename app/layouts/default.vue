@@ -40,20 +40,10 @@ const links = computed(() => [{
   to: '/',
   onSelect: close
 }, {
-  label: t('nav.todos'),
-  icon: 'i-lucide-list-todo',
-  to: '/todos',
-  onSelect: close
-}, {
-  label: t('nav.triage'),
-  icon: 'i-lucide-inbox',
-  to: '/triage',
-  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
-  onSelect: close
-}, {
-  label: t('nav.tasks'),
+  label: t('nav.myTasks'),
   icon: 'i-lucide-list-checks',
   to: '/tasks',
+  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
   label: t('nav.mergeRequests'),
@@ -84,6 +74,20 @@ const links = computed(() => [{
       onSelect: close
     }]
   : [])] satisfies NavigationMenuItem[])
+
+const linkColors: Record<string, string> = {
+  '/': 'text-primary',
+  '/todos': 'text-accent',
+  '/triage': 'text-success',
+  '/tasks': 'text-info',
+  '/merge-requests': 'text-pop',
+  '/projects': 'text-warning'
+}
+
+function colorLink(link: NavigationMenuItem): NavigationMenuItem {
+  const color = linkColors[String(link.to)]
+  return color ? { ...link, ui: { linkLeadingIcon: color } } : link
+}
 
 const { term, results, loading } = useSearch()
 
@@ -123,20 +127,24 @@ const groups = computed(() => [{
 </script>
 
 <template>
-  <UDashboardGroup unit="rem">
+  <UDashboardGroup unit="rem" class="bg-primary/5">
     <UDashboardSidebar
       id="default"
       v-model:open="open"
       collapsible
       resizable
-      class="bg-elevated/25"
-      :ui="{ footer: 'lg:border-t lg:border-default' }"
+      class="border-e-0"
     >
       <template #header="{ collapsed }">
-        <TeamsMenu :collapsed="collapsed" />
+        <NuxtLink to="/" class="flex items-center gap-2 px-2.5 font-display text-2xl font-semibold text-highlighted" :class="collapsed && 'mx-auto px-0'">
+          <span class="size-3 shrink-0 rounded-full bg-primary" />
+          <span v-if="!collapsed">balise</span>
+        </NuxtLink>
       </template>
 
       <template #default="{ collapsed }">
+        <TeamsMenu :collapsed="collapsed" />
+
         <UAlert
           v-if="announcement && !collapsed"
           :description="announcement"
@@ -144,11 +152,12 @@ const groups = computed(() => [{
           color="warning"
           variant="subtle"
         />
+
         <UDashboardSearchButton :collapsed="collapsed" class="bg-transparent ring-default" />
 
         <UNavigationMenu
           :collapsed="collapsed"
-          :items="links"
+          :items="links.map(colorLink)"
           orientation="vertical"
           tooltip
         />
