@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
-import { addComment, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -41,7 +41,10 @@ describe('api v1', () => {
       blocks: [],
       comments: [],
       gitlab: [],
-      issue: null
+      issue: null,
+      related: [],
+      duplicateOf: null,
+      duplicates: []
     })
 
     await updateTask(db, auth, 'BAL-1', { status: 'done', assignee: null })
@@ -71,6 +74,18 @@ describe('api v1', () => {
     await createEpic(db, auth, v1CreateEpicSchema.parse({ title: 'docs' }))
     await expect(updateTask(db, auth, task.ref, { epic: 'Docs' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('use an id') })
     await expect(getEpic(db, auth, 'Nope')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('relates tasks and marks duplicates by reference', async () => {
+    const { auth } = await setup()
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Original' }))
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Copy' }))
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Neighbour' }))
+
+    expect((await relateTask(db, auth, 'BAL-3', 'bal-1')).related).toEqual(['BAL-1'])
+    expect(await markDuplicate(db, auth, 'BAL-2', 'BAL-1')).toMatchObject({ status: 'canceled', duplicateOf: 'BAL-1' })
+    expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ related: ['BAL-3'], duplicates: ['BAL-2'] })
+    expect((await unrelateTask(db, auth, 'BAL-1', 'BAL-3')).related).toEqual([])
   })
 
   it('creates subtasks by parent reference', async () => {

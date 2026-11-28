@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import {
-  v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
+  v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
 
@@ -16,6 +16,7 @@ type Operation = {
 
 const pathParameters = {
   ref: { name: 'ref', in: 'path', required: true, description: 'Task reference, e.g. BAL-12', schema: { type: 'string' } },
+  other: { name: 'other', in: 'path', required: true, description: 'Reference of the other task', schema: { type: 'string' } },
   key: { name: 'key', in: 'path', required: true, description: 'Project key, e.g. BAL', schema: { type: 'string' } },
   id: { name: 'id', in: 'path', required: true, description: 'To-do id', schema: { type: 'string', format: 'uuid' } },
   name: { name: 'name', in: 'path', required: true, description: 'Milestone or release name', schema: { type: 'string' } },
@@ -49,6 +50,9 @@ export const operations: Operation[] = [
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and comments', response: v1TaskDetail },
   { method: 'patch', path: '/tasks/{ref}', summary: 'Update a task. Only the given fields change.', body: v1UpdateTaskSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}', summary: 'Delete a task', status: 204 },
+  { method: 'post', path: '/tasks/{ref}/related', summary: 'Relate the task to another one, in any project of the workspace', body: v1TaskLinkSchema, response: v1TaskDetail },
+  { method: 'delete', path: '/tasks/{ref}/related/{other}', summary: 'Remove the relation, or the duplicate mark, between two tasks', response: v1TaskDetail },
+  { method: 'post', path: '/tasks/{ref}/duplicate-of', summary: 'Mark the task as a duplicate of another: it is canceled and commented, and the original lists it', body: v1TaskLinkSchema, response: v1TaskDetail },
   { method: 'post', path: '/tasks/{ref}/comments', summary: 'Comment on a task', body: v1CommentSchema, response: v1Comment, status: 201 },
   { method: 'post', path: '/tasks/{ref}/gitlab-issue', summary: 'Create a GitLab issue from the task and keep both in sync (project synced two-way)', response: v1GitlabIssue, status: 201 },
   { method: 'put', path: '/tasks/{ref}/gitlab-issue', summary: 'Link the task to an existing GitLab issue; the task takes the issue fields', body: v1GitlabIssueSchema, response: v1GitlabIssue },

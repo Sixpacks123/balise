@@ -210,7 +210,9 @@
       "created": "{actor} created {ref} {title}",
       "moved": "{actor} moved {ref} to {status}",
       "updated": "{actor} updated {ref}",
-      "deleted": "{actor} deleted {ref} {title}"
+      "deleted": "{actor} deleted {ref} {title}",
+      "related": "{actor} related {ref} to {other}",
+      "marked_duplicate": "{actor} marked {ref} as a duplicate of {original}"
     },
     "comment": {
       "created": "{actor} commented on {ref}"
@@ -382,7 +384,10 @@
       },
       "gitlabLinked": "{actor} linked GitLab issue #{iid}",
       "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
-      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log."
+      "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log.",
+      "related": "{actor} related it to {other}",
+      "unrelated": "{actor} removed the relation with {other}",
+      "marked_duplicate": "{actor} marked it as a duplicate of {other}"
     },
     "gitlabIssue": {
       "label": "GitLab issue",
@@ -397,6 +402,18 @@
       "createMergeRequest": "Create branch and merge request",
       "mergeRequestCreated": "Branch {branch} and its draft merge request were created",
       "creating": "Creating the GitLab issue…"
+    },
+    "relations": {
+      "title": "Relations",
+      "relate": "Relate to a task…",
+      "markDuplicate": "Mark as duplicate of…",
+      "duplicateOf": "Duplicate of {ref}",
+      "duplicate": "{ref} is a duplicate of this task",
+      "unmark": "Not a duplicate",
+      "remove": "Remove the relation",
+      "confirmTitle": "Duplicate of {name}?",
+      "confirmDescription": "This task is canceled, gets a comment pointing to the original, and the original lists it.",
+      "similar": "Similar tasks, to avoid a duplicate:"
     }
   },
   "gitlab": {

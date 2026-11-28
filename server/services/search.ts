@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm'
 import type { SearchQuery } from '#shared/schemas/search'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import type { Db } from '../db'
@@ -73,4 +73,22 @@ export async function search(db: Db, actorId: string, workspaceId: string, query
     milestones: milestoneRows,
     members: memberRows
   }
+}
+
+/** Open or finished tasks whose title or description shares words with the given title: possible duplicates. */
+export async function findSimilarTasks(db: Db, actorId: string, workspaceId: string, title: string, limit = 5) {
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const words = [...new Set(title.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])].slice(0, 10)
+  if (!words.length) {
+    return []
+  }
+  const tsquery = sql`to_tsquery('simple', ${words.map(word => `${word}:*`).join(' | ')})`
+  const rows = await db
+    .select({ id: tasks.id, projectKey: projects.key, number: tasks.number, title: tasks.title, status: tasks.status })
+    .from(tasks)
+    .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(projects.archivedAt), ne(tasks.status, 'canceled'), visible(tasks.projectId), sql`${taskDocument} @@ ${tsquery}`))
+    .orderBy(desc(sql`ts_rank(${taskDocument}, ${tsquery})`), desc(tasks.updatedAt))
+    .limit(limit)
+  return rows.map(({ projectKey, number, ...row }) => ({ ...row, ref: `${projectKey}-${number}` }))
 }

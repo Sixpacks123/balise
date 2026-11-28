@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -158,6 +158,24 @@ const tools: Record<string, Tool> = {
       await ops.deleteTask(db, a, args.ref)
       return { deleted: args.ref }
     }
+  },
+  link_tasks: {
+    description: 'Relate two tasks, in any project of the workspace, without blocking either. Use update_task blockedBy for a blocking dependency.',
+    input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.relateTask(db, a, ref, task)
+  },
+  unlink_tasks: {
+    description: 'Remove the relation, or the duplicate mark, between two tasks. A task closed as duplicate stays canceled.',
+    input: v1RelatedParamsSchema,
+    readOnly: false,
+    run: (db, a, { ref, other }: { ref: string, other: string }) => ops.unrelateTask(db, a, ref, other)
+  },
+  mark_duplicate: {
+    description: 'Mark a task as a duplicate of an original task: it is canceled, gets a comment pointing to the original, and the original lists it.',
+    input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.markDuplicate(db, a, ref, task)
   },
   comment_task: {
     description: 'Add a Markdown comment to a task, for example to report progress.',

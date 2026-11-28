@@ -208,6 +208,8 @@ async function removeTask() {
 
       <TasksGitlabIssue :task-id="task.id" />
 
+      <TasksRelations :task-id="task.id" />
+
       <TasksReminders :task-id="task.id" />
 
       <UButton

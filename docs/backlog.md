@@ -116,14 +116,14 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Raccourcis clavier** (#105) : création, navigation j/k, actions sur la tâche, aide sur `?`.
 - **Favoris et récents** (#106) : dans la barre latérale et Cmd+K.
 - **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours.
-- **Notes de version** (#108) : générées depuis les tâches d'une release, groupées par label.
+- **Notes de version** (#108) : générées depuis les tâches d'une release, groupées par label. Fait (PR #117).
 - **Page publique en lecture** (#109) : roadmap ou release partagée par lien, champs limités.
 - **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus.
-- **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda.
+- **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
 - **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
-- **Relations doublon de et liée à** (#115) : en plus de « bloque ».
+- **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).
 - **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches.
 
 Non retenu : estimation assistée par Claude (refusée par Aubin).

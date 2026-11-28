@@ -1,5 +1,5 @@
 {
-  "id": "02a44b2a-b120-428e-bb2b-bc5195689c37",
+  "id": "51103233-b419-477e-8e8b-a4d4b51116e8",
   "prevId": "6cecbab6-f683-4549-a836-aef112deeb67",
   "version": "7",
   "dialect": "postgresql",
@@ -2318,6 +2318,115 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.task_relations": {
+      "name": "task_relations",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "related_id": {
+          "name": "related_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "task_relation_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "task_relations_related_id_index": {
+          "name": "task_relations_related_id_index",
+          "columns": [
+            {
+              "expression": "related_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_relations_workspace_id_workspaces_id_fk": {
+          "name": "task_relations_workspace_id_workspaces_id_fk",
+          "tableFrom": "task_relations",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_relations_task_id_tasks_id_fk": {
+          "name": "task_relations_task_id_tasks_id_fk",
+          "tableFrom": "task_relations",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_relations_related_id_tasks_id_fk": {
+          "name": "task_relations_related_id_tasks_id_fk",
+          "tableFrom": "task_relations",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "related_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "task_relations_task_id_related_id_pk": {
+          "name": "task_relations_task_id_related_id_pk",
+          "columns": [
+            "task_id",
+            "related_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.task_releases": {
       "name": "task_releases",
       "schema": "",
@@ -4595,6 +4704,14 @@
         "daily",
         "weekly",
         "monthly"
+      ]
+    },
+    "public.task_relation_kind": {
+      "name": "task_relation_kind",
+      "schema": "public",
+      "values": [
+        "related",
+        "duplicate"
       ]
     },
     "public.task_status": {

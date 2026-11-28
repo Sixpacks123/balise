@@ -16,6 +16,7 @@ import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
 import { createReminder } from '../services/notifications'
 import { generateReleaseNotes } from '../services/release-notes'
+import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unrelateTasks } from '../services/task-relations'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
@@ -200,11 +201,12 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const [subtasks, comments, gitlab, { issue }] = await Promise.all([
+  const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
     listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 }),
-    getTaskIssue(db, auth.userId, auth.workspaceId, task.id)
+    getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
+    listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
   ])
   return {
     ...directory.compactTask(task),
@@ -216,7 +218,10 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
       const { task: _task, ...rest } = compactGitlabItem(item)
       return rest
     }),
-    issue: compactIssue(issue)
+    issue: compactIssue(issue),
+    related: relations.related.map(t => t.ref),
+    duplicateOf: relations.duplicateOf?.ref ?? null,
+    duplicates: relations.duplicates.map(t => t.ref)
   }
 }
 
@@ -277,6 +282,29 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
 export async function deleteTask(db: Db, auth: ApiAuth, ref: string) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   await deleteWorkspaceTask(db, auth.userId, auth.workspaceId, task.id)
+}
+
+async function taskPair(db: Db, auth: ApiAuth, ref: string, other: string) {
+  const [task, target] = await Promise.all([getTaskByRef(db, auth.userId, auth.workspaceId, ref), getTaskByRef(db, auth.userId, auth.workspaceId, other)])
+  return { task, target }
+}
+
+export async function relateTask(db: Db, auth: ApiAuth, ref: string, other: string) {
+  const { task, target } = await taskPair(db, auth, ref, other)
+  await relateTasks(db, auth.userId, auth.workspaceId, task.id, target.id)
+  return getTask(db, auth, ref)
+}
+
+export async function unrelateTask(db: Db, auth: ApiAuth, ref: string, other: string) {
+  const { task, target } = await taskPair(db, auth, ref, other)
+  await unrelateTasks(db, auth.userId, auth.workspaceId, task.id, target.id)
+  return getTask(db, auth, ref)
+}
+
+export async function markDuplicate(db: Db, auth: ApiAuth, ref: string, original: string) {
+  const { task, target } = await taskPair(db, auth, ref, original)
+  await markTaskDuplicate(db, auth.userId, auth.workspaceId, task.id, target.id)
+  return getTask(db, auth, ref)
 }
 
 export async function addComment(db: Db, auth: ApiAuth, ref: string, body: string) {

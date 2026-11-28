@@ -65,6 +65,14 @@ export const v1TaskRefParamsSchema = z.object({
   ref: taskRefSchema.describe('Task reference, e.g. BAL-12')
 })
 
+export const v1RelatedParamsSchema = v1TaskRefParamsSchema.extend({
+  other: taskRefSchema.describe('Reference of the other task')
+})
+
+export const v1TaskLinkSchema = z.object({
+  task: taskRefSchema.describe('Reference of the other task, e.g. API-3')
+})
+
 export const v1ProjectParamsSchema = z.object({
   key: projectKeySchema
 })
@@ -203,7 +211,10 @@ export const v1TaskDetail = v1Task.extend({
   blocks: z.array(z.string()).describe('References of the tasks this one blocks'),
   comments: z.array(v1Comment),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task'),
-  issue: v1GitlabIssue.nullable().describe('GitLab issue kept in sync with the task, in a project synced two-way')
+  issue: v1GitlabIssue.nullable().describe('GitLab issue kept in sync with the task, in a project synced two-way'),
+  related: z.array(z.string()).describe('References of related tasks'),
+  duplicateOf: z.string().nullable().describe('Original task, when this one is a duplicate'),
+  duplicates: z.array(z.string()).describe('References of the duplicates of this task')
 })
 
 export const v1Milestone = z.object({

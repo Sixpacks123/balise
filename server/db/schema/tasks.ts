@@ -88,3 +88,20 @@ export const taskDependencies = pgTable('task_dependencies', {
   primaryKey({ columns: [t.blockerId, t.blockedId] }),
   index().on(t.blockedId)
 ])
+
+export const taskRelationKind = pgEnum('task_relation_kind', ['related', 'duplicate'])
+
+/**
+ * related: symmetric, stored once with taskId < relatedId.
+ * duplicate: taskId is a duplicate of relatedId, the original.
+ */
+export const taskRelations = pgTable('task_relations', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  relatedId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  kind: taskRelationKind().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.taskId, t.relatedId] }),
+  index().on(t.relatedId)
+])

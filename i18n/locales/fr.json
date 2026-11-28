@@ -210,7 +210,9 @@
       "created": "{actor} a créé {ref} {title}",
       "moved": "{actor} a passé {ref} en {status}",
       "updated": "{actor} a modifié {ref}",
-      "deleted": "{actor} a supprimé {ref} {title}"
+      "deleted": "{actor} a supprimé {ref} {title}",
+      "related": "{actor} a lié {ref} à {other}",
+      "marked_duplicate": "{actor} a marqué {ref} comme doublon de {original}"
     },
     "comment": {
       "created": "{actor} a commenté {ref}"
@@ -382,7 +384,10 @@
       },
       "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
       "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
-      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité."
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
+      "related": "{actor} l'a liée à {other}",
+      "unrelated": "{actor} a retiré la relation avec {other}",
+      "marked_duplicate": "{actor} l'a marquée comme doublon de {other}"
     },
     "gitlabIssue": {
       "label": "Issue GitLab",
@@ -397,6 +402,18 @@
       "createMergeRequest": "Créer une branche et une merge request",
       "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées",
       "creating": "Création de l'issue GitLab…"
+    },
+    "relations": {
+      "title": "Relations",
+      "relate": "Lier à une tâche…",
+      "markDuplicate": "Marquer comme doublon de…",
+      "duplicateOf": "Doublon de {ref}",
+      "duplicate": "{ref} est un doublon de cette tâche",
+      "unmark": "Pas un doublon",
+      "remove": "Retirer la relation",
+      "confirmTitle": "Doublon de {name} ?",
+      "confirmDescription": "Cette tâche est annulée, reçoit un commentaire qui renvoie vers l'originale, et l'originale la liste.",
+      "similar": "Tâches proches, pour éviter un doublon :"
     }
   },
   "gitlab": {
