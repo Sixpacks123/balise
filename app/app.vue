@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MotionConfig } from 'motion-v'
 import * as uiLocales from '@nuxt/ui/locale'
 
 const { locale } = useI18n()
@@ -14,7 +15,10 @@ useHead({
     { key: 'theme-color', name: 'theme-color', content: color }
   ],
   link: [
-    { rel: 'icon', href: '/favicon.ico' }
+    { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+    { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+    { rel: 'manifest', href: '/site.webmanifest' }
   ],
   htmlAttrs: {
     lang: locale
@@ -24,7 +28,9 @@ useHead({
 
 useSeoMeta({
   title: name,
-  description: 'Gestion de projet self-hosted connectée à GitLab.'
+  description: 'Gestion de projet self-hosted connectée à GitLab.',
+  ogImage: `${useRequestURL().origin}/og-image.png`,
+  twitterCard: 'summary_large_image'
 })
 </script>
 
@@ -32,8 +38,10 @@ useSeoMeta({
   <UApp :locale="uiLocales[locale]">
     <NuxtLoadingIndicator />
 
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <MotionConfig reduced-motion="user" :transition="spring">
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </MotionConfig>
   </UApp>
 </template>

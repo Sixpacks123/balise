@@ -90,8 +90,20 @@ function colorLink(link: NavigationMenuItem): NavigationMenuItem {
 }
 
 const { term, results, loading } = useSearch()
+const { recents } = useFavorites()
 
-const groups = computed(() => [{
+const groups = computed(() => [...!term.value && recents.value.length
+  ? [{
+      id: 'recents',
+      label: t('favorites.recents'),
+      items: recents.value.map(item => ({
+        label: item.title,
+        suffix: item.ref ?? item.projectKey,
+        icon: item.kind === 'task' ? 'i-lucide-square-check' : 'i-lucide-folder',
+        to: shortcutPath(item)
+      }))
+    }]
+  : [], {
   id: 'links',
   label: t('nav.goTo'),
   items: links.value
@@ -136,9 +148,8 @@ const groups = computed(() => [{
       class="border-e-0"
     >
       <template #header="{ collapsed }">
-        <NuxtLink to="/" class="flex items-center gap-2 px-2.5 font-display text-2xl font-semibold text-highlighted" :class="collapsed && 'mx-auto px-0'">
-          <span class="size-3 shrink-0 rounded-full bg-primary" />
-          <span v-if="!collapsed">balise</span>
+        <NuxtLink to="/" class="flex items-center px-2.5" :class="collapsed && 'mx-auto px-0'">
+          <AppLogo :symbol="collapsed" class="h-7" />
         </NuxtLink>
       </template>
 
@@ -161,6 +172,8 @@ const groups = computed(() => [{
           orientation="vertical"
           tooltip
         />
+
+        <FavoritesSidebar :collapsed="collapsed" @navigate="close" />
       </template>
 
       <template #footer="{ collapsed }">

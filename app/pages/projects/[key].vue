@@ -104,6 +104,20 @@ function openTask(task: TaskItem) {
   return navigateTo(taskPath(task.ref))
 }
 
+const { record } = useFavorites()
+watch(() => project.value?.id, (id) => {
+  if (id && import.meta.client) record({ kind: 'project', itemId: id }).catch(() => {})
+}, { immediate: true })
+
+// A favorite saved filter opens the project through ?filter=ID.
+watch([() => route.query.filter, savedFilters], ([id]) => {
+  const saved = savedFilters.value.find(item => item.id === id)
+  if (saved) {
+    filter.value = { ...saved.filter }
+    router.replace({ query: { ...route.query, filter: undefined } })
+  }
+}, { immediate: true })
+
 // Older links open the task through ?task=REF.
 if (typeof route.query.task === 'string') {
   await navigateTo(taskPath(route.query.task), { replace: true })
@@ -119,6 +133,7 @@ if (typeof route.query.task === 'string') {
           <PageIcon icon="i-lucide-folder" color="warning" />
         </template>
         <template #right>
+          <FavoritesButton v-if="project" kind="project" :item-id="project.id" />
           <NotificationsButton />
           <UButton
             v-if="canEdit && project && !project.archivedAt"
@@ -222,6 +237,7 @@ if (typeof route.query.task === 'string') {
               trailing-icon="i-lucide-chevron-down"
             />
             <template #saved-filter-trailing="{ item }">
+              <FavoritesButton kind="saved_filter" :item-id="(item as { id: string }).id" size="xs" />
               <UButton
                 icon="i-lucide-x"
                 size="xs"
