@@ -1,5 +1,5 @@
 import type { InternalApi } from 'nitropack/types'
-import type { CreateTaskInput, UpdateTaskInput } from '#shared/schemas/tasks'
+import type { BulkTaskChanges, CreateTaskInput, UpdateTaskInput } from '#shared/schemas/tasks'
 
 export type TaskItem = InternalApi['/api/workspaces/:workspaceId/tasks']['get'][number]
 export type TaskChanges = UpdateTaskInput
@@ -47,7 +47,17 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
     await refresh()
   }
 
-  return { tasks, refresh, status, create, update, remove }
+  async function updateMany(taskIds: string[], changes: BulkTaskChanges) {
+    await $fetch(`${base.value}/tasks/bulk`, { method: 'PATCH', body: { ...changes, taskIds } })
+    await refresh()
+  }
+
+  async function removeMany(taskIds: string[]) {
+    await $fetch(`${base.value}/tasks/bulk`, { method: 'DELETE', body: { taskIds } })
+    await refresh()
+  }
+
+  return { tasks, refresh, status, create, update, remove, updateMany, removeMany }
 }
 
 export function useTaskComments(taskId: MaybeRefOrGetter<string | undefined>) {
