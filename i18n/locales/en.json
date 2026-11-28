@@ -41,7 +41,8 @@
     "export": "Export",
     "taskCreated": "{ref} created",
     "open": "Open",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "edit": "Edit"
   },
   "roles": {
     "owner": "owner",
@@ -235,7 +236,104 @@
       "label": "Label",
       "milestone": "Milestone",
       "cycle": "Cycle",
-      "release": "Release"
+      "release": "Release",
+      "ref": "Ref",
+      "title": "Title",
+      "description": "Description",
+      "priority": "Priority",
+      "dueDate": "Due date",
+      "due": "Due",
+      "repeat": "Repeat",
+      "releases": "Releases",
+      "labels": "Labels",
+      "project": "Project"
+    },
+    "status": {
+      "backlog": "Backlog",
+      "todo": "Todo",
+      "in_progress": "In progress",
+      "in_review": "In review",
+      "done": "Done",
+      "canceled": "Canceled"
+    },
+    "priority": {
+      "none": "No priority",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "recurrence": {
+      "none": "Does not repeat",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "help": "A new task is created when this one is done."
+    },
+    "newSubtask": "New subtask",
+    "newIn": "New task in {project}",
+    "unassigned": "Unassigned",
+    "noMilestone": "No milestone",
+    "noCycle": "No cycle",
+    "noRelease": "No release",
+    "noLabel": "No label",
+    "blocked": "Blocked",
+    "empty": "No task",
+    "emptyDescription": "Create a task or change the filters.",
+    "open": "Open",
+    "openFull": "Open the task for subtasks, dependencies and comments",
+    "noDescription": "No description.",
+    "myOpen": "My open tasks",
+    "loading": "Loading task",
+    "notFound": "Task not found",
+    "createdOn": "Created {date}",
+    "describe": "Describe the task",
+    "parent": "Parent task",
+    "detach": "Detach from parent",
+    "delete": "Delete task",
+    "dependencies": {
+      "title": "Dependencies",
+      "late": "{ref} is due {date}, after this task.",
+      "blockedBy": "Blocked by",
+      "blocks": "Blocks",
+      "none": "No blocking task"
+    },
+    "subtasks": {
+      "title": "Subtasks",
+      "add": "Add subtask",
+      "empty": "No subtask."
+    },
+    "reminders": {
+      "title": "Reminders",
+      "description": "Only you get them.",
+      "delete": "Delete reminder",
+      "add": "Remind me"
+    },
+    "comments": {
+      "delete": "Delete comment",
+      "placeholder": "Write a comment",
+      "submit": "Comment"
+    },
+    "timeline": {
+      "created": "{actor} created the task",
+      "moved": "{actor} moved it to {status}",
+      "changed": "{actor} changed {fields}",
+      "updated": "{actor} updated the task",
+      "formerMember": "Former member",
+      "fields": {
+        "title": "the title",
+        "description": "the description",
+        "priority": "the priority",
+        "assigneeId": "the assignee",
+        "dueDate": "the due date",
+        "recurrence": "the recurrence",
+        "labelIds": "the labels",
+        "milestoneId": "the milestone",
+        "cycleId": "the cycle",
+        "releaseIds": "the releases",
+        "blockedByIds": "the dependencies",
+        "parentId": "the parent task"
+      }
     }
   },
   "gitlab": {
@@ -396,5 +494,17 @@
       "typeName": "Type {name} to confirm",
       "deleted": "{name} deleted"
     }
+  },
+  "editor": {
+    "heading": "Heading",
+    "bold": "Bold",
+    "italic": "Italic",
+    "strike": "Strikethrough",
+    "code": "Code",
+    "bulletList": "Bullet list",
+    "orderedList": "Ordered list",
+    "quote": "Quote",
+    "codeBlock": "Code block",
+    "link": "Link"
   }
 }

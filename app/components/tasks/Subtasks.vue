@@ -5,6 +5,7 @@ const props = defineProps<{ task: TaskItem, tasks: TaskItem[] }>()
 const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
 
 const { canEdit } = usePermissions()
+const { t } = useI18n()
 const subtasks = computed(() => props.tasks.filter(task => task.parentId === props.task.id))
 const done = computed(() => subtasks.value.filter(task => task.status === 'done').length)
 </script>
@@ -13,12 +14,12 @@ const done = computed(() => subtasks.value.filter(task => task.status === 'done'
   <section class="space-y-2">
     <div class="flex items-center justify-between">
       <h2 class="font-medium text-highlighted">
-        Subtasks
+        {{ t('tasks.subtasks.title') }}
         <span v-if="subtasks.length" class="text-muted font-normal">{{ done }}/{{ subtasks.length }}</span>
       </h2>
       <UButton
         v-if="canEdit"
-        label="Add subtask"
+        :label="t('tasks.subtasks.add')"
         icon="i-lucide-plus"
         size="xs"
         color="neutral"
@@ -27,7 +28,7 @@ const done = computed(() => subtasks.value.filter(task => task.status === 'done'
       />
     </div>
     <p v-if="!subtasks.length" class="text-sm text-muted">
-      No subtask.
+      {{ t('tasks.subtasks.empty') }}
     </p>
     <ul v-else role="list" class="divide-y divide-default rounded-md border border-default">
       <li v-for="subtask in subtasks" :key="subtask.id">

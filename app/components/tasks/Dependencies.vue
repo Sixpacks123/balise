@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ task: TaskItem }>()
+const { t } = useI18n()
 
 const lateBlockers = computed(() => {
   const due = props.task.dueDate
@@ -10,7 +11,7 @@ const lateBlockers = computed(() => {
 <template>
   <section v-if="task.blockedBy.length || task.blocks.length" class="space-y-3">
     <h2 class="font-medium text-highlighted">
-      Dependencies
+      {{ t('tasks.dependencies.title') }}
     </h2>
     <UAlert
       v-for="blocker in lateBlockers"
@@ -18,9 +19,9 @@ const lateBlockers = computed(() => {
       color="warning"
       variant="subtle"
       icon="i-lucide-triangle-alert"
-      :title="`${blocker.ref} is due ${blocker.dueDate}, after this task.`"
+      :title="t('tasks.dependencies.late', { ref: blocker.ref, date: blocker.dueDate })"
     />
-    <div v-for="group in [{ label: 'Blocked by', items: task.blockedBy }, { label: 'Blocks', items: task.blocks }]" :key="group.label">
+    <div v-for="group in [{ label: t('tasks.dependencies.blockedBy'), items: task.blockedBy }, { label: t('tasks.dependencies.blocks'), items: task.blocks }]" :key="group.label">
       <template v-if="group.items.length">
         <p class="text-sm text-muted mb-1">
           {{ group.label }}

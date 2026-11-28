@@ -41,7 +41,8 @@
     "export": "Exporter",
     "taskCreated": "{ref} créée",
     "open": "Ouvrir",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "edit": "Modifier"
   },
   "roles": {
     "owner": "propriétaire",
@@ -235,7 +236,104 @@
       "label": "Label",
       "milestone": "Jalon",
       "cycle": "Cycle",
-      "release": "Release"
+      "release": "Release",
+      "ref": "Réf.",
+      "title": "Titre",
+      "description": "Description",
+      "priority": "Priorité",
+      "dueDate": "Échéance",
+      "due": "Échéance",
+      "repeat": "Répétition",
+      "releases": "Releases",
+      "labels": "Labels",
+      "project": "Projet"
+    },
+    "status": {
+      "backlog": "Backlog",
+      "todo": "À faire",
+      "in_progress": "En cours",
+      "in_review": "En revue",
+      "done": "Terminée",
+      "canceled": "Annulée"
+    },
+    "priority": {
+      "none": "Sans priorité",
+      "low": "Basse",
+      "medium": "Moyenne",
+      "high": "Haute",
+      "urgent": "Urgente"
+    },
+    "recurrence": {
+      "none": "Ne se répète pas",
+      "daily": "Tous les jours",
+      "weekly": "Toutes les semaines",
+      "monthly": "Tous les mois",
+      "help": "Une nouvelle tâche est créée quand celle-ci est terminée."
+    },
+    "newSubtask": "Nouvelle sous-tâche",
+    "newIn": "Nouvelle tâche dans {project}",
+    "unassigned": "Non assignée",
+    "noMilestone": "Aucun jalon",
+    "noCycle": "Aucun cycle",
+    "noRelease": "Aucune release",
+    "noLabel": "Aucun label",
+    "blocked": "Bloquée",
+    "empty": "Aucune tâche",
+    "emptyDescription": "Créez une tâche ou modifiez les filtres.",
+    "open": "Ouvrir",
+    "openFull": "Ouvrir la tâche pour les sous-tâches, dépendances et commentaires",
+    "noDescription": "Pas de description.",
+    "myOpen": "Mes tâches ouvertes",
+    "loading": "Chargement de la tâche",
+    "notFound": "Tâche introuvable",
+    "createdOn": "Créée le {date}",
+    "describe": "Décrivez la tâche",
+    "parent": "Tâche parente",
+    "detach": "Détacher du parent",
+    "delete": "Supprimer la tâche",
+    "dependencies": {
+      "title": "Dépendances",
+      "late": "{ref} a une échéance au {date}, après cette tâche.",
+      "blockedBy": "Bloquée par",
+      "blocks": "Bloque",
+      "none": "Aucune tâche bloquante"
+    },
+    "subtasks": {
+      "title": "Sous-tâches",
+      "add": "Ajouter une sous-tâche",
+      "empty": "Aucune sous-tâche."
+    },
+    "reminders": {
+      "title": "Rappels",
+      "description": "Vous seul les recevez.",
+      "delete": "Supprimer le rappel",
+      "add": "Me le rappeler"
+    },
+    "comments": {
+      "delete": "Supprimer le commentaire",
+      "placeholder": "Écrire un commentaire",
+      "submit": "Commenter"
+    },
+    "timeline": {
+      "created": "{actor} a créé la tâche",
+      "moved": "{actor} l'a passée en {status}",
+      "changed": "{actor} a modifié {fields}",
+      "updated": "{actor} a modifié la tâche",
+      "formerMember": "Ancien membre",
+      "fields": {
+        "title": "le titre",
+        "description": "la description",
+        "priority": "la priorité",
+        "assigneeId": "l'assigné",
+        "dueDate": "l'échéance",
+        "recurrence": "la répétition",
+        "labelIds": "les labels",
+        "milestoneId": "le jalon",
+        "cycleId": "le cycle",
+        "releaseIds": "les releases",
+        "blockedByIds": "les dépendances",
+        "parentId": "la tâche parente"
+      }
     }
   },
   "gitlab": {
@@ -396,5 +494,17 @@
       "typeName": "Tapez {name} pour confirmer",
       "deleted": "{name} supprimé"
     }
+  },
+  "editor": {
+    "heading": "Titre",
+    "bold": "Gras",
+    "italic": "Italique",
+    "strike": "Barré",
+    "code": "Code",
+    "bulletList": "Liste à puces",
+    "orderedList": "Liste numérotée",
+    "quote": "Citation",
+    "codeBlock": "Bloc de code",
+    "link": "Lien"
   }
 }
