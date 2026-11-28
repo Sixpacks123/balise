@@ -6,12 +6,10 @@ export type IntakeRequestItem = InternalApi['/api/workspaces/:workspaceId/intake
 /** Requests of the triage inbox with the given status. */
 export function useIntake(status: MaybeRefOrGetter<IntakeStatus> = 'pending') {
   const { workspaceId, base } = useWorkspaceApi()
-  const { data: requests, refresh } = useFetch(() => `${base.value}/intake`, {
+  const { data: requests, refresh } = useWorkspaceFetch(() => `${base.value}/intake`, {
     key: computed(() => `intake-${workspaceId.value}-${toValue(status)}`),
     query: computed(() => ({ status: toValue(status) })),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId, () => toValue(status)]
+    watch: [() => toValue(status)]
   })
 
   useActivityEvents((event) => {

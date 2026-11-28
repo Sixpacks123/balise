@@ -3,11 +3,8 @@ import type { CreateCalendarFeedInput, UpdateCalendarFeedInput } from '#shared/s
 /** The member's own iCal URLs: the token is only returned in the URL given on creation. */
 export function useCalendarFeeds() {
   const { workspaceId, base } = useWorkspaceApi()
-  const { data: feeds, refresh } = useFetch(() => `${base.value}/calendar-feeds`, {
-    key: computed(() => `calendar-feeds-${workspaceId.value}`),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+  const { data: feeds, refresh } = useWorkspaceFetch(() => `${base.value}/calendar-feeds`, {
+    key: computed(() => `calendar-feeds-${workspaceId.value}`)
   })
 
   async function create(input: Partial<CreateCalendarFeedInput>) {

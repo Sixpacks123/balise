@@ -5,11 +5,8 @@ export type LabelItem = InternalApi['/api/workspaces/:workspaceId/labels']['get'
 
 export function useLabels() {
   const { workspaceId, base } = useWorkspaceApi()
-  const { data: labels, refresh } = useFetch(() => `${base.value}/labels`, {
-    key: computed(() => `labels-${workspaceId.value}`),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+  const { data: labels, refresh } = useWorkspaceFetch(() => `${base.value}/labels`, {
+    key: computed(() => `labels-${workspaceId.value}`)
   })
 
   useActivityEvents((event) => {

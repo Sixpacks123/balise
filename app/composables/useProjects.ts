@@ -5,11 +5,8 @@ export type ProjectItem = InternalApi['/api/workspaces/:workspaceId/projects']['
 
 export function useProjects() {
   const { workspaceId, base } = useWorkspaceApi()
-  const { data: projects, refresh } = useFetch(() => `${base.value}/projects`, {
-    key: computed(() => `projects-${workspaceId.value}`),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+  const { data: projects, refresh } = useWorkspaceFetch(() => `${base.value}/projects`, {
+    key: computed(() => `projects-${workspaceId.value}`)
   })
 
   useActivityEvents((event) => {
