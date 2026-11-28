@@ -50,7 +50,7 @@ Demandé par Aubin le 2026-11-28.
 
 Demandé par Aubin le 2026-11-28. ⚠️ indique ce qui touche le hors-périmètre de CLAUDE.md ou la phase 4.
 
-- **Epics multi-niveaux et tableau d'epics** (#28) : objectifs, programmes, puis tâches, sur plusieurs projets ; kanban des epics. Fait (PR #86 et #117) : objet epic séparé, choisi par Aubin, API v1 et MCP, champ epic sur la page de tâche. Reste : regroupement par label.
+- **Epics multi-niveaux et tableau d'epics** (#28) : objectifs, programmes, puis tâches ; kanban des epics. Fait (PR #86 et #117) : objet epic séparé, choisi par Aubin, API v1 et MCP, champ epic sur la page de tâche. Puis labels et regroupement par label, et epics rattachés à un projet à la demande d'Aubin (2026-11-28).
 - **Roadmap chronologique avec progression pondérée** (#29) ⚠️ : frise des jalons, releases et epics. Le poids (story points) est un champ d'estimation proche du time tracking et des champs custom ; la frise ressemble au Gantt de la phase 4.
 - **Dépendances entre tâches** (#30) : bloque / est bloquée par, alerte sur le chemin critique.
 - **Value Stream Analytics** (#31) ⚠️ phase 4 : temps passé par statut jusqu'au déploiement.

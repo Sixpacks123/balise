@@ -154,7 +154,6 @@
     "goTo": "Aller à",
     "todos": "Mes to-dos",
     "triage": "Boîte de tri",
-    "epics": "Epics",
     "mergeRequests": "Merge requests"
   },
   "workspaces": {
@@ -261,7 +260,8 @@
       "board": "Kanban",
       "calendar": "Calendrier",
       "roadmap": "Roadmap",
-      "cycles": "Cycles"
+      "cycles": "Cycles",
+      "epics": "Epics"
     }
   },
   "filters": {
@@ -1008,7 +1008,7 @@
     "new": "Nouvel epic",
     "create": "Créer l’epic",
     "empty": "Aucun epic pour l’instant",
-    "emptyHelp": "Un epic regroupe des tâches de plusieurs projets et peut contenir d’autres epics : objectifs, puis programmes, puis tâches.",
+    "emptyHelp": "Un epic regroupe des tâches du projet autour d’un objectif et peut contenir d’autres epics : objectifs, puis programmes, puis tâches.",
     "progress": "{done} tâches terminées sur {total}",
     "children": "{n} sous-epic | {n} sous-epics",
     "noParent": "Aucun parent",
@@ -1030,7 +1030,13 @@
       "title": "Titre",
       "parent": "Epic parent",
       "description": "Description",
-      "status": "Statut"
+      "status": "Statut",
+      "labels": "Labels"
+    },
+    "noLabel": "Sans label",
+    "groupBy": {
+      "status": "Par statut",
+      "label": "Par label"
     }
   },
   "releaseNotes": {

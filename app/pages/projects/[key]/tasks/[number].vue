@@ -17,8 +17,8 @@ const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
 const route = useRoute()
 const toast = useToast()
 const { t, locale } = useI18n()
-const { canEdit, canSeeEpics } = usePermissions()
-const { epics } = useEpics()
+const { canEdit } = usePermissions()
+const { epics } = useEpics(() => props.project.id)
 
 const taskRef = computed(() => `${props.project.key}-${route.params.number}`)
 const task = computed(() => props.tasks.find(item => item.ref === taskRef.value))
@@ -168,7 +168,7 @@ async function removeTask() {
         :members="members"
         :labels="labels"
         :planning="planning"
-        :epics="canSeeEpics ? epics : undefined"
+        :epics="epics"
         :class="{ 'pointer-events-none opacity-75': !canEdit }"
         @update:status="(status: TaskStatus) => save({ status })"
         @update:priority="(priority: TaskPriority) => save({ priority })"

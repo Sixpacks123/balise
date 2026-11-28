@@ -193,11 +193,12 @@ async function assertPlanning(db: Db, workspaceId: string, projectId: string, in
   }
 }
 
-async function assertEpic(db: Db, workspaceId: string, epicId: string | null | undefined) {
+/** An epic holds tasks of its own project only. */
+async function assertEpic(db: Db, workspaceId: string, projectId: string, epicId: string | null | undefined) {
   if (!epicId) {
     return
   }
-  const [epic] = await db.select({ id: epics.id }).from(epics).where(and(eq(epics.workspaceId, workspaceId), eq(epics.id, epicId)))
+  const [epic] = await db.select({ id: epics.id }).from(epics).where(and(eq(epics.workspaceId, workspaceId), eq(epics.projectId, projectId), eq(epics.id, epicId)))
   if (!epic) {
     throw createError({ status: 400, message: 'Unknown epic' })
   }
@@ -301,7 +302,7 @@ export async function assertNewTask(db: Db, actorId: string, workspaceId: string
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, input.projectId, input)
   await assertParent(db, workspaceId, input.projectId, input.parentId)
-  await assertEpic(db, workspaceId, input.epicId)
+  await assertEpic(db, workspaceId, input.projectId, input.epicId)
 }
 
 export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
@@ -371,7 +372,7 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
-  await assertEpic(db, workspaceId, input.epicId)
+  await assertEpic(db, workspaceId, before.projectId, input.epicId)
   return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input))
 }
 
