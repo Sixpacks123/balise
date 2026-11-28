@@ -2,6 +2,7 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 
 useDashboard()
+const { t } = useI18n()
 
 const { current, refresh: refreshWorkspaces, ready } = useWorkspaces()
 await ready
@@ -25,7 +26,6 @@ const open = ref(false)
 const { projects } = useProjects()
 const { canEdit, role } = usePermissions()
 const { announcement } = useAnnouncement()
-const { t } = useI18n()
 const { requests: pendingRequests } = useIntake()
 
 const close = () => {
@@ -33,7 +33,7 @@ const close = () => {
 }
 
 const links = computed(() => [{
-  label: 'Home',
+  label: t('nav.home'),
   icon: 'i-lucide-house',
   to: '/',
   onSelect: close
@@ -49,7 +49,7 @@ const links = computed(() => [{
   badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
-  label: 'Tasks',
+  label: t('nav.tasks'),
   icon: 'i-lucide-list-checks',
   to: '/tasks',
   onSelect: close
@@ -61,7 +61,7 @@ const links = computed(() => [{
       to: '/epics',
       onSelect: close
     }]), {
-  label: 'Projects',
+  label: t('nav.projects'),
   icon: 'i-lucide-folder-kanban',
   to: '/projects',
   defaultOpen: true,
@@ -71,13 +71,13 @@ const links = computed(() => [{
     onSelect: close
   }))
 }, {
-  label: 'Settings',
+  label: t('nav.settings'),
   icon: 'i-lucide-settings',
   to: '/settings/general',
   onSelect: close
 }, ...(profile.value?.isAdmin
   ? [{
-      label: 'Administration',
+      label: t('nav.admin'),
       icon: 'i-lucide-shield',
       to: '/admin',
       onSelect: close
@@ -88,7 +88,7 @@ const { term, results, loading } = useSearch()
 
 const groups = computed(() => [{
   id: 'links',
-  label: 'Go to',
+  label: t('nav.goTo'),
   items: links.value
 }, ...results.value
   ? [{

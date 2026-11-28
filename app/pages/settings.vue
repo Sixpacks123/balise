@@ -1,37 +1,39 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-const links = [{
-  label: 'General',
+const { t } = useI18n()
+
+const links = computed(() => [{
+  label: t('settings.nav.general'),
   icon: 'i-lucide-settings',
   to: '/settings/general'
 }, {
-  label: 'Profile',
+  label: t('settings.nav.profile'),
   icon: 'i-lucide-user',
   to: '/settings/profile'
 }, {
-  label: 'Security',
+  label: t('settings.nav.security'),
   icon: 'i-lucide-shield-check',
   to: '/settings/security'
 }, {
-  label: 'Members',
+  label: t('settings.nav.members'),
   icon: 'i-lucide-users',
   to: '/settings/members'
 }, {
-  label: 'Labels',
+  label: t('settings.nav.labels'),
   icon: 'i-lucide-tag',
   to: '/settings/labels'
 }, {
-  label: 'API tokens',
+  label: t('settings.nav.tokens'),
   icon: 'i-lucide-key-round',
   to: '/settings/tokens'
-}] satisfies NavigationMenuItem[]
+}] satisfies NavigationMenuItem[])
 </script>
 
 <template>
   <UDashboardPanel id="settings" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar title="Settings">
+      <UDashboardNavbar :title="t('nav.settings')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>

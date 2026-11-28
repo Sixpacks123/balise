@@ -13,6 +13,8 @@ export type SsoProfile = {
   email: string | null
   emailVerified: boolean
   name: string | null
+  /** The GitLab account, when the sign-in GitLab is also the synced one */
+  gitlab?: { id: number, username: string }
 }
 
 export type SsoOutcome = 'signed_in' | 'linked' | 'created'

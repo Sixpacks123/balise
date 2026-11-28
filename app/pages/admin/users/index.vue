@@ -20,8 +20,9 @@ const query = computed<AdminUserQuery>(() => ({
 }))
 const { users, total, create } = useAdminUsers(query)
 const toast = useToast()
+const { t, locale } = useI18n()
 
-const statusItems = [{ label: 'All accounts', value: 'all' }, ...userStatuses.map(value => ({ label: value[0]!.toUpperCase() + value.slice(1), value }))]
+const statusItems = computed(() => [{ label: t('admin.users.allAccounts'), value: 'all' }, ...userStatuses.map(value => ({ label: t(`admin.users.status.${value}`), value }))])
 
 const createOpen = ref(false)
 const state = reactive<CreateUserInput>({ email: '', name: '' })
@@ -47,14 +48,14 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
 <template>
   <div>
     <UPageCard
-      title="Users"
-      description="Every account on this instance."
+      :title="t('admin.nav.users')"
+      :description="t('admin.users.description')"
       variant="naked"
       orientation="horizontal"
       class="mb-4"
     >
       <UButton
-        label="New user"
+        :label="t('admin.users.new')"
         color="neutral"
         class="w-fit lg:ms-auto"
         @click="createOpen = true"
@@ -67,7 +68,7 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
           <UInput
             v-model="q"
             icon="i-lucide-search"
-            placeholder="Search by name or email"
+            :placeholder="t('admin.users.search')"
             class="flex-1"
           />
           <USelect v-model="status" :items="statusItems" class="w-40" />
@@ -75,7 +76,7 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
       </template>
 
       <p v-if="!users.length" class="p-4 text-sm text-muted">
-        No account matches.
+        {{ t('admin.users.empty') }}
       </p>
       <ul v-else role="list" class="divide-y divide-default">
         <li v-for="user in users" :key="user.id">
@@ -87,13 +88,13 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
                   {{ user.name }}
                   <UBadge
                     v-if="user.isAdmin"
-                    label="Admin"
+                    :label="t('admin.users.admin')"
                     variant="subtle"
                     size="sm"
                   />
                   <UBadge
                     v-if="user.disabledAt"
-                    label="Disabled"
+                    :label="t('admin.users.disabled')"
                     color="error"
                     variant="subtle"
                     size="sm"
@@ -105,7 +106,7 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
               </div>
             </div>
             <span class="text-sm text-muted shrink-0">
-              {{ user.lastLoginAt ? `Last login ${new Date(user.lastLoginAt).toLocaleDateString()}` : 'Never logged in' }}
+              {{ user.lastLoginAt ? t('admin.users.lastLogin', { date: new Date(user.lastLoginAt).toLocaleDateString(locale) }) : t('admin.users.neverLoggedIn') }}
             </span>
           </NuxtLink>
         </li>
@@ -116,14 +117,14 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
       <UPagination v-model:page="page" :total="total" :items-per-page="PAGE_SIZE" />
     </div>
 
-    <UModal v-model:open="createOpen" title="New user" description="The person receives a link to choose a password, valid for 7 days.">
+    <UModal v-model:open="createOpen" :title="t('admin.users.new')" :description="t('admin.users.newDescription')">
       <template #body>
         <UAlert
           v-if="created"
           color="success"
           variant="subtle"
-          :title="created.emailSent ? 'Account created, email sent' : 'Account created'"
-          :description="created.emailSent ? 'You can also share this link:' : 'No email was sent. Share this link with the person:'"
+          :title="created.emailSent ? t('admin.users.createdEmail') : t('admin.users.created')"
+          :description="created.emailSent ? t('settings.members.shareLink') : t('settings.members.shareLinkNoEmail')"
         >
           <template #actions>
             <p class="font-mono text-xs break-all select-all">
@@ -138,13 +139,13 @@ async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
           class="space-y-4"
           @submit="onCreate"
         >
-          <UFormField label="Name" name="name">
+          <UFormField :label="t('common.name')" name="name">
             <UInput v-model="state.name" class="w-full" autofocus />
           </UFormField>
-          <UFormField label="Email" name="email">
+          <UFormField :label="t('common.email')" name="email">
             <UInput v-model="state.email" type="email" class="w-full" />
           </UFormField>
-          <UButton type="submit" label="Create account" />
+          <UButton type="submit" :label="t('admin.users.create')" />
         </UForm>
       </template>
     </UModal>

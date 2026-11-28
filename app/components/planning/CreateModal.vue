@@ -7,11 +7,12 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { create } = usePlanning(() => props.projectId)
 const toast = useToast()
+const { t } = useI18n()
 
 const config = {
-  milestone: { title: 'New milestone', schema: createMilestoneSchema },
-  cycle: { title: 'New cycle', schema: createCycleSchema },
-  release: { title: 'New release', schema: createReleaseSchema }
+  milestone: { title: 'planning.newMilestone', schema: createMilestoneSchema },
+  cycle: { title: 'planning.newCycle', schema: createCycleSchema },
+  release: { title: 'planning.newRelease', schema: createReleaseSchema }
 }[props.kind]
 
 const state = reactive({ name: '', description: '', targetDate: '', startDate: '', endDate: '', shared: false })
@@ -26,7 +27,7 @@ function body() {
 async function onSubmit() {
   const parsed = config.schema.safeParse(body())
   if (!parsed.success) {
-    toast.add({ title: parsed.error.issues[0]?.message ?? 'Invalid input', color: 'error' })
+    toast.add({ title: parsed.error.issues[0]?.message ?? t('errors.invalidInput'), color: 'error' })
     return
   }
   try {
@@ -41,10 +42,10 @@ async function onSubmit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="config.title">
+  <UModal v-model:open="open" :title="t(config.title)">
     <template #body>
       <form class="space-y-4" @submit.prevent="onSubmit">
-        <UFormField label="Name" required>
+        <UFormField :label="t('common.name')" required>
           <UInput
             v-model="state.name"
             class="w-full"
@@ -54,24 +55,24 @@ async function onSubmit() {
         </UFormField>
         <template v-if="kind === 'cycle'">
           <div class="grid grid-cols-2 gap-4">
-            <UFormField label="Start" required>
+            <UFormField :label="t('planning.start')" required>
               <UInput v-model="state.startDate" type="date" class="w-full" />
             </UFormField>
-            <UFormField label="End" required>
+            <UFormField :label="t('planning.end')" required>
               <UInput v-model="state.endDate" type="date" class="w-full" />
             </UFormField>
           </div>
-          <UCheckbox v-model="state.shared" label="Shared by all projects" description="Tasks of every project of the workspace can join this cycle." />
+          <UCheckbox v-model="state.shared" :label="t('planning.shared')" :description="t('planning.sharedDescription')" />
         </template>
         <template v-else>
-          <UFormField label="Target date">
+          <UFormField :label="t('planning.targetDate')">
             <UInput v-model="state.targetDate" type="date" class="w-full" />
           </UFormField>
-          <UFormField label="Description">
+          <UFormField :label="t('tasks.fields.description')">
             <UTextarea v-model="state.description" class="w-full" />
           </UFormField>
         </template>
-        <UButton type="submit" label="Create" :disabled="!state.name.trim()" />
+        <UButton type="submit" :label="t('common.create')" :disabled="!state.name.trim()" />
       </form>
     </template>
   </UModal>

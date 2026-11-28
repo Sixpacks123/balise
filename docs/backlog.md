@@ -20,7 +20,7 @@ Ce qui reste à faire après les phases 1 et 2 (PR #8). Chaque point a son issue
 ## API
 
 - **Swagger UI** (#18) : page de documentation interactive de `/api/v1/openapi.json`.
-- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP, lien automatique entre releases Balise et tags GitLab.
+- **Décisions ouvertes** (#19) : CLI ou non, `delete_task` dans le MCP. Lien entre releases Balise et tags GitLab : par le nom du tag (#74).
 
 ## Exports
 
@@ -78,7 +78,7 @@ Demandé par Aubin le 2026-11-28, après l'administration de base (#12 à #17). 
 
 ## GitLab bidirectionnel
 
-Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. Remplace la règle « lecture seule en phase 1 » de CLAUDE.md, à valider avant de coder. Ordre proposé : #66, #67, #68, #69, puis #70 à #74.
+Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. Validé par Aubin le 2026-11-28 : la règle GitLab de CLAUDE.md est mise à jour. Ordre proposé : #66, #67, #68, #69, puis #70 à #74.
 
 - **Socle de l'écriture** (#66) : mode `read` ou `two_way` par projet, token au scope `api` vérifié, file d'écriture avec reprises, correspondance 1:1, anti-boucle et fusion à trois voies par snapshot, jamais de suppression côté GitLab, token absent des logs et erreurs.
 - **Membres ↔ utilisateurs GitLab** (#67) : pour les assignés et les auteurs de commentaires.
@@ -89,6 +89,44 @@ Demandé par Aubin le 2026-11-28 : point fort de Balise face aux autres outils. 
 - **Releases et tags** (#74) : publier une release Balise crée le tag et la release GitLab (admin, avec confirmation).
 
 Non proposés : epics, itérations et liens « blocks » (GitLab Premium), pipelines (restent en lecture).
+
+## Quotidien du développeur
+
+Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suivi du temps et les champs personnalisés sortent du hors-périmètre de CLAUDE.md (à mettre à jour avec ces issues). ❓ indique ce qui reste à discuter.
+
+- **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps.
+- **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes.
+- **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle.
+- **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
+- **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
+- **Champs personnalisés** (#92) : texte, nombre, date, listes, membre ; filtrables, dans l'export.
+- **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown.
+- **Environnements** (#94) : tâche déployée en recette ou en prod, lu depuis les déploiements GitLab.
+- **Liens vers le code** (#95) : fichier et lignes rattachés à une tâche, tâches d'un fichier depuis l'IDE via le MCP.
+- **Mode focus** (#96) : la tâche en cours, son timer, sa branche, sa MR et sa checklist sur un écran.
+- **Notes techniques et ADR** (#97) ❓ : Aubin doute de l'utilité d'un wiki, à arbitrer avec #25.
+- **Ce qui m'attend** (#98) : tâches, MR à relire, pipelines cassés, en une liste triée par urgence.
+- **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.
+- **Temps réel partout** (#100) : pages encore statiques, présence, conflits d'édition, reconnexion.
+- **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3.
+
+Liste complémentaire, validée par Aubin le 2026-11-28 :
+
+- **Création rapide en langage naturel** (#103) : `Corriger le login demain @paul #bug !p1`, parseur partagé avec l'API v1 et le MCP.
+- **Raccourcis clavier** (#105) : création, navigation j/k, actions sur la tâche, aide sur `?`.
+- **Favoris et récents** (#106) : dans la barre latérale et Cmd+K.
+- **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours.
+- **Notes de version** (#108) : générées depuis les tâches d'une release, groupées par label.
+- **Page publique en lecture** (#109) : roadmap ou release partagée par lien, champs limités.
+- **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus.
+- **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda.
+- **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF.
+- **PWA et notifications push** (#113) : installable, lecture hors ligne.
+- **Charge par personne et absences** (#114) : capacité, congés, réassignation.
+- **Relations doublon de et liée à** (#115) : en plus de « bloque ».
+- **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches.
+
+Non retenu : estimation assistée par Claude (refusée par Aubin).
 
 ## Phase 4 — seulement si le besoin est réel
 

@@ -2,7 +2,7 @@ import { sendRedirect, type RequestEvent } from 'nuxt/server'
 import type { IdentityProvider } from '#shared/schemas/admin'
 import { generateToken } from '../services/secrets'
 import { signInWithSso, type SsoProfile } from '../services/sso'
-import { ensureInstanceAdmin } from '../services/users'
+import { claimGitlabAccount, ensureInstanceAdmin } from '../services/users'
 
 export function ssoProviders(): { id: IdentityProvider, label: string }[] {
   const { oauth, ssoOidcLabel } = useRuntimeConfig()
@@ -24,6 +24,9 @@ export async function finishSsoLogin(event: RequestEvent, profile: SsoProfile) {
       await audit(event, { actorId: user.id, action: 'auth.sso_linked', data: { provider: profile.provider, email: profile.email } })
     }
     await ensureInstanceAdmin(db)
+    if (profile.gitlab) {
+      await claimGitlabAccount(db, user.id, profile.gitlab.id, profile.gitlab.username)
+    }
     if (user.totpEnabledAt) {
       await requireSecondFactor(event, user.id)
       return sendRedirect(event, '/login?step=two-factor')

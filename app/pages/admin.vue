@@ -1,38 +1,39 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 
+const { t } = useI18n()
 const { profile } = useProfile()
 if (!profile.value?.isAdmin) {
   throw createError({ status: 404, message: 'Page not found' })
 }
 
-const links = [{
-  label: 'Users',
+const links = computed(() => [{
+  label: t('admin.nav.users'),
   icon: 'i-lucide-users',
   to: '/admin/users'
 }, {
-  label: 'Workspaces',
+  label: t('admin.nav.workspaces'),
   icon: 'i-lucide-building-2',
   to: '/admin/workspaces'
 }, {
-  label: 'Audit log',
+  label: t('admin.nav.audit'),
   icon: 'i-lucide-scroll-text',
   to: '/admin/audit'
 }, {
-  label: 'Status',
+  label: t('admin.nav.status'),
   icon: 'i-lucide-activity',
   to: '/admin/status'
 }, {
-  label: 'Settings',
+  label: t('nav.settings'),
   icon: 'i-lucide-sliders-horizontal',
   to: '/admin/settings'
-}] satisfies NavigationMenuItem[]
+}] satisfies NavigationMenuItem[])
 </script>
 
 <template>
   <UDashboardPanel id="admin" :ui="{ body: 'lg:py-12' }">
     <template #header>
-      <UDashboardNavbar title="Administration">
+      <UDashboardNavbar :title="t('nav.admin')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>

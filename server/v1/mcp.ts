@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -95,6 +95,12 @@ const tools: Record<string, Tool> = {
     readOnly: false,
     run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
   },
+  publish_gitlab_release: {
+    description: 'Publish a release in GitLab, for an admin of a project synced two-way: creates the tag named after the release from the default branch if missing, and the GitLab release, then marks it released. Ask the user to confirm first: a published GitLab release is public to the project.',
+    input: v1PlanningParamsSchema,
+    readOnly: false,
+    run: (db, a, { key, name }: { key: string, name: string }) => ops.publishGitlabRelease(db, useGitlabClient(), a, key, name)
+  },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',
     input: v1CreateTaskSchema,
@@ -118,6 +124,30 @@ const tools: Record<string, Tool> = {
     input: v1ReminderSchema.extend(v1TaskRefParamsSchema.shape),
     readOnly: false,
     run: (db, a, args: { ref: string, at: string }) => ops.remindTask(db, a, args.ref, args.at)
+  },
+  create_gitlab_issue: {
+    description: 'Create a GitLab issue from a task and keep both in sync (title, description, open or closed, due date, assignee, labels, priority, milestone). The project must be synced two-way.',
+    input: v1TaskRefParamsSchema,
+    readOnly: false,
+    run: (db, a, { ref }: { ref: string }) => ops.createGitlabIssue(db, useGitlabClient(), a, ref)
+  },
+  link_gitlab_issue: {
+    description: 'Link a task to an existing GitLab issue of its project. The task takes the issue fields, then both stay in sync.',
+    input: v1GitlabIssueSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { ref, iid }: { ref: string, iid: number }) => ops.linkGitlabIssue(db, useGitlabClient(), a, ref, iid)
+  },
+  create_gitlab_merge_request: {
+    description: 'Create a branch and a draft merge request in GitLab for a task, from the default branch. The merge request closes the linked issue when merged. The project must be synced two-way.',
+    input: v1TaskRefParamsSchema,
+    readOnly: false,
+    run: (db, a, { ref }: { ref: string }) => ops.createGitlabMergeRequest(db, useGitlabClient(), a, ref)
+  },
+  import_gitlab_issue: {
+    description: 'Create a task from a GitLab issue of a project synced two-way, and keep both in sync.',
+    input: v1GitlabIssueSchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { key, iid }: { key: string, iid: number }) => ops.importGitlabIssue(db, useGitlabClient(), a, key, iid)
   },
   list_todos: {
     description: 'Personal to-dos of the token owner, outside projects: open ones by due date, or recently done ones with done: true.',

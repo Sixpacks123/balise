@@ -11,6 +11,8 @@ export const users = pgTable('users', {
   totpSecret: text(),
   totpEnabledAt: timestamp({ withTimezone: true }),
   totpLastStep: integer(),
+  gitlabUserId: integer().unique(),
+  gitlabUsername: text(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 })
 

@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
+import type { GitlabClient } from './gitlab'
 import { sessions, users } from '../db/schema'
 import { assertEmailDomainAllowed, getPasswordLoginPolicy, getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
@@ -59,7 +60,7 @@ export async function ensureInstanceAdmin(db: Db) {
 }
 
 export function toProfile(user: typeof users.$inferSelect) {
-  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, twoFactorEnabled: !!user.totpEnabledAt }
+  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, twoFactorEnabled: !!user.totpEnabledAt, gitlabUsername: user.gitlabUsername, gitlabLinked: user.gitlabUserId !== null }
 }
 
 export async function getProfile(db: Db, userId: string) {
@@ -90,5 +91,32 @@ export async function setPassword(db: Db, userId: string, passwordHash: string, 
   await db.transaction(async (tx) => {
     await tx.update(users).set({ passwordHash }).where(eq(users.id, userId))
     await tx.delete(sessions).where(and(eq(sessions.userId, userId), options.keepSessionId ? ne(sessions.id, options.keepSessionId) : undefined))
+  })
+}
+
+/** Links the GitLab user who matches a username, to sync assignees. A GitLab account belongs to one Balise user. */
+export async function linkGitlabAccount(db: Db, client: GitlabClient, userId: string, username: string) {
+  const account = await client.findUser(username)
+  if (!account) {
+    throw createError({ status: 404, message: 'GitLab user not found' })
+  }
+  const taken = await db.query.users.findFirst({ columns: { id: true }, where: and(eq(users.gitlabUserId, account.id), ne(users.id, userId)) })
+  if (taken) {
+    throw createError({ status: 409, message: 'This GitLab account is linked to another Balise user' })
+  }
+  await db.update(users).set({ gitlabUserId: account.id, gitlabUsername: account.username }).where(eq(users.id, userId))
+  return getProfile(db, userId)
+}
+
+export async function unlinkGitlabAccount(db: Db, userId: string) {
+  await db.update(users).set({ gitlabUserId: null, gitlabUsername: null }).where(eq(users.id, userId))
+  return getProfile(db, userId)
+}
+
+/** Signing in with GitLab proves the account: it moves to this user, even from another one who typed its username. */
+export async function claimGitlabAccount(db: Db, userId: string, gitlabUserId: number, username: string | null) {
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ gitlabUserId: null, gitlabUsername: null }).where(and(eq(users.gitlabUserId, gitlabUserId), ne(users.id, userId)))
+    await tx.update(users).set({ gitlabUserId, gitlabUsername: username }).where(eq(users.id, userId))
   })
 }

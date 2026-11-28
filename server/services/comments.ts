@@ -4,6 +4,7 @@ import type { Db } from '../db'
 import { comments, users } from '../db/schema'
 import { hasRole, requireProjectRole } from './access'
 import { logActivity } from './activity'
+import { queueTaskPush } from './gitlab-issues'
 import { getTask } from './tasks'
 
 const columns = {
@@ -42,6 +43,7 @@ export async function addComment(db: Db, actorId: string, workspaceId: string, t
   const id = await db.transaction(async (tx) => {
     const [row] = await tx.insert(comments).values({ workspaceId, taskId, authorId: actorId, body }).returning({ id: comments.id })
     await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: row!.id, action: 'created', data: { taskId, ref: task.ref } })
+    await queueTaskPush(tx, workspaceId, taskId)
     return row!.id
   })
   const [comment] = await selectComments(db, workspaceId, eq(comments.id, id))
@@ -58,6 +60,7 @@ export async function updateComment(db: Db, actorId: string, workspaceId: string
   await db.transaction(async (tx) => {
     await tx.update(comments).set({ body, updatedAt: new Date() }).where(and(eq(comments.workspaceId, workspaceId), eq(comments.id, commentId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: commentId, action: 'updated', data: { taskId } })
+    await queueTaskPush(tx, workspaceId, taskId)
   })
   const [updated] = await selectComments(db, workspaceId, eq(comments.id, commentId))
   return updated!
@@ -73,5 +76,6 @@ export async function deleteComment(db: Db, actorId: string, workspaceId: string
   await db.transaction(async (tx) => {
     await tx.delete(comments).where(and(eq(comments.workspaceId, workspaceId), eq(comments.id, commentId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: commentId, action: 'deleted', data: { taskId } })
+    await queueTaskPush(tx, workspaceId, taskId)
   })
 }

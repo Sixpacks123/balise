@@ -3,26 +3,11 @@ import { passwordLoginPolicies, registrationModes, twoFactorPolicies, type Insta
 
 const { settings, update } = useAdminSettings()
 const toast = useToast()
+const { t } = useI18n()
 
-const registrationLabels: Record<RegistrationMode, string> = {
-  open: 'Open: anyone can create an account',
-  invite: 'Invitation only',
-  closed: 'Closed: no new accounts'
-}
-const registrationItems = registrationModes.map(value => ({ value, label: registrationLabels[value] }))
-
-const twoFactorLabels: Record<TwoFactorPolicy, string> = {
-  optional: 'Optional',
-  admins: 'Required for administrators',
-  all: 'Required for everyone'
-}
-const twoFactorItems = twoFactorPolicies.map(value => ({ value, label: twoFactorLabels[value] }))
-
-const passwordLoginLabels: Record<PasswordLoginPolicy, string> = {
-  all: 'Password or single sign-on',
-  admins: 'Single sign-on only (password for administrators)'
-}
-const passwordLoginItems = passwordLoginPolicies.map(value => ({ value, label: passwordLoginLabels[value] }))
+const registrationItems = computed(() => registrationModes.map(value => ({ value, label: t(`admin.settings.registration.${value}`) })))
+const twoFactorItems = computed(() => twoFactorPolicies.map(value => ({ value, label: t(`admin.settings.twoFactor.${value}`) })))
+const passwordLoginItems = computed(() => passwordLoginPolicies.map(value => ({ value, label: t(`admin.settings.passwordLogin.${value}`) })))
 const ssoLabels = computed(() => settings.value?.ssoProviders.map(provider => provider.label).join(', '))
 
 async function onChange(input: InstanceSettingsInput) {
@@ -35,7 +20,6 @@ async function onChange(input: InstanceSettingsInput) {
   }
 }
 
-const { t } = useI18n()
 const announcement = ref('')
 watch(() => settings.value?.announcement, (value) => {
   announcement.value = value ?? ''
@@ -51,8 +35,8 @@ async function saveAnnouncement() {
 <template>
   <div class="space-y-6">
     <UPageCard
-      title="Registration"
-      description="Who can create an account on this instance."
+      :title="t('admin.settings.registration.title')"
+      :description="t('admin.settings.registration.description')"
       variant="subtle"
       orientation="horizontal"
     >
@@ -65,8 +49,8 @@ async function saveAnnouncement() {
     </UPageCard>
 
     <UPageCard
-      title="Two-factor authentication"
-      description="Accounts it applies to must set it up before using Balise."
+      :title="t('auth.twoFactor.title')"
+      :description="t('admin.settings.twoFactor.description')"
       variant="subtle"
       orientation="horizontal"
     >
@@ -79,8 +63,8 @@ async function saveAnnouncement() {
     </UPageCard>
 
     <UPageCard
-      title="Sign-in methods"
-      :description="ssoLabels ? `Single sign-on with ${ssoLabels}. Administrators keep their password as a fallback.` : 'Set the GitLab or OIDC environment variables to enable single sign-on.'"
+      :title="t('admin.settings.passwordLogin.title')"
+      :description="ssoLabels ? t('admin.settings.passwordLogin.sso', { providers: ssoLabels }) : t('admin.settings.passwordLogin.noSso')"
       variant="subtle"
       orientation="horizontal"
     >

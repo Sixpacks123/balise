@@ -11,12 +11,13 @@ const { projects } = useProjects()
 const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
 const { isOwner } = usePermissions()
 const { user } = useUserSession()
-const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value))
+const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value).map(role => ({ label: t(`roles.${role}`), value: role })))
 
 function canChange(member: MemberItem) {
   return isOwner.value || member.role !== 'owner'
 }
 const toast = useToast()
+const { t } = useI18n()
 
 async function run(request: () => Promise<unknown>) {
   try {
@@ -67,11 +68,11 @@ function remove(userId: string) {
           :items="projectItems"
           value-key="value"
           multiple
-          placeholder="No project"
+          :placeholder="t('settings.members.noProject')"
           :disabled="!props.canManage"
           color="neutral"
           class="w-48"
-          aria-label="Projects visible to this guest"
+          :aria-label="t('settings.members.guestProjectsLabel')"
           @update:model-value="projectIds => setProjects(member.userId, projectIds)"
         />
         <USelect
@@ -85,7 +86,7 @@ function remove(userId: string) {
 
         <UButton
           v-if="member.userId === user?.id"
-          label="Leave"
+          :label="t('settings.members.leave')"
           color="neutral"
           variant="ghost"
           @click="remove(member.userId)"
@@ -95,7 +96,7 @@ function remove(userId: string) {
           icon="i-lucide-user-minus"
           color="neutral"
           variant="ghost"
-          aria-label="Remove member"
+          :aria-label="t('settings.members.remove')"
           @click="remove(member.userId)"
         />
       </div>

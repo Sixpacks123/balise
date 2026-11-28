@@ -16,6 +16,7 @@ const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
 
 const route = useRoute()
 const toast = useToast()
+const { t, locale } = useI18n()
 const { canEdit } = usePermissions()
 
 const taskRef = computed(() => `${props.project.key}-${route.params.number}`)
@@ -81,7 +82,7 @@ async function removeTask() {
   <UEmpty
     v-if="!task"
     :icon="status === 'pending' ? 'i-lucide-loader' : 'i-lucide-file-x'"
-    :title="status === 'pending' ? 'Loading task' : 'Task not found'"
+    :title="status === 'pending' ? t('tasks.loading') : t('tasks.notFound')"
   />
   <div v-else class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
     <div class="min-w-0 space-y-8">
@@ -103,18 +104,18 @@ async function removeTask() {
             color="neutral"
             variant="subtle"
           />
-          <span>Created {{ new Date(task.createdAt).toLocaleDateString() }}</span>
+          <span>{{ t('tasks.createdOn', { date: new Date(task.createdAt).toLocaleDateString(locale) }) }}</span>
         </div>
       </div>
 
       <section class="space-y-2">
         <div class="flex items-center justify-between">
           <h2 class="font-medium text-highlighted">
-            Description
+            {{ t('tasks.fields.description') }}
           </h2>
           <UButton
             v-if="canEdit && !editingDescription"
-            label="Edit"
+            :label="t('common.edit')"
             icon="i-lucide-pencil"
             size="xs"
             color="neutral"
@@ -123,11 +124,11 @@ async function removeTask() {
           />
         </div>
         <template v-if="editingDescription">
-          <TasksEditor v-model="description" placeholder="Describe the task" />
+          <TasksEditor v-model="description" :placeholder="t('tasks.describe')" />
           <div class="flex gap-2">
-            <UButton label="Save" size="sm" @click="saveDescription" />
+            <UButton :label="t('common.save')" size="sm" @click="saveDescription" />
             <UButton
-              label="Cancel"
+              :label="t('common.cancel')"
               size="sm"
               color="neutral"
               variant="ghost"
@@ -137,7 +138,7 @@ async function removeTask() {
         </template>
         <TasksMarkdown v-else-if="task.description" :value="task.description" />
         <p v-else class="text-sm text-muted">
-          No description.
+          {{ t('tasks.noDescription') }}
         </p>
       </section>
 
@@ -199,22 +200,22 @@ async function removeTask() {
         @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
       />
 
-      <UFormField label="Blocked by">
+      <UFormField :label="t('tasks.dependencies.blockedBy')">
         <USelectMenu
           :model-value="task.blockedBy.map(blocker => blocker.id)"
           :items="blockerItems"
           value-key="value"
           multiple
-          placeholder="No blocking task"
+          :placeholder="t('tasks.dependencies.none')"
           class="w-full"
           :disabled="!canEdit"
           @update:model-value="(blockedByIds: string[]) => save({ blockedByIds })"
         />
       </UFormField>
 
-      <UFormField v-if="task.parentId && canEdit" label="Parent task">
+      <UFormField v-if="task.parentId && canEdit" :label="t('tasks.parent')">
         <UButton
-          label="Detach from parent"
+          :label="t('tasks.detach')"
           icon="i-lucide-unlink"
           size="sm"
           color="neutral"
@@ -223,11 +224,13 @@ async function removeTask() {
         />
       </UFormField>
 
+      <TasksGitlabIssue :task-id="task.id" />
+
       <TasksReminders :task-id="task.id" />
 
       <UButton
         v-if="canEdit"
-        label="Delete task"
+        :label="t('tasks.delete')"
         color="error"
         variant="ghost"
         icon="i-lucide-trash"

@@ -6,6 +6,7 @@ import type { Db } from '../db'
 import { cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { queueTaskPush } from './gitlab-issues'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -271,7 +272,7 @@ async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseI
   }
 }
 
-async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
+export async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
   await tx.delete(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.taskId, taskId)))
   const unique = [...new Set(labelIds)]
   if (unique.length) {
@@ -296,7 +297,7 @@ export async function createTask(db: Db, actorId: string, workspaceId: string, i
   })
 }
 
-export async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: CreateTaskInput) {
+export async function insertTask(tx: Tx, actorId: string | null, workspaceId: string, input: CreateTaskInput) {
   const [project] = await tx
     .update(projects)
     .set({ taskCounter: sql`${projects.taskCounter} + 1` })
@@ -317,7 +318,12 @@ export async function insertTask(tx: Tx, actorId: string, workspaceId: string, i
   return row!.id
 }
 
-async function scheduleNextOccurrence(tx: Tx, actorId: string, workspaceId: string, task: Task) {
+/** For a task marked done outside updateTask, such as from GitLab. */
+export async function scheduleNextOccurrenceOf(tx: Tx, actorId: string | null, workspaceId: string, taskId: string) {
+  await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))
+}
+
+async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceId: string, task: Task) {
   if (!task.recurrence) {
     return
   }
@@ -374,6 +380,9 @@ async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before:
     data.status = input.status
   }
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
+  if (['title', 'description', 'status', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
+    await queueTaskPush(tx, workspaceId, taskId)
+  }
   return findTask(tx, workspaceId, eq(tasks.id, taskId))
 }
 

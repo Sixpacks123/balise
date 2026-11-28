@@ -5,6 +5,7 @@ defineProps<{
   collapsed?: boolean
 }>()
 
+const { t } = useI18n()
 const { workspaces, current, select } = useWorkspaces()
 const createOpen = ref(false)
 
@@ -19,7 +20,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     }
   })),
   [{
-    label: 'New workspace',
+    label: t('workspaces.new'),
     icon: 'i-lucide-circle-plus',
     onSelect() {
       createOpen.value = true
@@ -36,7 +37,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   >
     <UButton
       :avatar="{ alt: current?.name ?? 'Balise' }"
-      :label="collapsed ? undefined : (current?.name ?? 'No workspace')"
+      :label="collapsed ? undefined : (current?.name ?? t('workspaces.none'))"
       :trailing-icon="collapsed ? undefined : 'i-lucide-chevrons-up-down'"
       color="neutral"
       variant="ghost"
