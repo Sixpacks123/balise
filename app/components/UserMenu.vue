@@ -5,6 +5,7 @@ defineProps<{
   collapsed?: boolean
 }>()
 
+const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const appConfig = useAppConfig()
 
@@ -30,10 +31,10 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
   label: user.value.name,
   avatar: user.value.avatar
 }], [{
-  label: 'Theme',
+  label: t('userMenu.theme'),
   icon: 'i-lucide-palette',
   children: [{
-    label: 'Primary',
+    label: t('userMenu.primary'),
     slot: 'chip',
     chip: appConfig.ui.colors.primary,
     content: {
@@ -53,7 +54,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       }
     }))
   }, {
-    label: 'Neutral',
+    label: t('userMenu.neutral'),
     slot: 'chip',
     chip: appConfig.ui.colors.neutral === 'neutral' ? 'old-neutral' : appConfig.ui.colors.neutral,
     content: {
@@ -74,10 +75,10 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
     }))
   }]
 }, {
-  label: 'Appearance',
+  label: t('userMenu.appearance'),
   icon: 'i-lucide-sun-moon',
   children: [{
-    label: 'Light',
+    label: t('userMenu.light'),
     icon: 'i-lucide-sun',
     type: 'checkbox',
     checked: colorMode.value === 'light',
@@ -87,7 +88,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       colorMode.preference = 'light'
     }
   }, {
-    label: 'Dark',
+    label: t('userMenu.dark'),
     icon: 'i-lucide-moon',
     type: 'checkbox',
     checked: colorMode.value === 'dark',
@@ -97,8 +98,19 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       colorMode.preference = 'dark'
     }
   }]
+}, {
+  label: t('userMenu.language'),
+  icon: 'i-lucide-languages',
+  children: locales.value.map(item => ({
+    label: item.name,
+    type: 'checkbox' as const,
+    checked: locale.value === item.code,
+    onSelect() {
+      setLocale(item.code)
+    }
+  }))
 }], [{
-  label: 'Log out',
+  label: t('userMenu.logout'),
   icon: 'i-lucide-log-out',
   onSelect: logout
 }]]))

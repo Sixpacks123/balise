@@ -1,7 +1,7 @@
-import type { ChangePasswordInput, UpdateProfileInput } from '#shared/schemas/auth'
+import type { ChangePasswordInput, DeleteAccountInput, GitlabAccountInput, UpdateProfileInput } from '#shared/schemas/auth'
 
 export function useProfile() {
-  const { loggedIn, fetch: refreshSession } = useUserSession()
+  const { loggedIn, fetch: refreshSession, clear } = useUserSession()
   const { data: profile, refresh } = useFetch('/api/me', { key: 'me', immediate: loggedIn.value, watch: [loggedIn] })
 
   async function update(input: UpdateProfileInput) {
@@ -9,7 +9,25 @@ export function useProfile() {
     await Promise.all([refresh(), refreshSession()])
   }
 
-  return { profile, refresh, update }
+  async function linkGitlab(input: GitlabAccountInput) {
+    await $fetch('/api/me/gitlab', { method: 'PUT', body: input })
+    await refresh()
+  }
+
+  async function unlinkGitlab() {
+    await $fetch('/api/me/gitlab', { method: 'DELETE' })
+    await refresh()
+  }
+
+  const exportUrl = '/api/me/export'
+
+  async function deleteAccount(input: DeleteAccountInput) {
+    await $fetch('/api/me', { method: 'DELETE', body: input })
+    await clear()
+    await navigateTo('/login')
+  }
+
+  return { profile, refresh, update, linkGitlab, unlinkGitlab, exportUrl, deleteAccount }
 }
 
 export function useSecurity() {

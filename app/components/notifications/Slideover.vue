@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { isNotificationsSlideoverOpen } = useDashboard()
 const { notifications, unread, markRead } = useNotifications()
+const { t, locale } = useI18n()
 
 watch(isNotificationsSlideoverOpen, (open) => {
   if (!open && unread.value) {
@@ -9,18 +10,18 @@ watch(isNotificationsSlideoverOpen, (open) => {
 })
 
 function describe(notification: NotificationItem) {
-  return notification.kind === 'due' ? `Due ${notification.dueDate}` : 'Reminder'
+  return notification.kind === 'due' ? t('notifications.due', { date: notification.dueDate }) : t('notifications.reminder')
 }
 </script>
 
 <template>
-  <USlideover v-model:open="isNotificationsSlideoverOpen" title="Notifications">
+  <USlideover v-model:open="isNotificationsSlideoverOpen" :title="t('notifications.title')">
     <template #body>
       <UEmpty
         v-if="!notifications.length"
         icon="i-lucide-bell-off"
-        title="No notification"
-        description="Reminders and upcoming due dates show up here."
+        :title="t('notifications.empty')"
+        :description="t('notifications.emptyDescription')"
       />
       <NuxtLink
         v-for="notification in notifications"
@@ -36,7 +37,7 @@ function describe(notification: NotificationItem) {
         <div class="text-sm flex-1 min-w-0">
           <p class="flex items-center justify-between gap-2">
             <span class="text-highlighted font-medium truncate">{{ notification.ref }} {{ notification.title }}</span>
-            <time :datetime="notification.createdAt" class="text-muted text-xs shrink-0">{{ new Date(notification.createdAt).toLocaleString() }}</time>
+            <time :datetime="notification.createdAt" class="text-muted text-xs shrink-0">{{ new Date(notification.createdAt).toLocaleString(locale) }}</time>
           </p>
           <p class="text-dimmed">
             {{ describe(notification) }}

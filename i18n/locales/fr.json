@@ -15,6 +15,26 @@
       "title": "Session",
       "description": "Se déconnecter de Balise sur cet appareil.",
       "logout": "Se déconnecter"
+    },
+    "data": {
+      "title": "Vos données",
+      "description": "Téléchargez votre profil, vos workspaces, tâches, commentaires et to-dos en JSON.",
+      "download": "Télécharger"
+    },
+    "delete": {
+      "title": "Supprimer le compte",
+      "description": "Supprime définitivement votre compte. Vos tâches et commentaires restent, signés « Ancien membre ».",
+      "button": "Supprimer le compte",
+      "confirm": "Action irréversible. Si vous êtes le seul propriétaire d’un workspace, transférez-en d’abord la propriété.",
+      "typeEmail": "Tapez {email} pour confirmer"
+    },
+    "gitlab": {
+      "title": "Compte GitLab",
+      "description": "Votre nom d'utilisateur GitLab, pour que les issues qui vous sont assignées dans GitLab le soient dans Balise, et inversement. La connexion avec GitLab le renseigne.",
+      "linked": "Lié",
+      "unlink": "Délier",
+      "username": "Nom d'utilisateur GitLab",
+      "link": "Lier"
     }
   },
   "errors": {
@@ -24,8 +44,12 @@
     "name": "Nom",
     "email": "E-mail",
     "password": "Mot de passe",
+    "create": "Créer",
+    "save": "Enregistrer",
+    "export": "Exporter",
     "taskCreated": "{ref} créée",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "cancel": "Annuler"
   },
   "roles": {
     "owner": "propriétaire",
@@ -113,8 +137,200 @@
     "description": "Désolé, cette page est introuvable."
   },
   "nav": {
+    "home": "Accueil",
+    "tasks": "Tâches",
+    "projects": "Projets",
+    "settings": "Paramètres",
+    "admin": "Administration",
+    "goTo": "Aller à",
     "todos": "Mes to-do",
     "triage": "Boîte de tri"
+  },
+  "workspaces": {
+    "new": "Nouvel espace de travail",
+    "none": "Aucun espace de travail"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "Aucune notification",
+    "emptyDescription": "Les rappels et les échéances proches apparaissent ici.",
+    "due": "Échéance le {date}",
+    "reminder": "Rappel"
+  },
+  "userMenu": {
+    "theme": "Thème",
+    "primary": "Principale",
+    "neutral": "Neutre",
+    "appearance": "Apparence",
+    "light": "Clair",
+    "dark": "Sombre",
+    "language": "Langue",
+    "logout": "Se déconnecter"
+  },
+  "activity": {
+    "title": "Activité",
+    "empty": "Aucune activité pour l'instant.",
+    "someone": "Quelqu'un",
+    "formerUser": "un ancien utilisateur",
+    "workspace": {
+      "created": "{actor} a créé l'espace de travail",
+      "renamed": "{actor} a renommé l'espace de travail en {name}"
+    },
+    "member": {
+      "joined": "{member} a rejoint en tant que {role}",
+      "ownership_transferred": "{actor} a transféré la propriété à {member}",
+      "added": "{actor} a ajouté {member} en tant que {role}",
+      "role_changed": "{actor} a changé le rôle de {member} en {role}",
+      "projects_changed": "{actor} a modifié les projets de l'invité {member}",
+      "left": "{member} a quitté l'espace de travail",
+      "removed": "{actor} a retiré {member}"
+    },
+    "invitation": {
+      "created": "{actor} a invité {email} en tant que {role}",
+      "canceled": "{actor} a annulé l'invitation de {email}"
+    },
+    "project": {
+      "created": "{actor} a créé le projet {name}",
+      "updated": "{actor} a modifié le projet {key}"
+    },
+    "task": {
+      "created": "{actor} a créé {ref} {title}",
+      "moved": "{actor} a passé {ref} en {status}",
+      "updated": "{actor} a modifié {ref}",
+      "deleted": "{actor} a supprimé {ref} {title}"
+    },
+    "comment": {
+      "created": "{actor} a commenté {ref}"
+    },
+    "label": {
+      "created": "{actor} a créé le label {name}",
+      "deleted": "{actor} a supprimé le label {name}"
+    },
+    "milestone": {
+      "created": "{actor} a créé le jalon {name}",
+      "closed": "{actor} a clôturé le jalon {name}"
+    },
+    "cycle": {
+      "created": "{actor} a créé le cycle {name}"
+    },
+    "release": {
+      "created": "{actor} a planifié la release {name}",
+      "released": "{actor} a publié {name}",
+      "gitlab_published": "{actor} a publié la release {name} dans GitLab"
+    },
+    "gitlab": {
+      "linked": "{actor} a lié le projet GitLab {path}",
+      "synced": "Synchro GitLab : {count} mise(s) à jour depuis {path}"
+    },
+    "intake": {
+      "created": "{actor} a envoyé la demande {title}",
+      "accepted": "{actor} a accepté la demande {title}",
+      "declined": "{actor} a refusé la demande {title}"
+    }
+  },
+  "projects": {
+    "new": "Nouveau projet",
+    "key": "Clé",
+    "keyHelp": "Préfixe des références de tâches, par exemple BAL-12",
+    "description": "Description",
+    "state": "État",
+    "active": "Actif",
+    "archived": "Archivé",
+    "empty": "Aucun projet pour l'instant",
+    "emptyCreate": "Créez un projet pour commencer à ajouter des tâches.",
+    "emptyAsk": "Un admin peut créer le premier projet.",
+    "notFound": "Projet introuvable",
+    "views": {
+      "list": "Liste",
+      "board": "Kanban",
+      "calendar": "Calendrier",
+      "roadmap": "Roadmap",
+      "cycles": "Cycles"
+    }
+  },
+  "filters": {
+    "search": "Filtrer les tâches...",
+    "clear": "Effacer",
+    "saved": "Filtres sauvegardés",
+    "saveCurrent": "Sauvegarder le filtre actuel",
+    "save": "Sauvegarder le filtre",
+    "delete": "Supprimer le filtre"
+  },
+  "tasks": {
+    "new": "Nouvelle tâche",
+    "fields": {
+      "status": "Statut",
+      "assignee": "Assigné",
+      "label": "Label",
+      "milestone": "Jalon",
+      "cycle": "Cycle",
+      "release": "Release"
+    },
+    "gitlabIssue": {
+      "label": "Issue GitLab",
+      "description": "Titre, description, état, échéance, assigné, labels, priorité et jalon restent synchronisés.",
+      "create": "Créer l'issue GitLab",
+      "number": "Numéro de l'issue",
+      "link": "Lier",
+      "unlink": "Délier l'issue GitLab",
+      "pending": "Synchro en cours",
+      "error": "Erreur de synchro",
+      "none": "Aucune issue liée.",
+      "createMergeRequest": "Créer une branche et une merge request",
+      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées"
+    },
+    "timeline": {
+      "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
+      "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
+      "fields": {
+        "title": "titre",
+        "description": "description",
+        "closed": "état",
+        "dueDate": "échéance",
+        "assignee": "assigné",
+        "labels": "labels",
+        "priority": "priorité",
+        "milestone": "jalon"
+      }
+    }
+  },
+  "gitlab": {
+    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Lecture seule.",
+    "path": "Chemin du projet GitLab",
+    "link": "Lier",
+    "askAdmin": "Un admin peut lier ce projet à GitLab.",
+    "linkedTo": "Lié à {path}",
+    "synced": "synchronisé le {date}",
+    "neverSynced": "jamais synchronisé",
+    "allTypes": "Tous les types",
+    "unlink": "Délier",
+    "kinds": {
+      "issue": "Issue",
+      "merge_request": "Merge request",
+      "pipeline": "Pipeline",
+      "tag": "Tag",
+      "release": "Release"
+    },
+    "columns": {
+      "type": "Type",
+      "ref": "Réf.",
+      "title": "Titre",
+      "state": "État",
+      "branch": "Branche / tag",
+      "task": "Tâche",
+      "updated": "Mis à jour"
+    },
+    "mode": {
+      "label": "Synchro dans les deux sens",
+      "description": "Les modifications des tâches sont écrites dans leurs issues GitLab."
+    },
+    "followMergeRequests": {
+      "label": "Suivre les merge requests",
+      "description": "Une tâche passe en cours, en revue, puis terminée avec les merge requests qui la citent."
+    },
+    "import": "Importer",
+    "imported": "Tâche {ref} créée depuis l'issue"
   },
   "todos": {
     "title": "Mes to-do",
@@ -199,13 +415,6 @@
       "submit": "Créer la tâche"
     }
   },
-  "activity": {
-    "intake": {
-      "created": "{actor} a envoyé la demande {title}",
-      "accepted": "{actor} a accepté la demande {title}",
-      "declined": "{actor} a refusé la demande {title}"
-    }
-  },
   "search": {
     "placeholder": "Rechercher des tâches, projets, jalons, membres...",
     "tasks": "Tâches",
@@ -231,6 +440,37 @@
     "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
     "confirmDescription": "Cette action est définitive.",
     "cancel": "Annuler"
+  },
+  "admin": {
+    "workspaces": {
+      "title": "Workspaces",
+      "description": "Tous les workspaces de l’instance. Leur contenu n’est visible qu’une fois membre.",
+      "empty": "Aucun workspace pour l’instant.",
+      "noOwner": "Sans propriétaire",
+      "noActiveOwner": "Aucun propriétaire actif",
+      "counts": "{members} membres · {projects} projets · {tasks} tâches",
+      "lastActivity": "Dernière activité le {date}",
+      "noActivity": "Aucune activité",
+      "actions": "Actions",
+      "open": "Ouvrir",
+      "join": "Rejoindre comme admin",
+      "joined": "Vous avez rejoint {name} comme admin",
+      "assignOwner": "Nommer un propriétaire",
+      "assignOwnerHelp": "{name} n’a plus de propriétaire actif. Le compte est ajouté comme propriétaire, ou promu s’il est déjà membre.",
+      "ownerAssigned": "Nouveau propriétaire de {name} nommé",
+      "delete": "Supprimer le workspace",
+      "deleteHelp": "Supprime {name} avec tous ses projets, tâches et commentaires. Action irréversible.",
+      "typeName": "Tapez {name} pour confirmer",
+      "deleted": "{name} supprimé"
+    }
+  },
+  "roadmap": {
+    "gitlabRelease": {
+      "open": "GitLab",
+      "publish": "Publier dans GitLab",
+      "confirmTitle": "Publier {name} dans GitLab ?",
+      "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
+    }
   },
   "home": {
     "title": "Accueil",

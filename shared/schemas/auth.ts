@@ -39,6 +39,11 @@ export const invitationTokenParamsSchema = z.object({
 
 export type LoginInput = z.output<typeof loginSchema>
 export type RegisterInput = z.output<typeof registerSchema>
+export const gitlabAccountSchema = z.object({
+  username: z.string().trim().min(1).max(255).regex(/^[\w.-]+$/, 'GitLab username')
+})
+
+export type GitlabAccountInput = z.output<typeof gitlabAccountSchema>
 export type UpdateProfileInput = z.output<typeof updateProfileSchema>
 export type ChangePasswordInput = z.output<typeof changePasswordSchema>
 export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>
@@ -53,3 +58,9 @@ export const twoFactorCodeSchema = z.object({
 })
 
 export type TwoFactorCodeInput = z.output<typeof twoFactorCodeSchema>
+
+export const deleteAccountSchema = z.object({
+  email: z.string().trim().min(1)
+})
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>

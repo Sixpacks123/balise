@@ -1,15 +1,16 @@
 <script setup lang="ts">
 const { isNotificationsSlideoverOpen } = useDashboard()
 const { unread } = useNotifications()
+const { t } = useI18n()
 </script>
 
 <template>
-  <UTooltip text="Notifications" :shortcuts="['N']">
+  <UTooltip :text="t('notifications.title')" :shortcuts="['N']">
     <UButton
       color="neutral"
       variant="ghost"
       square
-      aria-label="Notifications"
+      :aria-label="t('notifications.title')"
       @click="isNotificationsSlideoverOpen = true"
     >
       <UChip color="error" :show="unread > 0" inset>

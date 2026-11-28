@@ -1,7 +1,10 @@
-import { index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { projects } from './projects'
-import { tasks } from './tasks'
+import { comments, tasks } from './tasks'
 import { workspaces } from './workspaces'
+
+export const gitlabSyncMode = pgEnum('gitlab_sync_mode', ['read', 'two_way'])
 
 export const gitlabLinks = pgTable('gitlab_links', {
   id: uuid().primaryKey().defaultRandom(),
@@ -10,10 +13,14 @@ export const gitlabLinks = pgTable('gitlab_links', {
   gitlabProjectId: integer().notNull(),
   path: text().notNull(),
   webUrl: text().notNull(),
+  mode: gitlabSyncMode().notNull().default('read'),
+  /** Task status advances with its merge requests: draft, ready for review, merged */
+  followMergeRequests: boolean().notNull().default(false),
   lastSyncedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
-  index().on(t.gitlabProjectId)
+  index().on(t.gitlabProjectId),
+  uniqueIndex('gitlab_links_two_way_unique').on(t.gitlabProjectId).where(sql`${t.mode} = 'two_way'`)
 ])
 
 export const gitlabItemKind = pgEnum('gitlab_item_kind', ['issue', 'merge_request', 'pipeline', 'tag', 'release'])
@@ -34,4 +41,57 @@ export const gitlabItems = pgTable('gitlab_items', {
 }, t => [
   unique().on(t.linkId, t.kind, t.externalId),
   index().on(t.workspaceId, t.taskId)
+])
+
+/** Fields kept equal on both sides, as last agreed: the base of the three-way merge and the echo filter. */
+export type GitlabIssueSnapshot = {
+  title: string
+  description: string
+  closed: boolean
+  dueDate: string | null
+  /** GitLab user id of the first assignee */
+  assignee: number | null
+  /** Label names, without the scoped priority label */
+  labels: string[]
+  /** From the scoped label priority::low|medium|high|urgent */
+  priority: 'low' | 'medium' | 'high' | 'urgent' | null
+  /** Milestone title */
+  milestone: string | null
+}
+
+export const gitlabTaskIssues = pgTable('gitlab_task_issues', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  linkId: uuid().notNull().references(() => gitlabLinks.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().unique().references(() => tasks.id, { onDelete: 'cascade' }),
+  issueIid: integer().notNull(),
+  url: text().notNull(),
+  snapshot: jsonb().$type<GitlabIssueSnapshot>().notNull(),
+  linkedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  remoteUpdatedAt: timestamp({ withTimezone: true }).notNull(),
+  pendingAt: timestamp({ withTimezone: true }),
+  attempts: integer().notNull().default(0),
+  nextAttemptAt: timestamp({ withTimezone: true }),
+  lastError: text()
+}, t => [
+  unique().on(t.linkId, t.issueIid),
+  index().on(t.nextAttemptAt)
+])
+
+/** Who wrote a comment: its side is the source of truth, the other side mirrors it. */
+export const gitlabNoteOrigin = pgEnum('gitlab_note_origin', ['balise', 'gitlab'])
+
+export const gitlabCommentNotes = pgTable('gitlab_comment_notes', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskIssueId: uuid().notNull().references(() => gitlabTaskIssues.id, { onDelete: 'cascade' }),
+  commentId: uuid().unique().references(() => comments.id, { onDelete: 'set null' }),
+  noteId: integer().notNull(),
+  origin: gitlabNoteOrigin().notNull(),
+  /** Text last synced, as the source side has it */
+  body: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  unique().on(t.taskIssueId, t.noteId)
 ])

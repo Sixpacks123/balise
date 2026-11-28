@@ -71,7 +71,7 @@ describe('gitlab', () => {
       user: { username: 'aubin' },
       object_attributes: { ...mergeRequest, url: mergeRequest.web_url, state: 'merged' }
     })
-    expect(await handleWebhook(db, payload)).toBe(1)
+    expect(await handleWebhook(db, client, payload)).toBe(1)
     expect(await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })).toMatchObject([{ state: 'merged', author: 'aubin' }])
   })
 
