@@ -39,20 +39,10 @@ const links = computed(() => [{
   to: '/',
   onSelect: close
 }, {
-  label: t('nav.todos'),
-  icon: 'i-lucide-list-todo',
-  to: '/todos',
-  onSelect: close
-}, {
-  label: t('nav.triage'),
-  icon: 'i-lucide-inbox',
-  to: '/triage',
-  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
-  onSelect: close
-}, {
-  label: t('nav.tasks'),
+  label: t('nav.myTasks'),
   icon: 'i-lucide-list-checks',
   to: '/tasks',
+  badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
   label: t('nav.mergeRequests'),
