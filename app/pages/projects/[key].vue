@@ -26,8 +26,11 @@ const visibleTasks = computed(() => tasks.value.filter(task =>
 
 const links = computed<NavigationMenuItem[]>(() => [
   { label: 'List', icon: 'i-lucide-list', to: `/projects/${key.value}`, exact: true },
-  { label: 'Board', icon: 'i-lucide-square-kanban', to: `/projects/${key.value}/board` }
+  { label: 'Board', icon: 'i-lucide-square-kanban', to: `/projects/${key.value}/board` },
+  { label: 'GitLab', icon: 'i-simple-icons-gitlab', to: `/projects/${key.value}/gitlab` }
 ])
+
+const showFilters = computed(() => !route.path.endsWith('/gitlab'))
 
 const statusItems = taskStatuses.map(status => ({ label: statusMeta[status].label, value: status }))
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, value: m.userId })))
@@ -70,7 +73,7 @@ function openTask(task: TaskItem) {
 
     <template #body>
       <UEmpty v-if="!project" icon="i-lucide-folder-x" title="Project not found" />
-      <div v-else class="flex flex-wrap items-center justify-between gap-1.5">
+      <div v-else-if="showFilters" class="flex flex-wrap items-center justify-between gap-1.5">
         <UInput
           v-model="search"
           icon="i-lucide-search"
@@ -109,6 +112,7 @@ function openTask(task: TaskItem) {
       </div>
       <NuxtPage
         v-if="project"
+        :project="project"
         :tasks="visibleTasks"
         :members="members"
         :labels="labels"

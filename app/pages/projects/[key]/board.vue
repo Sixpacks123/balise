@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { taskStatuses, type TaskStatus } from '#shared/schemas/tasks'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   tasks: TaskItem[]
   members: MemberItem[]

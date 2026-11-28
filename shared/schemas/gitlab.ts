@@ -1,0 +1,80 @@
+import * as z from 'zod'
+
+export const gitlabItemKinds = ['issue', 'merge_request', 'pipeline', 'tag', 'release'] as const
+export type GitlabItemKind = typeof gitlabItemKinds[number]
+
+export const linkGitlabSchema = z.object({
+  path: z.string().trim().min(1).max(300).regex(/^[\w.-]+(\/[\w.-]+)+$/, 'Path looks like group/project').describe('GitLab project path, e.g. group/project')
+})
+
+export const gitlabItemsQuerySchema = z.object({
+  kind: z.enum(gitlabItemKinds).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50)
+})
+
+const user = z.object({ username: z.string() }).partial().optional()
+const project = z.object({ id: z.number().int(), web_url: z.string() })
+
+export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
+  z.object({
+    object_kind: z.literal('issue'),
+    project,
+    user,
+    object_attributes: z.object({
+      iid: z.number().int(),
+      title: z.string(),
+      description: z.string().nullish(),
+      state: z.string(),
+      url: z.string(),
+      updated_at: z.string()
+    })
+  }),
+  z.object({
+    object_kind: z.literal('merge_request'),
+    project,
+    user,
+    object_attributes: z.object({
+      iid: z.number().int(),
+      title: z.string(),
+      description: z.string().nullish(),
+      state: z.string(),
+      url: z.string(),
+      source_branch: z.string(),
+      updated_at: z.string()
+    })
+  }),
+  z.object({
+    object_kind: z.literal('pipeline'),
+    project,
+    user,
+    commit: z.object({ title: z.string() }).partial().nullish(),
+    object_attributes: z.object({
+      id: z.number().int(),
+      ref: z.string(),
+      status: z.string(),
+      created_at: z.string(),
+      finished_at: z.string().nullish()
+    })
+  }),
+  z.object({
+    object_kind: z.literal('tag_push'),
+    project,
+    user_username: z.string().nullish(),
+    ref: z.string(),
+    after: z.string(),
+    message: z.string().nullish()
+  }),
+  z.object({
+    object_kind: z.literal('release'),
+    project,
+    action: z.string(),
+    tag: z.string(),
+    name: z.string().nullish(),
+    url: z.string(),
+    description: z.string().nullish(),
+    released_at: z.string().nullish(),
+    created_at: z.string()
+  })
+])
+
+export type GitlabWebhook = z.output<typeof gitlabWebhookSchema>

@@ -2,10 +2,11 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
-import type { v1CreateLabelSchema, v1CreateProjectSchema, V1CreateTask, V1Task, V1TaskDetail, V1TaskQuery, V1UpdateTask } from '#shared/schemas/v1'
+import type { v1CreateLabelSchema, v1CreateProjectSchema, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail, V1TaskQuery, V1UpdateTask } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
+import { listGitlabItems } from '../services/gitlab'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import { createProject as createWorkspaceProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
@@ -64,6 +65,10 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
   return { members, labels, compactTask, assigneeId, labelIds }
 }
 
+function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[number], taskRef: string | null = null) {
+  return { kind: item.kind, id: item.externalId, title: item.title, state: item.state, ref: item.ref, task: taskRef, url: item.url, updated: item.updatedAt.toISOString() }
+}
+
 function compactProject(project: Project) {
   return { key: project.key, name: project.name, description: project.description, archived: project.archivedAt !== null }
 }
@@ -117,11 +122,18 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const comments = await listComments(db, auth.userId, auth.workspaceId, task.id)
+  const [comments, gitlab] = await Promise.all([
+    listComments(db, auth.userId, auth.workspaceId, task.id),
+    listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 })
+  ])
   return {
     ...directory.compactTask(task),
     description: task.description,
-    comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() }))
+    comments: comments.map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    gitlab: gitlab.map((item) => {
+      const { task: _task, ...rest } = compactGitlabItem(item)
+      return rest
+    })
   }
 }
 
@@ -171,4 +183,12 @@ export async function addComment(db: Db, auth: ApiAuth, ref: string, body: strin
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const comment = await addTaskComment(db, auth.userId, auth.workspaceId, task.id, body)
   return { author: comment.authorName, body: comment.body, at: comment.createdAt.toISOString() }
+}
+
+export async function listProjectGitlab(db: Db, auth: ApiAuth, key: string, query: V1GitlabQuery) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const items = await listGitlabItems(db, auth.userId, auth.workspaceId, { projectId: project.id, kind: query.kind, limit: query.limit })
+  const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, { projectId: project.id, limit: 500 })
+  const refById = new Map(tasks.map(t => [t.id, t.ref]))
+  return items.map(item => compactGitlabItem(item, item.taskId ? refById.get(item.taskId) ?? null : null))
 }

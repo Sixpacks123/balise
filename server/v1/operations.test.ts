@@ -29,7 +29,8 @@ describe('api v1', () => {
       labels: ['bug'],
       updated: expect.any(String),
       description: '',
-      comments: []
+      comments: [],
+      gitlab: []
     })
 
     await updateTask(db, auth, 'BAL-1', { status: 'done', assignee: null })

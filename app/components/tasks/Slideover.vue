@@ -27,9 +27,25 @@ watch(() => props.task?.id, (id) => {
   }
 }, { immediate: true })
 
+type GitlabItem = { id: string, kind: 'issue' | 'merge_request' | 'pipeline' | 'tag' | 'release', externalId: string, title: string, state: string, url: string }
+
+const { data: gitlabItems, refresh: refreshGitlab } = useFetch<GitlabItem[]>(() => `${base.value}/gitlab`, {
+  default: () => [],
+  immediate: false,
+  watch: false
+})
+watch(() => props.task?.id, (id) => {
+  if (id) {
+    refreshGitlab()
+  }
+}, { immediate: true })
+
 useActivityEvents((event) => {
   if (event.entityType === 'comment' && props.task) {
     refreshComments()
+  }
+  if (event.entityType === 'gitlab' && props.task) {
+    refreshGitlab()
   }
 })
 
@@ -119,6 +135,26 @@ async function removeTask() {
             @click="save({ description })"
           />
         </UFormField>
+
+        <section v-if="gitlabItems.length" class="space-y-2">
+          <h3 class="text-sm font-medium text-highlighted">
+            GitLab
+          </h3>
+          <ul role="list" class="space-y-1 text-sm">
+            <li v-for="item in gitlabItems" :key="item.id" class="flex items-center gap-2">
+              <UIcon :name="item.kind === 'merge_request' ? 'i-lucide-git-pull-request' : 'i-lucide-circle-dot'" class="size-4 text-muted" />
+              <ULink :to="item.url" target="_blank" class="truncate">
+                {{ item.kind === 'merge_request' ? '!' : '#' }}{{ item.externalId }} {{ item.title }}
+              </ULink>
+              <UBadge
+                :label="item.state"
+                variant="subtle"
+                color="neutral"
+                size="sm"
+              />
+            </li>
+          </ul>
+        </section>
 
         <section class="space-y-3">
           <h3 class="text-sm font-medium text-highlighted">

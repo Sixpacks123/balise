@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema } from './projects'
 import { labelColors, taskPriorities, taskRefSchema, taskStatuses } from './tasks'
 import { roles, tokenScopes } from './workspaces'
@@ -107,9 +108,26 @@ export const v1Comment = z.object({
   at: z.string()
 })
 
+export const v1GitlabItem = z.object({
+  kind: z.enum(gitlabItemKinds),
+  id: z.string().describe('Issue or MR iid, pipeline id, tag or release name'),
+  title: z.string(),
+  state: z.string(),
+  ref: z.string().nullable().describe('Branch or tag'),
+  task: z.string().nullable().describe('Linked task reference, found in the title, branch or description'),
+  url: z.string(),
+  updated: z.string()
+})
+
+export const v1GitlabQuerySchema = z.object({
+  kind: z.enum(gitlabItemKinds).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(30)
+})
+
 export const v1TaskDetail = v1Task.extend({
   description: z.string(),
-  comments: z.array(v1Comment)
+  comments: z.array(v1Comment),
+  gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task')
 })
 
 export const v1Error = z.object({
@@ -122,3 +140,4 @@ export type V1CreateTask = z.output<typeof v1CreateTaskSchema>
 export type V1UpdateTask = z.output<typeof v1UpdateTaskSchema>
 export type V1Task = z.output<typeof v1Task>
 export type V1TaskDetail = z.output<typeof v1TaskDetail>
+export type V1GitlabQuery = z.output<typeof v1GitlabQuerySchema>

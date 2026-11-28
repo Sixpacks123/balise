@@ -3,6 +3,8 @@ import { h, resolveComponent } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 import type { TableColumn } from '@nuxt/ui'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{ tasks: TaskItem[], members: MemberItem[], labels: LabelItem[] }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -54,9 +56,9 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
   />
   <UTable
     v-else
+    v-model:sorting="sorting"
     :data="tasks"
     :columns="columns"
-    v-model:sorting="sorting"
     class="shrink-0 cursor-pointer"
     :ui="{
       base: 'table-fixed border-separate border-spacing-0',

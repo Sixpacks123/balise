@@ -1,6 +1,6 @@
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { projectParamsSchema, updateProjectSchema } from '#shared/schemas/projects'
-import { updateProject } from '../../../../services/projects'
+import { updateProject } from '../../../../../services/projects'
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1CreateLabelSchema, v1CreateTaskSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
+import { v1CommentSchema, v1CreateLabelSchema, v1CreateTaskSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -56,6 +56,12 @@ const tools: Record<string, Tool> = {
     input: v1TaskRefParamsSchema,
     readOnly: true,
     run: (db, a, args: { ref: string }) => ops.getTask(db, a, args.ref)
+  },
+  list_gitlab: {
+    description: 'Recent GitLab issues, merge requests, pipelines, tags and releases of a project, with the task each one mentions.',
+    input: v1GitlabQuerySchema.extend(v1ProjectParamsSchema.shape),
+    readOnly: true,
+    run: (db, a, { key, ...query }: z.output<typeof v1GitlabQuerySchema> & { key: string }) => ops.listProjectGitlab(db, a, key, query)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',
