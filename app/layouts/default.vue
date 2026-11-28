@@ -26,6 +26,8 @@ const open = ref(false)
 const { projects } = useProjects()
 const { canEdit } = usePermissions()
 const { requests: pendingRequests } = useIntake()
+const { mergeRequests } = useMyMergeRequests()
+const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing && !m.draft).length)
 
 const close = () => {
   open.value = false
@@ -51,6 +53,12 @@ const links = computed(() => [{
   label: t('nav.tasks'),
   icon: 'i-lucide-list-checks',
   to: '/tasks',
+  onSelect: close
+}, {
+  label: t('nav.mergeRequests'),
+  icon: 'i-lucide-git-pull-request',
+  to: '/merge-requests',
+  badge: toReview.value ? String(toReview.value) : undefined,
   onSelect: close
 }, {
   label: t('nav.projects'),

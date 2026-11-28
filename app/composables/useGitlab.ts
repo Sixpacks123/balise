@@ -101,3 +101,23 @@ export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
 
   return { items, issue, twoWay, openMergeRequest, createIssue, linkIssue, unlinkIssue, createMergeRequest }
 }
+
+export type MyMergeRequest = InternalApi['/api/workspaces/:workspaceId/merge-requests']['get']['mergeRequests'][number]
+
+/** Open merge requests that the user reviews, is assigned or wrote, in the workspace's linked projects. */
+export function useMyMergeRequests() {
+  const { workspaceId, base } = useWorkspaceApi()
+  const { data, refresh, status } = useFetch(() => `${base.value}/merge-requests`, {
+    key: computed(() => `merge-requests-${workspaceId.value}`),
+    immediate: !!workspaceId.value,
+    watch: [workspaceId]
+  })
+  const linked = computed(() => data.value?.linked ?? true)
+  const mergeRequests = computed(() => data.value?.mergeRequests ?? [])
+
+  useActivityEvents((event) => {
+    if (event.entityType === 'gitlab') refresh()
+  })
+
+  return { linked, mergeRequests, status }
+}

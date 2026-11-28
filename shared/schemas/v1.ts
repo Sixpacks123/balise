@@ -146,6 +146,27 @@ export const v1GitlabItem = z.object({
   ref: z.string().nullable().describe('Branch or tag'),
   task: z.string().nullable().describe('Linked task reference, found in the title, branch or description'),
   url: z.string(),
+  updated: z.string(),
+  draft: z.boolean().optional().describe('Merge requests only'),
+  reviewers: z.array(z.string()).optional().describe('Merge requests only: GitLab usernames'),
+  pipeline: z.string().nullable().optional().describe('Merge requests only: status of the latest pipeline'),
+  mergeStatus: z.string().nullable().optional().describe('Merge requests only: GitLab detailed merge status, e.g. mergeable, conflict')
+})
+
+export const v1MyMergeRequest = z.object({
+  id: z.string().describe('Merge request iid'),
+  project: z.string().describe('Project key'),
+  title: z.string(),
+  draft: z.boolean(),
+  branch: z.string().nullable().describe('Source branch'),
+  target: z.string().nullable().describe('Target branch'),
+  author: z.string().nullable().describe('GitLab username'),
+  reviewers: z.array(z.string()).describe('GitLab usernames'),
+  pipeline: z.string().nullable().describe('Status of the latest pipeline'),
+  mergeStatus: z.string().nullable().describe('GitLab detailed merge status, e.g. mergeable, conflict, not_approved'),
+  roles: z.array(z.enum(['reviewer', 'assignee', 'author'])).describe('Why it is yours'),
+  task: z.string().nullable(),
+  url: z.string(),
   updated: z.string()
 })
 

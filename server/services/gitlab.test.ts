@@ -1,8 +1,10 @@
 import { randomInt } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitlabWebhookSchema } from '#shared/schemas/gitlab'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { createGitlabClient, getLink, handleWebhook, linkProject, listGitlabItems, syncLink, unlinkProject } from './gitlab'
+import { users } from '../db/schema'
+import { createGitlabClient, getLink, handleWebhook, linkProject, listGitlabItems, listMyMergeRequests, syncLink, unlinkProject } from './gitlab'
 import { createProject } from './projects'
 import { createTask } from './tasks'
 
@@ -73,6 +75,58 @@ describe('gitlab', () => {
     })
     expect(await handleWebhook(db, client, payload)).toBe(1)
     expect(await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })).toMatchObject([{ state: 'merged', author: 'aubin' }])
+  })
+
+  it('keeps the reviewers, assignees and latest pipeline of a merge request', async () => {
+    const { owner, workspace, project, task, id } = await setup()
+    fakeGitlab(id, { pipelines: [{ id: 6, ref: 'bal-1-sync', status: 'failed', web_url: 'https://gitlab.test/p/6', updated_at: '2026-11-28T09:00:00Z' }] })
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+    const reviewer = randomInt(1, 2 ** 31 - 1)
+    const pipeline = (status: string, at: string) => gitlabWebhookSchema.parse({
+      object_kind: 'pipeline',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      object_attributes: { id: 8, ref: 'refs/merge-requests/42/head', status, created_at: at, finished_at: null }
+    })
+
+    await handleWebhook(db, client, gitlabWebhookSchema.parse({
+      object_kind: 'merge_request',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      user: { id: 77, username: 'ana' },
+      reviewers: [{ id: reviewer, username: 'bob', name: 'Bob' }],
+      assignees: [],
+      object_attributes: { ...mergeRequest, url: mergeRequest.web_url, author_id: 76, target_branch: 'main', draft: false, detailed_merge_status: 'ci_still_running' }
+    }))
+    let [item] = await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })
+    expect(item).toMatchObject({ author: null, reviewers: [{ id: reviewer, username: 'bob', name: 'Bob' }], targetBranch: 'main', mergeStatus: 'ci_still_running', pipeline: { status: 'failed', url: 'https://gitlab.test/p/6' } })
+
+    await handleWebhook(db, client, pipeline('running', '2026-11-28T11:00:00Z'))
+    ;[item] = await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })
+    expect(item!.pipeline).toMatchObject({ status: 'running' })
+  })
+
+  it('lists the open merge requests waiting on a member', async () => {
+    const { owner, workspace, project, task, id } = await setup()
+    const gitlabUserId = randomInt(1, 2 ** 31 - 1)
+    const person = { id: gitlabUserId, username: 'owner', name: 'Owner' }
+    fakeGitlab(id, {
+      merge_requests: [
+        { ...mergeRequest, reviewers: [person] },
+        { ...mergeRequest, iid: 43, description: '', author: { id: gitlabUserId, username: 'owner' } },
+        { ...mergeRequest, iid: 44, reviewers: [person], state: 'merged' },
+        { ...mergeRequest, iid: 45 }
+      ]
+    })
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+
+    expect(await listMyMergeRequests(db, owner.id, workspace.id)).toEqual({ linked: false, mergeRequests: [] })
+
+    await db.update(users).set({ gitlabUserId, gitlabUsername: 'owner' }).where(eq(users.id, owner.id))
+    const { mergeRequests } = await listMyMergeRequests(db, owner.id, workspace.id)
+    expect(mergeRequests.map(m => [m.externalId, m.reviewing, m.authored, m.task?.ref ?? null]).sort()).toEqual([['42', true, false, task.ref], ['43', false, true, task.ref]])
+    expect(mergeRequests[0]).toMatchObject({ projectKey: 'BAL' })
+
+    const outsider = await createTestUser(db)
+    await expect(listMyMergeRequests(db, outsider.id, workspace.id)).rejects.toMatchObject({ status: 404 })
   })
 
   it('syncs only what changed since the last sync', async () => {

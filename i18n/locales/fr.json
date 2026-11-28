@@ -124,7 +124,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "todos": "Mes to-dos",
-    "triage": "Boîte de tri"
+    "triage": "Boîte de tri",
+    "mergeRequests": "Merge requests"
   },
   "workspaces": {
     "new": "Nouvel espace de travail",
@@ -310,7 +311,55 @@
       "description": "Une tâche passe en cours, en revue, puis terminée avec les merge requests qui la citent."
     },
     "import": "Importer",
-    "imported": "Tâche {ref} créée depuis l'issue"
+    "imported": "Tâche {ref} créée depuis l'issue",
+    "states": {
+      "opened": "Ouverte",
+      "draft": "Brouillon",
+      "merged": "Fusionnée",
+      "closed": "Fermée",
+      "locked": "Verrouillée",
+      "success": "Réussi",
+      "failed": "Échoué",
+      "running": "En cours",
+      "pending": "En attente",
+      "canceled": "Annulé",
+      "skipped": "Ignoré",
+      "manual": "Manuel",
+      "created": "Créé",
+      "released": "Publiée",
+      "deleted": "Supprimé"
+    },
+    "pipelineStatus": {
+      "success": "réussi",
+      "failed": "échoué",
+      "running": "en cours",
+      "pending": "en attente",
+      "created": "créé",
+      "waiting_for_resource": "en attente de ressource",
+      "preparing": "en préparation",
+      "scheduled": "planifié",
+      "manual": "en attente d'un job manuel",
+      "canceled": "annulé",
+      "skipped": "ignoré"
+    },
+    "mergeStatus": {
+      "mergeable": "Prête à fusionner",
+      "conflict": "Conflits",
+      "need_rebase": "Rebase nécessaire",
+      "ci_must_pass": "Le pipeline doit réussir",
+      "ci_still_running": "Pipeline en cours",
+      "discussions_not_resolved": "Discussions non résolues",
+      "not_approved": "Approbation requise",
+      "requested_changes": "Modifications demandées",
+      "blocked_status": "Bloquée par une autre merge request"
+    },
+    "mergeRequest": {
+      "pipeline": "Pipeline {status}",
+      "reviewers": "Reviewers",
+      "noReviewer": "Aucun reviewer",
+      "copyBranch": "Copier le nom de la branche",
+      "branchCopied": "Branche {branch} copiée"
+    }
   },
   "todos": {
     "title": "Mes to-do",
@@ -450,6 +499,25 @@
       "publish": "Publier dans GitLab",
       "confirmTitle": "Publier {name} dans GitLab ?",
       "confirmDescription": "GitLab reçoit un tag de ce nom depuis la branche par défaut, s'il n'existe pas encore, et une release avec cette description. Balise ne les supprime jamais ensuite."
+    }
+  },
+  "mergeRequests": {
+    "title": "Merge requests",
+    "tabs": {
+      "review": "À relire",
+      "assigned": "Assignées à moi",
+      "authored": "Créées par moi"
+    },
+    "empty": {
+      "review": "Rien à relire",
+      "assigned": "Aucune merge request assignée",
+      "authored": "Aucune merge request ouverte de votre part",
+      "description": "Les merge requests ouvertes des projets liés à GitLab dans ce workspace."
+    },
+    "notLinked": {
+      "title": "Liez votre compte GitLab",
+      "description": "Balise retrouve vos merge requests grâce à votre nom d'utilisateur GitLab.",
+      "action": "Ouvrir mon profil"
     }
   }
 }

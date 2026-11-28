@@ -33,7 +33,7 @@ async function onMergeRequest() {
     <div v-if="issue" class="flex items-center gap-2 text-sm">
       <UIcon name="i-simple-icons-gitlab" class="size-4 text-muted" />
       <ULink :to="issue.url" target="_blank">
-        #{{ issue.iid }}
+        {{ t('gitlab.kinds.issue') }} #{{ issue.iid }}
       </ULink>
       <UBadge
         v-if="issue.lastError"
@@ -100,7 +100,7 @@ async function onMergeRequest() {
       class="mt-2 flex items-center gap-2 text-sm"
     >
       <UIcon name="i-lucide-git-pull-request" class="size-4 text-muted" />
-      !{{ openMergeRequest.externalId }}
+      {{ t('gitlab.kinds.merge_request') }} !{{ openMergeRequest.externalId }}
     </ULink>
     <UButton
       v-else-if="canEdit"

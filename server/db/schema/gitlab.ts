@@ -23,6 +23,8 @@ export const gitlabLinks = pgTable('gitlab_links', {
   uniqueIndex('gitlab_links_two_way_unique').on(t.gitlabProjectId).where(sql`${t.mode} = 'two_way'`)
 ])
 
+export type GitlabPerson = { id: number, username: string, name: string }
+
 export const gitlabItemKind = pgEnum('gitlab_item_kind', ['issue', 'merge_request', 'pipeline', 'tag', 'release'])
 
 export const gitlabItems = pgTable('gitlab_items', {
@@ -37,6 +39,14 @@ export const gitlabItems = pgTable('gitlab_items', {
   ref: text(),
   author: text(),
   taskId: uuid().references(() => tasks.id, { onDelete: 'set null' }),
+  /** Merge requests only, from here to mergeStatus */
+  draft: boolean().notNull().default(false),
+  authorId: integer(),
+  reviewers: jsonb().$type<GitlabPerson[]>().notNull().default([]),
+  assignees: jsonb().$type<GitlabPerson[]>().notNull().default([]),
+  targetBranch: text(),
+  /** GitLab detailed_merge_status: mergeable, conflict, ci_still_running, discussions_not_resolved… */
+  mergeStatus: text(),
   updatedAt: timestamp({ withTimezone: true }).notNull()
 }, t => [
   unique().on(t.linkId, t.kind, t.externalId),

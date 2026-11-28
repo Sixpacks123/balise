@@ -124,7 +124,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "todos": "My to-dos",
-    "triage": "Triage"
+    "triage": "Triage",
+    "mergeRequests": "Merge requests"
   },
   "workspaces": {
     "new": "New workspace",
@@ -310,7 +311,55 @@
       "description": "A task moves to in progress, in review, then done with the merge requests that cite it."
     },
     "import": "Import",
-    "imported": "Task {ref} created from the issue"
+    "imported": "Task {ref} created from the issue",
+    "states": {
+      "opened": "Open",
+      "draft": "Draft",
+      "merged": "Merged",
+      "closed": "Closed",
+      "locked": "Locked",
+      "success": "Passed",
+      "failed": "Failed",
+      "running": "Running",
+      "pending": "Pending",
+      "canceled": "Canceled",
+      "skipped": "Skipped",
+      "manual": "Manual",
+      "created": "Created",
+      "released": "Released",
+      "deleted": "Deleted"
+    },
+    "pipelineStatus": {
+      "success": "passed",
+      "failed": "failed",
+      "running": "running",
+      "pending": "pending",
+      "created": "created",
+      "waiting_for_resource": "waiting",
+      "preparing": "preparing",
+      "scheduled": "scheduled",
+      "manual": "waiting for a manual job",
+      "canceled": "canceled",
+      "skipped": "skipped"
+    },
+    "mergeStatus": {
+      "mergeable": "Ready to merge",
+      "conflict": "Conflicts",
+      "need_rebase": "Needs a rebase",
+      "ci_must_pass": "Pipeline must pass",
+      "ci_still_running": "Pipeline running",
+      "discussions_not_resolved": "Unresolved threads",
+      "not_approved": "Approval required",
+      "requested_changes": "Changes requested",
+      "blocked_status": "Blocked by another merge request"
+    },
+    "mergeRequest": {
+      "pipeline": "Pipeline {status}",
+      "reviewers": "Reviewers",
+      "noReviewer": "No reviewer",
+      "copyBranch": "Copy branch name",
+      "branchCopied": "Branch {branch} copied"
+    }
   },
   "todos": {
     "title": "My to-dos",
@@ -450,6 +499,25 @@
       "publish": "Publish to GitLab",
       "confirmTitle": "Publish {name} to GitLab?",
       "confirmDescription": "GitLab gets a tag with this name from the default branch, if it does not exist yet, and a release with this description. Balise never deletes them afterwards."
+    }
+  },
+  "mergeRequests": {
+    "title": "Merge requests",
+    "tabs": {
+      "review": "To review",
+      "assigned": "Assigned to me",
+      "authored": "Created by me"
+    },
+    "empty": {
+      "review": "Nothing to review",
+      "assigned": "No merge request assigned to you",
+      "authored": "No open merge request from you",
+      "description": "Open merge requests of the projects linked to GitLab in this workspace."
+    },
+    "notLinked": {
+      "title": "Link your GitLab account",
+      "description": "Balise finds your merge requests through your GitLab username.",
+      "action": "Open my profile"
     }
   }
 }

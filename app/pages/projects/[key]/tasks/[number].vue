@@ -141,6 +141,8 @@ async function removeTask() {
         </p>
       </section>
 
+      <TasksGitlab v-if="gitlabItems.length" :items="gitlabItems" />
+
       <TasksSubtasks
         v-if="!task.parentId"
         :task="task"
@@ -149,26 +151,6 @@ async function removeTask() {
       />
 
       <TasksDependencies :task="task" />
-
-      <section v-if="gitlabItems.length" class="space-y-2">
-        <h2 class="font-medium text-highlighted">
-          GitLab
-        </h2>
-        <ul role="list" class="space-y-1 text-sm">
-          <li v-for="item in gitlabItems" :key="item.id" class="flex items-center gap-2">
-            <UIcon :name="item.kind === 'merge_request' ? 'i-lucide-git-pull-request' : 'i-lucide-circle-dot'" class="size-4 text-muted" />
-            <ULink :to="item.url" target="_blank" class="truncate">
-              {{ item.kind === 'merge_request' ? '!' : '#' }}{{ item.externalId }} {{ item.title }}
-            </ULink>
-            <UBadge
-              :label="item.state"
-              variant="subtle"
-              color="neutral"
-              size="sm"
-            />
-          </li>
-        </ul>
-      </section>
 
       <TasksTimeline :task="task" />
     </div>

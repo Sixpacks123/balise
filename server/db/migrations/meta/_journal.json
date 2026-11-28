@@ -141,6 +141,13 @@
       "when": 1795894306941,
       "tag": "0019_dear_big_bertha",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795899090393,
+      "tag": "0020_living_tag",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,7 @@ import type {
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
-import { listGitlabItems, type GitlabClient } from '../services/gitlab'
+import { listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
@@ -103,7 +103,10 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
 }
 
 function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[number], taskRef: string | null = null) {
-  return { kind: item.kind, id: item.externalId, title: item.title, state: item.state, ref: item.ref, task: taskRef, url: item.url, updated: item.updatedAt.toISOString() }
+  const compact = { kind: item.kind, id: item.externalId, title: item.title, state: item.state, ref: item.ref, task: taskRef, url: item.url, updated: item.updatedAt.toISOString() }
+  return item.kind === 'merge_request'
+    ? { ...compact, draft: item.draft, reviewers: item.reviewers.map(person => person.username), pipeline: item.pipeline?.status ?? null, mergeStatus: item.mergeStatus }
+    : compact
 }
 
 function compactProject(project: Project) {
@@ -286,6 +289,29 @@ export async function listProjectGitlab(db: Db, auth: ApiAuth, key: string, quer
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, { projectId: project.id, limit: 500 })
   const refById = new Map(tasks.map(t => [t.id, t.ref]))
   return items.map(item => compactGitlabItem(item, item.taskId ? refById.get(item.taskId) ?? null : null))
+}
+
+export async function listMyMergeRequests(db: Db, auth: ApiAuth) {
+  const { linked, mergeRequests } = await listMine(db, auth.userId, auth.workspaceId)
+  if (!linked) {
+    throw createError({ status: 400, message: 'Link your GitLab account in your Balise profile first' })
+  }
+  return mergeRequests.map(m => ({
+    id: m.externalId,
+    project: m.projectKey,
+    title: m.title,
+    draft: m.draft,
+    branch: m.ref,
+    target: m.targetBranch,
+    author: m.author,
+    reviewers: m.reviewers.map(person => person.username),
+    pipeline: m.pipeline?.status ?? null,
+    mergeStatus: m.mergeStatus,
+    roles: [...m.reviewing ? ['reviewer' as const] : [], ...m.assigned ? ['assignee' as const] : [], ...m.authored ? ['author' as const] : []],
+    task: m.task?.ref ?? null,
+    url: m.url,
+    updated: m.updatedAt.toISOString()
+  }))
 }
 
 type PlanningItem = { id: string, projectId: string, name: string }
