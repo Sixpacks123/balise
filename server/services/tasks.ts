@@ -263,19 +263,24 @@ async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: 
   }
 }
 
-export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
+/** Role and references checks of a new task, for services that then call insertTask in their own transaction. */
+export async function assertNewTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
   await requireRole(db, workspaceId, actorId, 'member')
   await assertAssignee(db, workspaceId, input.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, input.projectId, input)
   await assertParent(db, workspaceId, input.projectId, input.parentId)
+}
+
+export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
+  await assertNewTask(db, actorId, workspaceId, input)
   return db.transaction(async (tx) => {
     const id = await insertTask(tx, actorId, workspaceId, input)
     return findTask(tx, workspaceId, eq(tasks.id, id))
   })
 }
 
-async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: CreateTaskInput) {
+export async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: CreateTaskInput) {
   const [project] = await tx
     .update(projects)
     .set({ taskCounter: sql`${projects.taskCounter} + 1` })
