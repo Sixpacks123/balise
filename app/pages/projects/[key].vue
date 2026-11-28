@@ -23,6 +23,7 @@ const planning = computed(() => ({
 }))
 
 const filter = ref<TaskFilter>({})
+const { tasksUrl } = useExports()
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 
 const visibleTasks = computed(() => {
@@ -203,6 +204,15 @@ function openTask(task: TaskItem) {
             :items="releaseItems"
             placeholder="Release"
             class="min-w-24"
+          />
+          <UButton
+            label="Export"
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            :to="tasksUrl(project.id, filter)"
+            external
+            download
           />
           <UDropdownMenu :items="savedFilterItems" :content="{ align: 'end' }">
             <UButton
