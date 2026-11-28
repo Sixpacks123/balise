@@ -1,8 +1,8 @@
-import { aliasedTable, and, desc, eq, lt, sql } from 'drizzle-orm'
+import { aliasedTable, and, desc, eq, inArray, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
 import type { Db } from '../db'
-import { activityLog, users } from '../db/schema'
+import { activityLog, cycles, milestones, projects, releases, tasks, users } from '../db/schema'
 import { createError } from 'nuxt/server'
-import { requireRole } from './access'
+import { hasRole, memberProjectIds, requireRole, type Role } from './access'
 import { getTask } from './tasks'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -40,9 +40,10 @@ export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id
 }
 
 export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string }) {
+  const role: Role = await requireRole(db, workspaceId, actorId, 'viewer')
   if (options.taskId) {
     await getTask(db, actorId, workspaceId, options.taskId)
-  } else if (await requireRole(db, workspaceId, actorId, 'viewer') === 'guest') {
+  } else if (role === 'guest') {
     throw createError({ status: 403, message: 'Guests cannot read the workspace activity' })
   }
   const actor = aliasedTable(users, 'actor')
@@ -64,8 +65,25 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
     .where(and(
       eq(activityLog.workspaceId, workspaceId),
       options.before ? lt(activityLog.createdAt, options.before) : undefined,
-      options.taskId ? and(eq(activityLog.entityType, 'task'), eq(activityLog.entityId, options.taskId)) : undefined
+      options.taskId ? and(eq(activityLog.entityType, 'task'), eq(activityLog.entityId, options.taskId)) : undefined,
+      hasRole(role, 'admin') || options.taskId ? undefined : not(hiddenActivity(db, workspaceId, actorId))
     ))
     .orderBy(desc(activityLog.createdAt))
     .limit(options.limit)
+}
+
+/** Activity of private projects the user is not a member of. Entries of deleted tasks cannot be traced back to their project. */
+function hiddenActivity(db: Db, workspaceId: string, userId: string) {
+  const hidden = db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), notInArray(projects.id, memberProjectIds(db, workspaceId, userId))))
+  const hiddenTasks = db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.projectId, hidden)))
+  const entity = (type: string, ids: SQLWrapper) => and(eq(activityLog.entityType, type), inArray(activityLog.entityId, ids))
+  return or(
+    entity('project', hidden),
+    entity('gitlab', hidden),
+    entity('task', hiddenTasks),
+    and(eq(activityLog.entityType, 'comment'), inArray(sql`(${activityLog.data}->>'taskId')::uuid`, hiddenTasks)),
+    entity('milestone', db.select({ id: milestones.id }).from(milestones).where(inArray(milestones.projectId, hidden))),
+    entity('cycle', db.select({ id: cycles.id }).from(cycles).where(inArray(cycles.projectId, hidden))),
+    entity('release', db.select({ id: releases.id }).from(releases).where(inArray(releases.projectId, hidden)))
+  )!
 }

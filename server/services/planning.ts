@@ -5,12 +5,26 @@ import type {
 } from '#shared/schemas/planning'
 import type { Db } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
-import { requireReader, requireRole, type ProjectScope } from './access'
+import { requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
 
 type Progress = { total: number, done: number }
+
+/** Role check on a project, or on the workspace for shared cycles. */
+async function requireOn(db: Db, actorId: string, workspaceId: string, projectId: string | null | undefined, minimum: Role) {
+  return projectId ? requireProjectRole(db, workspaceId, projectId, actorId, minimum) : requireRole(db, workspaceId, actorId, minimum)
+}
+
+async function requireOnEntity(db: Db, actorId: string, workspaceId: string, table: typeof milestones | typeof cycles | typeof releases, id: string, minimum: Role) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  const [row] = await db.select({ projectId: table.projectId }).from(table).where(and(eq(table.workspaceId, workspaceId), eq(table.id, id)))
+  if (!row) {
+    throw createError({ status: 404, message: 'Not found' })
+  }
+  await requireOn(db, actorId, workspaceId, row.projectId, minimum)
+}
 
 async function assertProject(db: Db, workspaceId: string, projectId: string, visible?: ProjectScope) {
   const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId), visible?.(projects.id)))
@@ -83,7 +97,7 @@ export async function listMilestones(db: Db, actorId: string, workspaceId: strin
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireOn(db, actorId, workspaceId, input.projectId, 'member')
   await assertProject(db, workspaceId, input.projectId)
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(milestones).values({ workspaceId, ...input }).returning(milestoneColumns)
@@ -93,7 +107,7 @@ export async function createMilestone(db: Db, actorId: string, workspaceId: stri
 }
 
 export async function updateMilestone(db: Db, actorId: string, workspaceId: string, id: string, input: UpdateMilestoneInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireOnEntity(db, actorId, workspaceId, milestones, id, 'member')
   const { closed, ...fields } = input
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -110,7 +124,7 @@ export async function updateMilestone(db: Db, actorId: string, workspaceId: stri
 }
 
 export async function deleteMilestone(db: Db, actorId: string, workspaceId: string, id: string) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireOnEntity(db, actorId, workspaceId, milestones, id, 'admin')
   await db.transaction(async (tx) => {
     const [row] = await tx.delete(milestones).where(and(eq(milestones.workspaceId, workspaceId), eq(milestones.id, id))).returning({ name: milestones.name })
     if (!row) {
@@ -139,7 +153,7 @@ export async function listCycles(db: Db, actorId: string, workspaceId: string, p
 }
 
 export async function createCycle(db: Db, actorId: string, workspaceId: string, input: CreateCycleInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireOn(db, actorId, workspaceId, input.projectId, 'member')
   if (input.projectId) {
     await requireModule(db, workspaceId, input.projectId, 'cycles')
   }
@@ -151,7 +165,7 @@ export async function createCycle(db: Db, actorId: string, workspaceId: string, 
 }
 
 export async function updateCycle(db: Db, actorId: string, workspaceId: string, id: string, input: UpdateCycleInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireOnEntity(db, actorId, workspaceId, cycles, id, 'member')
   return db.transaction(async (tx) => {
     const [row] = await tx.update(cycles).set(input).where(and(eq(cycles.workspaceId, workspaceId), eq(cycles.id, id))).returning(cycleColumns)
     if (!row) {
@@ -166,7 +180,7 @@ export async function updateCycle(db: Db, actorId: string, workspaceId: string, 
 }
 
 export async function deleteCycle(db: Db, actorId: string, workspaceId: string, id: string) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireOnEntity(db, actorId, workspaceId, cycles, id, 'admin')
   await db.transaction(async (tx) => {
     const [row] = await tx.delete(cycles).where(and(eq(cycles.workspaceId, workspaceId), eq(cycles.id, id))).returning({ name: cycles.name })
     if (!row) {
@@ -176,7 +190,7 @@ export async function deleteCycle(db: Db, actorId: string, workspaceId: string, 
   })
 }
 
-const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, targetDate: releases.targetDate, releasedAt: releases.releasedAt, createdAt: releases.createdAt }
+const releaseColumns = { id: releases.id, projectId: releases.projectId, name: releases.name, description: releases.description, notes: releases.notes, targetDate: releases.targetDate, releasedAt: releases.releasedAt, createdAt: releases.createdAt }
 
 export async function listReleases(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
@@ -195,7 +209,7 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
 }
 
 export async function createRelease(db: Db, actorId: string, workspaceId: string, input: CreateReleaseInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireOn(db, actorId, workspaceId, input.projectId, 'member')
   await requireModule(db, workspaceId, input.projectId, 'releases')
   return db.transaction(async (tx) => {
     const [row] = await tx.insert(releases).values({ workspaceId, ...input }).returning(releaseColumns)
@@ -205,7 +219,7 @@ export async function createRelease(db: Db, actorId: string, workspaceId: string
 }
 
 export async function updateRelease(db: Db, actorId: string, workspaceId: string, id: string, input: UpdateReleaseInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireOnEntity(db, actorId, workspaceId, releases, id, 'member')
   const { released, ...fields } = input
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -222,7 +236,7 @@ export async function updateRelease(db: Db, actorId: string, workspaceId: string
 }
 
 export async function deleteRelease(db: Db, actorId: string, workspaceId: string, id: string) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireOnEntity(db, actorId, workspaceId, releases, id, 'admin')
   await db.transaction(async (tx) => {
     const [row] = await tx.delete(releases).where(and(eq(releases.workspaceId, workspaceId), eq(releases.id, id))).returning({ name: releases.name })
     if (!row) {

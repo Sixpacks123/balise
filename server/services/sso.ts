@@ -3,7 +3,7 @@ import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { invitations, userIdentities, users } from '../db/schema'
 import type { IdentityProvider } from '#shared/schemas/admin'
-import { getRegistrationMode } from './admin'
+import { assertEmailDomainAllowed, getRegistrationMode } from './admin'
 import { joinFromInvitation } from './invitations'
 import { createUser } from './users'
 
@@ -47,6 +47,9 @@ export async function signInWithSso(db: Db, profile: SsoProfile, options: { pass
   const hasUsers = (await db.select({ id: users.id }).from(users).limit(1)).length > 0
   if (hasUsers && (mode === 'closed' || (mode === 'invite' && !pending.length))) {
     throw createError({ status: 403, message: 'No Balise account matches this email' })
+  }
+  if (hasUsers && !pending.length) {
+    await assertEmailDomainAllowed(db, email)
   }
   const user = await createUser(db, { email, name: profile.name?.trim() || email.split('@')[0]!, passwordHash: options.passwordHash })
   if (!user) {

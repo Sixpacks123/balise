@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { projectKinds, type ProjectKind } from '#shared/schemas/projects'
 
-defineProps<{ help?: string }>()
+defineProps<{ label?: string, help?: string }>()
 const kind = defineModel<ProjectKind>({ required: true })
 
 const { t } = useI18n()
@@ -15,7 +15,7 @@ const items = computed(() => projectKinds.map(value => ({
 </script>
 
 <template>
-  <UFormField :label="t('projects.kinds.label')" name="kind" :help="help">
+  <UFormField :label="label ?? t('projects.kinds.label')" name="kind" :help="help">
     <URadioGroup
       v-model="kind"
       :items="items"

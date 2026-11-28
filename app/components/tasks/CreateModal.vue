@@ -22,6 +22,7 @@ function initial(): CreateTaskInput {
 }
 
 const state = reactive(initial())
+const { similar } = useSimilarTasks(() => state.title)
 watch([() => props.project.id, () => props.defaults], () => Object.assign(state, initial()))
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
@@ -48,6 +49,19 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
         <UFormField :label="t('tasks.fields.title')" name="title">
           <UInput v-model="state.title" class="w-full" autofocus />
         </UFormField>
+        <div v-if="similar.length" class="text-sm space-y-1">
+          <p class="text-muted">
+            {{ t('tasks.relations.similar') }}
+          </p>
+          <ul role="list" class="space-y-0.5">
+            <li v-for="task in similar" :key="task.id" class="flex items-center gap-2">
+              <UIcon :name="statusMeta[task.status].icon" class="size-4 text-muted shrink-0" />
+              <NuxtLink :to="taskPath(task.ref)" target="_blank" class="truncate hover:underline">
+                <span class="text-muted">{{ task.ref }}</span> {{ task.title }}
+              </NuxtLink>
+            </li>
+          </ul>
+        </div>
         <UFormField :label="t('tasks.fields.description')" name="description">
           <UTextarea v-model="state.description" class="w-full" :rows="4" />
         </UFormField>

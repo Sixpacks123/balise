@@ -3,17 +3,20 @@ import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
-  v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
-  V1TaskQuery, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
+  v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
+import * as epicService from '../services/epics'
 import { listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
 import { createReminder } from '../services/notifications'
+import { generateReleaseNotes } from '../services/release-notes'
+import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unrelateTasks } from '../services/task-relations'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
@@ -26,14 +29,37 @@ export type { ApiAuth }
 
 type Directory = Awaited<ReturnType<typeof loadDirectory>>
 
+type Epic = Awaited<ReturnType<typeof epicService.listEpics>>[number]
+
+function findEpic(epics: Epic[], value: string, missing: 400 | 404 = 400) {
+  const byId = epics.find(epic => epic.id === value)
+  if (byId) {
+    return byId
+  }
+  const byTitle = epics.filter(epic => epic.title.toLowerCase() === value.toLowerCase())
+  if (byTitle.length > 1) {
+    throw createError({ status: 400, message: `Several epics are titled ${value}, use an id: ${byTitle.map(epic => epic.id).join(', ')}` })
+  }
+  if (!byTitle[0]) {
+    throw createError({ status: missing, message: `Unknown epic ${value}. Epics: ${epics.map(epic => epic.title).join(', ') || 'none'}` })
+  }
+  return byTitle[0]
+}
+
+function epicId(epics: Epic[], value: string | null | undefined) {
+  return value === undefined || value === null ? value : findEpic(epics, value).id
+}
+
 async function loadDirectory(db: Db, auth: ApiAuth) {
-  const [members, labels, milestones, cycles, releases] = await Promise.all([
+  const [members, labels, milestones, cycles, releases, epics] = await Promise.all([
     listWorkspaceMembers(db, auth.userId, auth.workspaceId),
     listWorkspaceLabels(db, auth.userId, auth.workspaceId),
     planning.listMilestones(db, auth.userId, auth.workspaceId),
     planning.listCycles(db, auth.userId, auth.workspaceId),
-    planning.listReleases(db, auth.userId, auth.workspaceId)
+    planning.listReleases(db, auth.userId, auth.workspaceId),
+    auth.role === 'guest' ? [] : epicService.listEpics(db, auth.userId, auth.workspaceId)
   ])
+  const epicTitleById = new Map(epics.map(epic => [epic.id, epic.title]))
   const emailById = new Map(members.map(m => [m.userId, m.email]))
   const labelById = new Map(labels.map(l => [l.id, l.name]))
   const planningNameById = new Map([...milestones, ...cycles, ...releases].map(item => [item.id, item.name]))
@@ -52,6 +78,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       labels: task.labelIds.flatMap(id => labelById.get(id) ?? []),
       milestone: task.milestoneId ? planningNameById.get(task.milestoneId) ?? null : null,
       cycle: task.cycleId ? planningNameById.get(task.cycleId) ?? null : null,
+      epic: task.epicId ? epicTitleById.get(task.epicId) ?? null : null,
       releases: task.releaseIds.flatMap(id => planningNameById.get(id) ?? []),
       blockedBy: task.blockedBy.map(blocker => blocker.ref),
       updated: task.updatedAt.toISOString()
@@ -99,7 +126,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
     return item.id
   }
 
-  return { members, labels, compactTask, assigneeId, labelIds, planningId }
+  return { members, labels, compactTask, assigneeId, labelIds, planningId, epicId: (value: string | null | undefined) => epicId(epics, value) }
 }
 
 function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[number], taskRef: string | null = null) {
@@ -174,11 +201,12 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): Promise<V1TaskDetail> {
-  const [subtasks, comments, gitlab, { issue }] = await Promise.all([
+  const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
     listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 }),
-    getTaskIssue(db, auth.userId, auth.workspaceId, task.id)
+    getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
+    listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
   ])
   return {
     ...directory.compactTask(task),
@@ -190,7 +218,10 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory): 
       const { task: _task, ...rest } = compactGitlabItem(item)
       return rest
     }),
-    issue: compactIssue(issue)
+    issue: compactIssue(issue),
+    related: relations.related.map(t => t.ref),
+    duplicateOf: relations.duplicateOf?.ref ?? null,
+    duplicates: relations.duplicates.map(t => t.ref)
   }
 }
 
@@ -219,6 +250,7 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
     labelIds: directory.labelIds(input.labels) ?? [],
     milestoneId: directory.planningId('milestone', project.id, input.milestone) ?? null,
     cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
+    epicId: directory.epicId(input.epic) ?? null,
     releaseIds: input.releases.map(name => directory.planningId('release', project.id, name))
   })
   return detail(db, auth, task, directory)
@@ -239,6 +271,7 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     labelIds: directory.labelIds(input.labels),
     milestoneId: directory.planningId('milestone', task.projectId, input.milestone),
     cycleId: directory.planningId('cycle', task.projectId, input.cycle),
+    epicId: directory.epicId(input.epic),
     releaseIds: input.releases?.map(name => directory.planningId('release', task.projectId, name)),
     blockedByIds: input.blockedBy && await Promise.all(input.blockedBy.map(async ref => (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id))
   }
@@ -249,6 +282,29 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
 export async function deleteTask(db: Db, auth: ApiAuth, ref: string) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   await deleteWorkspaceTask(db, auth.userId, auth.workspaceId, task.id)
+}
+
+async function taskPair(db: Db, auth: ApiAuth, ref: string, other: string) {
+  const [task, target] = await Promise.all([getTaskByRef(db, auth.userId, auth.workspaceId, ref), getTaskByRef(db, auth.userId, auth.workspaceId, other)])
+  return { task, target }
+}
+
+export async function relateTask(db: Db, auth: ApiAuth, ref: string, other: string) {
+  const { task, target } = await taskPair(db, auth, ref, other)
+  await relateTasks(db, auth.userId, auth.workspaceId, task.id, target.id)
+  return getTask(db, auth, ref)
+}
+
+export async function unrelateTask(db: Db, auth: ApiAuth, ref: string, other: string) {
+  const { task, target } = await taskPair(db, auth, ref, other)
+  await unrelateTasks(db, auth.userId, auth.workspaceId, task.id, target.id)
+  return getTask(db, auth, ref)
+}
+
+export async function markDuplicate(db: Db, auth: ApiAuth, ref: string, original: string) {
+  const { task, target } = await taskPair(db, auth, ref, original)
+  await markTaskDuplicate(db, auth.userId, auth.workspaceId, task.id, target.id)
+  return getTask(db, auth, ref)
 }
 
 export async function addComment(db: Db, auth: ApiAuth, ref: string, body: string) {
@@ -377,8 +433,15 @@ export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z
 export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateReleaseSchema>) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
-  const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released })
+  const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released, notes: input.notes })
   return compactRelease({ ...row, gitlabUrl: release.gitlabUrl, progress: release.progress })
+}
+
+export async function getReleaseNotes(db: Db, auth: ApiAuth, key: string, name: string, options: { locale: 'en' | 'fr', refs: boolean }) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
+  const { markdown } = await generateReleaseNotes(db, auth.userId, auth.workspaceId, release.id, options)
+  return { release: release.name, saved: release.notes, draft: markdown }
 }
 
 export async function publishGitlabRelease(db: Db, client: GitlabClient, auth: ApiAuth, key: string, name: string) {
@@ -392,6 +455,55 @@ export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const reminder = await createReminder(db, auth.userId, auth.workspaceId, task.id, new Date(at))
   return { task: task.ref, at: reminder.remindAt.toISOString() }
+}
+
+function compactEpic(epic: Epic, epics: Epic[]) {
+  return {
+    id: epic.id,
+    title: epic.title,
+    status: epic.status,
+    parent: epics.find(parent => parent.id === epic.parentId)?.title ?? null,
+    ...epic.progress
+  }
+}
+
+export async function listEpics(db: Db, auth: ApiAuth) {
+  const epics = await epicService.listEpics(db, auth.userId, auth.workspaceId)
+  return epics.map(epic => compactEpic(epic, epics))
+}
+
+async function epicDetail(db: Db, auth: ApiAuth, id: string) {
+  const [epics, epic] = await Promise.all([
+    epicService.listEpics(db, auth.userId, auth.workspaceId),
+    epicService.getEpic(db, auth.userId, auth.workspaceId, id)
+  ])
+  return {
+    ...compactEpic(epic, epics),
+    description: epic.description,
+    epics: epics.filter(child => child.parentId === epic.id).map(child => child.title),
+    tasks: epic.tasks.map(task => ({ ref: task.ref, title: task.title, status: task.status }))
+  }
+}
+
+export async function getEpic(db: Db, auth: ApiAuth, value: string) {
+  const epics = await epicService.listEpics(db, auth.userId, auth.workspaceId)
+  return epicDetail(db, auth, findEpic(epics, value, 404).id)
+}
+
+export async function createEpic(db: Db, auth: ApiAuth, input: V1CreateEpic) {
+  const epics = await epicService.listEpics(db, auth.userId, auth.workspaceId)
+  const { parent, ...fields } = input
+  const row = await epicService.createEpic(db, auth.userId, auth.workspaceId, { ...fields, parentId: epicId(epics, parent) ?? null })
+  return epicDetail(db, auth, row.id)
+}
+
+export async function updateEpic(db: Db, auth: ApiAuth, value: string, input: V1UpdateEpic) {
+  const epics = await epicService.listEpics(db, auth.userId, auth.workspaceId)
+  const { parent, ...fields } = input
+  const changes = { ...fields, parentId: epicId(epics, parent) }
+  const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined))
+  const row = await epicService.updateEpic(db, auth.userId, auth.workspaceId, findEpic(epics, value, 404).id, defined)
+  return epicDetail(db, auth, row.id)
 }
 
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {

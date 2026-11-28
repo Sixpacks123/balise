@@ -1,5 +1,5 @@
 import type { InternalApi } from 'nitropack/types'
-import type { CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput } from '#shared/schemas/planning'
+import type { ReleaseNotesOptions, CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput } from '#shared/schemas/planning'
 
 export type MilestoneItem = InternalApi['/api/workspaces/:workspaceId/milestones']['get'][number]
 export type CycleItem = InternalApi['/api/workspaces/:workspaceId/cycles']['get'][number]
@@ -51,7 +51,12 @@ export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
     await refreshReleases()
   }
 
-  return { milestones, cycles, releases, create, update, publishRelease }
+  /** A Markdown draft from the finished tasks of the release; nothing is saved until update. */
+  function releaseNotes(id: string, query: ReleaseNotesOptions) {
+    return $fetch(`${base.value}/releases/${id}/notes`, { query })
+  }
+
+  return { milestones, cycles, releases, create, update, publishRelease, releaseNotes }
 }
 
 export type PlanningReport = InternalApi['/api/workspaces/:workspaceId/cycles/:id/report']['get']

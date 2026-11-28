@@ -1,7 +1,7 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { guestProjects, members, projects, users } from '../db/schema'
+import { guestProjects, members, projectMembers, projects, users } from '../db/schema'
 import { requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { findUserByEmail } from './users'
@@ -103,6 +103,9 @@ export async function updateMemberRole(db: Db, actorId: string, workspaceId: str
     if (role !== 'guest') {
       await writeGuestProjects(tx, workspaceId, userId, [])
     }
+    if (role !== 'member' && role !== 'viewer') {
+      await tx.delete(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, userId)))
+    }
     await logActivity(tx, { workspaceId, actorId, entityType: 'member', entityId: userId, action: 'role_changed', data: { from: targetRole, to: role } })
   })
   return { userId, role }
@@ -120,6 +123,7 @@ export async function removeMember(db: Db, actorId: string, workspaceId: string,
   await db.transaction(async (tx) => {
     await tx.delete(members).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
     await writeGuestProjects(tx, workspaceId, userId, [])
+    await tx.delete(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, userId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'member', entityId: userId, action: 'removed' })
   })
 }

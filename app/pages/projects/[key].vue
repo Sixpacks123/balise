@@ -38,7 +38,8 @@ const links = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
   { label: t('projects.views.roadmap'), icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
   ...(enabled('cycles') ? [{ label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` }] : []),
-  ...(enabled('gitlab') ? [{ label: 'GitLab', icon: 'i-lucide-gitlab', to: `/projects/${key.value}/gitlab` }] : [])
+  ...(enabled('gitlab') ? [{ label: 'GitLab', icon: 'i-lucide-gitlab', to: `/projects/${key.value}/gitlab` }] : []),
+  ...(canManage.value ? [{ label: t('projectSettings.tab'), icon: 'i-lucide-settings', to: `/projects/${key.value}/settings` }] : [])
 ])
 
 const moduleViews: Record<string, ProjectModule> = { cycles: 'cycles', gitlab: 'gitlab' }
@@ -46,7 +47,6 @@ const viewOff = computed(() => {
   const module = moduleViews[route.path.split('/')[3] ?? '']
   return module ? !enabled(module) : false
 })
-const settingsOpen = ref(false)
 
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
@@ -118,14 +118,6 @@ if (typeof route.query.task === 'string') {
         </template>
         <template #right>
           <NotificationsButton />
-          <UButton
-            v-if="canManage && project"
-            icon="i-lucide-settings"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('projects.settings.title')"
-            @click="settingsOpen = true"
-          />
           <UButton
             v-if="canEdit && project && !project.archivedAt"
             :label="t('tasks.new')"
@@ -263,7 +255,6 @@ if (typeof route.query.task === 'string') {
         :defaults="createDefaults"
         @created="openTask"
       />
-      <ProjectsSettingsModal v-if="project" v-model:open="settingsOpen" :project="project" />
       <UModal v-model:open="saveOpen" :title="t('filters.save')">
         <template #body>
           <form class="flex items-end gap-2" @submit.prevent="saveFilter">

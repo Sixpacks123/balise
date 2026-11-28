@@ -1,7 +1,8 @@
-import { index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { projectKinds } from '../../../shared/schemas/projects'
 import { users } from './users'
-import { workspaces } from './workspaces'
+import type { projectRoles, ReleaseNoteSection } from '../../../shared/schemas/projects'
+import { memberRole, workspaces } from './workspaces'
 
 export const projectKind = pgEnum('project_kind', projectKinds)
 
@@ -13,6 +14,8 @@ export const projects = pgTable('projects', {
   description: text().notNull().default(''),
   kind: projectKind().notNull().default('development'),
   taskCounter: integer().notNull().default(0),
+  isPrivate: boolean().notNull().default(false),
+  releaseNoteSections: jsonb().$type<ReleaseNoteSection[]>().notNull().default([]),
   archivedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
@@ -26,4 +29,15 @@ export const guestProjects = pgTable('guest_projects', {
   projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' })
 }, t => [
   primaryKey({ columns: [t.workspaceId, t.userId, t.projectId] })
+])
+
+export const projectMembers = pgTable('project_members', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: memberRole().$type<typeof projectRoles[number]>().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.projectId, t.userId] }),
+  index().on(t.workspaceId, t.userId)
 ])

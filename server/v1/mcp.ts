@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -11,6 +11,7 @@ const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
+Epics (list_epics, get_epic) group tasks of several projects under one goal; put a task in one with update_task epic.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
 type Tool = {
@@ -101,11 +102,41 @@ const tools: Record<string, Tool> = {
     readOnly: false,
     run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
   },
+  get_release_notes: {
+    description: 'Release notes of a release: the saved ones and a Markdown draft from its finished tasks, grouped by label. Reword the draft for the audience, then save it with update_release notes.',
+    input: v1ReleaseNotesQuerySchema.extend({ refs: z.boolean().default(true) }).extend(v1PlanningParamsSchema.shape),
+    readOnly: true,
+    run: (db, a, { key, name, ...options }: { key: string, name: string, locale: 'en' | 'fr', refs: boolean }) => ops.getReleaseNotes(db, a, key, name, options)
+  },
   publish_gitlab_release: {
     description: 'Publish a release in GitLab, for an admin of a project synced two-way: creates the tag named after the release from the default branch if missing, and the GitLab release, then marks it released. Ask the user to confirm first: a published GitLab release is public to the project.',
     input: v1PlanningParamsSchema,
     readOnly: false,
     run: (db, a, { key, name }: { key: string, name: string }) => ops.publishGitlabRelease(db, useGitlabClient(), a, key, name)
+  },
+  list_epics: {
+    description: 'Epics of the workspace: goals grouping tasks across projects, with how many of their tasks are done.',
+    input: none,
+    readOnly: true,
+    run: (db, a) => ops.listEpics(db, a)
+  },
+  get_epic: {
+    description: 'An epic with its description, sub-epics and tasks.',
+    input: v1EpicParamsSchema,
+    readOnly: true,
+    run: (db, a, { epic }: { epic: string }) => ops.getEpic(db, a, epic)
+  },
+  create_epic: {
+    description: 'Create an epic. Put tasks in it with update_task epic.',
+    input: v1CreateEpicSchema,
+    readOnly: false,
+    run: (db, a, args: z.output<typeof v1CreateEpicSchema>) => ops.createEpic(db, a, args)
+  },
+  update_epic: {
+    description: 'Update an epic: title, description, status or parent epic.',
+    input: v1UpdateEpicFields.extend(v1EpicParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { epic, ...args }: z.output<typeof v1UpdateEpicFields> & { epic: string }) => ops.updateEpic(db, a, epic, args)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',
@@ -118,6 +149,33 @@ const tools: Record<string, Tool> = {
     input: v1UpdateTaskSchema.extend(v1TaskRefParamsSchema.shape),
     readOnly: false,
     run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => ops.updateTask(db, a, ref, args)
+  },
+  delete_task: {
+    description: 'Delete a task for good, with its comments. Prefer status canceled unless the user asks to delete it.',
+    input: v1TaskRefParamsSchema,
+    readOnly: false,
+    run: async (db, a, args: { ref: string }) => {
+      await ops.deleteTask(db, a, args.ref)
+      return { deleted: args.ref }
+    }
+  },
+  link_tasks: {
+    description: 'Relate two tasks, in any project of the workspace, without blocking either. Use update_task blockedBy for a blocking dependency.',
+    input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.relateTask(db, a, ref, task)
+  },
+  unlink_tasks: {
+    description: 'Remove the relation, or the duplicate mark, between two tasks. A task closed as duplicate stays canceled.',
+    input: v1RelatedParamsSchema,
+    readOnly: false,
+    run: (db, a, { ref, other }: { ref: string, other: string }) => ops.unrelateTask(db, a, ref, other)
+  },
+  mark_duplicate: {
+    description: 'Mark a task as a duplicate of an original task: it is canceled, gets a comment pointing to the original, and the original lists it.',
+    input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
+    readOnly: false,
+    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.markDuplicate(db, a, ref, task)
   },
   comment_task: {
     description: 'Add a Markdown comment to a task, for example to report progress.',
