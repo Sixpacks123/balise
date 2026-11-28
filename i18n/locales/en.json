@@ -496,6 +496,95 @@
       "deleteHelp": "Delete {name} with all its projects, tasks and comments. This cannot be undone.",
       "typeName": "Type {name} to confirm",
       "deleted": "{name} deleted"
+    },
+    "nav": {
+      "users": "Users",
+      "workspaces": "Workspaces",
+      "audit": "Audit log"
+    },
+    "settings": {
+      "registration": {
+        "title": "Registration",
+        "description": "Who can create an account on this instance.",
+        "open": "Open: anyone can create an account",
+        "invite": "Invitation only",
+        "closed": "Closed: no new accounts"
+      },
+      "twoFactor": {
+        "description": "Accounts it applies to must set it up before using Balise.",
+        "optional": "Optional",
+        "admins": "Required for administrators",
+        "all": "Required for everyone"
+      },
+      "passwordLogin": {
+        "title": "Sign-in methods",
+        "sso": "Single sign-on with {providers}. Administrators keep their password as a fallback.",
+        "noSso": "Set the GitLab or OIDC environment variables to enable single sign-on.",
+        "all": "Password or single sign-on",
+        "admins": "Single sign-on only (password for administrators)"
+      }
+    },
+    "audit": {
+      "allActions": "All actions",
+      "description": "Sign-ins, account and security changes on this instance.",
+      "empty": "No entry.",
+      "by": "by {name}",
+      "deletedUser": "deleted user",
+      "anonymous": "anonymous",
+      "loadMore": "Load more"
+    },
+    "users": {
+      "allAccounts": "All accounts",
+      "status": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "admin": "Admin"
+      },
+      "description": "Every account on this instance.",
+      "new": "New user",
+      "search": "Search by name or email",
+      "empty": "No account matches.",
+      "admin": "Admin",
+      "disabled": "Disabled",
+      "lastLogin": "Last login {date}",
+      "neverLoggedIn": "Never logged in",
+      "newDescription": "The person receives a link to choose a password, valid for 7 days.",
+      "createdEmail": "Account created, email sent",
+      "created": "Account created",
+      "create": "Create account"
+    },
+    "user": {
+      "deleted": "Account deleted",
+      "never": "never",
+      "notFound": "User not found",
+      "summary": "created {created} · last login {login}",
+      "all": "All users",
+      "account": "Account",
+      "accountDescription": "A disabled account cannot sign in, its sessions end and its API tokens stop working.",
+      "enable": "Enable account",
+      "disable": "Disable account",
+      "removeAdmin": "Remove admin",
+      "makeAdmin": "Make admin",
+      "unlock": "Unlock sign-in",
+      "unlocked": "Sign-in unlocked",
+      "resetTwoFactor": "Reset 2FA",
+      "twoFactorReset": "Two-factor authentication reset",
+      "resetLink": "Password reset link",
+      "delete": "Delete account",
+      "shareResetLink": "Share this link with the person. It expires in 7 days.",
+      "noWorkspace": "Not a member of any workspace.",
+      "signOutEverywhere": "Sign out everywhere",
+      "sessionsEnded": "Sessions ended",
+      "noSession": "No active session.",
+      "sso": "Single sign-on",
+      "ssoDescription": "Accounts from an identity provider that sign in to this user.",
+      "noIdentity": "No linked account.",
+      "noEmail": "no email",
+      "lastUsed": "Last used {date}",
+      "unlinked": "Account unlinked",
+      "noToken": "No API token.",
+      "deleteDescription": "Delete {email}? Their tasks and comments stay, shown as Former member.",
+      "locked": "Locked"
     }
   },
   "editor": {

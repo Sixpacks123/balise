@@ -496,6 +496,95 @@
       "deleteHelp": "Supprime {name} avec tous ses projets, tâches et commentaires. Action irréversible.",
       "typeName": "Tapez {name} pour confirmer",
       "deleted": "{name} supprimé"
+    },
+    "nav": {
+      "users": "Utilisateurs",
+      "workspaces": "Espaces de travail",
+      "audit": "Journal d'audit"
+    },
+    "settings": {
+      "registration": {
+        "title": "Inscription",
+        "description": "Qui peut créer un compte sur cette instance.",
+        "open": "Ouverte : tout le monde peut créer un compte",
+        "invite": "Sur invitation uniquement",
+        "closed": "Fermée : aucun nouveau compte"
+      },
+      "twoFactor": {
+        "description": "Les comptes concernés doivent la configurer avant d'utiliser Balise.",
+        "optional": "Facultative",
+        "admins": "Obligatoire pour les administrateurs",
+        "all": "Obligatoire pour tous"
+      },
+      "passwordLogin": {
+        "title": "Méthodes de connexion",
+        "sso": "Authentification unique avec {providers}. Les administrateurs gardent leur mot de passe en secours.",
+        "noSso": "Définissez les variables d'environnement GitLab ou OIDC pour activer l'authentification unique.",
+        "all": "Mot de passe ou authentification unique",
+        "admins": "Authentification unique seulement (mot de passe pour les administrateurs)"
+      }
+    },
+    "audit": {
+      "allActions": "Toutes les actions",
+      "description": "Connexions, changements de compte et de sécurité sur cette instance.",
+      "empty": "Aucune entrée.",
+      "by": "par {name}",
+      "deletedUser": "utilisateur supprimé",
+      "anonymous": "anonyme",
+      "loadMore": "Charger plus"
+    },
+    "users": {
+      "allAccounts": "Tous les comptes",
+      "status": {
+        "active": "Actifs",
+        "disabled": "Désactivés",
+        "admin": "Admins"
+      },
+      "description": "Tous les comptes de cette instance.",
+      "new": "Nouvel utilisateur",
+      "search": "Rechercher par nom ou e-mail",
+      "empty": "Aucun compte ne correspond.",
+      "admin": "Admin",
+      "disabled": "Désactivé",
+      "lastLogin": "Dernière connexion le {date}",
+      "neverLoggedIn": "Jamais connecté",
+      "newDescription": "La personne reçoit un lien pour choisir un mot de passe, valable 7 jours.",
+      "createdEmail": "Compte créé, e-mail envoyé",
+      "created": "Compte créé",
+      "create": "Créer le compte"
+    },
+    "user": {
+      "deleted": "Compte supprimé",
+      "never": "jamais",
+      "notFound": "Utilisateur introuvable",
+      "summary": "créé le {created} · dernière connexion : {login}",
+      "all": "Tous les utilisateurs",
+      "account": "Compte",
+      "accountDescription": "Un compte désactivé ne peut plus se connecter, ses sessions se terminent et ses tokens API cessent de fonctionner.",
+      "enable": "Activer le compte",
+      "disable": "Désactiver le compte",
+      "removeAdmin": "Retirer l'admin",
+      "makeAdmin": "Rendre admin",
+      "unlock": "Débloquer la connexion",
+      "unlocked": "Connexion débloquée",
+      "resetTwoFactor": "Réinitialiser la 2FA",
+      "twoFactorReset": "Double authentification réinitialisée",
+      "resetLink": "Lien de réinitialisation",
+      "delete": "Supprimer le compte",
+      "shareResetLink": "Partagez ce lien avec la personne. Il expire dans 7 jours.",
+      "noWorkspace": "Membre d'aucun espace de travail.",
+      "signOutEverywhere": "Déconnecter partout",
+      "sessionsEnded": "Sessions terminées",
+      "noSession": "Aucune session active.",
+      "sso": "Authentification unique",
+      "ssoDescription": "Comptes d'un fournisseur d'identité qui se connectent à cet utilisateur.",
+      "noIdentity": "Aucun compte lié.",
+      "noEmail": "pas d'e-mail",
+      "lastUsed": "Utilisé le {date}",
+      "unlinked": "Compte délié",
+      "noToken": "Aucun token API.",
+      "deleteDescription": "Supprimer {email} ? Ses tâches et commentaires restent, affichés comme Ancien membre.",
+      "locked": "Bloqué"
     }
   },
   "editor": {
