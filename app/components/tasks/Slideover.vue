@@ -17,43 +17,12 @@ const subtasksDone = computed(() => subtasks.value.filter(task => task.status ==
 
 const { current } = useWorkspaces()
 const toast = useToast()
-const base = computed(() => `/api/workspaces/${current.value?.id}/tasks/${props.task?.id}`)
 const canEdit = computed(() => current.value?.role !== 'viewer')
 
-type CommentItem = { id: string, authorId: string | null, authorName: string | null, body: string, createdAt: string }
-
-const { data: comments, refresh: refreshComments } = useFetch<CommentItem[]>(() => `${base.value}/comments`, {
-  default: () => [],
-  immediate: false,
-  watch: false
-})
-watch(() => props.task?.id, (id) => {
-  if (id) {
-    refreshComments()
-  }
-}, { immediate: true })
-
-type GitlabItem = { id: string, kind: 'issue' | 'merge_request' | 'pipeline' | 'tag' | 'release', externalId: string, title: string, state: string, url: string }
-
-const { data: gitlabItems, refresh: refreshGitlab } = useFetch<GitlabItem[]>(() => `${base.value}/gitlab`, {
-  default: () => [],
-  immediate: false,
-  watch: false
-})
-watch(() => props.task?.id, (id) => {
-  if (id) {
-    refreshGitlab()
-  }
-}, { immediate: true })
-
-useActivityEvents((event) => {
-  if (event.entityType === 'comment' && props.task) {
-    refreshComments()
-  }
-  if (event.entityType === 'gitlab' && props.task) {
-    refreshGitlab()
-  }
-})
+const taskId = () => props.task?.id
+const { remove } = useTasks(() => props.task?.projectId)
+const { comments, add: addTaskComment, remove: removeComment } = useTaskComments(taskId)
+const { items: gitlabItems } = useTaskGitlab(taskId)
 
 const title = ref('')
 const description = ref('')
@@ -72,22 +41,18 @@ const newComment = ref('')
 
 async function addComment() {
   try {
-    await $fetch(`${base.value}/comments`, { method: 'POST', body: { body: newComment.value } })
+    await addTaskComment(newComment.value)
     newComment.value = ''
-    await refreshComments()
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
-async function removeComment(id: string) {
-  await $fetch(`${base.value}/comments/${id}`, { method: 'DELETE' })
-  await refreshComments()
-}
-
 async function removeTask() {
-  await $fetch(base.value, { method: 'DELETE' })
-  emit('close')
+  if (props.task) {
+    await remove(props.task.id)
+    emit('close')
+  }
 }
 </script>
 

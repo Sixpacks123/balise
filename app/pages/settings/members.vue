@@ -1,19 +1,6 @@
 <script setup lang="ts">
-const { current, refresh: refreshWorkspaces } = useWorkspaces()
-const workspaceId = computed(() => current.value?.id)
-
-const { data: members, refresh } = useFetch(() => `/api/workspaces/${workspaceId.value}/members`, {
-  default: () => [],
-  immediate: !!workspaceId.value,
-  watch: [workspaceId]
-})
-
-useActivityEvents((event) => {
-  if (event.entityType === 'member') {
-    refresh()
-    refreshWorkspaces()
-  }
-})
+const { current } = useWorkspaces()
+const { members } = useMembers()
 
 const canManage = computed(() => current.value?.role === 'owner' || current.value?.role === 'admin')
 const addOpen = ref(false)
@@ -26,7 +13,7 @@ const filteredMembers = computed(() => {
 </script>
 
 <template>
-  <div v-if="workspaceId">
+  <div v-if="current">
     <UPageCard
       title="Members"
       description="People who can access this workspace."
@@ -54,13 +41,11 @@ const filteredMembers = computed(() => {
       </template>
 
       <SettingsMembersList
-        :workspace-id="workspaceId"
         :members="filteredMembers"
         :can-manage="canManage"
-        @changed="refresh"
       />
     </UPageCard>
 
-    <SettingsAddMemberModal v-model:open="addOpen" :workspace-id="workspaceId" @added="refresh" />
+    <SettingsAddMemberModal v-model:open="addOpen" />
   </div>
 </template>

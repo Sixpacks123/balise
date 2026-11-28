@@ -3,14 +3,8 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { createTokenSchema, tokenScopes, type CreateTokenInput } from '#shared/schemas/workspaces'
 
 const { current } = useWorkspaces()
-const workspaceId = computed(() => current.value?.id)
+const { tokens, create, revoke } = useTokens()
 const toast = useToast()
-
-const { data: tokens, refresh } = useFetch(() => `/api/workspaces/${workspaceId.value}/tokens`, {
-  default: () => [],
-  immediate: !!workspaceId.value,
-  watch: [workspaceId]
-})
 
 const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'] })
 const createdToken = ref('')
@@ -18,23 +12,17 @@ const mcpCommand = computed(() => `claude mcp add --transport http balise ${useR
 
 async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
   try {
-    const token = await $fetch(`/api/workspaces/${workspaceId.value}/tokens`, { method: 'POST', body: event.data })
+    const token = await create(event.data)
     createdToken.value = token.token
     state.name = ''
-    await refresh()
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
-
-async function revoke(id: string) {
-  await $fetch(`/api/workspaces/${workspaceId.value}/tokens/${id}`, { method: 'DELETE' })
-  await refresh()
-}
 </script>
 
 <template>
-  <div v-if="workspaceId" class="space-y-6">
+  <div v-if="current" class="space-y-6">
     <UPageCard
       title="API tokens"
       description="Tokens for the CLI and the MCP server, limited to this workspace and to your role."

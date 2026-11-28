@@ -4,7 +4,7 @@ import { loginSchema, type LoginInput } from '#shared/schemas/auth'
 
 definePageMeta({ layout: false })
 
-const { fetch: refreshSession } = useUserSession()
+const { login } = useAuth()
 const error = ref('')
 
 const fields: AuthFormField[] = [
@@ -15,8 +15,7 @@ const fields: AuthFormField[] = [
 async function onSubmit(event: FormSubmitEvent<LoginInput>) {
   error.value = ''
   try {
-    await $fetch('/api/auth/login', { method: 'POST', body: event.data })
-    await refreshSession()
+    await login(event.data)
     await navigateTo('/')
   } catch (cause) {
     error.value = errorMessage(cause)

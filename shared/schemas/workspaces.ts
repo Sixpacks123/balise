@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
 export const roles = ['owner', 'admin', 'member', 'viewer'] as const
+export type Role = typeof roles[number]
 export const tokenScopes = ['read', 'write'] as const
 
 export const createWorkspaceSchema = z.object({

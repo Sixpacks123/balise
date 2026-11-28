@@ -1,4 +1,5 @@
 import { type AnyPgColumn, date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import type { labelColors } from '../../../shared/schemas/tasks'
 import { cycles, milestones, releases } from './planning'
 import { projects } from './projects'
 import { users } from './users'
@@ -36,7 +37,7 @@ export const labels = pgTable('labels', {
   id: uuid().primaryKey().defaultRandom(),
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   name: text().notNull(),
-  color: text().notNull(),
+  color: text().$type<typeof labelColors[number]>().notNull(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   unique().on(t.workspaceId, t.name)

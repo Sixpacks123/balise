@@ -4,13 +4,11 @@ import { createWorkspaceSchema, type CreateWorkspaceInput } from '#shared/schema
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { select, refresh } = useWorkspaces()
+const { create } = useWorkspaces()
 const state = reactive({ name: '' })
 
 async function onSubmit(event: FormSubmitEvent<CreateWorkspaceInput>) {
-  const workspace = await $fetch('/api/workspaces', { method: 'POST', body: event.data })
-  await refresh()
-  select(workspace.id)
+  await create(event.data)
   state.name = ''
   open.value = false
 }
