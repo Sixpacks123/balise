@@ -87,7 +87,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
     if (!projectId) {
       throw createError({ status: 400, message: `Filtering by ${kind} requires a project` })
     }
-    const candidates = planningItems[kind].filter(item => item.projectId === projectId)
+    const candidates = planningItems[kind].filter(item => item.projectId === projectId || item.projectId === null)
     const item = candidates.find(c => c.name.toLowerCase() === name.toLowerCase())
     if (!item) {
       throw createError({ status: 400, message: `Unknown ${kind} ${name}. Available: ${candidates.map(c => c.name).join(', ') || 'none'}` })
@@ -267,7 +267,7 @@ function compactMilestone(m: Awaited<ReturnType<typeof planning.listMilestones>>
 }
 
 function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]) {
-  return { name: c.name, start: c.startDate, end: c.endDate, ...c.progress }
+  return { name: c.name, start: c.startDate, end: c.endDate, shared: c.projectId === null, ...c.progress }
 }
 
 function compactRelease(r: Awaited<ReturnType<typeof planning.listReleases>>[number]) {

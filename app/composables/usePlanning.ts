@@ -48,3 +48,18 @@ export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
 
   return { milestones, cycles, releases, create, update }
 }
+
+export type PlanningReport = InternalApi['/api/workspaces/:workspaceId/cycles/:id/report']['get']
+
+export function usePlanningReport(kind: 'cycle' | 'milestone', id: string) {
+  const { workspaceId, base } = useWorkspaceApi()
+  const { data: report, refresh } = useFetch(() => `${base.value}/${paths[kind]}/${id}/report`, {
+    key: computed(() => `report-${workspaceId.value}-${id}`)
+  })
+
+  useActivityEvents((event) => {
+    if (['task', kind].includes(event.entityType)) refresh()
+  })
+
+  return { report }
+}

@@ -14,12 +14,12 @@ const config = {
   release: { title: 'New release', schema: createReleaseSchema }
 }[props.kind]
 
-const state = reactive({ name: '', description: '', targetDate: '', startDate: '', endDate: '' })
+const state = reactive({ name: '', description: '', targetDate: '', startDate: '', endDate: '', shared: false })
 
 function body() {
   const base = { projectId: props.projectId, name: state.name }
   return props.kind === 'cycle'
-    ? { ...base, startDate: state.startDate, endDate: state.endDate }
+    ? { ...base, projectId: state.shared ? null : props.projectId, startDate: state.startDate, endDate: state.endDate }
     : { ...base, description: state.description, targetDate: state.targetDate || null }
 }
 
@@ -31,7 +31,7 @@ async function onSubmit() {
   }
   try {
     await create(props.kind, parsed.data)
-    Object.assign(state, { name: '', description: '', targetDate: '', startDate: '', endDate: '' })
+    Object.assign(state, { name: '', description: '', targetDate: '', startDate: '', endDate: '', shared: false })
     open.value = false
     emit('created')
   } catch (error) {
@@ -61,6 +61,7 @@ async function onSubmit() {
               <UInput v-model="state.endDate" type="date" class="w-full" />
             </UFormField>
           </div>
+          <UCheckbox v-model="state.shared" label="Shared by all projects" description="Tasks of every project of the workspace can join this cycle." />
         </template>
         <template v-else>
           <UFormField label="Target date">

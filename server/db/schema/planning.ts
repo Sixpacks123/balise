@@ -19,7 +19,7 @@ export const milestones = pgTable('milestones', {
 export const cycles = pgTable('cycles', {
   id: uuid().primaryKey().defaultRandom(),
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
-  projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
   name: text().notNull(),
   startDate: date().notNull(),
   endDate: date().notNull(),
