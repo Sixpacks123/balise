@@ -18,6 +18,10 @@ des tâches, sous-tâches, tâches récurrentes, commentaires, jalons, releases,
 Autres comptes, même mot de passe : `alice`, `bruno`, `chloe`, `david`, `emma`, `farid`, `gael`, `hugo` (`@balise.local`).
 Relancer le seed recrée ces deux workspaces : les modifications faites dedans sont perdues.
 
+## Production
+
+`docker compose -f docker-compose.prod.yml up -d --build`, après avoir copié `.env.production.example` en `.env` et l'avoir rempli. Migrations au démarrage, healthcheck sur `/api/health`. Détails, reverse proxy et sauvegardes : page Déploiement de la doc (`docs-site/content/3.administration/0.deploiement.md`).
+
 ## API et MCP
 
 - API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`, documentation interactive (Swagger UI) sur `/api/v1/docs`.
