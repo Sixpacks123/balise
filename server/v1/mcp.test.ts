@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import type { ApiAuth } from '../services/tokens'
+import { handleMcpMessage } from './mcp'
+import { createProject } from './operations'
+
+const db = useTestDb()
+
+async function setup(scopes: ApiAuth['scopes'] = ['read', 'write']) {
+  const owner = await createTestUser(db)
+  const workspace = await createTestWorkspace(db, owner.id)
+  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes }
+  await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '' })
+  return auth
+}
+
+function call(auth: ApiAuth, name: string, args: Record<string, unknown> = {}) {
+  return handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
+}
+
+describe('mcp', () => {
+  it('negotiates the protocol and lists tools with JSON schemas', async () => {
+    const auth = await setup()
+
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }))
+      .toMatchObject({ id: 1, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'balise' } } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', method: 'notifications/initialized' })).toBeNull()
+
+    const list = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 2, method: 'tools/list' })
+    const tools = (list as { result: { tools: { name: string, inputSchema: { properties?: object } }[] } }).result.tools
+    expect(tools.map(t => t.name)).toContain('create_task')
+    expect(tools.find(t => t.name === 'update_task')!.inputSchema.properties).toHaveProperty('ref')
+  })
+
+  it('creates, updates and reads a task as compact JSON', async () => {
+    const auth = await setup()
+
+    expect(await call(auth, 'create_task', { project: 'BAL', title: 'Write the MCP server', assignee: 'me' })).toMatchObject({ result: { content: [{ type: 'text' }] } })
+    await call(auth, 'update_task', { ref: 'BAL-1', status: 'in_review' })
+    await call(auth, 'comment_task', { ref: 'BAL-1', body: 'Ready for review' })
+
+    const response = await call(auth, 'get_task', { ref: 'BAL-1' }) as { result: { content: { text: string }[] } }
+    expect(JSON.parse(response.result.content[0]!.text)).toMatchObject({ ref: 'BAL-1', status: 'in_review', comments: [{ body: 'Ready for review' }] })
+  })
+
+  it('reports errors as tool results', async () => {
+    const auth = await setup(['read'])
+
+    expect(await call(auth, 'create_task', { project: 'BAL', title: 'x' })).toMatchObject({ result: { isError: true, content: [{ text: 'This token lacks the write scope' }] } })
+    expect(await call(auth, 'get_task', { ref: 'BAL-404' })).toMatchObject({ result: { isError: true, content: [{ text: 'Task not found' }] } })
+    expect(await call(auth, 'get_task', { ref: 'nope' })).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining('Invalid arguments') }] } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 3, method: 'resources/list' })).toMatchObject({ error: { code: -32601 } })
+  })
+})

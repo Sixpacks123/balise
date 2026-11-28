@@ -113,7 +113,7 @@ ActivityLog sur toutes les entités
   Erreurs : `createError({ status, message })`. Un objet d'un autre workspace répond 404, pas 403.
 - Toute écriture passe par une transaction qui appelle `logActivity(tx, ...)` : c'est ce qui déclenche le `NOTIFY`.
 - Les routes `server/api/` (session) et `server/api/v1/` (token) appellent les mêmes services. La forme compacte
-  de l'API publique est dans `server/v1/`, partagée avec le serveur MCP (`server/routes/mcp.ts`).
+  de l'API publique est dans `server/v1/operations.ts`, partagée avec le serveur MCP (`server/v1/mcp.ts`, route `/mcp`).
 - Les tâches sont désignées par une référence `CLE-123` (clé du projet + numéro), stable et lisible par un LLM.
 - Tests : vitest contre une vraie base PostgreSQL (`balise_test`, migrée par `test/setup-db.ts`).
   Un fichier `*.test.ts` à côté du service. Utiliser `createTestUser` et `createTestWorkspace` de `test/db.ts`.
