@@ -26,7 +26,9 @@
     "password": "Mot de passe",
     "create": "Créer",
     "save": "Enregistrer",
-    "export": "Exporter"
+    "export": "Exporter",
+    "taskCreated": "{ref} créée",
+    "open": "Ouvrir"
   },
   "roles": {
     "owner": "propriétaire",
@@ -248,6 +250,89 @@
       "branch": "Branche / tag",
       "task": "Tâche",
       "updated": "Mis à jour"
+    }
+  },
+  "todos": {
+    "title": "Mes to-do",
+    "tabs": {
+      "open": "À faire",
+      "done": "Terminées"
+    },
+    "addPlaceholder": "Ajouter une to-do et appuyer sur Entrée",
+    "add": "Ajouter",
+    "empty": {
+      "title": "Rien à faire",
+      "description": "Vos to-do sont privées : les petites choses du quotidien qui ne relèvent d'aucun projet."
+    },
+    "emptyDone": "Rien de terminé pour l'instant",
+    "sections": {
+      "overdue": "En retard",
+      "today": "Aujourd'hui",
+      "upcoming": "À venir",
+      "someday": "Sans date"
+    },
+    "markDone": "Marquer {title} comme terminée",
+    "markOpen": "Marquer {title} comme à faire",
+    "actions": {
+      "label": "Actions",
+      "edit": "Modifier",
+      "convert": "Déplacer dans un projet",
+      "delete": "Supprimer"
+    },
+    "edit": {
+      "title": "Modifier la to-do",
+      "name": "Titre",
+      "notes": "Notes",
+      "dueDate": "Échéance",
+      "save": "Enregistrer"
+    },
+    "convert": {
+      "title": "Déplacer dans un projet",
+      "description": "La to-do devient une tâche qui vous est assignée, avec ses notes et son échéance.",
+      "project": "Projet",
+      "projectPlaceholder": "Choisir un projet",
+      "status": "Statut",
+      "priority": "Priorité",
+      "submit": "Créer la tâche"
+    }
+  },
+  "triage": {
+    "title": "Boîte de tri",
+    "newRequest": "Nouvelle demande",
+    "tabs": {
+      "pending": "En attente",
+      "accepted": "Acceptées",
+      "declined": "Refusées"
+    },
+    "empty": {
+      "pending": "Rien à trier",
+      "accepted": "Aucune demande acceptée",
+      "declined": "Aucune demande refusée",
+      "member": "Les demandes des membres et des invités arrivent ici, jusqu'à ce que quelqu'un en fasse des tâches.",
+      "guest": "Envoyez une demande : un membre en fera une tâche dans le bon projet."
+    },
+    "formerUser": "Un ancien utilisateur",
+    "triagedAccepted": "acceptée par {name} le {date}",
+    "triagedDeclined": "refusée par {name} le {date}",
+    "decline": "Refuser",
+    "accept": "Accepter",
+    "create": {
+      "title": "Nouvelle demande",
+      "description": "Un membre en fera une tâche dans le bon projet, ou la refusera.",
+      "name": "Titre",
+      "details": "Description",
+      "submit": "Envoyer"
+    },
+    "acceptModal": {
+      "title": "Accepter la demande",
+      "description": "Crée la tâche « {title} » avec la description de la demande.",
+      "project": "Projet",
+      "projectPlaceholder": "Choisir un projet",
+      "status": "Statut",
+      "priority": "Priorité",
+      "assignee": "Assigné",
+      "unassigned": "Non assignée",
+      "submit": "Créer la tâche"
     }
   }
 }

@@ -25,6 +25,7 @@ const open = ref(false)
 
 const { projects } = useProjects()
 const { canEdit } = usePermissions()
+const { t } = useI18n()
 const { requests: pendingRequests } = useIntake()
 
 const close = () => {

@@ -6,6 +6,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { create } = useIntake()
 const toast = useToast()
+const { t } = useI18n()
 
 const state = reactive<CreateIntakeRequestInput>({ title: '', description: '' })
 
@@ -23,8 +24,8 @@ async function onSubmit(event: FormSubmitEvent<CreateIntakeRequestInput>) {
 <template>
   <UModal
     v-model:open="open"
-    title="New request"
-    description="A member will turn it into a task of the right project, or decline it."
+    :title="t('triage.create.title')"
+    :description="t('triage.create.description')"
   >
     <template #body>
       <UForm
@@ -33,13 +34,13 @@ async function onSubmit(event: FormSubmitEvent<CreateIntakeRequestInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UFormField label="Title" name="title">
+        <UFormField :label="t('triage.create.name')" name="title">
           <UInput v-model="state.title" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="Description" name="description">
+        <UFormField :label="t('triage.create.details')" name="description">
           <UTextarea v-model="state.description" class="w-full" :rows="5" />
         </UFormField>
-        <UButton type="submit" label="Send" />
+        <UButton type="submit" :label="t('triage.create.submit')" />
       </UForm>
     </template>
   </UModal>
