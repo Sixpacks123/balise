@@ -224,5 +224,28 @@
     "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
     "confirmDescription": "Cette action est définitive.",
     "cancel": "Annuler"
+  },
+  "admin": {
+    "workspaces": {
+      "title": "Workspaces",
+      "description": "Tous les workspaces de l’instance. Leur contenu n’est visible qu’une fois membre.",
+      "empty": "Aucun workspace pour l’instant.",
+      "noOwner": "Sans propriétaire",
+      "noActiveOwner": "Aucun propriétaire actif",
+      "counts": "{members} membres · {projects} projets · {tasks} tâches",
+      "lastActivity": "Dernière activité le {date}",
+      "noActivity": "Aucune activité",
+      "actions": "Actions",
+      "open": "Ouvrir",
+      "join": "Rejoindre comme admin",
+      "joined": "Vous avez rejoint {name} comme admin",
+      "assignOwner": "Nommer un propriétaire",
+      "assignOwnerHelp": "{name} n’a plus de propriétaire actif. Le compte est ajouté comme propriétaire, ou promu s’il est déjà membre.",
+      "ownerAssigned": "Nouveau propriétaire de {name} nommé",
+      "delete": "Supprimer le workspace",
+      "deleteHelp": "Supprime {name} avec tous ses projets, tâches et commentaires. Action irréversible.",
+      "typeName": "Tapez {name} pour confirmer",
+      "deleted": "{name} supprimé"
+    }
   }
 }
