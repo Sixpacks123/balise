@@ -23,9 +23,7 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/api/**': {
-      cors: true
-    }
+    '/settings': { redirect: '/settings/members' }
   },
 
   compatibilityDate: '2026-06-30',
