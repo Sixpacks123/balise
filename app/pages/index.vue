@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { current, select } = useWorkspaces()
+const { canSeeActivity } = usePermissions()
 const { overview } = useOverview()
 const createOpen = ref(false)
 
@@ -94,7 +95,7 @@ async function open(workspaceId: string, path: string) {
           </UPageCard>
         </div>
 
-        <ActivityFeed :workspace-id="current.id" class="w-full" />
+        <ActivityFeed v-if="canSeeActivity" :workspace-id="current.id" class="w-full" />
       </template>
       <WorkspacesCreateModal v-model:open="createOpen" />
     </template>

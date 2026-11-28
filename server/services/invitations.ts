@@ -1,33 +1,34 @@
-import { and, asc, eq, gt } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { invitations, members, users, workspaces } from '../db/schema'
+import { invitations, members, projects, users, workspaces } from '../db/schema'
 import { requireRole, type Role } from './access'
 import { logActivity } from './activity'
-import { addMember } from './members'
+import { addMember, assertGuestProjects, writeGuestProjects } from './members'
 import { generateToken, hashToken } from './secrets'
 
 const VALIDITY_MS = 7 * 24 * 3600 * 1000
 
 type Invitation = typeof invitations.$inferSelect
 
-export async function inviteMember(db: Db, actorId: string, workspaceId: string, input: { email: string, role: Role }) {
+export async function inviteMember(db: Db, actorId: string, workspaceId: string, input: { email: string, role: Role, projectIds?: string[] }) {
   const actorRole = await requireRole(db, workspaceId, actorId, 'admin')
   if (input.role === 'owner' && actorRole !== 'owner') {
     throw createError({ status: 403, message: 'Only an owner can add an owner' })
   }
+  const projectIds = await assertGuestProjects(db, workspaceId, input.role, input.projectIds ?? [])
   const existing = await db.query.users.findFirst({ columns: { id: true }, where: eq(users.email, input.email) })
   if (existing) {
     return { invited: false as const, member: await addMember(db, actorId, workspaceId, input) }
   }
   const token = generateToken()
   const invitation = await db.transaction(async (tx) => {
-    const values = { workspaceId, email: input.email, role: input.role, tokenHash: hashToken(token), invitedBy: actorId, expiresAt: new Date(Date.now() + VALIDITY_MS) }
+    const values = { workspaceId, email: input.email, role: input.role, projectIds, tokenHash: hashToken(token), invitedBy: actorId, expiresAt: new Date(Date.now() + VALIDITY_MS) }
     const [row] = await tx
       .insert(invitations)
       .values(values)
       .onConflictDoUpdate({ target: [invitations.workspaceId, invitations.email], set: { ...values, createdAt: new Date() } })
-      .returning({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt })
+      .returning({ id: invitations.id, email: invitations.email, role: invitations.role, projectIds: invitations.projectIds, expiresAt: invitations.expiresAt })
     await logActivity(tx, { workspaceId, actorId, entityType: 'invitation', entityId: row!.id, action: 'created', data: { email: row!.email, role: row!.role } })
     return row!
   })
@@ -37,7 +38,7 @@ export async function inviteMember(db: Db, actorId: string, workspaceId: string,
 export async function listInvitations(db: Db, actorId: string, workspaceId: string) {
   await requireRole(db, workspaceId, actorId, 'admin')
   return db
-    .select({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt, invitedByName: users.name })
+    .select({ id: invitations.id, email: invitations.email, role: invitations.role, projectIds: invitations.projectIds, expiresAt: invitations.expiresAt, invitedByName: users.name })
     .from(invitations)
     .leftJoin(users, eq(users.id, invitations.invitedBy))
     .where(eq(invitations.workspaceId, workspaceId))
@@ -83,6 +84,10 @@ export async function joinFromInvitation(db: Db, userId: string, invitation: Inv
     }
     const [member] = await tx.insert(members).values({ workspaceId: invitation.workspaceId, userId, role: invitation.role }).onConflictDoNothing().returning()
     if (member) {
+      const granted = invitation.role === 'guest' && invitation.projectIds.length
+        ? await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, invitation.workspaceId), inArray(projects.id, invitation.projectIds)))
+        : []
+      await writeGuestProjects(tx, invitation.workspaceId, userId, granted.map(project => project.id))
       await logActivity(tx, { workspaceId: invitation.workspaceId, actorId: userId, entityType: 'member', entityId: userId, action: 'joined', data: { role: member.role } })
     }
   })

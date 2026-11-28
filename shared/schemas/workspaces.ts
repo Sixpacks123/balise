@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-export const roles = ['owner', 'admin', 'member', 'viewer'] as const
+export const roles = ['owner', 'admin', 'member', 'guest', 'viewer'] as const
 export type Role = typeof roles[number]
 export const tokenScopes = ['read', 'write'] as const
 
@@ -16,7 +16,12 @@ export const transferOwnershipSchema = z.object({
 
 export const addMemberSchema = z.object({
   email: z.email().trim().toLowerCase(),
-  role: z.enum(roles)
+  role: z.enum(roles),
+  projectIds: z.array(z.uuid()).max(500).default([])
+})
+
+export const guestProjectsSchema = z.object({
+  projectIds: z.array(z.uuid()).max(500)
 })
 
 export const updateMemberSchema = z.object({

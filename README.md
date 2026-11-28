@@ -47,22 +47,23 @@ Un job rattrape toutes les 15 minutes ce que les webhooks ont manqué. Une issue
 
 ## Droits
 
-Rôles d'un workspace, du plus faible au plus fort : viewer, member, admin, owner. Chaque rôle a les droits des rôles inférieurs. Le serveur vérifie tout (services) ; l'UI masque ou désactive les actions non permises.
+Rôles d'un workspace, du plus faible au plus fort : viewer, guest, member, admin, owner. Chaque rôle a les droits des rôles inférieurs, sauf la limite par projet du guest : il ne voit que les projets qu'un admin lui ouvre, et pas le journal d'activité. Le serveur vérifie tout (services) ; l'UI masque ou désactive les actions non permises.
 
-| Action | viewer | member | admin | owner |
-| --- | :-: | :-: | :-: | :-: |
-| Voir projets, tâches, roadmap, activité, membres | ✓ | ✓ | ✓ | ✓ |
-| Filtres sauvegardés (personnels), tokens API (limités à son rôle) | ✓ | ✓ | ✓ | ✓ |
-| Quitter le workspace | ✓ | ✓ | ✓ | ✓ (s'il reste un owner) |
-| Créer, modifier, supprimer des tâches ; commenter | | ✓ | ✓ | ✓ |
-| Créer et modifier labels, jalons, cycles, releases | | ✓ | ✓ | ✓ |
-| Modifier ou supprimer son propre commentaire | | ✓ | ✓ | ✓ |
-| Supprimer le commentaire d'un autre | | | ✓ | ✓ |
-| Supprimer labels, jalons, cycles, releases | | | ✓ | ✓ |
-| Créer, modifier, archiver un projet ; lier un projet GitLab | | | ✓ | ✓ |
-| Inviter, changer le rôle, retirer un membre (hors owners) | | | ✓ | ✓ |
-| Renommer le workspace | | | ✓ | ✓ |
-| Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | ✓ |
+| Action | viewer | guest | member | admin | owner |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| Voir projets, tâches, roadmap, membres | ✓ | ✓ (ses projets) | ✓ | ✓ | ✓ |
+| Voir l'activité du workspace | ✓ | | ✓ | ✓ | ✓ |
+| Filtres sauvegardés et rappels (personnels), tokens API (limités à son rôle) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Quitter le workspace | ✓ | ✓ | ✓ | ✓ | ✓ (s'il reste un owner) |
+| Commenter ; modifier ou supprimer son propre commentaire | | ✓ | ✓ | ✓ | ✓ |
+| Créer, modifier, supprimer des tâches | | | ✓ | ✓ | ✓ |
+| Créer et modifier labels, jalons, cycles, releases | | | ✓ | ✓ | ✓ |
+| Supprimer le commentaire d'un autre | | | | ✓ | ✓ |
+| Supprimer labels, jalons, cycles, releases | | | | ✓ | ✓ |
+| Créer, modifier, archiver un projet ; lier un projet GitLab | | | | ✓ | ✓ |
+| Inviter, changer le rôle, retirer un membre (hors owners) ; choisir les projets d'un guest | | | | ✓ | ✓ |
+| Renommer le workspace | | | | ✓ | ✓ |
+| Nommer ou retirer un owner, transférer la propriété, supprimer le workspace | | | | | ✓ |
 
 L'administrateur de l'instance est un droit à part : il gère les comptes et l'inscription, pas le contenu des workspaces dont il n'est pas membre.
 

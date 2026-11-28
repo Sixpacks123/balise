@@ -37,7 +37,7 @@ export async function listComments(db: Db, actorId: string, workspaceId: string,
 }
 
 export async function addComment(db: Db, actorId: string, workspaceId: string, taskId: string, body: string) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireRole(db, workspaceId, actorId, 'guest')
   const task = await getTask(db, actorId, workspaceId, taskId)
   const id = await db.transaction(async (tx) => {
     const [row] = await tx.insert(comments).values({ workspaceId, taskId, authorId: actorId, body }).returning({ id: comments.id })
@@ -49,7 +49,8 @@ export async function addComment(db: Db, actorId: string, workspaceId: string, t
 }
 
 export async function updateComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string, body: string) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireRole(db, workspaceId, actorId, 'guest')
+  await getTask(db, actorId, workspaceId, taskId)
   const comment = await findComment(db, workspaceId, taskId, commentId)
   if (comment.authorId !== actorId) {
     throw createError({ status: 403, message: 'Only the author can edit a comment' })
@@ -63,7 +64,8 @@ export async function updateComment(db: Db, actorId: string, workspaceId: string
 }
 
 export async function deleteComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string) {
-  const role = await requireRole(db, workspaceId, actorId, 'member')
+  const role = await requireRole(db, workspaceId, actorId, 'guest')
+  await getTask(db, actorId, workspaceId, taskId)
   const comment = await findComment(db, workspaceId, taskId, commentId)
   if (comment.authorId !== actorId && !hasRole(role, 'admin')) {
     throw createError({ status: 403, message: 'Only the author or an admin can delete a comment' })

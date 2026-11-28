@@ -7,7 +7,9 @@ const open = defineModel<boolean>('open', { default: false })
 const { invite } = useInvitations()
 const { isOwner } = usePermissions()
 const toast = useToast()
-const state = reactive<AddMemberInput>({ email: '', role: 'member' })
+const state = reactive<AddMemberInput>({ email: '', role: 'member', projectIds: [] })
+const { projects } = useProjects()
+const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
 const roleItems = computed(() => roles.filter(role => role !== 'owner' || isOwner.value))
 const link = ref<{ url: string, emailSent: boolean }>()
 
@@ -19,7 +21,7 @@ watch(open, (value) => {
 
 async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
   try {
-    const result = await invite(event.data)
+    const result = await invite({ ...event.data, projectIds: event.data.role === 'guest' ? event.data.projectIds : [] })
     state.email = ''
     if (result.invited) {
       link.value = { url: result.url, emailSent: result.emailSent }
@@ -66,6 +68,21 @@ async function onSubmit(event: FormSubmitEvent<AddMemberInput>) {
         </UFormField>
         <UFormField label="Role" name="role">
           <USelect v-model="state.role" :items="roleItems" class="w-full" />
+        </UFormField>
+        <UFormField
+          v-if="state.role === 'guest'"
+          label="Projects"
+          name="projectIds"
+          description="A guest only sees these projects. They can read and comment, not edit."
+        >
+          <USelectMenu
+            v-model="state.projectIds"
+            :items="projectItems"
+            value-key="value"
+            multiple
+            placeholder="Choose projects"
+            class="w-full"
+          />
         </UFormField>
         <UButton type="submit" label="Add" />
       </UForm>
