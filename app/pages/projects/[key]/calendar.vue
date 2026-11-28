@@ -7,7 +7,7 @@ const emit = defineEmits<{ open: [task: TaskItem] }>()
 const { t, locale } = useI18n()
 const month = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 const title = computed(() => month.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
-const today = new Date().toISOString().slice(0, 10)
+const today = localDay()
 
 function iso(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
