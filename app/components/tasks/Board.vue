@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LayoutGroup, MotionConfig, motion } from 'motion-v'
+import { LayoutGroup, motion } from 'motion-v'
 import { taskStatuses, type TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{
@@ -30,8 +30,6 @@ const { canEdit } = usePermissions()
 const dragged = ref<TaskItem>()
 const target = ref<TaskStatus>()
 
-const spring = { type: 'spring', stiffness: 520, damping: 38, mass: 0.8 } as const
-
 function drop(status: TaskStatus, before?: TaskItem) {
   const task = dragged.value
   dragged.value = undefined
@@ -55,81 +53,79 @@ function assigneeName(task: TaskItem) {
 </script>
 
 <template>
-  <MotionConfig reduced-motion="user" :transition="spring">
-    <LayoutGroup>
-      <div class="flex h-full gap-4 overflow-x-auto">
-        <motion.section
-          v-for="status in columns"
-          :key="status"
-          layout-scroll
-          class="flex min-w-60 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl p-2 ring-2 ring-transparent transition-shadow"
-          :class="[columnTints[status], target === status && 'ring-primary/40']"
-          @dragover.prevent="target = status"
-          @dragleave.self="target = undefined"
-          @drop="drop(status)"
+  <LayoutGroup>
+    <div class="flex h-full gap-4 overflow-x-auto">
+      <motion.section
+        v-for="status in columns"
+        :key="status"
+        layout-scroll
+        class="flex min-w-60 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl p-2 ring-2 ring-transparent transition-shadow"
+        :class="[columnTints[status], target === status && 'ring-primary/40']"
+        @dragover.prevent="target = status"
+        @dragleave.self="target = undefined"
+        @drop="drop(status)"
+      >
+        <h2 class="flex items-center gap-1.5 px-1.5 py-1 font-display text-base font-semibold text-highlighted">
+          <UIcon :name="statusMeta[status].icon" class="size-4" :class="statusMeta[status].iconClass" />
+          {{ statusMeta[status].label }}
+          <UBadge
+            :label="String(columnTasks(status).length)"
+            :color="statusMeta[status].color"
+            variant="solid"
+            size="sm"
+          />
+        </h2>
+        <motion.div
+          v-for="task in columnTasks(status)"
+          :key="task.id"
+          :layout-id="task.id"
+          layout="position"
+          :initial="{ opacity: 0, y: 12, scale: 0.97 }"
+          :animate="{ opacity: dragged?.id === task.id ? 0.4 : 1, y: 0, scale: 1 }"
+          :while-hover="{ y: -2 }"
+          class="shrink-0"
         >
-          <h2 class="flex items-center gap-1.5 px-1.5 py-1 font-display text-base font-semibold text-highlighted">
-            <UIcon :name="statusMeta[status].icon" class="size-4" :class="statusMeta[status].iconClass" />
-            {{ statusMeta[status].label }}
-            <UBadge
-              :label="String(columnTasks(status).length)"
-              :color="statusMeta[status].color"
-              variant="solid"
-              size="sm"
-            />
-          </h2>
-          <motion.div
-            v-for="task in columnTasks(status)"
-            :key="task.id"
-            :layout-id="task.id"
-            layout="position"
-            :initial="{ opacity: 0, y: 12, scale: 0.97 }"
-            :animate="{ opacity: dragged?.id === task.id ? 0.4 : 1, y: 0, scale: 1 }"
-            :while-hover="{ y: -2 }"
-            class="shrink-0"
+          <UCard
+            :draggable="canEdit"
+            class="cursor-pointer rounded-xl shadow-xs ring-0 transition-shadow hover:shadow-md"
+            :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
+            @dragstart="dragged = task"
+            @dragend="dragged = undefined; target = undefined"
+            @drop.stop="drop(status, task)"
+            @click="emit('open', task)"
           >
-            <UCard
-              :draggable="canEdit"
-              class="cursor-pointer rounded-xl shadow-xs ring-0 transition-shadow hover:shadow-md"
-              :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
-              @dragstart="dragged = task"
-              @dragend="dragged = undefined; target = undefined"
-              @drop.stop="drop(status, task)"
-              @click="emit('open', task)"
-            >
-              <p class="text-sm text-highlighted">
-                <UIcon v-if="openBlockers(task).length" name="i-lucide-lock" class="size-3.5 text-warning align-middle" />
-                <ULink
-                  :to="taskPath(task.ref)"
-                  draggable="false"
-                  class="text-highlighted"
-                  @click.stop
-                >
-                  {{ task.title }}
-                </ULink>
-              </p>
-              <TasksLabels :label-ids="task.labelIds" :labels="labels" />
-              <div class="flex items-center justify-between gap-2 text-xs text-muted">
-                <span class="flex items-center gap-1.5">
-                  <UIcon
-                    v-if="task.priority !== 'none'"
-                    :name="priorityMeta[task.priority].icon"
-                    class="size-4"
-                    :class="priorityMeta[task.priority].iconClass"
-                    :title="priorityMeta[task.priority].label"
-                  />
-                  {{ task.ref }}
-                  <GitlabMergeRequestBadge v-if="mergeRequests?.[task.id]" :merge-request="mergeRequests[task.id]!" />
-                </span>
-                <span class="flex items-center gap-2">
-                  <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="status === 'done'" />
-                  <TasksAssignee v-if="assigneeName(task)" :name="assigneeName(task)!" compact />
-                </span>
-              </div>
-            </UCard>
-          </motion.div>
-        </motion.section>
-      </div>
-    </LayoutGroup>
-  </MotionConfig>
+            <p class="text-sm text-highlighted">
+              <UIcon v-if="openBlockers(task).length" name="i-lucide-lock" class="size-3.5 text-warning align-middle" />
+              <ULink
+                :to="taskPath(task.ref)"
+                draggable="false"
+                class="text-highlighted"
+                @click.stop
+              >
+                {{ task.title }}
+              </ULink>
+            </p>
+            <TasksLabels :label-ids="task.labelIds" :labels="labels" />
+            <div class="flex items-center justify-between gap-2 text-xs text-muted">
+              <span class="flex items-center gap-1.5">
+                <UIcon
+                  v-if="task.priority !== 'none'"
+                  :name="priorityMeta[task.priority].icon"
+                  class="size-4"
+                  :class="priorityMeta[task.priority].iconClass"
+                  :title="priorityMeta[task.priority].label"
+                />
+                {{ task.ref }}
+                <GitlabMergeRequestBadge v-if="mergeRequests?.[task.id]" :merge-request="mergeRequests[task.id]!" />
+              </span>
+              <span class="flex items-center gap-2">
+                <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="status === 'done'" />
+                <TasksAssignee v-if="assigneeName(task)" :name="assigneeName(task)!" compact />
+              </span>
+            </div>
+          </UCard>
+        </motion.div>
+      </motion.section>
+    </div>
+  </LayoutGroup>
 </template>

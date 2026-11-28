@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { AnimatePresence, motion } from 'motion-v'
+
 const props = defineProps<{ tasks: Overview['openTasks'] }>()
 const emit = defineEmits<{ open: [workspaceId: string, path: string] }>()
 
@@ -35,8 +37,8 @@ const groups = computed(() => [
           size="sm"
         />
       </h3>
-      <ul role="list" class="divide-y divide-default">
-        <li v-for="task in group.tasks" :key="task.id">
+      <AnimatePresence as="ul" role="list" class="divide-y divide-default">
+        <motion.li v-for="(task, index) in group.tasks" :key="task.id" v-bind="listItem(index)">
           <button
             type="button"
             class="flex w-full items-center gap-3 rounded-md px-1 py-2 text-start text-sm hover:bg-elevated/50"
@@ -49,8 +51,8 @@ const groups = computed(() => [
             <span class="hidden shrink-0 text-xs text-dimmed sm:inline">{{ task.workspaceName }}</span>
             <span v-if="task.dueDate" class="shrink-0 text-xs" :class="task.dueDate < today ? 'text-error' : 'text-muted'">{{ shortDate(task.dueDate, locale) }}</span>
           </button>
-        </li>
-      </ul>
+        </motion.li>
+      </AnimatePresence>
     </section>
   </UPageCard>
 </template>
