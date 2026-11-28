@@ -1,7 +1,7 @@
 import { createError, defineEventHandler } from 'nuxt/server'
 import { scopeForMethod } from '../services/tokens'
 
-const publicPaths = ['/api/v1/openapi.json']
+const publicPaths = ['/api/v1/openapi.json', '/api/v1/docs']
 
 export default defineEventHandler(async (event) => {
   const path = event.url.pathname

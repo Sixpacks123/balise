@@ -1,5 +1,6 @@
 allowBuilds:
   '@parcel/watcher': false
+  '@scarf/scarf': false
   '@tailwindcss/oxide': false
   esbuild: false
   unrs-resolver: false
