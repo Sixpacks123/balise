@@ -1,0 +1,80 @@
+import { and, asc, eq, isNull, type SQL } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
+import type { Db } from '../db'
+import { projects } from '../db/schema'
+import { requireRole } from './access'
+import { logActivity } from './activity'
+
+const columns = {
+  id: projects.id,
+  key: projects.key,
+  name: projects.name,
+  description: projects.description,
+  archivedAt: projects.archivedAt,
+  createdAt: projects.createdAt
+}
+
+export type Project = { [K in keyof typeof columns]: typeof projects.$inferSelect[K] }
+
+export async function listProjects(db: Db, actorId: string, workspaceId: string, options: { includeArchived?: boolean } = {}) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  return db
+    .select(columns)
+    .from(projects)
+    .where(and(eq(projects.workspaceId, workspaceId), options.includeArchived ? undefined : isNull(projects.archivedAt)))
+    .orderBy(asc(projects.name))
+}
+
+async function findProject(db: Db, workspaceId: string, where: SQL) {
+  const [project] = await db.select(columns).from(projects).where(and(eq(projects.workspaceId, workspaceId), where))
+  if (!project) {
+    throw createError({ status: 404, message: 'Project not found' })
+  }
+  return project
+}
+
+export async function getProject(db: Db, actorId: string, workspaceId: string, projectId: string) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  return findProject(db, workspaceId, eq(projects.id, projectId))
+}
+
+export async function getProjectByKey(db: Db, actorId: string, workspaceId: string, key: string) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  return findProject(db, workspaceId, eq(projects.key, key.toUpperCase()))
+}
+
+export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string }) {
+  await requireRole(db, workspaceId, actorId, 'admin')
+  const project = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(projects).values({ workspaceId, ...input }).onConflictDoNothing().returning(columns)
+    if (row) {
+      await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: row.id, action: 'created', data: { key: row.key, name: row.name } })
+    }
+    return row
+  })
+  if (!project) {
+    throw createError({ status: 409, message: `A project with key ${input.key} already exists` })
+  }
+  return project
+}
+
+export async function updateProject(db: Db, actorId: string, workspaceId: string, projectId: string, input: { name?: string, description?: string, archived?: boolean }) {
+  await requireRole(db, workspaceId, actorId, 'admin')
+  const { archived, ...fields } = input
+  const values = { ...fields, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) }
+  if (!Object.keys(values).length) {
+    return findProject(db, workspaceId, eq(projects.id, projectId))
+  }
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(projects)
+      .set(values)
+      .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
+      .returning(columns)
+    if (!row) {
+      throw createError({ status: 404, message: 'Project not found' })
+    }
+    await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: row.id, action: 'updated', data: { key: row.key, fields: Object.keys(input) } })
+    return row
+  })
+}

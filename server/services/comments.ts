@@ -1,0 +1,75 @@
+import { and, asc, eq, type SQL } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
+import type { Db } from '../db'
+import { comments, users } from '../db/schema'
+import { hasRole, requireRole } from './access'
+import { logActivity } from './activity'
+import { getTask } from './tasks'
+
+const columns = {
+  id: comments.id,
+  taskId: comments.taskId,
+  authorId: comments.authorId,
+  authorName: users.name,
+  body: comments.body,
+  createdAt: comments.createdAt,
+  updatedAt: comments.updatedAt
+}
+
+function selectComments(db: Db, workspaceId: string, where: SQL) {
+  return db.select(columns).from(comments).leftJoin(users, eq(users.id, comments.authorId)).where(and(eq(comments.workspaceId, workspaceId), where))
+}
+
+async function findComment(db: Db, workspaceId: string, taskId: string, commentId: string) {
+  const [comment] = await db
+    .select({ id: comments.id, authorId: comments.authorId })
+    .from(comments)
+    .where(and(eq(comments.workspaceId, workspaceId), eq(comments.taskId, taskId), eq(comments.id, commentId)))
+  if (!comment) {
+    throw createError({ status: 404, message: 'Comment not found' })
+  }
+  return comment
+}
+
+export async function listComments(db: Db, actorId: string, workspaceId: string, taskId: string) {
+  await getTask(db, actorId, workspaceId, taskId)
+  return selectComments(db, workspaceId, eq(comments.taskId, taskId)).orderBy(asc(comments.createdAt))
+}
+
+export async function addComment(db: Db, actorId: string, workspaceId: string, taskId: string, body: string) {
+  await requireRole(db, workspaceId, actorId, 'member')
+  const task = await getTask(db, actorId, workspaceId, taskId)
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(comments).values({ workspaceId, taskId, authorId: actorId, body }).returning({ id: comments.id })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: row!.id, action: 'created', data: { taskId, ref: task.ref } })
+    return row!.id
+  })
+  const [comment] = await selectComments(db, workspaceId, eq(comments.id, id))
+  return comment!
+}
+
+export async function updateComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string, body: string) {
+  await requireRole(db, workspaceId, actorId, 'member')
+  const comment = await findComment(db, workspaceId, taskId, commentId)
+  if (comment.authorId !== actorId) {
+    throw createError({ status: 403, message: 'Only the author can edit a comment' })
+  }
+  await db.transaction(async (tx) => {
+    await tx.update(comments).set({ body, updatedAt: new Date() }).where(and(eq(comments.workspaceId, workspaceId), eq(comments.id, commentId)))
+    await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: commentId, action: 'updated', data: { taskId } })
+  })
+  const [updated] = await selectComments(db, workspaceId, eq(comments.id, commentId))
+  return updated!
+}
+
+export async function deleteComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string) {
+  const role = await requireRole(db, workspaceId, actorId, 'member')
+  const comment = await findComment(db, workspaceId, taskId, commentId)
+  if (comment.authorId !== actorId && !hasRole(role, 'admin')) {
+    throw createError({ status: 403, message: 'Only the author or an admin can delete a comment' })
+  }
+  await db.transaction(async (tx) => {
+    await tx.delete(comments).where(and(eq(comments.workspaceId, workspaceId), eq(comments.id, commentId)))
+    await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: commentId, action: 'deleted', data: { taskId } })
+  })
+}

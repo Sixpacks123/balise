@@ -1,0 +1,80 @@
+import * as z from 'zod'
+
+export const taskStatuses = ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'] as const
+export const taskPriorities = ['none', 'low', 'medium', 'high', 'urgent'] as const
+export const labelColors = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
+
+export type TaskStatus = typeof taskStatuses[number]
+export type TaskPriority = typeof taskPriorities[number]
+
+export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
+
+export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
+
+const title = z.string().trim().min(1).max(300)
+const description = z.string().max(20000)
+const dueDate = z.iso.date().nullable()
+
+export const createTaskSchema = z.object({
+  projectId: z.uuid(),
+  title,
+  description: description.default(''),
+  status: z.enum(taskStatuses).default('todo'),
+  priority: z.enum(taskPriorities).default('none'),
+  assigneeId: z.uuid().nullable().default(null),
+  dueDate: dueDate.default(null),
+  labelIds: z.array(z.uuid()).max(20).default([])
+})
+
+export const updateTaskSchema = z.object({
+  title: title.optional(),
+  description: description.optional(),
+  status: z.enum(taskStatuses).optional(),
+  priority: z.enum(taskPriorities).optional(),
+  assigneeId: z.uuid().nullable().optional(),
+  dueDate: dueDate.optional(),
+  labelIds: z.array(z.uuid()).max(20).optional(),
+  position: z.number().finite().optional()
+})
+
+const csv = <T extends z.ZodType>(item: T) => z.preprocess(
+  value => typeof value === 'string' ? value.split(',').filter(Boolean) : value,
+  z.array(item)
+)
+
+export const taskQuerySchema = z.object({
+  projectId: z.uuid().optional(),
+  status: csv(z.enum(taskStatuses)).optional(),
+  assigneeId: z.uuid().optional(),
+  labelId: z.uuid().optional(),
+  q: z.string().trim().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(200)
+})
+
+export const taskParamsSchema = z.object({
+  workspaceId: z.uuid(),
+  taskId: z.uuid()
+})
+
+export const createLabelSchema = z.object({
+  name: z.string().trim().min(1).max(50),
+  color: z.enum(labelColors).default('neutral')
+})
+
+export const labelParamsSchema = z.object({
+  workspaceId: z.uuid(),
+  labelId: z.uuid()
+})
+
+export const commentBodySchema = z.object({
+  body: z.string().trim().min(1).max(20000)
+})
+
+export const commentParamsSchema = taskParamsSchema.extend({
+  commentId: z.uuid()
+})
+
+export type CreateTaskInput = z.output<typeof createTaskSchema>
+export type UpdateTaskInput = z.output<typeof updateTaskSchema>
+export type TaskQuery = z.output<typeof taskQuerySchema>
+export type CreateLabelInput = z.output<typeof createLabelSchema>

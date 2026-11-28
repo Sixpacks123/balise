@@ -1,0 +1,23 @@
+import * as z from 'zod'
+
+export const projectKeySchema = z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{1,9}$/, 'Key must be 2 to 10 letters or digits, starting with a letter')
+
+export const createProjectSchema = z.object({
+  key: projectKeySchema,
+  name: z.string().trim().min(1).max(100),
+  description: z.string().max(5000).default('')
+})
+
+export const updateProjectSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  description: z.string().max(5000).optional(),
+  archived: z.boolean().optional()
+})
+
+export const projectParamsSchema = z.object({
+  workspaceId: z.uuid(),
+  projectId: z.uuid()
+})
+
+export type CreateProjectInput = z.input<typeof createProjectSchema>
+export type UpdateProjectInput = z.output<typeof updateProjectSchema>

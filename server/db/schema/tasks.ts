@@ -1,0 +1,59 @@
+import { date, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { projects } from './projects'
+import { users } from './users'
+import { workspaces } from './workspaces'
+
+export const taskStatus = pgEnum('task_status', ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'])
+export const taskPriority = pgEnum('task_priority', ['none', 'low', 'medium', 'high', 'urgent'])
+
+export const tasks = pgTable('tasks', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  number: integer().notNull(),
+  title: text().notNull(),
+  description: text().notNull().default(''),
+  status: taskStatus().notNull().default('todo'),
+  priority: taskPriority().notNull().default('none'),
+  assigneeId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  dueDate: date(),
+  position: doublePrecision().notNull().default(0),
+  createdById: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  unique().on(t.projectId, t.number),
+  index().on(t.workspaceId, t.projectId, t.status),
+  index().on(t.workspaceId, t.assigneeId)
+])
+
+export const labels = pgTable('labels', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  color: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  unique().on(t.workspaceId, t.name)
+])
+
+export const taskLabels = pgTable('task_labels', {
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  labelId: uuid().notNull().references(() => labels.id, { onDelete: 'cascade' })
+}, t => [
+  primaryKey({ columns: [t.taskId, t.labelId] }),
+  index().on(t.labelId)
+])
+
+export const comments = pgTable('comments', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  taskId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  authorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  body: text().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  index().on(t.taskId, t.createdAt)
+])

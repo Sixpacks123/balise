@@ -15,6 +15,13 @@
       "when": 1795863014214,
       "tag": "0001_api_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795864573193,
+      "tag": "0002_phase1_tasks",
+      "breakpoints": true
     }
   ]
 }
