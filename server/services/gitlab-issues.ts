@@ -1,13 +1,13 @@
-import { and, asc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { GitlabSyncMode } from '#shared/schemas/gitlab'
-import type { TaskStatus } from '#shared/schemas/tasks'
+import type { CreateTaskInput, TaskStatus } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { gitlabLinks, gitlabTaskIssues, projects, tasks, type GitlabIssueSnapshot } from '../db/schema'
 import { requireRole } from './access'
 import { logActivity } from './activity'
 import { getLink, issueItem, issueSnapshot, upsertItems, type GitlabClient, type GitlabLink } from './gitlab'
-import { createTask, getTask } from './tasks'
+import { getTask, insertTask, scheduleNextOccurrenceOf } from './tasks'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 type TaskIssue = typeof gitlabTaskIssues.$inferSelect
@@ -50,12 +50,13 @@ export function changedFields(from: GitlabIssueSnapshot, to: GitlabIssueSnapshot
   return Object.fromEntries(fields.filter(field => from[field] !== to[field]).map(field => [field, to[field]]))
 }
 
-async function loadTask(db: Db | Tx, workspaceId: string, taskId: string): Promise<LocalTask> {
-  const [task] = await db
+async function loadTask(db: Db | Tx, workspaceId: string, taskId: string, lock = false): Promise<LocalTask> {
+  const query = db
     .select({ id: tasks.id, key: projects.key, number: tasks.number, title: tasks.title, description: tasks.description, status: tasks.status, dueDate: tasks.dueDate })
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
+  const [task] = lock ? await query.for('update', { of: tasks }) : await query
   if (!task) {
     throw createError({ status: 404, message: 'Task not found' })
   }
@@ -63,8 +64,19 @@ async function loadTask(db: Db | Tx, workspaceId: string, taskId: string): Promi
   return { ...rest, ref: `${key}-${number}` }
 }
 
-// Writes what GitLab decided straight to the task, without queuing a push back.
-async function applyToTask(tx: Tx, workspaceId: string, task: LocalTask, merged: GitlabIssueSnapshot, conflicts: Conflict[]) {
+function isUniqueViolation(error: unknown) {
+  const { code, cause } = error as { code?: string, cause?: { code?: string } }
+  return code === '23505' || cause?.code === '23505'
+}
+
+/**
+ * Writes the merge result straight to the task, without queuing a push back.
+ * `read` is the task the merge was computed from: a field edited since then keeps its newer value and goes out with the next push.
+ */
+async function applyToTask(tx: Tx, workspaceId: string, read: LocalTask, result: GitlabIssueSnapshot, conflicts: Conflict[]) {
+  const task = await loadTask(tx, workspaceId, read.id, true)
+  const [before, now] = [taskSnapshot(read), taskSnapshot(task)]
+  const merged = Object.fromEntries(fields.map(field => [field, before[field] === now[field] ? result[field] : now[field]])) as GitlabIssueSnapshot
   const changes: Partial<Pick<LocalTask, 'title' | 'description' | 'status' | 'dueDate'>> = {
     ...(merged.title !== task.title && { title: merged.title }),
     ...(merged.description !== task.description && { description: merged.description }),
@@ -74,6 +86,9 @@ async function applyToTask(tx: Tx, workspaceId: string, task: LocalTask, merged:
   if (Object.keys(changes).length) {
     await tx.update(tasks).set({ ...changes, updatedAt: new Date() }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, task.id)))
     await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: task.id, action: 'updated', data: { ref: task.ref, title: merged.title, fields: Object.keys(changes), source: 'gitlab', ...(changes.status && { status: changes.status }) } })
+    if (changes.status === 'done') {
+      await scheduleNextOccurrenceOf(tx, null, workspaceId, task.id)
+    }
   }
   if (conflicts.length) {
     await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: task.id, action: 'gitlab_conflict', data: { ref: task.ref, conflicts } })
@@ -100,10 +115,12 @@ export async function queueTaskPush(tx: Db | Tx, workspaceId: string, taskId: st
 async function pushTaskIssue(db: Db, client: GitlabClient, link: GitlabLink, issue: TaskIssue) {
   const startedAt = new Date()
   const task = await loadTask(db, link.workspaceId, issue.taskId)
-  const remote = issueSnapshot(await client.getIssue(link.gitlabProjectId, issue.issueIid))
+  const current = await client.getIssue(link.gitlabProjectId, issue.issueIid)
+  const remote = issueSnapshot(current)
   const { merged, conflicts } = mergeIssue(issue.snapshot, taskSnapshot(task), remote)
   const outgoing = changedFields(remote, merged)
-  const agreed = Object.keys(outgoing).length ? issueSnapshot(await client.updateIssue(link.gitlabProjectId, issue.issueIid, outgoing)) : remote
+  const written = Object.keys(outgoing).length ? await client.updateIssue(link.gitlabProjectId, issue.issueIid, outgoing) : current
+  const agreed = issueSnapshot(written)
   const changedSince = sql`${gitlabTaskIssues.pendingAt} > ${startedAt.toISOString()}`
   await db.transaction(async (tx) => {
     await applyToTask(tx, link.workspaceId, task, merged, conflicts)
@@ -111,6 +128,7 @@ async function pushTaskIssue(db: Db, client: GitlabClient, link: GitlabLink, iss
       .update(gitlabTaskIssues)
       .set({
         snapshot: agreed,
+        remoteUpdatedAt: new Date(written.updated_at),
         syncedAt: new Date(),
         attempts: 0,
         lastError: null,
@@ -139,7 +157,8 @@ export async function pushPending(db: Db, client: GitlabClient, limit = 50) {
     } catch (error) {
       const { status, message = 'GitLab push failed' } = error as { status?: number, message?: string }
       failed.push(`${link.path}#${issue.issueIid}: ${message}`)
-      if (status === 404) {
+      // GitLab also answers 404 when the token lost access to the project: only a readable project proves the issue is gone.
+      if (status === 404 && await client.getProject(String(link.gitlabProjectId)).then(() => true, () => false)) {
         await forgetIssue(db, link.workspaceId, issue, 'deleted')
         continue
       }
@@ -162,13 +181,16 @@ async function forgetIssue(db: Db, workspaceId: string, issue: TaskIssue, reason
   })
 }
 
-/** An issue read from a webhook or the catch-up job. Our own writes come back equal to the snapshot and stop here. */
-export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, remote: GitlabIssueSnapshot) {
+/**
+ * An issue read from a webhook or the catch-up job. Our own writes come back equal to the snapshot and stop here;
+ * a late webhook or a list read before our last write is older than what we have and stops too.
+ */
+export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, remote: GitlabIssueSnapshot, updatedAt: Date) {
   if (link.mode !== 'two_way') {
     return
   }
   const [issue] = await db.select().from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
-  if (!issue || Object.keys(changedFields(issue.snapshot, remote)).length === 0) {
+  if (!issue || updatedAt <= issue.remoteUpdatedAt || Object.keys(changedFields(issue.snapshot, remote)).length === 0) {
     return
   }
   const task = await loadTask(db, link.workspaceId, issue.taskId)
@@ -178,7 +200,7 @@ export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, re
     await applyToTask(tx, link.workspaceId, task, merged, conflicts)
     await tx
       .update(gitlabTaskIssues)
-      .set({ snapshot: remote, syncedAt: new Date(), ...(outgoing && { pendingAt: new Date(), nextAttemptAt: new Date() }) })
+      .set({ snapshot: remote, remoteUpdatedAt: updatedAt, syncedAt: new Date(), ...(outgoing && { pendingAt: new Date(), nextAttemptAt: new Date() }) })
       .where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.id, issue.id)))
     if (outgoing) {
       await notifyPush(tx)
@@ -225,16 +247,23 @@ export async function getTaskIssue(db: Db, actorId: string, workspaceId: string,
   }
 }
 
-async function saveLink(db: Db, actorId: string, link: GitlabLink, task: LocalTask, issue: Parameters<typeof issueItem>[0], action: 'created' | 'linked' | 'imported') {
-  const remote = issueSnapshot(issue)
-  await db.transaction(async (tx) => {
-    await tx.insert(gitlabTaskIssues).values({ workspaceId: link.workspaceId, linkId: link.id, taskId: task.id, issueIid: issue.iid, url: issue.web_url, snapshot: remote })
-    await logActivity(tx, { workspaceId: link.workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'gitlab_issue_linked', data: { ref: task.ref, iid: issue.iid, url: issue.web_url, how: action } })
-    if (action === 'linked') {
-      await applyToTask(tx, link.workspaceId, task, remote, [])
+type RemoteIssue = Parameters<typeof issueItem>[0]
+
+async function insertLink(tx: Tx, actorId: string, link: GitlabLink, task: Pick<LocalTask, 'id' | 'ref'>, issue: RemoteIssue, how: 'created' | 'linked' | 'imported') {
+  await tx.insert(gitlabTaskIssues).values({ workspaceId: link.workspaceId, linkId: link.id, taskId: task.id, issueIid: issue.iid, url: issue.web_url, snapshot: issueSnapshot(issue), remoteUpdatedAt: new Date(issue.updated_at) })
+  await logActivity(tx, { workspaceId: link.workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'gitlab_issue_linked', data: { ref: task.ref, iid: issue.iid, url: issue.web_url, how } })
+}
+
+// Unique constraints settle concurrent writes, such as two links of the same issue: the loser rolls back and gets a 409.
+async function uniqueTransaction<T>(db: Db, run: (tx: Tx) => Promise<T>, message = 'This task or GitLab issue is already linked') {
+  try {
+    return await db.transaction(run)
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw createError({ status: 409, message })
     }
-  })
-  await upsertItems(db, link, [issueItem(issue)])
+    throw error
+  }
 }
 
 export async function createTaskIssue(db: Db, client: GitlabClient, actorId: string, workspaceId: string, taskId: string) {
@@ -243,7 +272,8 @@ export async function createTaskIssue(db: Db, client: GitlabClient, actorId: str
   const link = await twoWayLink(db, workspaceId, task.projectId)
   await assertFree(db, workspaceId, link, taskId, null)
   const issue = await client.createIssue(link.gitlabProjectId, taskSnapshot(task))
-  await saveLink(db, actorId, link, task, issue, 'created')
+  await uniqueTransaction(db, tx => insertLink(tx, actorId, link, task, issue, 'created'))
+  await upsertItems(db, link, [issueItem(issue)])
   return getTaskIssue(db, actorId, workspaceId, taskId)
 }
 
@@ -255,7 +285,11 @@ export async function linkTaskIssue(db: Db, client: GitlabClient, actorId: strin
   await assertFree(db, workspaceId, link, taskId, null)
   await assertFree(db, workspaceId, link, null, iid)
   const issue = await client.getIssue(link.gitlabProjectId, iid)
-  await saveLink(db, actorId, link, task, issue, 'linked')
+  await uniqueTransaction(db, async (tx) => {
+    await insertLink(tx, actorId, link, task, issue, 'linked')
+    await applyToTask(tx, workspaceId, task, issueSnapshot(issue), [])
+  })
+  await upsertItems(db, link, [issueItem(issue)])
   return getTaskIssue(db, actorId, workspaceId, taskId)
 }
 
@@ -278,7 +312,7 @@ export async function importIssue(db: Db, client: GitlabClient, actorId: string,
   await assertFree(db, workspaceId, link, null, iid)
   const issue = await client.getIssue(link.gitlabProjectId, iid)
   const remote = issueSnapshot(issue)
-  const task = await createTask(db, actorId, workspaceId, {
+  const input: CreateTaskInput = {
     projectId,
     parentId: null,
     title: remote.title.slice(0, 300),
@@ -292,9 +326,14 @@ export async function importIssue(db: Db, client: GitlabClient, actorId: string,
     milestoneId: null,
     cycleId: null,
     releaseIds: []
+  }
+  const taskId = await uniqueTransaction(db, async (tx) => {
+    const id = await insertTask(tx, actorId, workspaceId, input)
+    await insertLink(tx, actorId, link, await loadTask(tx, workspaceId, id), issue, 'imported')
+    return id
   })
-  await saveLink(db, actorId, link, task, issue, 'imported')
-  return task
+  await upsertItems(db, link, [issueItem(issue)])
+  return getTask(db, actorId, workspaceId, taskId)
 }
 
 export async function setSyncMode(db: Db, client: GitlabClient, actorId: string, workspaceId: string, projectId: string, mode: GitlabSyncMode) {
@@ -304,15 +343,12 @@ export async function setSyncMode(db: Db, client: GitlabClient, actorId: string,
     throw createError({ status: 404, message: 'Project is not linked to GitLab' })
   }
   if (mode === 'two_way') {
-    const [other] = await db.select({ id: gitlabLinks.id }).from(gitlabLinks).where(and(eq(gitlabLinks.gitlabProjectId, link.gitlabProjectId), eq(gitlabLinks.mode, 'two_way'), ne(gitlabLinks.id, link.id)))
-    if (other) {
-      throw createError({ status: 409, message: 'This GitLab project is already synced two-way from another Balise project' })
-    }
     if (!(await client.tokenScopes()).includes('api')) {
       throw createError({ status: 400, message: 'The GitLab token needs the api scope to write to GitLab' })
     }
   }
-  await db.transaction(async (tx) => {
+  // The partial unique index allows one two-way link per GitLab project, across workspaces.
+  await uniqueTransaction(db, async (tx) => {
     await tx.update(gitlabLinks).set({ mode }).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.id, link.id)))
     // Back to two-way: reconcile every linked task, since nothing was pushed in between.
     await tx
@@ -323,6 +359,6 @@ export async function setSyncMode(db: Db, client: GitlabClient, actorId: string,
     if (mode === 'two_way') {
       await notifyPush(tx)
     }
-  })
+  }, 'This GitLab project is already synced two-way elsewhere')
   return getLink(db, actorId, workspaceId, projectId)
 }

@@ -42,13 +42,17 @@ async function onMode(value: boolean) {
   savingMode.value = false
 }
 
+const importing = ref<string>()
+
 async function onImport(item: Item) {
+  importing.value = item.id
   try {
     const task = await importIssue(Number(item.externalId))
     toast.add({ title: t('gitlab.imported', { ref: task.ref }), color: 'success' })
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
+  importing.value = undefined
 }
 
 const kindLabels: Record<GitlabItemKind, string> = {
@@ -84,8 +88,8 @@ const columns = computed<TableColumn<Item>[]>(() => [
     cell: ({ row }) => {
       const task = props.tasks.find(item => item.id === row.original.taskId)
       if (task) return task.ref
-      if (twoWay.value && canEdit.value && row.original.kind === 'issue') {
-        return h(UButton, { label: t('gitlab.import'), size: 'xs', color: 'neutral', variant: 'outline', onClick: () => onImport(row.original) })
+      if (!row.original.taskId && twoWay.value && canEdit.value && row.original.kind === 'issue') {
+        return h(UButton, { label: t('gitlab.import'), size: 'xs', color: 'neutral', variant: 'outline', loading: importing.value === row.original.id, onClick: () => onImport(row.original) })
       }
       return null
     }

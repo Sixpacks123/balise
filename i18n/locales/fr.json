@@ -44,7 +44,13 @@
     "timeline": {
       "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
       "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
-      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité."
+      "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
+      "fields": {
+        "title": "titre",
+        "description": "description",
+        "closed": "état",
+        "dueDate": "échéance"
+      }
     }
   }
 }

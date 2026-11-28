@@ -32,7 +32,7 @@ function describe(entry: typeof entries.value[number]) {
     return t(`tasks.timeline.${entry.action === 'gitlab_issue_linked' ? 'gitlabLinked' : 'gitlabUnlinked'}`, { actor, iid: entry.data.iid })
   }
   if (entry.action === 'gitlab_conflict') {
-    return t('tasks.timeline.gitlabConflict', { fields: (entry.data.conflicts as { field: string }[] | undefined ?? []).map(conflict => conflict.field).join(', ') })
+    return t('tasks.timeline.gitlabConflict', { fields: (entry.data.conflicts as { field: string }[] | undefined ?? []).map(conflict => t(`tasks.timeline.fields.${conflict.field}`)).join(', ') })
   }
   if (entry.action === 'created') {
     return `${actor} created the task`

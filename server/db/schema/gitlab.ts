@@ -53,6 +53,7 @@ export const gitlabTaskIssues = pgTable('gitlab_task_issues', {
   url: text().notNull(),
   snapshot: jsonb().$type<GitlabIssueSnapshot>().notNull(),
   syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  remoteUpdatedAt: timestamp({ withTimezone: true }).notNull(),
   pendingAt: timestamp({ withTimezone: true }),
   attempts: integer().notNull().default(0),
   nextAttemptAt: timestamp({ withTimezone: true }),

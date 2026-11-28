@@ -1,5 +1,5 @@
 {
-  "id": "ee1647cb-28a1-443a-ab69-ca10290e1bcc",
+  "id": "cef56a9b-4b9e-4b5e-9ce5-459e153371c5",
   "prevId": "f30b7bc5-59b2-4e10-8043-faf9d143c5f6",
   "version": "7",
   "dialect": "postgresql",
@@ -2726,6 +2726,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "remote_updated_at": {
+          "name": "remote_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         },
         "pending_at": {
           "name": "pending_at",

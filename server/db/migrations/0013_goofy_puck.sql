@@ -8,6 +8,7 @@ CREATE TABLE "gitlab_task_issues" (
 	"url" text NOT NULL,
 	"snapshot" jsonb NOT NULL,
 	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"remote_updated_at" timestamp with time zone NOT NULL,
 	"pending_at" timestamp with time zone,
 	"attempts" integer DEFAULT 0 NOT NULL,
 	"next_attempt_at" timestamp with time zone,

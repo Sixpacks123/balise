@@ -205,7 +205,7 @@ export async function syncLink(db: Db, client: GitlabClient, link: GitlabLink) {
   const count = await upsertItems(db, link, items)
   for (const item of items) {
     if (item.issue) {
-      await applyRemoteIssue(db, link, Number(item.externalId), item.issue)
+      await applyRemoteIssue(db, link, Number(item.externalId), item.issue, item.updatedAt)
     }
   }
   await db.update(gitlabLinks).set({ lastSyncedAt: startedAt }).where(and(eq(gitlabLinks.workspaceId, link.workspaceId), eq(gitlabLinks.id, link.id)))
@@ -224,7 +224,7 @@ export async function handleWebhook(db: Db, payload: GitlabWebhook) {
   for (const link of links) {
     await upsertItems(db, link, [item])
     if (item.issue) {
-      await applyRemoteIssue(db, link, Number(item.externalId), item.issue)
+      await applyRemoteIssue(db, link, Number(item.externalId), item.issue, item.updatedAt)
     }
   }
   return links.length
@@ -252,11 +252,11 @@ export async function linkProject(db: Db, client: GitlabClient, actorId: string,
       .values({ workspaceId, projectId, gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url })
       .onConflictDoUpdate({ target: gitlabLinks.projectId, set: { gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url, mode: 'read', lastSyncedAt: null } })
       .returning()
-    await logActivity(tx, { workspaceId, actorId, entityType: 'gitlab', entityId: projectId, action: 'linked', data: { path: row!.path } })
+    await tx.delete(gitlabItems).where(and(eq(gitlabItems.workspaceId, workspaceId), eq(gitlabItems.linkId, row!.id)))
+    const unlinked = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, row!.id))).returning({ id: gitlabTaskIssues.id })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'gitlab', entityId: projectId, action: 'linked', data: { path: row!.path, unlinkedIssues: unlinked.length } })
     return row!
   })
-  await db.delete(gitlabItems).where(and(eq(gitlabItems.workspaceId, workspaceId), eq(gitlabItems.linkId, link.id)))
-  await db.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, link.id)))
   await syncLink(db, client, link)
   return getLink(db, actorId, workspaceId, projectId)
 }

@@ -276,7 +276,7 @@ export async function createTask(db: Db, actorId: string, workspaceId: string, i
   })
 }
 
-async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: CreateTaskInput) {
+export async function insertTask(tx: Tx, actorId: string | null, workspaceId: string, input: CreateTaskInput) {
   const [project] = await tx
     .update(projects)
     .set({ taskCounter: sql`${projects.taskCounter} + 1` })
@@ -297,7 +297,12 @@ async function insertTask(tx: Tx, actorId: string, workspaceId: string, input: C
   return row!.id
 }
 
-async function scheduleNextOccurrence(tx: Tx, actorId: string, workspaceId: string, task: Task) {
+/** For a task marked done outside updateTask, such as from GitLab. */
+export async function scheduleNextOccurrenceOf(tx: Tx, actorId: string | null, workspaceId: string, taskId: string) {
+  await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))
+}
+
+async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceId: string, task: Task) {
   if (!task.recurrence) {
     return
   }

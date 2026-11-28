@@ -22,7 +22,7 @@ function json(body: unknown, status = 200) {
 /** An in-memory GitLab project: enough of the API for issues. */
 function fakeGitlab(id: number, scopes = ['api']) {
   const issues = new Map<number, Issue>()
-  const state = { failWrites: false, writes: 0 }
+  const state: { failWrites: boolean, hideProject: boolean, writes: number, onWrite?: () => Promise<unknown> } = { failWrites: false, hideProject: false, writes: 0 }
   const fetch = vi.fn(async (input: URL | string, init?: RequestInit) => {
     const url = new URL(input)
     const method = init?.method ?? 'GET'
@@ -33,7 +33,10 @@ function fakeGitlab(id: number, scopes = ['api']) {
     if (url.pathname === '/api/v4/projects/group%2Fbalise') {
       return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise' })
     }
-    if (!url.pathname.startsWith(`/api/v4/projects/${id}/`)) {
+    if (url.pathname === `/api/v4/projects/${id}` && !state.hideProject) {
+      return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise' })
+    }
+    if (!url.pathname.startsWith(`/api/v4/projects/${id}/`) || state.hideProject) {
       return json({ message: '404 Not found' }, 404)
     }
     const path = url.pathname.replace(`/api/v4/projects/${id}`, '')
@@ -54,16 +57,23 @@ function fakeGitlab(id: number, scopes = ['api']) {
     }
     if (issue && method === 'PUT') {
       state.writes++
+      await state.onWrite?.()
       if (body.title !== undefined) issue.title = body.title
       if (body.description !== undefined) issue.description = body.description
       if (body.due_date !== undefined) issue.due_date = body.due_date || null
       if (body.state_event) issue.state = body.state_event === 'close' ? 'closed' : 'opened'
-      issue.updated_at = new Date().toISOString()
+      touch(issue)
     }
     return json(issue ?? [])
   })
   vi.stubGlobal('fetch', fetch)
   return { issues, state, fetch }
+}
+
+/** GitLab bumps updated_at on every change; one second later keeps the order clear. */
+function touch(issue: Issue, changes: Partial<Issue> = {}) {
+  Object.assign(issue, changes, { updated_at: new Date(Math.max(Date.now(), Date.parse(issue.updated_at) + 1000)).toISOString() })
+  return issue
 }
 
 afterEach(() => {
@@ -122,6 +132,76 @@ describe('mergeIssue', () => {
 })
 
 describe('gitlab two-way sync', () => {
+  it('ignores a GitLab state older than the last one it applied', async () => {
+    const { owner, workspace, task, id, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    const old = { ...gitlab.issues.get(1)!, title: 'Old title' }
+    touch(gitlab.issues.get(1)!, { title: 'New title' })
+    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+
+    await handleWebhook(db, issueHook(id, old))
+
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'New title' })
+  })
+
+  it('keeps a task edit made while its push is in flight, and pushes it next', async () => {
+    const { owner, workspace, task, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    await updateTask(db, owner.id, workspace.id, task.id, { dueDate: '2026-12-01' })
+    touch(gitlab.issues.get(1)!, { title: 'GitLab title' })
+    gitlab.state.onWrite = async () => {
+      gitlab.state.onWrite = undefined
+      await updateTask(db, owner.id, workspace.id, task.id, { title: 'Edited during push' })
+    }
+
+    await pushPending(db, client)
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'Edited during push', dueDate: '2026-12-01' })
+    expect((await mapping(task.id))!.pendingAt).not.toBeNull()
+
+    await pushPending(db, client)
+    expect(gitlab.issues.get(1)).toMatchObject({ title: 'Edited during push', due_date: '2026-12-01' })
+  })
+
+  it('creates the next occurrence of a recurring task closed in GitLab', async () => {
+    const { owner, workspace, project, task, id, gitlab } = await setup()
+    await updateTask(db, owner.id, workspace.id, task.id, { recurrence: 'weekly', dueDate: '2026-12-01' })
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    touch(gitlab.issues.get(1)!, { state: 'closed' })
+
+    await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
+
+    const [next] = await db.query.tasks.findMany({ where: (t, { and, eq, ne }) => and(eq(t.projectId, project.id), ne(t.id, task.id), eq(t.title, task.title)) })
+    expect(next).toMatchObject({ status: 'todo', dueDate: '2026-12-08', recurrence: 'weekly' })
+  })
+
+  it('keeps the link when GitLab hides the whole project, and drops it when only the issue is gone', async () => {
+    const { owner, workspace, task, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    await updateTask(db, owner.id, workspace.id, task.id, { title: 'Changed' })
+
+    gitlab.state.hideProject = true
+    await pushPending(db, client)
+    expect(await mapping(task.id)).toMatchObject({ attempts: 1, lastError: 'GitLab issue not found' })
+
+    gitlab.state.hideProject = false
+    gitlab.issues.delete(1)
+    await db.update(gitlabTaskIssues).set({ nextAttemptAt: new Date() }).where(eq(gitlabTaskIssues.taskId, task.id))
+    await pushPending(db, client)
+    expect(await mapping(task.id)).toBeUndefined()
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'Changed' })
+  })
+
+  it('imports an issue once when asked twice at the same time', async () => {
+    const { owner, workspace, project, task, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    gitlab.issues.set(2, { ...gitlab.issues.get(1)!, iid: 2, title: 'Imported', web_url: 'https://gitlab.test/group/balise/-/issues/2' })
+
+    const results = await Promise.allSettled([1, 2].map(() => importIssue(db, client, owner.id, workspace.id, project.id, 2)))
+
+    expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(await db.query.tasks.findMany({ where: (t, { and, eq }) => and(eq(t.projectId, project.id), eq(t.title, 'Imported')) })).toHaveLength(1)
+  })
+
   it('creates an issue from a task and pushes later task changes once, ignoring their webhook echo', async () => {
     const { owner, workspace, task, id, gitlab } = await setup()
 
@@ -145,7 +225,7 @@ describe('gitlab two-way sync', () => {
   it('applies GitLab changes to the task without pushing them back', async () => {
     const { owner, workspace, task, id, gitlab } = await setup()
     await createTaskIssue(db, client, owner.id, workspace.id, task.id)
-    Object.assign(gitlab.issues.get(1)!, { title: 'Renamed in GitLab', state: 'closed' })
+    touch(gitlab.issues.get(1)!, { title: 'Renamed in GitLab', state: 'closed' })
 
     await handleWebhook(db, issueHook(id, gitlab.issues.get(1)!))
 
@@ -158,7 +238,7 @@ describe('gitlab two-way sync', () => {
     const { owner, workspace, task, gitlab } = await setup()
     await createTaskIssue(db, client, owner.id, workspace.id, task.id)
     await updateTask(db, owner.id, workspace.id, task.id, { title: 'Balise title', dueDate: '2026-12-01' })
-    Object.assign(gitlab.issues.get(1)!, { title: 'GitLab title', due_date: '2026-12-24' })
+    touch(gitlab.issues.get(1)!, { title: 'GitLab title', due_date: '2026-12-24' })
 
     await pushPending(db, client)
 
@@ -186,7 +266,7 @@ describe('gitlab two-way sync', () => {
     const { owner, workspace, project, task, gitlab } = await setup()
     const other = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Other' })
     await createTaskIssue(db, client, owner.id, workspace.id, other.id)
-    Object.assign(gitlab.issues.get(1)!, { title: 'From GitLab', description: 'Details', due_date: '2026-12-24' })
+    touch(gitlab.issues.get(1)!, { title: 'From GitLab', description: 'Details', due_date: '2026-12-24' })
     gitlab.issues.set(2, { ...gitlab.issues.get(1)!, iid: 2, title: 'Second issue', web_url: 'https://gitlab.test/group/balise/-/issues/2' })
 
     await expect(linkTaskIssue(db, client, owner.id, workspace.id, task.id, 1)).rejects.toMatchObject({ status: 409 })
