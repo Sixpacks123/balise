@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateLabelInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
@@ -7,6 +7,18 @@ import { requireRole } from './access'
 import { logActivity } from './activity'
 
 const columns = { id: labels.id, name: labels.name, color: labels.color }
+
+/** Rejects the label ids that are not in the workspace. */
+export async function assertLabels(db: Db, workspaceId: string, labelIds: string[] | undefined) {
+  const ids = [...new Set(labelIds ?? [])]
+  if (!ids.length) {
+    return
+  }
+  const found = await db.select({ id: labels.id }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, ids)))
+  if (found.length !== ids.length) {
+    throw createError({ status: 400, message: 'Unknown label' })
+  }
+}
 
 export async function listLabels(db: Db, actorId: string, workspaceId: string) {
   await requireRole(db, workspaceId, actorId, 'viewer')

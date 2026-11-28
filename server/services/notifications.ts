@@ -1,16 +1,13 @@
-import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, isNull, lte, notInArray, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks } from '../db/schema'
 import { requireReader, requireRole } from './access'
-import { publishEvent } from './activity'
+import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
-
 export function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
-  return publishEvent(tx, workspaceId, { id: randomUUID(), entityType: 'notification', entityId: userId, action: 'created', actorId: null, createdAt: new Date() })
+  return publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
 }
 
 export async function listReminders(db: Db, actorId: string, workspaceId: string, taskId: string) {
