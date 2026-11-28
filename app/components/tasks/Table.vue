@@ -1,10 +1,21 @@
 <script setup lang="ts">
 import { h, resolveComponent } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
+import type { BulkTaskChanges } from '#shared/schemas/tasks'
 import type { TableColumn } from '@nuxt/ui'
 
-const props = defineProps<{ tasks: TaskItem[], members: MemberItem[], labels: LabelItem[] }>()
+const props = defineProps<{
+  tasks: TaskItem[]
+  members: MemberItem[]
+  labels: LabelItem[]
+  /** Enables multi-select and bulk actions. */
+  bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
+  milestones?: MilestoneItem[]
+}>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
+
+const toast = useToast()
+const UCheckbox = resolveComponent('UCheckbox')
 
 const UIcon = resolveComponent('UIcon')
 const UButton = resolveComponent('UButton')
@@ -27,7 +38,35 @@ function sortable(label: string): TableColumn<TaskItem>['header'] {
 
 const sorting = ref([{ id: 'ref', desc: true }])
 
+const selection = ref<Record<string, boolean>>({})
+const selectedIds = computed(() => props.tasks.filter(task => selection.value[task.id]).map(task => task.id))
+
+async function runBulk(action: (taskIds: string[]) => Promise<void>) {
+  try {
+    await action(selectedIds.value)
+    selection.value = {}
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
+  }
+}
+
+const selectColumn: TableColumn<TaskItem> = {
+  id: 'select',
+  header: ({ table }) => h(UCheckbox, {
+    'modelValue': table.getIsSomeRowsSelected() ? 'indeterminate' : table.getIsAllRowsSelected(),
+    'onUpdate:modelValue': (value: boolean | 'indeterminate') => table.toggleAllRowsSelected(!!value),
+    'aria-label': 'Select all'
+  }),
+  cell: ({ row }) => h(UCheckbox, {
+    'modelValue': row.getIsSelected(),
+    'onUpdate:modelValue': (value: boolean | 'indeterminate') => row.toggleSelected(!!value),
+    'aria-label': 'Select task'
+  }),
+  meta: { class: { th: 'w-10', td: 'w-10' } }
+}
+
 const columns = computed<TableColumn<TaskItem>[]>(() => [
+  ...props.bulk ? [selectColumn] : [],
   { accessorKey: 'number', id: 'ref', header: sortable('Ref'), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
@@ -60,11 +99,23 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     title="No task"
     description="Create a task or change the filters."
   />
+  <TasksBulkActions
+    v-if="bulk && selectedIds.length"
+    :count="selectedIds.length"
+    :members="members"
+    :labels="labels"
+    :milestones="milestones"
+    @update="changes => runBulk(ids => bulk!.update(ids, changes))"
+    @delete="runBulk(ids => bulk!.remove(ids))"
+    @clear="selection = {}"
+  />
   <UTable
-    v-else
+    v-if="tasks.length"
     v-model:sorting="sorting"
+    v-model:row-selection="selection"
     :data="tasks"
     :columns="columns"
+    :get-row-id="(task: TaskItem) => task.id"
     class="shrink-0 cursor-pointer"
     :ui="{
       base: 'table-fixed border-separate border-spacing-0',

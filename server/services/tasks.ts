@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { nextDueDate, taskRefPattern, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
@@ -121,6 +121,15 @@ async function findTask(db: Db | Tx, workspaceId: string, where: SQL, visible?: 
   }
   const [task] = await withLabels(db, workspaceId, [row], visible)
   return task!
+}
+
+async function findTasks(db: Db, workspaceId: string, taskIds: string[]) {
+  const ids = [...new Set(taskIds)]
+  const rows = await selectTasks(db, workspaceId, inArray(tasks.id, ids)).orderBy(asc(tasks.number))
+  if (rows.length !== ids.length) {
+    throw createError({ status: 404, message: 'Task not found' })
+  }
+  return withLabels(db, workspaceId, rows)
 }
 
 export async function getTask(db: Db, actorId: string, workspaceId: string, taskId: string) {
@@ -324,30 +333,60 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
+  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input))
+}
+
+async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput) {
+  const taskId = before.id
   const { labelIds, releaseIds, blockedByIds, ...fields } = input
+  await tx
+    .update(tasks)
+    .set({ ...fields, updatedAt: new Date() })
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
+  if (labelIds) {
+    await setLabels(tx, workspaceId, taskId, labelIds)
+  }
+  if (releaseIds) {
+    await setReleases(tx, workspaceId, taskId, releaseIds)
+  }
+  if (blockedByIds) {
+    await setBlockers(tx, workspaceId, taskId, blockedByIds)
+  }
+  if (input.status === 'done' && before.status !== 'done') {
+    await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))
+  }
+  const data: Record<string, unknown> = { ref: before.ref, title: input.title ?? before.title, fields: Object.keys(input) }
+  if (input.status && input.status !== before.status) {
+    data.status = input.status
+  }
+  await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
+  return findTask(tx, workspaceId, eq(tasks.id, taskId))
+}
+
+/** Same change on several tasks, in one transaction. Labels are added or removed, not replaced. */
+export async function updateTasks(db: Db, actorId: string, workspaceId: string, input: BulkUpdateTasksInput) {
+  await requireRole(db, workspaceId, actorId, 'member')
+  const { taskIds, addLabelIds, removeLabelIds, ...fields } = input
+  const before = await findTasks(db, workspaceId, taskIds)
+  const projectIds = [...new Set(before.map(task => task.projectId))]
+  for (const projectId of projectIds) {
+    await assertAssignee(db, workspaceId, projectId, fields.assigneeId)
+  }
+  await assertLabels(db, workspaceId, [...new Set([...addLabelIds, ...removeLabelIds])])
+  if (fields.milestoneId) {
+    if (projectIds.length > 1) {
+      throw createError({ status: 400, message: 'A milestone can only be set on tasks of one project' })
+    }
+    await assertPlanning(db, workspaceId, projectIds[0]!, { milestoneId: fields.milestoneId })
+  }
+  const changesLabels = addLabelIds.length > 0 || removeLabelIds.length > 0
   return db.transaction(async (tx) => {
-    await tx
-      .update(tasks)
-      .set({ ...fields, updatedAt: new Date() })
-      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
-    if (labelIds) {
-      await setLabels(tx, workspaceId, taskId, labelIds)
+    const updated: Task[] = []
+    for (const task of before) {
+      const labelIds = changesLabels ? [...new Set([...task.labelIds, ...addLabelIds])].filter(id => !removeLabelIds.includes(id)) : undefined
+      updated.push(await applyUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
     }
-    if (releaseIds) {
-      await setReleases(tx, workspaceId, taskId, releaseIds)
-    }
-    if (blockedByIds) {
-      await setBlockers(tx, workspaceId, taskId, blockedByIds)
-    }
-    if (input.status === 'done' && before.status !== 'done') {
-      await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))
-    }
-    const data: Record<string, unknown> = { ref: before.ref, title: input.title ?? before.title, fields: Object.keys(input) }
-    if (input.status && input.status !== before.status) {
-      data.status = input.status
-    }
-    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
-    return findTask(tx, workspaceId, eq(tasks.id, taskId))
+    return updated
   })
 }
 
@@ -357,5 +396,16 @@ export async function deleteTask(db: Db, actorId: string, workspaceId: string, t
   await db.transaction(async (tx) => {
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'deleted', data: { ref: task.ref, title: task.title } })
+  })
+}
+
+export async function deleteTasks(db: Db, actorId: string, workspaceId: string, taskIds: string[]) {
+  await requireRole(db, workspaceId, actorId, 'member')
+  const found = await findTasks(db, workspaceId, taskIds)
+  await db.transaction(async (tx) => {
+    await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, found.map(task => task.id))))
+    for (const task of found) {
+      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title } })
+    }
   })
 }

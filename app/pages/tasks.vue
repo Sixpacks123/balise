@@ -8,7 +8,8 @@ const router = useRouter()
 const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
-const { tasks, update } = useTasks('all')
+const { canEdit } = usePermissions()
+const { tasks, update, updateMany, removeMany } = useTasks('all')
 const { user } = useUserSession()
 
 const view = ref<'list' | 'board'>('list')
@@ -135,6 +136,7 @@ function createSubtask(defaults: Partial<CreateTaskInput>) {
         :tasks="visibleTasks"
         :members="members"
         :labels="labels"
+        :bulk="canEdit ? { update: updateMany, remove: removeMany } : undefined"
         @open="openTask"
       />
       <TasksBoard
