@@ -394,4 +394,23 @@ describe('automatic gitlab sync', () => {
     await importIssue(db, client, owner.id, workspace.id, project.id, 3)
     expect(await titles(project.id)).toEqual(['Export roadmap', 'Ignored', 'Unlinked later'])
   })
+
+  it('creates one issue for a task created by hand while queued, and keeps a failed creation from coming back', async () => {
+    const { owner, workspace, project, id, gitlab } = await setup()
+    const task = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Queued' })
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    const before = gitlab.issues.size
+    await createQueuedIssues(db, client)
+    expect(gitlab.issues.size).toBe(before)
+
+    // Balise fails to record the link once GitLab created the issue: the issue must not come back as a task.
+    const other = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Half created' })
+    const linkId = (await mapping(task.id))!.linkId
+    gitlab.state.onCreate = () => db.insert(gitlabTaskIssues).values({ workspaceId: workspace.id, linkId, taskId: other.id, issueIid: 999, url: 'x', snapshot: {} as never, remoteUpdatedAt: new Date() })
+    await expect(createQueuedIssues(db, client)).resolves.toBe(0)
+    gitlab.state.onCreate = undefined
+    const orphan = [...gitlab.issues.values()].find(issue => issue.title === 'Half created')!
+    await handleWebhook(db, client, issueHook(id, orphan))
+    expect(await titles(project.id)).toEqual(['Export roadmap', 'Half created', 'Queued'])
+  })
 })

@@ -361,6 +361,7 @@ export async function linkProject(db: Db, client: GitlabClient, actorId: string,
     throw createError({ status: 404, message: 'Project not found' })
   }
   const remote = await client.getProject(path)
+  const [previous] = await db.select({ gitlabProjectId: gitlabLinks.gitlabProjectId }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId)))
   const link = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(gitlabLinks)
@@ -369,8 +370,15 @@ export async function linkProject(db: Db, client: GitlabClient, actorId: string,
       .returning()
     await tx.delete(gitlabItems).where(and(eq(gitlabItems.workspaceId, workspaceId), eq(gitlabItems.linkId, row!.id)))
     await tx.delete(gitlabIssueQueue).where(and(eq(gitlabIssueQueue.workspaceId, workspaceId), eq(gitlabIssueQueue.linkId, row!.id)))
-    await tx.delete(gitlabSkippedIssues).where(and(eq(gitlabSkippedIssues.workspaceId, workspaceId), eq(gitlabSkippedIssues.linkId, row!.id)))
-    const unlinked = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, row!.id))).returning({ id: gitlabTaskIssues.id })
+    const unlinked = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, row!.id))).returning({ issueIid: gitlabTaskIssues.issueIid })
+    // The same GitLab project again: its issues still have their tasks, an import must not duplicate them.
+    if (previous?.gitlabProjectId === remote.id) {
+      if (unlinked.length) {
+        await tx.insert(gitlabSkippedIssues).values(unlinked.map(issue => ({ workspaceId, linkId: row!.id, issueIid: issue.issueIid }))).onConflictDoNothing()
+      }
+    } else {
+      await tx.delete(gitlabSkippedIssues).where(and(eq(gitlabSkippedIssues.workspaceId, workspaceId), eq(gitlabSkippedIssues.linkId, row!.id)))
+    }
     await logActivity(tx, { workspaceId, actorId, entityType: 'gitlab', entityId: projectId, action: 'linked', data: { path: row!.path, unlinkedIssues: unlinked.length } })
     return row!
   })

@@ -410,7 +410,7 @@ export async function getTaskIssue(db: Db, actorId: string, workspaceId: string,
   return {
     twoWay: link?.mode === 'two_way',
     issue: issue ? { iid: issue.iid, url: issue.url, pending: issue.pendingAt !== null, lastError: issue.lastError, syncedAt: issue.syncedAt } : null,
-    creating: queued ? { lastError: queued.lastError } : null
+    creating: queued && link?.mode === 'two_way' ? { lastError: queued.lastError } : null
   }
 }
 
@@ -448,17 +448,39 @@ async function lockLink(tx: Tx, linkId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${linkId}))`)
 }
 
-async function createIssueFor(db: Db, client: GitlabClient, link: GitlabLink, taskId: string, actorId: string | null) {
-  const issue = await uniqueTransaction(db, async (tx) => {
-    await lockLink(tx, link.id)
-    const task = await loadTask(tx, link.workspaceId, taskId)
-    const directory = await loadDirectory(tx, link.workspaceId, task.projectId)
-    const created = await client.createIssue(link.gitlabProjectId, taskSnapshot(task, directory, emptySnapshot))
-    await insertLink(tx, actorId, link, task, created, 'created')
-    await tx.delete(gitlabIssueQueue).where(and(eq(gitlabIssueQueue.workspaceId, link.workspaceId), eq(gitlabIssueQueue.taskId, taskId)))
-    return created
-  })
-  await upsertItems(db, link, [issueItem(issue)])
+/**
+ * Everything is checked under the lock before GitLab is called. From the queue, a task linked or created by hand
+ * meanwhile left no queue row: nothing is created.
+ */
+async function createIssueFor(db: Db, client: GitlabClient, link: GitlabLink, taskId: string, actorId: string | null, { queued = false } = {}) {
+  const { workspaceId } = link
+  let created: Awaited<ReturnType<GitlabClient['createIssue']>> | undefined
+  try {
+    await uniqueTransaction(db, async (tx) => {
+      await lockLink(tx, link.id)
+      const [linked] = await tx.select({ id: gitlabTaskIssues.id }).from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.taskId, taskId)))
+      if (linked) {
+        throw createError({ status: 409, message: 'This task is already linked to a GitLab issue' })
+      }
+      const removed = await tx.delete(gitlabIssueQueue).where(and(eq(gitlabIssueQueue.workspaceId, workspaceId), eq(gitlabIssueQueue.taskId, taskId))).returning({ id: gitlabIssueQueue.id })
+      if (queued && !removed.length) {
+        return
+      }
+      const task = await loadTask(tx, workspaceId, taskId)
+      const directory = await loadDirectory(tx, workspaceId, task.projectId)
+      created = await client.createIssue(link.gitlabProjectId, taskSnapshot(task, directory, emptySnapshot))
+      await insertLink(tx, actorId, link, task, created, 'created')
+    })
+  } catch (error) {
+    // An issue created in GitLab but not linked must not come back as a second task.
+    if (created) {
+      await db.insert(gitlabSkippedIssues).values({ workspaceId, linkId: link.id, issueIid: created.iid }).onConflictDoNothing()
+    }
+    throw error
+  }
+  if (created) {
+    await upsertItems(db, link, [issueItem(created)])
+  }
 }
 
 /** Called in the transaction that creates a task in Balise: its issue is created by the push job. */
@@ -484,6 +506,8 @@ export async function skipIssuesOf(tx: Tx, workspaceId: string, taskIds: string[
   }
 }
 
+const maxQueueAttempts = 16
+
 // No workspace filter: the push job acts for no user, on every two-way link.
 export async function createQueuedIssues(db: Db, client: GitlabClient, limit = 50) {
   const due = await db
@@ -497,12 +521,12 @@ export async function createQueuedIssues(db: Db, client: GitlabClient, limit = 5
   for (const { queued, link } of due) {
     const where = and(eq(gitlabIssueQueue.workspaceId, link.workspaceId), eq(gitlabIssueQueue.id, queued.id))
     try {
-      await createIssueFor(db, client, link, queued.taskId, null)
+      await createIssueFor(db, client, link, queued.taskId, null, { queued: true })
       created++
     } catch (error) {
       const { status, message = 'GitLab issue creation failed' } = error as { status?: number, message?: string }
-      // Already linked meanwhile, by hand or by an import. A deleted task takes its queue row with it.
-      if (status === 409) {
+      // Already linked meanwhile, or failing for half a day: the task gets its Create GitLab issue button back.
+      if (status === 409 || queued.attempts + 1 >= maxQueueAttempts) {
         await db.delete(gitlabIssueQueue).where(where)
         continue
       }
@@ -569,9 +593,15 @@ export async function importNewIssue(db: Db, client: GitlabClient, link: GitlabL
   if ((known && !wantsIssue(link, known)) || link.mode !== 'two_way' || link.importState === 'none' || await findTaskIssue(db, link, iid)) {
     return null
   }
+  const [skipped] = await db.select({ id: gitlabSkippedIssues.id }).from(gitlabSkippedIssues).where(and(eq(gitlabSkippedIssues.workspaceId, link.workspaceId), eq(gitlabSkippedIssues.linkId, link.id), eq(gitlabSkippedIssues.issueIid, iid)))
+  if (skipped) {
+    return null
+  }
   const issue = await client.getIssue(link.gitlabProjectId, iid)
   return wantsIssue(link, issueSnapshot(issue)) ? importRemote(db, link, null, issue, true) : null
 }
+
+const maxImport = 5000
 
 /** Imports every issue the filter wants, for links where two-way or the filter was just turned on. */
 export async function importPendingLinks(db: Db, client: GitlabClient) {
@@ -581,16 +611,23 @@ export async function importPendingLinks(db: Db, client: GitlabClient) {
     const startedAt = new Date()
     try {
       if (link.importState !== 'none') {
-        const issues = await client.listIssues(link.gitlabProjectId, { state: link.importState, labels: link.importLabels })
+        const issues = await client.listIssues(link.gitlabProjectId, { state: link.importState, labels: link.importLabels }, maxImport)
         let count = 0
+        let failed = 0
         for (const issue of issues) {
-          if (wantsIssue(link, issueSnapshot(issue)) && await importRemote(db, link, null, issue, true)) {
-            count++
+          try {
+            if (wantsIssue(link, issueSnapshot(issue)) && await importRemote(db, link, null, issue, true)) {
+              count++
+            }
+          } catch (error) {
+            failed++
+            console.error(`[gitlab] cannot import ${link.path}#${issue.iid}`, (error as { message?: string }).message)
           }
         }
         imported += count
+        // Issues missed here, failed or past the bound, still come one by one with their next change.
         await db.transaction(async (tx) => {
-          await logActivity(tx, { workspaceId: link.workspaceId, actorId: null, entityType: 'gitlab', entityId: link.projectId, action: 'imported', data: { path: link.path, count } })
+          await logActivity(tx, { workspaceId: link.workspaceId, actorId: null, entityType: 'gitlab', entityId: link.projectId, action: 'imported', data: { path: link.path, count, failed, truncated: issues.length >= maxImport } })
         })
       }
       await db
@@ -631,6 +668,7 @@ export async function linkTaskIssue(db: Db, client: GitlabClient, actorId: strin
   await assertFree(db, workspaceId, link, null, iid)
   const issue = await client.getIssue(link.gitlabProjectId, iid)
   await uniqueTransaction(db, async (tx) => {
+    await lockLink(tx, link.id)
     await insertLink(tx, actorId, link, task, issue, 'linked')
     await applyToTask(tx, workspaceId, task, issueSnapshot(issue), [], issueSnapshot(issue))
   })
