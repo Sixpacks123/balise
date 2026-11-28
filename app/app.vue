@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MotionConfig } from 'motion-v'
 import * as uiLocales from '@nuxt/ui/locale'
 
 const { locale } = useI18n()
@@ -32,8 +33,10 @@ useSeoMeta({
   <UApp :locale="uiLocales[locale]">
     <NuxtLoadingIndicator />
 
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <MotionConfig reduced-motion="user" :transition="spring">
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </MotionConfig>
   </UApp>
 </template>
