@@ -147,13 +147,12 @@
   },
   "nav": {
     "home": "Accueil",
+    "myTasks": "Mes tâches",
     "tasks": "Tâches",
     "projects": "Projets",
     "settings": "Paramètres",
     "admin": "Administration",
     "goTo": "Aller à",
-    "todos": "Mes to-dos",
-    "triage": "Boîte de tri",
     "epics": "Epics",
     "mergeRequests": "Merge requests"
   },
@@ -526,7 +525,6 @@
     }
   },
   "todos": {
-    "title": "Mes to-do",
     "tabs": {
       "open": "À faire",
       "done": "Terminées"
@@ -570,7 +568,6 @@
     }
   },
   "triage": {
-    "title": "Boîte de tri",
     "newRequest": "Nouvelle demande",
     "tabs": {
       "pending": "En attente",
@@ -1131,5 +1128,18 @@
       "action": "Ouvrir mon profil"
     },
     "oldestFirst": "Plus anciennes d'abord"
+  },
+  "myTasks": {
+    "title": "Mes tâches",
+    "tabs": {
+      "tasks": "Tâches des projets",
+      "todos": "To-do perso",
+      "requests": "Demandes"
+    },
+    "hints": {
+      "tasks": "Vos tâches ouvertes dans les projets. Effacez les filtres pour tout voir.",
+      "todos": "Vos petites choses du quotidien, privées, hors projet.",
+      "requests": "Les demandes à transformer en tâches, ou à refuser."
+    }
   }
 }

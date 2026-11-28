@@ -51,7 +51,9 @@ export default defineNuxtConfig({
 
   routeRules: {
     '/settings': { redirect: '/settings/general' },
-    '/admin': { redirect: '/admin/users' }
+    '/admin': { redirect: '/admin/users' },
+    '/todos': { redirect: '/tasks?tab=todos' },
+    '/triage': { redirect: '/tasks?tab=requests' }
   },
 
   compatibilityDate: '2026-06-30',

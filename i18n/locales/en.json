@@ -147,13 +147,12 @@
   },
   "nav": {
     "home": "Home",
+    "myTasks": "My tasks",
     "tasks": "Tasks",
     "projects": "Projects",
     "settings": "Settings",
     "admin": "Administration",
     "goTo": "Go to",
-    "todos": "My to-dos",
-    "triage": "Triage",
     "epics": "Epics",
     "mergeRequests": "Merge requests"
   },
@@ -526,7 +525,6 @@
     }
   },
   "todos": {
-    "title": "My to-dos",
     "tabs": {
       "open": "To do",
       "done": "Done"
@@ -570,7 +568,6 @@
     }
   },
   "triage": {
-    "title": "Triage",
     "newRequest": "New request",
     "tabs": {
       "pending": "Pending",
@@ -1131,5 +1128,18 @@
       "action": "Open my profile"
     },
     "oldestFirst": "Oldest first"
+  },
+  "myTasks": {
+    "title": "My tasks",
+    "tabs": {
+      "tasks": "Project tasks",
+      "todos": "Personal to-dos",
+      "requests": "Requests"
+    },
+    "hints": {
+      "tasks": "Your open tasks across projects. Clear the filters to see everything.",
+      "todos": "Small everyday things, private, outside any project.",
+      "requests": "Requests waiting to become tasks, or to be declined."
+    }
   }
 }

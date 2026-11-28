@@ -58,7 +58,6 @@ const columns = computed<TableColumn<ProjectItem>[]>(() => [
         :data="projects"
         :columns="columns"
         class="cursor-pointer"
-        :ui="{ tbody: '[&>tr]:transition-colors [&>tr]:hover:bg-elevated/50' }"
         @select="(_, row) => navigateTo(`/projects/${row.original.key}`)"
       />
       <ProjectsCreateModal v-model:open="createOpen" />
