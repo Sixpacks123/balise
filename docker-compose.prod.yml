@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: balise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: balise
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, balise]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - 127.0.0.1:3000:3000
+    environment:
+      NUXT_DATABASE_URL: postgres://balise:${POSTGRES_PASSWORD}@postgres:5432/balise
+      NUXT_APP_SECRET: ${NUXT_APP_SECRET:?}
+      NUXT_APP_URL: ${NUXT_APP_URL:?}
+      NUXT_SMTP_URL: ${NUXT_SMTP_URL:-}
+      NUXT_SMTP_FROM: ${NUXT_SMTP_FROM:-}
+      NUXT_GITLAB_URL: ${NUXT_GITLAB_URL:-}
+      NUXT_GITLAB_TOKEN: ${NUXT_GITLAB_TOKEN:-}
+      NUXT_GITLAB_WEBHOOK_SECRET: ${NUXT_GITLAB_WEBHOOK_SECRET:-}
+
+volumes:
+  postgres:

@@ -14,6 +14,10 @@ pnpm dev
 
 Pour un compte de démo, avec le serveur de dev lancé : `pnpm db:seed`, puis connexion avec `demo@balise.local` / `demo1234`.
 
+## Production
+
+`docker compose -f docker-compose.prod.yml up -d --build`, après avoir copié `.env.production.example` en `.env` et l'avoir rempli. Migrations au démarrage, healthcheck sur `/api/health`. Détails, reverse proxy et sauvegardes : page Déploiement de la doc (`docs-site/content/3.administration/0.deploiement.md`).
+
 ## API et MCP
 
 - API publique : `/api/v1`, spec OpenAPI sur `/api/v1/openapi.json`, documentation interactive (Swagger UI) sur `/api/v1/docs`.
