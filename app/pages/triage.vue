@@ -2,14 +2,15 @@
 import type { IntakeStatus } from '#shared/schemas/intake'
 
 const toast = useToast()
+const { t, d } = useI18n()
 const { canEdit, canComment } = usePermissions()
 
 const status = ref<IntakeStatus>('pending')
-const statusItems = [
-  { label: 'Pending', icon: 'i-lucide-inbox', value: 'pending' },
-  { label: 'Accepted', icon: 'i-lucide-circle-check', value: 'accepted' },
-  { label: 'Declined', icon: 'i-lucide-circle-x', value: 'declined' }
-]
+const statusItems = computed(() => [
+  { label: t('triage.tabs.pending'), icon: 'i-lucide-inbox', value: 'pending' },
+  { label: t('triage.tabs.accepted'), icon: 'i-lucide-circle-check', value: 'accepted' },
+  { label: t('triage.tabs.declined'), icon: 'i-lucide-circle-x', value: 'declined' }
+])
 
 const { requests, decline } = useIntake(status)
 
@@ -24,15 +25,19 @@ async function onDecline(request: IntakeRequestItem) {
   }
 }
 
-const emptyDescription = computed(() => canEdit.value
-  ? 'Requests sent by members and guests land here, until someone turns them into tasks.'
-  : 'Send a request: a member will turn it into a task of the right project.')
+const emptyDescription = computed(() => t(canEdit.value ? 'triage.empty.member' : 'triage.empty.guest'))
+
+function triaged(request: IntakeRequestItem) {
+  const name = request.triagedByName ?? t('triage.formerUser')
+  const date = d(new Date(request.triagedAt!))
+  return t(request.status === 'accepted' ? 'triage.triagedAccepted' : 'triage.triagedDeclined', { name, date })
+}
 </script>
 
 <template>
   <UDashboardPanel id="triage">
     <template #header>
-      <UDashboardNavbar title="Triage">
+      <UDashboardNavbar :title="t('triage.title')">
         <template #leading>
           <UDashboardSidebarCollapse />
         </template>
@@ -40,7 +45,7 @@ const emptyDescription = computed(() => canEdit.value
           <NotificationsButton />
           <UButton
             v-if="canComment"
-            label="New request"
+            :label="t('triage.newRequest')"
             icon="i-lucide-plus"
             @click="createOpen = true"
           />
@@ -63,7 +68,7 @@ const emptyDescription = computed(() => canEdit.value
       <UEmpty
         v-if="!requests.length"
         icon="i-lucide-inbox"
-        :title="status === 'pending' ? 'Nothing to triage' : `No ${status} request`"
+        :title="t(`triage.empty.${status}`)"
         :description="status === 'pending' ? emptyDescription : undefined"
       />
 
@@ -81,21 +86,21 @@ const emptyDescription = computed(() => canEdit.value
               {{ request.description }}
             </p>
             <p class="mt-1 text-xs text-dimmed">
-              {{ request.authorName ?? 'A former user' }} · {{ new Date(request.createdAt).toLocaleDateString() }}
+              {{ request.authorName ?? t('triage.formerUser') }} · {{ d(new Date(request.createdAt)) }}
               <template v-if="request.triagedAt">
-                · {{ request.status }} by {{ request.triagedByName ?? 'a former user' }} on {{ new Date(request.triagedAt).toLocaleDateString() }}
+                · {{ triaged(request) }}
               </template>
             </p>
           </div>
 
           <div v-if="request.status === 'pending' && canEdit" class="flex gap-2">
             <UButton
-              label="Decline"
+              :label="t('triage.decline')"
               color="neutral"
               variant="ghost"
               @click="onDecline(request)"
             />
-            <UButton label="Accept" icon="i-lucide-check" @click="accepting = request" />
+            <UButton :label="t('triage.accept')" icon="i-lucide-check" @click="accepting = request" />
           </div>
           <UButton
             v-else-if="request.taskRef"
