@@ -3,10 +3,10 @@ import { createError } from 'nuxt/server'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
 import type { Db } from '../db'
-import { gitlabItems, gitlabLinks, gitlabTaskIssues, projects, tasks, type GitlabIssueSnapshot } from '../db/schema'
+import { gitlabIssueQueue, gitlabItems, gitlabLinks, gitlabSkippedIssues, gitlabTaskIssues, projects, tasks, type GitlabIssueSnapshot } from '../db/schema'
 import { requireReader, requireRole } from './access'
 import { logActivity } from './activity'
-import { applyRemoteIssue, refreshRemoteIssue } from './gitlab-issues'
+import { applyRemoteIssue, importNewIssue, refreshRemoteIssue } from './gitlab-issues'
 import { followMergeRequest } from './gitlab-merge-requests'
 import { followGitlabRelease } from './gitlab-releases'
 
@@ -145,6 +145,18 @@ export function createGitlabClient(config: { url: string, token: string }) {
     getProject: (path: string) => request<GitlabProject>(`/projects/${encodeURIComponent(path)}`, { notFound: 'GitLab project not found' }),
 
     tokenScopes: async () => (await request<{ scopes: string[] }>('/personal_access_tokens/self', { notFound: 'Cannot read the GitLab token scopes' })).scopes,
+
+    /** Every issue with that state and all those labels, page by page, up to a bound that keeps one import reasonable. */
+    async listIssues(projectId: number, filter: { state: 'opened' | 'all', labels: string[] }, max = 5000) {
+      const all: GitlabIssue[] = []
+      for (let page = 1; all.length < max; page++) {
+        const query: Record<string, string> = { state: filter.state, page: String(page), order_by: 'created_at', sort: 'asc', ...(filter.labels.length && { labels: filter.labels.join(',') }) }
+        const issues = await get<GitlabIssue[]>(`/projects/${projectId}/issues`, query)
+        all.push(...issues)
+        if (issues.length < 100) break
+      }
+      return all
+    },
 
     getIssue: (projectId: number, iid: number) => request<GitlabIssue>(issuePath(projectId, iid), { notFound: 'GitLab issue not found' }),
 
@@ -299,6 +311,7 @@ export async function syncLink(db: Db, client: GitlabClient, link: GitlabLink) {
     if (item.issue) {
       await applyRemoteIssue(db, link, Number(item.externalId), item.issue, item.updatedAt)
       await refreshRemoteIssue(db, client, link, Number(item.externalId), { fields: false })
+      await importNewIssue(db, client, link, Number(item.externalId), item.issue).catch((error: { message?: string }) => console.error(`[gitlab] cannot import ${link.path}#${item.externalId}`, error.message))
     }
   }
   await db.update(gitlabLinks).set({ lastSyncedAt: startedAt }).where(and(eq(gitlabLinks.workspaceId, link.workspaceId), eq(gitlabLinks.id, link.id)))
@@ -335,7 +348,7 @@ export async function handleWebhook(db: Db, client: GitlabClient, payload: Gitla
 export async function getLink(db: Db, actorId: string, workspaceId: string, projectId: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const [link] = await db
-    .select({ path: gitlabLinks.path, webUrl: gitlabLinks.webUrl, mode: gitlabLinks.mode, followMergeRequests: gitlabLinks.followMergeRequests, lastSyncedAt: gitlabLinks.lastSyncedAt })
+    .select({ path: gitlabLinks.path, webUrl: gitlabLinks.webUrl, mode: gitlabLinks.mode, followMergeRequests: gitlabLinks.followMergeRequests, importState: gitlabLinks.importState, importLabels: gitlabLinks.importLabels, importPendingAt: gitlabLinks.importPendingAt, lastSyncedAt: gitlabLinks.lastSyncedAt })
     .from(gitlabLinks)
     .where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId), visible(gitlabLinks.projectId)))
   return link ?? null
@@ -348,14 +361,24 @@ export async function linkProject(db: Db, client: GitlabClient, actorId: string,
     throw createError({ status: 404, message: 'Project not found' })
   }
   const remote = await client.getProject(path)
+  const [previous] = await db.select({ gitlabProjectId: gitlabLinks.gitlabProjectId }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId)))
   const link = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(gitlabLinks)
       .values({ workspaceId, projectId, gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url })
-      .onConflictDoUpdate({ target: gitlabLinks.projectId, set: { gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url, mode: 'read', followMergeRequests: false, lastSyncedAt: null } })
+      .onConflictDoUpdate({ target: gitlabLinks.projectId, set: { gitlabProjectId: remote.id, path: remote.path_with_namespace, webUrl: remote.web_url, mode: 'read', followMergeRequests: false, importPendingAt: null, lastSyncedAt: null } })
       .returning()
     await tx.delete(gitlabItems).where(and(eq(gitlabItems.workspaceId, workspaceId), eq(gitlabItems.linkId, row!.id)))
-    const unlinked = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, row!.id))).returning({ id: gitlabTaskIssues.id })
+    await tx.delete(gitlabIssueQueue).where(and(eq(gitlabIssueQueue.workspaceId, workspaceId), eq(gitlabIssueQueue.linkId, row!.id)))
+    const unlinked = await tx.delete(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, workspaceId), eq(gitlabTaskIssues.linkId, row!.id))).returning({ issueIid: gitlabTaskIssues.issueIid })
+    // The same GitLab project again: its issues still have their tasks, an import must not duplicate them.
+    if (previous?.gitlabProjectId === remote.id) {
+      if (unlinked.length) {
+        await tx.insert(gitlabSkippedIssues).values(unlinked.map(issue => ({ workspaceId, linkId: row!.id, issueIid: issue.issueIid }))).onConflictDoNothing()
+      }
+    } else {
+      await tx.delete(gitlabSkippedIssues).where(and(eq(gitlabSkippedIssues.workspaceId, workspaceId), eq(gitlabSkippedIssues.linkId, row!.id)))
+    }
     await logActivity(tx, { workspaceId, actorId, entityType: 'gitlab', entityId: projectId, action: 'linked', data: { path: row!.path, unlinkedIssues: unlinked.length } })
     return row!
   })

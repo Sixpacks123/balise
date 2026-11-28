@@ -204,7 +204,8 @@
     },
     "gitlab": {
       "linked": "{actor} a lié le projet GitLab {path}",
-      "synced": "Synchro GitLab : {count} mise(s) à jour depuis {path}"
+      "synced": "Synchro GitLab : {count} mise(s) à jour depuis {path}",
+      "imported": "Import GitLab : {count} tâche(s) depuis {path}"
     },
     "intake": {
       "created": "{actor} a envoyé la demande {title}",
@@ -365,11 +366,12 @@
       "error": "Erreur de synchro",
       "none": "Aucune issue liée.",
       "createMergeRequest": "Créer une branche et une merge request",
-      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées"
+      "mergeRequestCreated": "La branche {branch} et sa merge request en brouillon ont été créées",
+      "creating": "Création de l'issue GitLab…"
     }
   },
   "gitlab": {
-    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Lecture seule.",
+    "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",
     "path": "Chemin du projet GitLab",
     "link": "Lier",
     "askAdmin": "Un admin peut lier ce projet à GitLab.",
@@ -403,7 +405,20 @@
       "description": "Une tâche passe en cours, en revue, puis terminée avec les merge requests qui la citent."
     },
     "import": "Importer",
-    "imported": "Tâche {ref} créée depuis l'issue"
+    "imported": "Tâche {ref} créée depuis l'issue",
+    "autoImport": {
+      "label": "Les issues GitLab deviennent des tâches",
+      "description": "Les issues existantes sont importées une fois, puis chaque nouvelle. Les nouvelles tâches ont leur issue GitLab.",
+      "labels": "Seulement avec les labels",
+      "labelsHelp": "Une issue doit avoir tous ces labels. Vide : toutes les issues.",
+      "labelsPlaceholder": "Ajouter un label",
+      "pending": "Import en cours",
+      "states": {
+        "none": "Aucune, import à la main",
+        "opened": "Issues ouvertes",
+        "all": "Toutes les issues"
+      }
+    }
   },
   "todos": {
     "title": "Mes to-do",

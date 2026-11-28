@@ -204,7 +204,8 @@
     },
     "gitlab": {
       "linked": "{actor} linked GitLab project {path}",
-      "synced": "GitLab sync: {count} update(s) from {path}"
+      "synced": "GitLab sync: {count} update(s) from {path}",
+      "imported": "GitLab import: {count} task(s) from {path}"
     },
     "intake": {
       "created": "{actor} sent the request {title}",
@@ -365,11 +366,12 @@
       "error": "Sync error",
       "none": "No linked issue.",
       "createMergeRequest": "Create branch and merge request",
-      "mergeRequestCreated": "Branch {branch} and its draft merge request were created"
+      "mergeRequestCreated": "Branch {branch} and its draft merge request were created",
+      "creating": "Creating the GitLab issue…"
     }
   },
   "gitlab": {
-    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. Read only.",
+    "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. An admin can then turn on two-way sync.",
     "path": "GitLab project path",
     "link": "Link",
     "askAdmin": "An admin can link this project to GitLab.",
@@ -403,7 +405,20 @@
       "description": "A task moves to in progress, in review, then done with the merge requests that cite it."
     },
     "import": "Import",
-    "imported": "Task {ref} created from the issue"
+    "imported": "Task {ref} created from the issue",
+    "autoImport": {
+      "label": "GitLab issues become tasks",
+      "description": "Existing issues are imported once, then each new one. New tasks get their GitLab issue.",
+      "labels": "Only with the labels",
+      "labelsHelp": "An issue needs all these labels. Empty: every issue.",
+      "labelsPlaceholder": "Add a label",
+      "pending": "Import in progress",
+      "states": {
+        "none": "None, import by hand",
+        "opened": "Open issues",
+        "all": "All issues"
+      }
+    }
   },
   "todos": {
     "title": "My to-dos",
