@@ -247,5 +247,22 @@
       "typeName": "Type {name} to confirm",
       "deleted": "{name} deleted"
     }
+  },
+  "projectSettings": {
+    "tab": "Settings",
+    "forbidden": "Only project admins can change these settings",
+    "private": {
+      "title": "Private project",
+      "description": "Only workspace admins and the people listed below see a private project.",
+      "label": "Private"
+    },
+    "members": {
+      "title": "Project roles",
+      "description": "A project role replaces the workspace role of a member or viewer on this project: restrict a member to viewer, or make them admin of the project.",
+      "pick": "Choose a member",
+      "add": "Add",
+      "empty": "No project role yet: everyone keeps their workspace role.",
+      "remove": "Remove"
+    }
   }
 }

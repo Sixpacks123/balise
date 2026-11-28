@@ -4,7 +4,7 @@ import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
 import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, projects, tasks } from '../db/schema'
-import { requireReader, requireRole } from './access'
+import { requireProjectRole, requireReader } from './access'
 import { logActivity } from './activity'
 
 export type GitlabItemInput = {
@@ -176,7 +176,7 @@ export async function getLink(db: Db, actorId: string, workspaceId: string, proj
 }
 
 export async function linkProject(db: Db, client: GitlabClient, actorId: string, workspaceId: string, projectId: string, path: string) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
@@ -197,7 +197,7 @@ export async function linkProject(db: Db, client: GitlabClient, actorId: string,
 }
 
 export async function unlinkProject(db: Db, actorId: string, workspaceId: string, projectId: string) {
-  await requireRole(db, workspaceId, actorId, 'admin')
+  await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   await db.transaction(async (tx) => {
     const [row] = await tx.delete(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId))).returning()
     if (!row) {

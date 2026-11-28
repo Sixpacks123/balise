@@ -247,5 +247,22 @@
       "typeName": "Tapez {name} pour confirmer",
       "deleted": "{name} supprimé"
     }
+  },
+  "projectSettings": {
+    "tab": "Paramètres",
+    "forbidden": "Seuls les admins du projet peuvent modifier ces paramètres",
+    "private": {
+      "title": "Projet privé",
+      "description": "Un projet privé n’est visible que des admins du workspace et des personnes listées ci-dessous.",
+      "label": "Privé"
+    },
+    "members": {
+      "title": "Rôles dans le projet",
+      "description": "Un rôle de projet remplace le rôle de workspace d’un membre ou d’un lecteur sur ce projet : limiter un membre à la lecture, ou le nommer admin du projet.",
+      "pick": "Choisir un membre",
+      "add": "Ajouter",
+      "empty": "Aucun rôle de projet : chacun garde son rôle de workspace.",
+      "remove": "Retirer"
+    }
   }
 }

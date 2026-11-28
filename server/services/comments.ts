@@ -2,7 +2,7 @@ import { and, asc, eq, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { comments, users } from '../db/schema'
-import { hasRole, requireRole } from './access'
+import { hasRole, requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { getTask } from './tasks'
 
@@ -37,8 +37,8 @@ export async function listComments(db: Db, actorId: string, workspaceId: string,
 }
 
 export async function addComment(db: Db, actorId: string, workspaceId: string, taskId: string, body: string) {
-  await requireRole(db, workspaceId, actorId, 'guest')
   const task = await getTask(db, actorId, workspaceId, taskId)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'guest')
   const id = await db.transaction(async (tx) => {
     const [row] = await tx.insert(comments).values({ workspaceId, taskId, authorId: actorId, body }).returning({ id: comments.id })
     await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: row!.id, action: 'created', data: { taskId, ref: task.ref } })
@@ -49,8 +49,8 @@ export async function addComment(db: Db, actorId: string, workspaceId: string, t
 }
 
 export async function updateComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string, body: string) {
-  await requireRole(db, workspaceId, actorId, 'guest')
-  await getTask(db, actorId, workspaceId, taskId)
+  const task = await getTask(db, actorId, workspaceId, taskId)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'guest')
   const comment = await findComment(db, workspaceId, taskId, commentId)
   if (comment.authorId !== actorId) {
     throw createError({ status: 403, message: 'Only the author can edit a comment' })
@@ -64,8 +64,8 @@ export async function updateComment(db: Db, actorId: string, workspaceId: string
 }
 
 export async function deleteComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string) {
-  const role = await requireRole(db, workspaceId, actorId, 'guest')
-  await getTask(db, actorId, workspaceId, taskId)
+  const task = await getTask(db, actorId, workspaceId, taskId)
+  const role = await requireProjectRole(db, workspaceId, task.projectId, actorId, 'guest')
   const comment = await findComment(db, workspaceId, taskId, commentId)
   if (comment.authorId !== actorId && !hasRole(role, 'admin')) {
     throw createError({ status: 403, message: 'Only the author or an admin can delete a comment' })

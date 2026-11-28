@@ -4,7 +4,7 @@ import { createError } from 'nuxt/server'
 import { nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { cycles, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
-import { getMemberRole, projectScope, requireReader, requireRole, type ProjectScope } from './access'
+import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
 import { logActivity } from './activity'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -155,15 +155,11 @@ async function assertAssignee(db: Db, workspaceId: string, projectId: string, as
   if (!assigneeId) {
     return
   }
-  const role = await getMemberRole(db, workspaceId, assigneeId)
-  if (!role) {
+  if (!(await getMemberRole(db, workspaceId, assigneeId))) {
     throw createError({ status: 400, message: 'Assignee is not a member of this workspace' })
   }
-  if (role === 'guest') {
-    const [access] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), projectScope(db, workspaceId, assigneeId, role)(projects.id)))
-    if (!access) {
-      throw createError({ status: 400, message: 'Assignee is a guest without access to this project' })
-    }
+  if (!(await getProjectRole(db, workspaceId, projectId, assigneeId))) {
+    throw createError({ status: 400, message: 'Assignee has no access to this project' })
   }
 }
 
@@ -274,7 +270,7 @@ async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: 
 
 /** Role and references checks of a new task, for services that then call insertTask in their own transaction. */
 export async function assertNewTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
+  await requireProjectRole(db, workspaceId, input.projectId, actorId, 'member')
   await assertAssignee(db, workspaceId, input.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, input.projectId, input)
@@ -333,8 +329,8 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string, workspaceId: stri
 }
 
 export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
+  await requireProjectRole(db, workspaceId, before.projectId, actorId, 'member')
   await assertAssignee(db, workspaceId, before.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
@@ -369,12 +365,19 @@ async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before:
   return findTask(tx, workspaceId, eq(tasks.id, taskId))
 }
 
+async function requireOnProjects(db: Db, actorId: string, workspaceId: string, found: Task[]) {
+  const projectIds = [...new Set(found.map(task => task.projectId))]
+  for (const projectId of projectIds) {
+    await requireProjectRole(db, workspaceId, projectId, actorId, 'member')
+  }
+  return projectIds
+}
+
 /** Same change on several tasks, in one transaction. Labels are added or removed, not replaced. */
 export async function updateTasks(db: Db, actorId: string, workspaceId: string, input: BulkUpdateTasksInput) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const { taskIds, addLabelIds, removeLabelIds, ...fields } = input
   const before = await findTasks(db, workspaceId, taskIds)
-  const projectIds = [...new Set(before.map(task => task.projectId))]
+  const projectIds = await requireOnProjects(db, actorId, workspaceId, before)
   for (const projectId of projectIds) {
     await assertAssignee(db, workspaceId, projectId, fields.assigneeId)
   }
@@ -397,8 +400,8 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
 }
 
 export async function deleteTask(db: Db, actorId: string, workspaceId: string, taskId: string) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const task = await findTask(db, workspaceId, eq(tasks.id, taskId))
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   await db.transaction(async (tx) => {
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'deleted', data: { ref: task.ref, title: task.title } })
@@ -406,8 +409,8 @@ export async function deleteTask(db: Db, actorId: string, workspaceId: string, t
 }
 
 export async function deleteTasks(db: Db, actorId: string, workspaceId: string, taskIds: string[]) {
-  await requireRole(db, workspaceId, actorId, 'member')
   const found = await findTasks(db, workspaceId, taskIds)
+  await requireOnProjects(db, actorId, workspaceId, found)
   await db.transaction(async (tx) => {
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, found.map(task => task.id))))
     for (const task of found) {

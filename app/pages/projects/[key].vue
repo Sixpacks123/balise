@@ -9,7 +9,8 @@ const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
 const toast = useToast()
-const { canEdit } = usePermissions()
+const { canEdit, canManage } = usePermissions()
+const { t } = useI18n()
 const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
@@ -31,7 +32,8 @@ const links = computed<NavigationMenuItem[]>(() => [
   { label: 'Calendar', icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
   { label: 'Roadmap', icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
   { label: 'Cycles', icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` },
-  { label: 'GitLab', icon: 'i-simple-icons-gitlab', to: `/projects/${key.value}/gitlab` }
+  { label: 'GitLab', icon: 'i-simple-icons-gitlab', to: `/projects/${key.value}/gitlab` },
+  ...(canManage.value ? [{ label: t('projectSettings.tab'), icon: 'i-lucide-settings', to: `/projects/${key.value}/settings` }] : [])
 ])
 
 const taskViews = ['', '/board', '/calendar']
