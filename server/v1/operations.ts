@@ -3,14 +3,15 @@ import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
-  v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  v1StartTaskSchema, v1SubmitTaskSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
-import { listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
+import { takeTask, submitTask as submitWork } from '../services/agents'
+import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
@@ -338,6 +339,32 @@ export async function linkGitlabIssue(db: Db, client: GitlabClient, auth: ApiAut
 export async function createGitlabMergeRequest(db: Db, client: GitlabClient, auth: ApiAuth, ref: string) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   return createTaskMergeRequest(db, client, auth.userId, auth.workspaceId, task.id)
+}
+
+/** Takes the task, then opens its branch and draft merge request in a project synced two-way, unless one is open. */
+export async function startTask(db: Db, client: GitlabClient, auth: ApiAuth, ref: string, input: z.output<typeof v1StartTaskSchema>) {
+  const directory = await loadDirectory(db, auth)
+  const found = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const task = await takeTask(db, auth.userId, auth.workspaceId, found.id, input)
+  const result = await detail(db, auth, task, directory)
+  const open = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
+  if (open) {
+    return { ...result, branch: open.ref, mergeRequest: open.url }
+  }
+  const link = await getLink(db, auth.userId, auth.workspaceId, task.projectId)
+  if (link?.mode !== 'two_way') {
+    return { ...result, branch: null, mergeRequest: null }
+  }
+  const mergeRequest = await createTaskMergeRequest(db, client, auth.userId, auth.workspaceId, task.id)
+  return { ...result, branch: mergeRequest.branch, mergeRequest: mergeRequest.url }
+}
+
+export async function submitTask(db: Db, auth: ApiAuth, ref: string, input: z.output<typeof v1SubmitTaskSchema>) {
+  const directory = await loadDirectory(db, auth)
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const items = await listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, kind: 'merge_request', limit: 5 })
+  const mergeRequest = items.find(item => item.state === 'opened')?.url ?? null
+  return detail(db, auth, await submitWork(db, auth.userId, auth.workspaceId, task.id, { ...input, mergeRequest }), directory)
 }
 
 export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {

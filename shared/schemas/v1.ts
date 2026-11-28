@@ -206,6 +206,18 @@ export const v1GitlabMergeRequest = z.object({
   branch: z.string()
 })
 
+export const v1StartTaskSchema = z.object({
+  force: z.boolean().default(false).describe('Take the task even if someone else is assigned. Only when the user asks.')
+})
+
+const reportItems = z.array(z.string().trim().min(1).max(500)).max(30)
+
+export const v1SubmitTaskSchema = z.object({
+  done: reportItems.min(1).describe('What was done, one short line each'),
+  remaining: reportItems.default([]).describe('What is left to do'),
+  risks: reportItems.default([]).describe('Points the reviewer should check')
+})
+
 export const v1GitlabIssueSchema = z.object({
   iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')
 })
@@ -220,6 +232,11 @@ export const v1TaskDetail = v1Task.extend({
   related: z.array(z.string()).describe('References of related tasks'),
   duplicateOf: z.string().nullable().describe('Original task, when this one is a duplicate'),
   duplicates: z.array(z.string()).describe('References of the duplicates of this task')
+})
+
+export const v1StartedTask = v1TaskDetail.extend({
+  branch: z.string().nullable().describe('Git branch to work on, when the project is linked to GitLab'),
+  mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
 })
 
 export const v1Milestone = z.object({

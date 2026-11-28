@@ -167,7 +167,8 @@
     "due": "Due {date}",
     "reminder": "Reminder",
     "review_requested": "Your review is requested",
-    "pipeline_failed": "The pipeline of your merge request failed"
+    "pipeline_failed": "The pipeline of your merge request failed",
+    "agent_submitted": "An agent finished it, ready for your review"
   },
   "userMenu": {
     "theme": "Theme",

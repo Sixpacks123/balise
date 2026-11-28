@@ -1,5 +1,5 @@
 {
-  "id": "a74f2f16-28d5-4c03-a654-3b83698cc078",
+  "id": "2379bf7f-a496-4f3e-8687-a91513abca95",
   "prevId": "899d955f-3d2f-4e50-b160-f5cd7a38f4cd",
   "version": "7",
   "dialect": "postgresql",
@@ -5242,7 +5242,8 @@
         "reminder",
         "due",
         "review_requested",
-        "pipeline_failed"
+        "pipeline_failed",
+        "agent_submitted"
       ]
     },
     "public.intake_status": {

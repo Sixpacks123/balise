@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import * as ops from './operations'
@@ -11,6 +11,7 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
+To work on a task, call start_task (it gives the branch to use), then submit_task when done. Never merge: a person reviews the merge request.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -178,6 +179,18 @@ const tools: Record<string, Tool> = {
     input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { ref, task }: { ref: string, task: string }) => ops.markDuplicate(db, a, ref, task)
+  },
+  start_task: {
+    description: 'Start working on a task: assigns it to you, moves it to in progress and, in a project synced two-way with GitLab, opens a branch and a draft merge request (or returns the open one). Returns the task with its description, comments and the branch to use.',
+    input: v1StartTaskSchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { ref, ...input }: z.output<typeof v1StartTaskSchema> & { ref: string }) => ops.startTask(db, useGitlabClient(), a, ref, input)
+  },
+  submit_task: {
+    description: 'Hand a task you worked on back for review: moves it to in review, posts your report as a comment with the merge request, and notifies the person responsible for you. Never merge: a person reviews and merges.',
+    input: v1SubmitTaskSchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { ref, ...input }: z.output<typeof v1SubmitTaskSchema> & { ref: string }) => ops.submitTask(db, a, ref, input)
   },
   comment_task: {
     description: 'Add a Markdown comment to a task, for example to report progress.',

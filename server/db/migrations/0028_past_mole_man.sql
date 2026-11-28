@@ -1,4 +1,5 @@
 CREATE TYPE "public"."agent_access" AS ENUM('read', 'contribute', 'manage');--> statement-breakpoint
+ALTER TYPE "public"."notification_kind" ADD VALUE 'agent_submitted';--> statement-breakpoint
 CREATE TABLE "agents" (
 	"user_id" uuid PRIMARY KEY NOT NULL,
 	"workspace_id" uuid NOT NULL,

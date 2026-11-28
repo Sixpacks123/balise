@@ -167,7 +167,8 @@
     "due": "Échéance le {date}",
     "reminder": "Rappel",
     "review_requested": "On vous demande une relecture",
-    "pipeline_failed": "Le pipeline de votre merge request a échoué"
+    "pipeline_failed": "Le pipeline de votre merge request a échoué",
+    "agent_submitted": "Un agent l'a terminée, à vous de relire"
   },
   "userMenu": {
     "theme": "Thème",

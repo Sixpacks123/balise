@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import {
+  v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
@@ -53,6 +54,8 @@ export const operations: Operation[] = [
   { method: 'post', path: '/tasks/{ref}/related', summary: 'Relate the task to another one, in any project of the workspace', body: v1TaskLinkSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}/related/{other}', summary: 'Remove the relation, or the duplicate mark, between two tasks', response: v1TaskDetail },
   { method: 'post', path: '/tasks/{ref}/duplicate-of', summary: 'Mark the task as a duplicate of another: it is canceled and commented, and the original lists it', body: v1TaskLinkSchema, response: v1TaskDetail },
+  { method: 'post', path: '/tasks/{ref}/start', summary: 'Start working on the task: assigns it to the token owner, moves it to in progress and, in a project synced two-way, opens a branch and a draft merge request. Refused if someone else holds it, unless force.', body: v1StartTaskSchema, response: v1StartedTask },
+  { method: 'post', path: '/tasks/{ref}/submit', summary: 'Hand the task back for review: in review, report posted as a comment with the merge request, owner of the agent notified', body: v1SubmitTaskSchema, response: v1TaskDetail },
   { method: 'post', path: '/tasks/{ref}/comments', summary: 'Comment on a task', body: v1CommentSchema, response: v1Comment, status: 201 },
   { method: 'post', path: '/tasks/{ref}/gitlab-issue', summary: 'Create a GitLab issue from the task and keep both in sync (project synced two-way)', response: v1GitlabIssue, status: 201 },
   { method: 'put', path: '/tasks/{ref}/gitlab-issue', summary: 'Link the task to an existing GitLab issue; the task takes the issue fields', body: v1GitlabIssueSchema, response: v1GitlabIssue },

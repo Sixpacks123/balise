@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
-import { v1CreateTaskSchema } from '#shared/schemas/v1'
+import { v1CreateTaskSchema, v1StartTaskSchema, v1SubmitTaskSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { client, setupGitlab } from '../../test/gitlab'
 import { members } from '../db/schema'
 import { handleMcpMessage } from '../v1/mcp'
 import * as ops from '../v1/operations'
 import { createAgent, deleteAgent, listAgents, regenerateAgentToken, updateAgent } from './agents'
 import { listActivity } from './activity'
 import { listMembers } from './members'
+import { listNotifications } from './notifications'
 import { createProject } from './projects'
 import { resolveApiToken, type ApiAuth } from './tokens'
 import { findUserByEmail } from './users'
@@ -149,5 +151,35 @@ describe('agents', () => {
     await expect(createAgent(db, outsider.id, workspace.id, { name: 'Bot', access: 'read', projectIds: null })).rejects.toMatchObject({ status: 404 })
     const dev = await addTestMember(db, workspace.id, 'member')
     await expect(createAgent(db, dev.id, workspace.id, { name: 'Bot', access: 'read', projectIds: [foreign.id] })).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('takes a task, opens its branch and merge request, then hands it back for review', async () => {
+    const { owner, workspace, gitlab } = await setupGitlab(db)
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+
+    const started = await ops.startTask(db, client, auth, 'BAL-1', v1StartTaskSchema.parse({}))
+    expect(started).toMatchObject({ ref: 'BAL-1', status: 'in_progress', assignee: expect.stringMatching(/^claude-code-[0-9a-f]{6}@agents\.invalid$/), branch: 'bal-1-export-roadmap', mergeRequest: expect.stringContaining('merge_requests') })
+    expect(gitlab.mergeRequests).toHaveLength(1)
+
+    const submitted = await ops.submitTask(db, auth, 'BAL-1', v1SubmitTaskSchema.parse({ done: ['Export to Markdown'], risks: ['Check the dates'] }))
+    expect(submitted.status).toBe('in_review')
+    expect(submitted.comments.at(-1)!.body).toBe(`**Ready for review**\n\n**Done**\n- Export to Markdown\n\n**Watch out**\n- Check the dates\n\nMerge request: ${started.mergeRequest}`)
+    expect(await listNotifications(db, owner.id, workspace.id)).toMatchObject([{ kind: 'agent_submitted', ref: 'BAL-1' }])
+  })
+
+  it('refuses a task held by someone else unless forced, and a finished one', async () => {
+    const { owner, workspace } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const held = await createTask(ownerAuth, { project: 'WEB', title: 'Mine', assignee: 'me' })
+
+    await expect(ops.startTask(db, client, auth, held.ref, { force: false })).rejects.toMatchObject({ status: 409 })
+    expect(await ops.startTask(db, client, auth, held.ref, { force: true })).toMatchObject({ status: 'in_progress', branch: null, mergeRequest: null })
+    await expect(ops.submitTask(db, ownerAuth, held.ref, v1SubmitTaskSchema.parse({ done: ['x'] }))).rejects.toMatchObject({ status: 409 })
+
+    await ops.updateTask(db, ownerAuth, held.ref, { status: 'done' })
+    await expect(ops.startTask(db, client, auth, held.ref, { force: true })).rejects.toMatchObject({ status: 409 })
   })
 })

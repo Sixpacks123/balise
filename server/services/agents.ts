@@ -1,17 +1,26 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { and, asc, eq, inArray, isNull, max } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { AgentAccess } from '#shared/schemas/agents'
 import type { Db } from '../db'
-import { agents, apiTokens, members, projectMembers, projects, users } from '../db/schema'
+import { agents, apiTokens, members, notifications, projectMembers, projects, users } from '../db/schema'
 import { hasRole, projectScope, requireRole, type Role } from './access'
 import { logActivity } from './activity'
+import { addComment } from './comments'
+import { notifyUser } from './notifications'
+import { getTask, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const roleFor = (access: AgentAccess) => access === 'read' ? 'viewer' as const : 'member' as const
+
+/** A readable address that can never receive mail, used to assign tasks to the agent through the API. */
+function agentEmail(name: string) {
+  const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)
+  return `${slug || 'agent'}-${randomBytes(3).toString('hex')}@agents.invalid`
+}
 
 const scopesFor = (access: AgentAccess): TokenScope[] => access === 'read' ? ['read'] : ['read', 'write']
 
@@ -81,7 +90,7 @@ export async function createAgent(db: Db, actorId: string, workspaceId: string, 
   const role = await requireRole(db, workspaceId, actorId, 'member')
   const projectIds = input.projectIds && await assertProjects(db, workspaceId, actorId, role, input.projectIds)
   return db.transaction(async (tx) => {
-    const [user] = await tx.insert(users).values({ email: `${randomUUID()}@agents.invalid`, name: input.name, passwordHash: '' }).returning({ id: users.id })
+    const [user] = await tx.insert(users).values({ email: agentEmail(input.name), name: input.name, passwordHash: '' }).returning({ id: users.id })
     await tx.insert(members).values({ workspaceId, userId: user!.id, role: roleFor(input.access) })
     await tx.insert(agents).values({ userId: user!.id, workspaceId, ownerId: actorId })
     await writeAccess(tx, workspaceId, user!.id, input.access, projectIds)
@@ -146,4 +155,48 @@ export async function deleteAgent(db: Db, actorId: string, workspaceId: string, 
     await tx.update(users).set({ disabledAt: new Date() }).where(eq(users.id, agentId))
     await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: agentId, action: 'deleted', data: { name: agent.name } })
   })
+}
+
+/** Takes a task to work on it: assigns it to the actor and moves it to in progress. A task someone else holds is refused unless forced. */
+export async function takeTask(db: Db, actorId: string, workspaceId: string, taskId: string, options: { force: boolean }) {
+  const task = await getTask(db, actorId, workspaceId, taskId)
+  if (task.status === 'done' || task.status === 'canceled') {
+    throw createError({ status: 409, message: `${task.ref} is already ${task.status}` })
+  }
+  if (task.assigneeId && task.assigneeId !== actorId && !options.force) {
+    throw createError({ status: 409, message: `${task.ref} is assigned to someone else: take it only if the user asks, with force` })
+  }
+  return updateTask(db, actorId, workspaceId, taskId, { assigneeId: actorId, status: 'in_progress' })
+}
+
+export type WorkReport = { done: string[], remaining: string[], risks: string[], mergeRequest?: string | null }
+
+function reportBody(report: WorkReport) {
+  const section = (title: string, items: string[]) => items.length ? [`**${title}**`, ...items.map(item => `- ${item}`), ''] : []
+  return [
+    '**Ready for review**',
+    '',
+    ...section('Done', report.done),
+    ...section('Left to do', report.remaining),
+    ...section('Watch out', report.risks),
+    ...(report.mergeRequest ? [`Merge request: ${report.mergeRequest}`] : [])
+  ].join('\n').trim()
+}
+
+/** Hands a task back for review with a structured report, and notifies the owner of the agent that did it. */
+export async function submitTask(db: Db, actorId: string, workspaceId: string, taskId: string, report: WorkReport) {
+  const task = await getTask(db, actorId, workspaceId, taskId)
+  if (task.assigneeId !== actorId) {
+    throw createError({ status: 409, message: `${task.ref} is not assigned to you: take it first` })
+  }
+  const updated = await updateTask(db, actorId, workspaceId, taskId, { status: 'in_review' })
+  const comment = await addComment(db, actorId, workspaceId, taskId, reportBody(report))
+  const [agent] = await db.select({ ownerId: agents.ownerId }).from(agents).where(and(eq(agents.userId, actorId), eq(agents.workspaceId, workspaceId)))
+  if (agent?.ownerId) {
+    await db.transaction(async (tx) => {
+      await tx.insert(notifications).values({ workspaceId, userId: agent.ownerId!, taskId, kind: 'agent_submitted', key: `agent:${comment.id}` })
+      await notifyUser(tx, workspaceId, agent.ownerId!)
+    })
+  }
+  return updated
 }
