@@ -576,6 +576,15 @@
         "description": "Shown to everyone in the sidebar, for a maintenance or an important message. Empty to hide it.",
         "save": "Save announcement",
         "saved": "Announcement saved"
+      },
+      "name": {
+        "title": "Instance name",
+        "description": "Shown in the browser tab and in the emails sent by Balise.",
+        "saved": "Instance name saved"
+      },
+      "inviteRole": {
+        "title": "Default role of an invitation",
+        "description": "Role selected when a workspace admin invites someone. They can still pick another one."
       }
     },
     "audit": {

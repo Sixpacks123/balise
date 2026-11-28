@@ -3,6 +3,7 @@ import * as uiLocales from '@nuxt/ui/locale'
 
 const { locale } = useI18n()
 const colorMode = useColorMode()
+const { name } = useInstance()
 
 const color = computed(() => colorMode.value === 'dark' ? '#1b1718' : 'white')
 
@@ -17,11 +18,12 @@ useHead({
   ],
   htmlAttrs: {
     lang: locale
-  }
+  },
+  titleTemplate: title => title && title !== name.value ? `${title} · ${name.value}` : name.value
 })
 
 useSeoMeta({
-  title: 'Balise',
+  title: name,
   description: 'Gestion de projet self-hosted connectée à GitLab.'
 })
 </script>

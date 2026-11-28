@@ -6,6 +6,9 @@ export const twoFactorPolicies = ['optional', 'admins', 'all'] as const
 
 export const passwordLoginPolicies = ['all', 'admins'] as const
 
+/** Roles an invitation can carry by default: an owner is always chosen on purpose. */
+export const inviteRoles = ['admin', 'member', 'guest', 'viewer'] as const
+
 export const identityProviders = ['gitlab', 'oidc'] as const
 
 export const instanceSettingsSchema = z.object({
@@ -13,6 +16,8 @@ export const instanceSettingsSchema = z.object({
   twoFactor: z.enum(twoFactorPolicies).optional(),
   passwordLogin: z.enum(passwordLoginPolicies).optional(),
   announcement: z.string().trim().max(500).optional(),
+  name: z.string().trim().min(1).max(60).optional(),
+  defaultInviteRole: z.enum(inviteRoles).optional(),
   allowedEmailDomains: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Invalid domain')).max(50).optional()
 })
 
@@ -53,6 +58,7 @@ export type CreateUserInput = z.output<typeof createUserSchema>
 export type RegistrationMode = typeof registrationModes[number]
 export type TwoFactorPolicy = typeof twoFactorPolicies[number]
 export type PasswordLoginPolicy = typeof passwordLoginPolicies[number]
+export type InviteRole = typeof inviteRoles[number]
 export type IdentityProvider = typeof identityProviders[number]
 export type InstanceSettingsInput = z.output<typeof instanceSettingsSchema>
 
@@ -81,6 +87,8 @@ export const auditActions = [
   'instance.password_login_changed',
   'instance.announcement_changed',
   'instance.email_domains_changed',
+  'instance.name_changed',
+  'instance.default_invite_role_changed',
   'instance.test_email_sent',
   'auth.sso_linked',
   'user.identity_removed',

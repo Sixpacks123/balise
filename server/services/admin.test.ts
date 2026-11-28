@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { users } from '../db/schema'
 import { getMemberRole } from './access'
-import { createResetLinkForUser, createUserByAdmin, deleteUser, getInstanceStatus, getUserDetail, isEmailDomainAllowed, listUsers, updateInstanceSettings, updateUser } from './admin'
+import { createResetLinkForUser, createUserByAdmin, deleteUser, getInstanceName, getInstanceStatus, getPublicInstance, getUserDetail, isEmailDomainAllowed, listUsers, updateInstanceSettings, updateUser } from './admin'
 import { resetPassword } from './passwords'
 import { createApiToken, resolveApiToken } from './tokens'
 
@@ -90,6 +90,16 @@ describe('instance administration', () => {
     await deleteUser(db, admin.id, owner.id)
     expect(await db.query.users.findFirst({ where: eq(users.id, owner.id) })).toBeUndefined()
     expect(await getMemberRole(db, workspace.id, coOwner.id)).toBe('owner')
+  })
+
+  it('names the instance and sets the default role of an invitation', async () => {
+    const admin = await createAdmin()
+    await updateInstanceSettings(db, admin.id, { name: 'Acme PM', defaultInviteRole: 'viewer', announcement: 'Down at 22:00' }, { ssoEnabled: false })
+
+    expect(await getInstanceName(db)).toBe('Acme PM')
+    expect(await getPublicInstance(db, false)).toEqual({ name: 'Acme PM' })
+    expect(await getPublicInstance(db, true)).toEqual({ name: 'Acme PM', announcement: 'Down at 22:00', defaultInviteRole: 'viewer' })
+    await updateInstanceSettings(db, admin.id, { name: 'Balise', defaultInviteRole: 'member', announcement: '' }, { ssoEnabled: false })
   })
 
   it('limits self sign-up to the allowed email domains', () => {

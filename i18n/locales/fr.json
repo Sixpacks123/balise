@@ -576,6 +576,15 @@
         "description": "Affichée à tous dans la barre latérale, pour une maintenance ou un message important. Vide pour la masquer.",
         "save": "Enregistrer l’annonce",
         "saved": "Annonce enregistrée"
+      },
+      "name": {
+        "title": "Nom de l'instance",
+        "description": "Affiché dans l'onglet du navigateur et dans les emails envoyés par Balise.",
+        "saved": "Nom de l'instance enregistré"
+      },
+      "inviteRole": {
+        "title": "Rôle par défaut d'une invitation",
+        "description": "Rôle proposé quand un admin de workspace invite quelqu'un. Il peut toujours en choisir un autre."
       }
     },
     "audit": {

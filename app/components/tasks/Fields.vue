@@ -79,7 +79,12 @@ const due = computed({
         name="epicId"
         class="@sm:col-span-2"
       >
-        <USelectMenu v-model="epicId" :items="epicItems" value-key="value" class="w-full" />
+        <USelectMenu
+          v-model="epicId"
+          :items="epicItems"
+          value-key="value"
+          class="w-full"
+        />
       </UFormField>
       <UFormField :label="t('tasks.fields.releases')" name="releaseIds" class="@sm:col-span-2">
         <USelect

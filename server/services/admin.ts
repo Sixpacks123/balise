@@ -33,7 +33,9 @@ const settingsColumns = {
   twoFactor: instanceSettings.twoFactor,
   passwordLogin: instanceSettings.passwordLogin,
   announcement: instanceSettings.announcement,
-  allowedEmailDomains: instanceSettings.allowedEmailDomains
+  allowedEmailDomains: instanceSettings.allowedEmailDomains,
+  name: instanceSettings.name,
+  defaultInviteRole: instanceSettings.defaultInviteRole
 }
 
 export function isEmailDomainAllowed(domains: string[], email: string) {
@@ -48,15 +50,24 @@ export async function assertEmailDomainAllowed(db: Db, email: string) {
   }
 }
 
-export async function getAnnouncement(db: Db) {
-  const settings = await db.query.instanceSettings.findFirst({ columns: { announcement: true } })
-  return settings?.announcement ?? ''
+export async function getInstanceName(db: Db) {
+  const settings = await db.query.instanceSettings.findFirst({ columns: { name: true } })
+  return settings?.name ?? 'Balise'
+}
+
+/** The name for everyone, the announcement and the default role of an invitation for signed-in users. */
+export async function getPublicInstance(db: Db, signedIn: boolean) {
+  const settings = await db.query.instanceSettings.findFirst({ columns: { name: true, announcement: true, defaultInviteRole: true } })
+  const name = settings?.name ?? 'Balise'
+  return signedIn
+    ? { name, announcement: settings?.announcement ?? '', defaultInviteRole: settings?.defaultInviteRole ?? 'member' as const }
+    : { name }
 }
 
 export async function getInstanceSettings(db: Db, actorId: string) {
   await requireInstanceAdmin(db, actorId)
   const [settings] = await db.select(settingsColumns).from(instanceSettings)
-  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const, passwordLogin: 'all' as const, announcement: '', allowedEmailDomains: [] }
+  return settings ?? { registration: 'open' as const, twoFactor: 'optional' as const, passwordLogin: 'all' as const, announcement: '', allowedEmailDomains: [], name: 'Balise', defaultInviteRole: 'member' as const }
 }
 
 export async function updateInstanceSettings(

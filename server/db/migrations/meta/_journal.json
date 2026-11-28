@@ -148,6 +148,13 @@
       "when": 1795899182305,
       "tag": "0020_project_roles_epics_instance_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795899916984,
+      "tag": "0021_instance_name_invite_role",
+      "breakpoints": true
     }
   ]
 }

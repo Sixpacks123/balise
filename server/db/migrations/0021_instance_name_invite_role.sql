@@ -1,0 +1,2 @@
+ALTER TABLE "instance_settings" ADD COLUMN "name" text DEFAULT 'Balise' NOT NULL;--> statement-breakpoint
+ALTER TABLE "instance_settings" ADD COLUMN "default_invite_role" text DEFAULT 'member' NOT NULL;

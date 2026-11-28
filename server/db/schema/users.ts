@@ -1,3 +1,4 @@
+import type { InviteRole } from '#shared/schemas/admin'
 import { boolean, index, integer, pgEnum, pgTable, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
@@ -39,7 +40,9 @@ export const instanceSettings = pgTable('instance_settings', {
   twoFactor: twoFactorPolicy().notNull().default('optional'),
   passwordLogin: passwordLoginPolicy().notNull().default('all'),
   announcement: text().notNull().default(''),
-  allowedEmailDomains: text().array().notNull().default([])
+  allowedEmailDomains: text().array().notNull().default([]),
+  name: text().notNull().default('Balise'),
+  defaultInviteRole: text().$type<InviteRole>().notNull().default('member')
 })
 
 export const identityProvider = pgEnum('identity_provider', ['gitlab', 'oidc'])

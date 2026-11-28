@@ -74,8 +74,8 @@ export function useAdminSettings() {
     if (settings.value) {
       settings.value = { ...settings.value, ...updated }
     }
-    if (input.announcement !== undefined) {
-      await refreshNuxtData('announcement')
+    if (input.announcement !== undefined || input.name || input.defaultInviteRole) {
+      await refreshNuxtData('instance')
     }
   }
 

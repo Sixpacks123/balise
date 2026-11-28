@@ -18,6 +18,12 @@ export default defineEventHandler(async (event) => {
   if (input.announcement !== undefined) {
     await audit(event, { actorId: user.id, action: 'instance.announcement_changed', data: { announcement: settings.announcement } })
   }
+  if (input.name) {
+    await audit(event, { actorId: user.id, action: 'instance.name_changed', data: { name: settings.name } })
+  }
+  if (input.defaultInviteRole) {
+    await audit(event, { actorId: user.id, action: 'instance.default_invite_role_changed', data: { defaultInviteRole: settings.defaultInviteRole } })
+  }
   if (input.allowedEmailDomains) {
     await audit(event, { actorId: user.id, action: 'instance.email_domains_changed', data: { allowedEmailDomains: settings.allowedEmailDomains } })
   }
