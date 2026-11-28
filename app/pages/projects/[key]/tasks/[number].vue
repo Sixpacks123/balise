@@ -85,141 +85,143 @@ async function removeTask() {
     :icon="status === 'pending' ? 'i-lucide-loader' : 'i-lucide-file-x'"
     :title="status === 'pending' ? t('tasks.loading') : t('tasks.notFound')"
   />
-  <div v-else class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <div class="min-w-0 space-y-8">
-      <div class="space-y-2">
-        <UBreadcrumb :items="breadcrumb" />
-        <UInput
-          v-model="title"
-          size="xl"
-          variant="ghost"
-          class="w-full"
-          :ui="{ base: 'text-2xl font-semibold px-0' }"
-          :disabled="!canEdit"
-          @change="title.trim() && title !== task.title && save({ title: title.trim() })"
-        />
-        <div class="flex items-center gap-2 text-sm text-muted">
-          <TasksStatusBadge :status="task.status" />
-          <TasksPriorityBadge v-if="task.priority !== 'none'" :priority="task.priority" />
-          <span>{{ t('tasks.createdOn', { date: new Date(task.createdAt).toLocaleDateString(locale) }) }}</span>
-        </div>
-      </div>
-
-      <section class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h2 class="font-medium text-highlighted">
-            {{ t('tasks.fields.description') }}
-          </h2>
-          <UButton
-            v-if="canEdit && !editingDescription"
-            :label="t('common.edit')"
-            icon="i-lucide-pencil"
-            size="xs"
-            color="neutral"
+  <div v-else class="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
+    <UBreadcrumb :items="breadcrumb" class="sticky -top-4 z-10 -my-2 bg-default py-2 sm:-top-6 lg:static" />
+    <div class="grid gap-8 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-2">
+        <div class="space-y-2">
+          <UInput
+            v-model="title"
+            size="xl"
             variant="ghost"
-            @click="editingDescription = true"
+            class="w-full"
+            :ui="{ base: 'text-2xl font-semibold px-0' }"
+            :disabled="!canEdit"
+            @change="title.trim() && title !== task.title && save({ title: title.trim() })"
           />
+          <div class="flex items-center gap-2 text-sm text-muted">
+            <TasksStatusBadge :status="task.status" />
+            <TasksPriorityBadge v-if="task.priority !== 'none'" :priority="task.priority" />
+            <span>{{ t('tasks.createdOn', { date: new Date(task.createdAt).toLocaleDateString(locale) }) }}</span>
+          </div>
         </div>
-        <template v-if="editingDescription">
-          <TasksEditor v-model="description" :placeholder="t('tasks.describe')" />
-          <div class="flex gap-2">
-            <UButton :label="t('common.save')" size="sm" @click="saveDescription" />
+
+        <section class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-medium text-highlighted">
+              {{ t('tasks.fields.description') }}
+            </h2>
             <UButton
-              :label="t('common.cancel')"
-              size="sm"
+              v-if="canEdit && !editingDescription"
+              :label="t('common.edit')"
+              icon="i-lucide-pencil"
+              size="xs"
               color="neutral"
               variant="ghost"
-              @click="cancelDescription"
+              @click="editingDescription = true"
             />
           </div>
-        </template>
-        <TasksMarkdown v-else-if="task.description" :value="task.description" />
-        <p v-else class="text-sm text-muted">
-          {{ t('tasks.noDescription') }}
-        </p>
-      </section>
+          <template v-if="editingDescription">
+            <TasksEditor v-model="description" :placeholder="t('tasks.describe')" />
+            <div class="flex gap-2">
+              <UButton :label="t('common.save')" size="sm" @click="saveDescription" />
+              <UButton
+                :label="t('common.cancel')"
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                @click="cancelDescription"
+              />
+            </div>
+          </template>
+          <TasksMarkdown v-else-if="task.description" :value="task.description" />
+          <p v-else class="text-sm text-muted">
+            {{ t('tasks.noDescription') }}
+          </p>
+        </section>
 
-      <TasksGitlab v-if="gitlabItems.length" :items="gitlabItems" />
+        <TasksGitlab v-if="gitlabItems.length" :items="gitlabItems" />
 
-      <TasksSubtasks
-        v-if="!task.parentId"
-        :task="task"
-        :tasks="tasks"
-        @create="defaults => emit('create', defaults)"
-      />
-
-      <TasksDependencies :task="task" />
-
-      <TasksTimeline :task="task" />
-    </div>
-
-    <aside class="space-y-6 lg:border-s lg:border-default lg:ps-6">
-      <TasksFields
-        :status="task.status"
-        :priority="task.priority"
-        :assignee-id="task.assigneeId"
-        :due-date="task.dueDate"
-        :recurrence="task.recurrence"
-        :label-ids="task.labelIds"
-        :milestone-id="task.milestoneId"
-        :cycle-id="task.cycleId"
-        :release-ids="task.releaseIds"
-        :epic-id="task.epicId"
-        :members="members"
-        :labels="labels"
-        :planning="planning"
-        :epics="epics"
-        :class="{ 'pointer-events-none opacity-75': !canEdit }"
-        @update:status="(status: TaskStatus) => save({ status })"
-        @update:priority="(priority: TaskPriority) => save({ priority })"
-        @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
-        @update:due-date="(dueDate: string | null) => save({ dueDate })"
-        @update:recurrence="(recurrence: TaskRecurrence | null) => save({ recurrence })"
-        @update:label-ids="(labelIds: string[]) => save({ labelIds })"
-        @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
-        @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
-        @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
-        @update:epic-id="(epicId: string | null) => save({ epicId })"
-      />
-
-      <UFormField :label="t('tasks.dependencies.blockedBy')">
-        <USelectMenu
-          :model-value="task.blockedBy.map(blocker => blocker.id)"
-          :items="blockerItems"
-          value-key="value"
-          multiple
-          :placeholder="t('tasks.dependencies.none')"
-          class="w-full"
-          :disabled="!canEdit"
-          @update:model-value="(blockedByIds: string[]) => save({ blockedByIds })"
+        <TasksSubtasks
+          v-if="!task.parentId"
+          :task="task"
+          :tasks="tasks"
+          @create="defaults => emit('create', defaults)"
         />
-      </UFormField>
 
-      <UFormField v-if="task.parentId && canEdit" :label="t('tasks.parent')">
+        <TasksDependencies :task="task" />
+
+        <TasksTimeline :task="task" />
+      </div>
+
+      <aside class="space-y-6 lg:overflow-y-auto lg:border-s lg:border-default lg:ps-6">
+        <TasksFields
+          :status="task.status"
+          :priority="task.priority"
+          :assignee-id="task.assigneeId"
+          :due-date="task.dueDate"
+          :recurrence="task.recurrence"
+          :label-ids="task.labelIds"
+          :milestone-id="task.milestoneId"
+          :cycle-id="task.cycleId"
+          :release-ids="task.releaseIds"
+          :epic-id="task.epicId"
+          :members="members"
+          :labels="labels"
+          :planning="planning"
+          :epics="epics"
+          :class="{ 'pointer-events-none opacity-75': !canEdit }"
+          @update:status="(status: TaskStatus) => save({ status })"
+          @update:priority="(priority: TaskPriority) => save({ priority })"
+          @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
+          @update:due-date="(dueDate: string | null) => save({ dueDate })"
+          @update:recurrence="(recurrence: TaskRecurrence | null) => save({ recurrence })"
+          @update:label-ids="(labelIds: string[]) => save({ labelIds })"
+          @update:milestone-id="(milestoneId: string | null) => save({ milestoneId })"
+          @update:cycle-id="(cycleId: string | null) => save({ cycleId })"
+          @update:release-ids="(releaseIds: string[]) => save({ releaseIds })"
+          @update:epic-id="(epicId: string | null) => save({ epicId })"
+        />
+
+        <UFormField :label="t('tasks.dependencies.blockedBy')">
+          <USelectMenu
+            :model-value="task.blockedBy.map(blocker => blocker.id)"
+            :items="blockerItems"
+            value-key="value"
+            multiple
+            :placeholder="t('tasks.dependencies.none')"
+            class="w-full"
+            :disabled="!canEdit"
+            @update:model-value="(blockedByIds: string[]) => save({ blockedByIds })"
+          />
+        </UFormField>
+
+        <UFormField v-if="task.parentId && canEdit" :label="t('tasks.parent')">
+          <UButton
+            :label="t('tasks.detach')"
+            icon="i-lucide-unlink"
+            size="sm"
+            color="neutral"
+            variant="outline"
+            @click="save({ parentId: null })"
+          />
+        </UFormField>
+
+        <TasksGitlabIssue :task-id="task.id" />
+
+        <TasksRelations :task-id="task.id" />
+
+        <TasksReminders :task-id="task.id" />
+
         <UButton
-          :label="t('tasks.detach')"
-          icon="i-lucide-unlink"
-          size="sm"
-          color="neutral"
-          variant="outline"
-          @click="save({ parentId: null })"
+          v-if="canEdit"
+          :label="t('tasks.delete')"
+          color="error"
+          variant="ghost"
+          icon="i-lucide-trash"
+          @click="removeTask"
         />
-      </UFormField>
-
-      <TasksGitlabIssue :task-id="task.id" />
-
-      <TasksRelations :task-id="task.id" />
-
-      <TasksReminders :task-id="task.id" />
-
-      <UButton
-        v-if="canEdit"
-        :label="t('tasks.delete')"
-        color="error"
-        variant="ghost"
-        icon="i-lucide-trash"
-        @click="removeTask"
-      />
-    </aside>
+      </aside>
+    </div>
   </div>
 </template>
