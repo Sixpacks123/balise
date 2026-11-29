@@ -284,6 +284,17 @@
       "deleted": "{actor} deleted webhook {name}",
       "secret_renewed": "{actor} renewed the secret of webhook {name}",
       "disabled": "Webhook {name} was disabled after repeated failures"
+    },
+    "document": {
+      "created": "{actor} added document {name}",
+      "version_added": "{actor} uploaded version {number} of {name}",
+      "updated": "{actor} updated document {name}",
+      "deleted": "{actor} deleted document {name}"
+    },
+    "folder": {
+      "created": "{actor} created folder {name}",
+      "updated": "{actor} updated folder {name}",
+      "deleted": "{actor} deleted folder {name}"
     }
   },
   "projects": {
@@ -305,7 +316,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "registers": "Risks & decisions"
+      "registers": "Risks & decisions",
+      "documents": "Documents"
     },
     "kinds": {
       "label": "Type",
@@ -496,6 +508,12 @@
       "moveUp": "Move {column} left",
       "moveDown": "Move {column} right",
       "reset": "Reset columns"
+    },
+    "attachments": {
+      "title": "Attachments",
+      "add": "Attach files",
+      "remove": "Remove the attachment",
+      "empty": "No attachment."
     }
   },
   "gitlab": {
@@ -1511,5 +1529,33 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "documents": {
+    "root": "Documents",
+    "search": "Search by name",
+    "newFolder": "New folder",
+    "drop": "Drop files here or click to choose",
+    "dropHelp": "Each file is added to the current folder.",
+    "empty": "No document yet",
+    "emptyHelp": "Specs, mockups, minutes: keep the files of the project here. Task attachments show up too.",
+    "noMatch": "No document matches",
+    "location": "Folder or task",
+    "size": "Size",
+    "uploadedBy": "By",
+    "updatedAt": "Updated",
+    "versionNumber": "v{n}",
+    "actions": "Actions",
+    "download": "Download",
+    "versions": "Versions",
+    "versionsOf": "Versions of {name}",
+    "newVersion": "Upload a new version",
+    "versionAdded": "New version added",
+    "rename": "Rename",
+    "move": "Move",
+    "moveTitle": "Move {name}",
+    "folder": "Folder",
+    "deleteTitle": "Delete {name}?",
+    "deleteHelp": "The document and all its versions are deleted for good.",
+    "deleteFolderHelp": "Only an empty folder can be deleted."
   }
 }

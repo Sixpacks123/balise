@@ -570,6 +570,23 @@ export const v1Decision = z.object({
   tasks: z.array(z.string()).describe('Task references')
 })
 
+export const v1DocumentParamsSchema = z.object({
+  key: projectKeySchema.describe('Project key, e.g. BAL'),
+  id: z.uuid().describe('Document id')
+})
+
+export const v1Document = z.object({
+  id: z.string(),
+  name: z.string(),
+  folder: z.string().nullable().describe('Folder path, e.g. Specs/Client'),
+  task: z.string().nullable().describe('Reference of the task it is attached to'),
+  type: z.string().describe('MIME type'),
+  size: z.number().describe('Size in bytes'),
+  version: z.number(),
+  updated: z.string(),
+  by: z.string().nullable().describe('Email of who uploaded the latest version')
+})
+
 export const v1RequestApprovalSchema = z.object({
   approvers: z.array(z.email().trim().toLowerCase()).min(1).max(20).describe('Emails of members or guests who can see the project'),
   message: z.string().trim().max(2000).default(''),

@@ -11,6 +11,7 @@ import type {
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
+import * as documentService from '../services/documents'
 import * as epicService from '../services/epics'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
@@ -799,6 +800,41 @@ export async function updateDecision(db: Db, auth: ApiAuth, key: string, id: str
   const changes = { ...decisionFields(input, directory), taskIds: input.tasks && await taskIds(db, auth, input.tasks) }
   const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
   return compactDecision(await registers.updateDecision(db, auth.userId, auth.workspaceId, id, defined), directory)
+}
+
+/** Documents of a project, with their folder path and latest version. */
+export async function listDocuments(db: Db, auth: ApiAuth, key: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const [{ folders, documents }, members] = await Promise.all([
+    documentService.listDocuments(db, auth.userId, auth.workspaceId, project.id),
+    listWorkspaceMembers(db, auth.userId, auth.workspaceId)
+  ])
+  const folderById = new Map(folders.map(folder => [folder.id, folder]))
+  const path = (id: string | null): string | null => {
+    const folder = id ? folderById.get(id) : undefined
+    return folder ? [path(folder.parentId), folder.name].filter(Boolean).join('/') : null
+  }
+  const email = new Map(members.map(member => [member.userId, member.email]))
+  return documents.map(({ versions: [latest], ...document }) => ({
+    id: document.id,
+    name: document.name,
+    folder: path(document.folderId),
+    task: document.taskRef,
+    type: latest!.contentType,
+    size: latest!.size,
+    version: latest!.number,
+    updated: latest!.createdAt.toISOString(),
+    by: latest!.uploadedById ? email.get(latest!.uploadedById) ?? null : null
+  }))
+}
+
+export async function documentFile(db: Db, auth: ApiAuth, key: string, id: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const file = await documentService.getDocumentFile(db, auth.userId, auth.workspaceId, id)
+  if (file.projectId !== project.id) {
+    throw createError({ status: 404, message: 'Document not found' })
+  }
+  return file
 }
 
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {

@@ -195,6 +195,7 @@ async function removeTask() {
 
       <TasksDependencies :task="task" />
 
+      <TasksAttachments :project-id="project.id" :task-id="task.id" />
       <TasksApprovals :task="task" @override="save({ status: 'done', overrideApproval: true })" />
 
       <TasksTimeline :task="task" />
