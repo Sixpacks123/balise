@@ -47,11 +47,11 @@ export function isEmailDomainAllowed(domains: string[], email: string) {
   return !domains.length || domains.includes(email.split('@').pop()!.toLowerCase())
 }
 
-/** Self sign-up (password or SSO) without invitation is limited to the allowed domains, when there are any. */
+/** Self sign-up (password or SSO) without invitation and email changes are limited to the allowed domains, when there are any. */
 export async function assertEmailDomainAllowed(db: Db | Tx, email: string) {
   const settings = await db.query.instanceSettings.findFirst({ columns: { allowedEmailDomains: true } })
   if (!isEmailDomainAllowed(settings?.allowedEmailDomains ?? [], email)) {
-    throw createError({ status: 403, message: 'Sign-up is limited to some email domains' })
+    throw createError({ status: 403, message: 'This email domain is not allowed' })
   }
 }
 
