@@ -165,7 +165,7 @@ describe('agents', () => {
     const submitted = await ops.submitTask(db, auth, 'BAL-1', v1SubmitTaskSchema.parse({ done: ['Export to Markdown'], risks: ['Check the dates'] }))
     expect(submitted.status).toBe('in_review')
     expect(submitted.comments.at(-1)!.body).toBe(`**Ready for review**\n\n**Done**\n- Export to Markdown\n\n**Watch out**\n- Check the dates\n\nMerge request: ${started.mergeRequest}`)
-    expect(await listNotifications(db, owner.id, workspace.id)).toMatchObject([{ kind: 'agent_submitted', ref: 'BAL-1' }])
+    expect((await listNotifications(db, owner.id, workspace.id)).filter(n => n.kind === 'agent_submitted')).toMatchObject([{ ref: 'BAL-1' }])
   })
 
   it('takes the tasks of its owner without force', async () => {

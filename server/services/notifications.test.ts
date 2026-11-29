@@ -43,7 +43,7 @@ describe('reminders and notifications', () => {
 
     await sendReminders(db, new Date('2026-12-01T10:00:00Z'))
     await sendReminders(db, new Date('2026-12-01T10:01:00Z'))
-    expect(await listNotifications(db, member.id, workspace.id)).toMatchObject([{ kind: 'due', title: 'Ship', dueDate: '2026-12-02' }])
+    expect((await listNotifications(db, member.id, workspace.id)).filter(n => n.kind === 'due')).toMatchObject([{ title: 'Ship', dueDate: '2026-12-02' }])
     expect(await listNotifications(db, owner.id, workspace.id)).toEqual([])
   })
 

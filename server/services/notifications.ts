@@ -2,8 +2,8 @@ import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, isNull, lte, notI
 import type { NotificationFilter } from '#shared/schemas/notifications'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
-import { gitlabItems, gitlabLinks, intakeRequests, members, notifications, projects, reminders, taskWatchers, tasks, users } from '../db/schema'
-import { requireReader, requireRole } from './access'
+import { gitlabItems, gitlabLinks, intakeRequests, members, notifications, projects, reminders, taskWatchers, tasks, users, webhooks } from '../db/schema'
+import { hasRole, requireReader, requireRole } from './access'
 import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
 import { watchTask } from './inbox'
@@ -42,7 +42,7 @@ export async function deleteReminder(db: Db, actorId: string, workspaceId: strin
 }
 
 export async function listNotifications(db: Db, actorId: string, workspaceId: string, filter: NotificationFilter = 'all') {
-  const { visible } = await requireReader(db, workspaceId, actorId)
+  const { role, visible } = await requireReader(db, workspaceId, actorId)
   const actor = aliasedTable(users, 'actor')
   const rows = await db
     .select({
@@ -60,6 +60,7 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
       commentId: notifications.commentId,
       intakeTitle: intakeRequests.title,
       intakeStatus: intakeRequests.status,
+      webhookName: webhooks.name,
       readAt: notifications.readAt,
       createdAt: notifications.createdAt
     })
@@ -69,19 +70,25 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .leftJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
     .leftJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId))))
     .leftJoin(intakeRequests, and(eq(intakeRequests.id, notifications.intakeRequestId), eq(intakeRequests.workspaceId, workspaceId)))
+    .leftJoin(webhooks, and(eq(webhooks.id, notifications.webhookId), eq(webhooks.workspaceId, workspaceId)))
     .leftJoin(actor, eq(actor.id, notifications.actorId))
     .where(and(
       eq(notifications.workspaceId, workspaceId),
       eq(notifications.userId, actorId),
-      // An intake request without its task is shown to its author only; anything else needs its project to be visible.
-      or(and(isNotNull(intakeRequests.id), isNull(tasks.id)), and(isNotNull(projects.id), visible(projects.id))),
+      // An intake request without its task is shown to its author only, a webhook to the admins; anything else needs its project to be visible.
+      or(
+        and(isNotNull(intakeRequests.id), isNull(tasks.id)),
+        hasRole(role, 'admin') ? isNotNull(webhooks.id) : undefined,
+        and(isNotNull(projects.id), visible(projects.id))
+      ),
       filter === 'unread' ? isNull(notifications.readAt) : undefined,
       filter === 'mentions' ? eq(notifications.kind, 'mentioned') : undefined
     ))
     .orderBy(desc(notifications.createdAt))
     .limit(100)
-  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, intakeTitle, intakeStatus, ...row }) => ({
+  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, intakeTitle, intakeStatus, webhookName, ...row }) => ({
     ...row,
+    webhook: webhookName,
     ref: number === null ? null : `${projectKey}-${number}`,
     mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey },
     intake: intakeTitle === null ? null : { title: intakeTitle, status: intakeStatus! }

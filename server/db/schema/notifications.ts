@@ -5,6 +5,7 @@ import { intakeRequests } from './intake'
 import { gitlabItems } from './gitlab'
 import { comments, tasks } from './tasks'
 import { users } from './users'
+import { webhooks } from './webhooks'
 import { workspaces } from './workspaces'
 
 export const reminders = pgTable('reminders', {
@@ -20,7 +21,7 @@ export const reminders = pgTable('reminders', {
   index().on(t.workspaceId, t.taskId, t.userId)
 ])
 
-export const notificationKind = pgEnum('notification_kind', ['reminder', 'due', 'review_requested', 'pipeline_failed', 'agent_submitted', 'approval_requested', 'approval_decided', 'assigned', 'mentioned', 'commented', 'status_changed', 'intake_decided'])
+export const notificationKind = pgEnum('notification_kind', ['reminder', 'due', 'review_requested', 'pipeline_failed', 'agent_submitted', 'approval_requested', 'approval_decided', 'webhook_disabled', 'assigned', 'mentioned', 'commented', 'status_changed', 'intake_decided'])
 
 export const notifications = pgTable('notifications', {
   id: uuid().primaryKey().defaultRandom(),
@@ -29,6 +30,8 @@ export const notifications = pgTable('notifications', {
   taskId: uuid().references(() => tasks.id, { onDelete: 'cascade' }),
   /** The merge request of a review_requested or pipeline_failed notification */
   gitlabItemId: uuid().references(() => gitlabItems.id, { onDelete: 'cascade' }),
+  /** The webhook of a webhook_disabled notification */
+  webhookId: uuid().references(() => webhooks.id, { onDelete: 'cascade' }),
   /** The comment that mentions the user, or that was posted on a followed task */
   commentId: uuid().references(() => comments.id, { onDelete: 'cascade' }),
   intakeRequestId: uuid().references(() => intakeRequests.id, { onDelete: 'cascade' }),
