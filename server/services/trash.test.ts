@@ -113,6 +113,46 @@ describe('trash', () => {
     expect((await listTasks(db, owner.id, workspace.id, { limit: 50 })).map(t => t.title).sort()).toEqual(['Deleted first', 'Parent'])
   })
 
+  it('restores a subtask on its own when its parent became a subtask meanwhile', async () => {
+    const { owner, workspace, create } = await setup()
+    const parent = await create('Parent')
+    const child = await create('Child', { parentId: parent.id })
+    const top = await create('Top')
+    await deleteTask(db, owner.id, workspace.id, child.id)
+    await updateTask(db, owner.id, workspace.id, parent.id, { parentId: top.id })
+
+    await restoreTasks(db, owner.id, workspace.id, [child.id])
+    expect(await getTask(db, owner.id, workspace.id, child.id)).toMatchObject({ parentId: null })
+  })
+
+  it('purges only the subtasks deleted with their parent, each in the journal', async () => {
+    const { owner, workspace, create } = await setup()
+    const parent = await create('Parent')
+    const early = await create('Deleted first', { parentId: parent.id })
+    const late = await create('Deleted with it', { parentId: parent.id })
+    await deleteTask(db, owner.id, workspace.id, early.id)
+    await deleteTask(db, owner.id, workspace.id, parent.id)
+
+    await purgeTask(db, owner.id, workspace.id, parent.id)
+    expect(await actions(workspace.id, late.id)).toEqual(['created', 'deleted', 'purged'])
+    expect((await listTrash(db, owner.id, workspace.id, 30)).map(t => t.title)).toEqual(['Deleted first'])
+    await restoreTasks(db, owner.id, workspace.id, [early.id])
+    expect(await getTask(db, owner.id, workspace.id, early.id)).toMatchObject({ parentId: null })
+  })
+
+  it('keeps the blocking link of a task in the trash when the blockers change', async () => {
+    const { owner, workspace, create } = await setup()
+    const blocker = await create('Blocker')
+    const other = await create('Other')
+    const blocked = await create('Blocked')
+    await updateTask(db, owner.id, workspace.id, blocked.id, { blockedByIds: [blocker.id] })
+    await deleteTask(db, owner.id, workspace.id, blocker.id)
+    await updateTask(db, owner.id, workspace.id, blocked.id, { blockedByIds: [other.id] })
+
+    await restoreTasks(db, owner.id, workspace.id, [blocker.id])
+    expect((await getTask(db, owner.id, workspace.id, blocked.id)).blockedBy.map(t => t.title).sort()).toEqual(['Blocker', 'Other'])
+  })
+
   it('lets members restore and only admins purge, within the workspace', async () => {
     const { owner, workspace, create } = await setup()
     const outsider = await setup()
@@ -150,6 +190,6 @@ describe('trash', () => {
     expect(left.map(row => row.id)).toEqual([recent.id])
     expect(await db.select().from(comments).where(eq(comments.taskId, old.id))).toEqual([])
     expect(await actions(workspace.id, old.id)).toEqual(['created', 'deleted', 'purged'])
-    expect(await actions(workspace.id, oldSubtask.id)).toEqual(['created', 'purged'])
+    expect(await actions(workspace.id, oldSubtask.id)).toEqual(['created', 'deleted', 'purged'])
   })
 })

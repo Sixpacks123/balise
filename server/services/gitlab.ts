@@ -306,7 +306,7 @@ async function resolveTaskIds(db: Db, link: GitlabLink, items: GitlabItemInput[]
         .select({ id: tasks.id, key: projects.key, number: tasks.number })
         .from(tasks)
         .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, link.workspaceId)))
-        .where(and(eq(tasks.workspaceId, link.workspaceId), isNull(tasks.deletedAt), inArray(projects.key, keys)))
+        .where(and(eq(tasks.workspaceId, link.workspaceId), inArray(projects.key, keys)))
     : []
   return items.map((item, index) => {
     const linked = item.kind === 'issue' && linkedIssues.find(issue => String(issue.iid) === item.externalId)

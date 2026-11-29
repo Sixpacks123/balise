@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
@@ -261,7 +261,9 @@ async function setBlockers(tx: Tx, workspaceId: string, taskId: string, blockerI
       }
     }
   }
-  await tx.delete(taskDependencies).where(and(eq(taskDependencies.workspaceId, workspaceId), eq(taskDependencies.blockedId, taskId)))
+  // A blocker in the trash keeps its edge, for its restore.
+  const trashed = tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), isNotNull(tasks.deletedAt)))
+  await tx.delete(taskDependencies).where(and(eq(taskDependencies.workspaceId, workspaceId), eq(taskDependencies.blockedId, taskId), notInArray(taskDependencies.blockerId, trashed)))
   if (unique.length) {
     await tx.insert(taskDependencies).values(unique.map(blockerId => ({ workspaceId, blockerId, blockedId: taskId })))
   }
@@ -473,10 +475,11 @@ async function trashTasks(tx: Tx, actorId: string, workspaceId: string, found: T
     .update(tasks)
     .set({ deletedAt: new Date(), deletedById: actorId })
     .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), or(inArray(tasks.id, ids), inArray(tasks.parentId, ids))))
-    .returning({ id: tasks.id })
+    .returning({ id: tasks.id, projectId: tasks.projectId, number: tasks.number, title: tasks.title })
   await skipIssuesOf(tx, workspaceId, trashed.map(task => task.id))
-  for (const task of found) {
-    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title, projectId: task.projectId } })
+  const keyOf = new Map(found.map(task => [task.projectId, task.projectKey]))
+  for (const task of trashed) {
+    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: `${keyOf.get(task.projectId)}-${task.number}`, title: task.title, projectId: task.projectId } })
   }
 }
 

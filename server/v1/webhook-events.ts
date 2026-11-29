@@ -17,6 +17,7 @@ function eventsOf(entry: Pick<Entry, 'entityType' | 'action' | 'data'>): Webhook
     case 'task.created': return ['task.created']
     case 'task.updated': return entry.data.status === 'done' ? ['task.updated', 'task.done'] : ['task.updated']
     case 'task.deleted': return ['task.deleted']
+    case 'task.restored': return ['task.restored']
     case 'comment.created': return ['comment.created']
     case 'release.released': return ['release.released']
     default: return []

@@ -1124,6 +1124,7 @@
         "task_updated": "Tâche modifiée",
         "task_done": "Tâche terminée",
         "task_deleted": "Tâche supprimée",
+        "task_restored": "Tâche restaurée",
         "comment_created": "Commentaire ajouté",
         "release_released": "Release publiée"
       },

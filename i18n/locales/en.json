@@ -1124,6 +1124,7 @@
         "task_updated": "Task updated",
         "task_done": "Task done",
         "task_deleted": "Task deleted",
+        "task_restored": "Task restored",
         "comment_created": "Comment added",
         "release_released": "Release published"
       },

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-export const webhookEvents = ['task.created', 'task.updated', 'task.done', 'task.deleted', 'comment.created', 'release.released'] as const
+export const webhookEvents = ['task.created', 'task.updated', 'task.done', 'task.deleted', 'task.restored', 'comment.created', 'release.released'] as const
 export type WebhookEvent = typeof webhookEvents[number]
 
 const webhookUrl = z.url({ protocol: /^https?$/ }).max(2000)

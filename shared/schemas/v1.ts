@@ -476,7 +476,8 @@ export const v1WebhookPayloads = {
   'task.created': z.object({ event: z.literal('task.created'), ...webhookHead, task: v1Task }),
   'task.updated': z.object({ event: z.literal('task.updated'), ...webhookHead, task: v1Task, changes: z.array(z.string()).describe('Changed fields') }),
   'task.done': z.object({ event: z.literal('task.done'), ...webhookHead, task: v1Task, changes: z.array(z.string()) }),
-  'task.deleted': z.object({ event: z.literal('task.deleted'), ...webhookHead, task: z.object({ ref: z.string(), title: z.string() }) }),
+  'task.deleted': z.object({ event: z.literal('task.deleted'), ...webhookHead, task: z.object({ ref: z.string(), title: z.string() }) }).describe('The task went to the trash, with its subtasks, each with its own event'),
+  'task.restored': z.object({ event: z.literal('task.restored'), ...webhookHead, task: v1Task }).describe('The task came back from the trash'),
   'comment.created': z.object({ event: z.literal('comment.created'), ...webhookHead, task: v1Task, comment: v1Comment }),
   'release.released': z.object({ event: z.literal('release.released'), ...webhookHead, project: z.string().nullable().describe('Project key'), release: v1Release }),
   'ping': z.object({ event: z.literal('ping'), at: z.string(), webhook: z.string().describe('Webhook name') })

@@ -20,7 +20,8 @@ function selectTrashed(db: Db | Tx, workspaceId: string, taskIds: string[]) {
       title: tasks.title,
       deletedAt: tasks.deletedAt,
       parentId: tasks.parentId,
-      parentDeleted: isNotNull(parents.deletedAt).mapWith(Boolean)
+      parentDeleted: isNotNull(parents.deletedAt).mapWith(Boolean),
+      parentIsSubtask: isNotNull(parents.parentId).mapWith(Boolean)
     })
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
@@ -77,7 +78,10 @@ async function findTrashed(db: Db, workspaceId: string, taskIds: string[]) {
   return rows
 }
 
-/** Brings tasks back with the subtasks deleted with them, and everything they kept: labels, comments, relations, GitLab issue. */
+/**
+ * Brings tasks back with the subtasks deleted with them, and everything they kept: labels, comments, relations, GitLab issue.
+ * A subtask whose parent became a subtask meanwhile comes back on its own, since a subtask cannot have subtasks.
+ */
 export async function restoreTasks(db: Db, actorId: string, workspaceId: string, taskIds: string[]) {
   const found = await findTrashed(db, workspaceId, taskIds)
   for (const projectId of new Set(found.map(row => row.projectId))) {
@@ -90,28 +94,39 @@ export async function restoreTasks(db: Db, actorId: string, workspaceId: string,
   }
   await db.transaction(async (tx) => {
     for (const row of found) {
+      if (!row.parentDeleted && row.parentIsSubtask) {
+        await tx.update(tasks).set({ parentId: null }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, row.id)))
+      }
       const restored = await tx
         .update(tasks)
         .set({ deletedAt: null, deletedById: null, updatedAt: new Date() })
         .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.deletedAt, row.deletedAt!), or(eq(tasks.id, row.id), eq(tasks.parentId, row.id))))
-        .returning({ id: tasks.id })
+        .returning({ id: tasks.id, number: tasks.number, title: tasks.title })
       for (const task of restored) {
         await queueTaskPush(tx, workspaceId, task.id)
+        await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'restored', data: { ref: ref({ projectKey: row.projectKey, number: task.number }), title: task.title, projectId: row.projectId } })
       }
-      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row.id, action: 'restored', data: { ref: ref(row), title: row.title } })
     }
   })
 }
 
-async function purgeRows(tx: Tx, actorId: string | null, workspaceId: string, rows: Pick<TrashedRow, 'id' | 'projectKey' | 'number' | 'title'>[]) {
-  const ids = rows.map(row => row.id)
-  await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), isNotNull(tasks.deletedAt), or(inArray(tasks.id, ids), inArray(tasks.parentId, ids))))
+/** Each task goes with the subtasks deleted with it. A subtask deleted on its own before stays in the trash, detached. */
+async function purgeRows(tx: Tx, actorId: string | null, workspaceId: string, rows: Pick<TrashedRow, 'id' | 'projectKey' | 'deletedAt'>[]) {
+  let purged = 0
   for (const row of rows) {
-    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row.id, action: 'purged', data: { ref: ref(row), title: row.title } })
+    const deleted = await tx
+      .delete(tasks)
+      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.deletedAt, row.deletedAt!), or(eq(tasks.id, row.id), eq(tasks.parentId, row.id))))
+      .returning({ id: tasks.id, number: tasks.number, title: tasks.title })
+    for (const task of deleted) {
+      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'purged', data: { ref: ref({ projectKey: row.projectKey, number: task.number }), title: task.title } })
+    }
+    purged += deleted.length
   }
+  return purged
 }
 
-/** Deletes a task of the trash for good, with its subtasks in the trash. Its GitLab issue stays. */
+/** Deletes a task of the trash for good, with the subtasks deleted with it. Its GitLab issue stays. */
 export async function purgeTask(db: Db, actorId: string, workspaceId: string, taskId: string) {
   const [row] = await findTrashed(db, workspaceId, [taskId])
   await requireProjectRole(db, workspaceId, row!.projectId, actorId, 'admin')
@@ -121,12 +136,13 @@ export async function purgeTask(db: Db, actorId: string, workspaceId: string, ta
 // No workspace filter: the purge job acts for no user, on every workspace.
 export async function purgeTrash(db: Db, retentionDays: number) {
   const expired = await db
-    .select({ id: tasks.id, workspaceId: tasks.workspaceId, projectKey: projects.key, number: tasks.number, title: tasks.title })
+    .select({ id: tasks.id, workspaceId: tasks.workspaceId, projectKey: projects.key, deletedAt: tasks.deletedAt })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(lt(tasks.deletedAt, new Date(Date.now() - retentionDays * day)))
+  let purged = 0
   for (const workspaceId of new Set(expired.map(row => row.workspaceId))) {
-    await db.transaction(tx => purgeRows(tx, null, workspaceId, expired.filter(row => row.workspaceId === workspaceId)))
+    purged += await db.transaction(tx => purgeRows(tx, null, workspaceId, expired.filter(row => row.workspaceId === workspaceId)))
   }
-  return expired.length
+  return purged
 }

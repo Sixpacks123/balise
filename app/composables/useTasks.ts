@@ -49,11 +49,11 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
   }
 
   /**
-   * A status change can be undone by setting the previous status back,
-   * except done on a recurring task, which has already created the next occurrence.
+   * A status change can be undone by setting the previous status and position back, while the task still has the status it set.
+   * Not done on a recurring task, which has already created the next occurrence.
    */
   async function update(task: TaskItem, changes: TaskChanges) {
-    const before = { status: task.status, recurrence: task.recurrence }
+    const before = { status: task.status, position: task.position, recurrence: task.recurrence }
     Object.assign(task, changes)
     try {
       Object.assign(task, await $fetch<TaskItem>(taskUrl(task.id), { method: 'PATCH', body: changes }))
@@ -63,8 +63,14 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
       return
     }
     if (changes.status && changes.status !== before.status && !(changes.status === 'done' && before.recurrence)) {
-      offerUndo(t('tasks.statusChanged', { status: statusMeta[changes.status].label }), async () => {
-        Object.assign(task, await $fetch<TaskItem>(taskUrl(task.id), { method: 'PATCH', body: { status: before.status } }))
+      const status = changes.status
+      offerUndo(t('tasks.statusChanged', { status: statusMeta[status].label }), async () => {
+        const current = tasks.value.find(item => item.id === task.id)
+        if (current?.status !== status) {
+          return
+        }
+        const back: TaskChanges = { status: before.status, ...(changes.position !== undefined && { position: before.position }) }
+        Object.assign(current, back, await $fetch<TaskItem>(taskUrl(task.id), { method: 'PATCH', body: back }))
       })
     }
   }
