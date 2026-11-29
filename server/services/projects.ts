@@ -13,6 +13,7 @@ const columns = {
   description: projects.description,
   kind: projects.kind,
   isPrivate: projects.isPrivate,
+  isExample: projects.isExample,
   leadId: projects.leadId,
   releaseNoteSections: projects.releaseNoteSections,
   archivedAt: projects.archivedAt,
@@ -50,7 +51,7 @@ export async function getProjectByKey(db: Db, actorId: string, workspaceId: stri
   return findProject(db, workspaceId, eq(projects.key, key.toUpperCase()), visible)
 }
 
-export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string, kind?: ProjectKind }) {
+export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string, kind?: ProjectKind, isExample?: boolean }) {
   await requireRole(db, workspaceId, actorId, 'admin')
   const project = await db.transaction(async (tx) => {
     const [row] = await tx.insert(projects).values({ workspaceId, ...input }).onConflictDoNothing().returning(columns)

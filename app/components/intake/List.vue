@@ -23,6 +23,7 @@ function onDecline(request: IntakeRequestItem) {
 }
 
 const emptyDescription = computed(() => t(canEdit.value ? 'triage.empty.member' : 'triage.empty.guest'))
+const { docsAction } = useDocs()
 
 function triaged(request: IntakeRequestItem) {
   const name = request.triagedByName ?? t('triage.formerUser')
@@ -56,6 +57,7 @@ function triaged(request: IntakeRequestItem) {
       icon="i-lucide-inbox"
       :title="t(`triage.empty.${status}`)"
       :description="status === 'pending' ? emptyDescription : undefined"
+      :actions="status === 'pending' ? [docsAction('/utilisation/boite-de-tri')] : undefined"
     />
 
     <AnimatePresence v-else as="ul" class="divide-y divide-default overflow-hidden rounded-xl border border-default">

@@ -55,7 +55,8 @@
     "edit": "Modifier",
     "delete": "Supprimer",
     "add": "Ajouter",
-    "agent": "Agent"
+    "agent": "Agent",
+    "learnMore": "En savoir plus"
   },
   "roles": {
     "owner": "propriétaire",
@@ -296,8 +297,8 @@
     "active": "Actif",
     "archived": "Archivé",
     "empty": "Aucun projet pour l'instant",
-    "emptyCreate": "Créez un projet pour commencer à ajouter des tâches.",
-    "emptyAsk": "Un admin peut créer le premier projet.",
+    "emptyCreate": "Un projet réunit les tâches, la planification et les vues d'un même objectif. Créez-en un, ou essayez le projet exemple pour voir chaque vue remplie.",
+    "emptyAsk": "Un projet réunit les tâches, la planification et les vues d'un même objectif. Demandez à un admin de l'espace de travail de créer le premier.",
     "notFound": "Projet introuvable",
     "views": {
       "list": "Liste",
@@ -510,6 +511,11 @@
       "confirmTitle": "Doublon de {name} ?",
       "confirmDescription": "Cette tâche est annulée, reçoit un commentaire qui renvoie vers l'originale, et l'originale la liste.",
       "similar": "Tâches proches, pour éviter un doublon :"
+    },
+    "emptyProject": {
+      "title": "Aucune tâche dans ce projet",
+      "create": "Les tâches apparaissent ici en liste, en kanban et dans le calendrier. Créez la première.",
+      "ask": "Les tâches apparaissent ici en liste, en kanban et dans le calendrier. Demandez à un membre du projet d'en ajouter."
     },
     "columns": {
       "title": "Colonnes",
@@ -964,7 +970,9 @@
       "behind": "{n} tâche de retard | {n} tâches de retard",
       "ahead": "{n} tâche d'avance | {n} tâches d'avance",
       "finished": "Tout est fait"
-    }
+    },
+    "roadmapEmptyAsk": "Les jalons et releases du projet apparaissent ici. Demandez à un membre du projet de les planifier.",
+    "cyclesEmptyAsk": "Les cycles sont des périodes fixes, par exemple des sprints de deux semaines. Demandez à un membre du projet d'en créer un."
   },
   "settings": {
     "nav": {
@@ -1532,5 +1540,26 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "onboarding": {
+    "title": "Bien démarrer",
+    "description": "Étapes faites : {done} sur {total}. Chacune se coche toute seule une fois faite.",
+    "hide": "Masquer la checklist",
+    "steps": {
+      "project": "Créer un projet",
+      "member": "Inviter un membre",
+      "task": "Créer une tâche",
+      "milestone": "Planifier un jalon",
+      "gitlab": "Connecter GitLab",
+      "token": "Créer un token API pour Claude"
+    },
+    "example": {
+      "badge": "Exemple",
+      "create": "Créer un projet exemple",
+      "help": "Des tâches dans tous les statuts, des labels, un jalon et un cycle, pour voir chaque vue remplie.",
+      "open": "Ouvrir l'exemple ({key})",
+      "delete": "Supprimer l'exemple",
+      "deleted": "Projet exemple supprimé"
+    }
   }
 }

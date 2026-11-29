@@ -25,6 +25,11 @@ const exportItems = computed<DropdownMenuItem[]>(() => [
 ])
 
 const today = localDay()
+const { docsAction } = useDocs()
+const emptyActions = computed(() => [
+  ...(canEdit.value ? [{ label: t('planning.newMilestone'), icon: 'i-lucide-plus', onClick: () => { createKind.value = 'milestone' } }] : []),
+  docsAction('/utilisation/planification')
+])
 
 type Entry = RoadmapEntry
 
@@ -121,7 +126,7 @@ async function select(entry: Entry) {
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div v-if="entries.length" class="flex flex-wrap items-center justify-between gap-3">
       <UTabs
         v-model="view"
         :items="views"
@@ -152,7 +157,8 @@ async function select(entry: Entry) {
       v-if="!entries.length"
       icon="i-lucide-milestone"
       :title="t('planning.roadmapEmpty')"
-      :description="t('planning.roadmapEmptyDescription')"
+      :description="t(canEdit ? 'planning.roadmapEmptyDescription' : 'planning.roadmapEmptyAsk')"
+      :actions="emptyActions"
     />
 
     <PlanningRoadmapSummary

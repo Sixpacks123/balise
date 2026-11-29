@@ -136,11 +136,11 @@ Proposé le 2026-11-28, validé par Aubin : ce qui manque à un chef de projet q
 
 - **Point d'avancement hebdo** (#127) : sans IA, rapport calculé (terminé, en retard, échéances à venir, bloqué, nouvelles demandes, santé des jalons), météo choisie à la main et commentaire libre ; publié dans le projet, exportable et envoyé par email.
 - **Réunions et comptes rendus** (#128) : date, participants, ordre du jour ; les lignes « Action : … @paul » du compte rendu deviennent des tâches.
-- **Page Projets enrichie** (#129) : santé, avancement, prochaine échéance et retard de chaque projet, plutôt qu'une vue portefeuille séparée.
+- **Page Projets enrichie** (#129) : santé, avancement, prochaine échéance et retard de chaque projet, plutôt qu'une vue portefeuille séparée. Fait (PR #166) : santé, avancement, retard, prochaine échéance et responsable de chaque projet, colonnes triables.
 - **Risques et décisions** (#130) : registre simple par projet, action de réduction transformable en tâche. Fait (PR #169) : registre des risques (criticité probabilité × impact, revue, jalon ou release) et journal des décisions (tâches liées, remplacement), API v1 et MCP.
-- **Validation** (#131) : une tâche ou une release demande l'approbation de valideurs désignés, avec la trace de qui a validé.
+- **Validation** (#131) : une tâche ou une release demande l'approbation de valideurs désignés, avec la trace de qui a validé. Fait (PR #172) : validation d'une tâche par des valideurs désignés (tous ou un seul), refus commenté, done bloqué sauf passage en force d'un admin, API v1 et MCP. Validation d'une release à faire ensuite.
 - **Import Jira, Trello, Plane et CSV** (#132) ⚠️ : l'import est hors périmètre dans CLAUDE.md, à mettre à jour avec l'issue.
-- **Prise en main** (#133) : projet exemple, checklist de démarrage, états vides guidants.
+- **Prise en main** (#133) : projet exemple, checklist de démarrage, états vides guidants. Fait (PR à venir) : projet exemple, checklist de démarrage calculée depuis les données, états vides avec action et lien vers la doc. Réunion et point d'avancement à ajouter au projet exemple une fois #170 et #171 mergées.
 
 Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.
 

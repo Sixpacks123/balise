@@ -14,6 +14,7 @@ export const members = pgTable('members', {
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
   role: memberRole().notNull(),
+  onboardingHiddenAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   primaryKey({ columns: [t.workspaceId, t.userId] }),

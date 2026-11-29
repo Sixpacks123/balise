@@ -73,6 +73,9 @@ export default defineNuxtConfig({
       url: '',
       token: '',
       webhookSecret: ''
+    },
+    public: {
+      docsUrl: 'https://sixpacks123.github.io/balise'
     }
   },
 

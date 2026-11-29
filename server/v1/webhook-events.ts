@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull, lt, lte } from 'drizzle-orm'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type { Db } from '../db'
-import { activityLog, members, users, webhookDeliveries, webhooks } from '../db/schema'
+import { activityLog, members, projects, users, webhookDeliveries, webhooks } from '../db/schema'
 import { webhookSubjects } from './operations'
 
 /** Activity younger than this is left for the next run, so that a transaction still committing is not skipped. */
@@ -77,6 +77,14 @@ export async function queueWebhookDeliveries(db: Db, now = new Date()) {
     const relevant = entries.filter(entry => eventsOf(entry).length)
     const subjects = relevant.length ? await ownerSubjects(db, workspaceId) : null
     const described = subjects ? await describeEntries(subjects, relevant) : new Map<string, Subject>()
+    // The sample data of the example project is not sent to integrations.
+    const examples = described.size ? await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.isExample, true))) : []
+    const exampleIds = new Set(examples.map(example => example.id))
+    for (const [id, subject] of described) {
+      if (subject.projectId && exampleIds.has(subject.projectId)) {
+        described.delete(id)
+      }
+    }
     for (const webhook of hooks) {
       const rows = relevant
         .filter(entry => entry.createdAt > webhook.cursorAt)

@@ -5,12 +5,30 @@ import { projectKinds } from '#shared/schemas/projects'
 
 type ProjectRow = ProjectItem & Omit<ProjectSummary, 'projectId'> & { leadName: string | null }
 
-const { t, d, n } = useI18n()
+const { t, d, n, locale } = useI18n()
 const { projects } = useProjects()
 const { summaries } = useProjectSummaries()
 const { members } = useMembers()
 const createOpen = ref(false)
 const { canManage } = usePermissions()
+const { docsAction } = useDocs()
+const example = useExampleProject()
+const { run, busy } = useToastAction()
+
+async function createExample() {
+  const project = await example.create(locale.value === 'fr' ? 'fr' : 'en')
+  await navigateTo(`/projects/${project.key}`)
+}
+
+const emptyActions = computed(() => [
+  ...(canManage.value
+    ? [
+        { label: t('projects.new'), icon: 'i-lucide-plus', onClick: () => { createOpen.value = true } },
+        { label: t('onboarding.example.create'), icon: 'i-lucide-sparkles', color: 'neutral' as const, variant: 'outline' as const, loading: busy.value, onClick: () => run(createExample) }
+      ]
+    : []),
+  docsAction('/utilisation/projets-et-taches')
+])
 
 const UBadge = resolveComponent('UBadge')
 const PlanningProgress = resolveComponent('PlanningProgress')
@@ -56,6 +74,7 @@ const columns = computed<TableColumn<ProjectRow>[]>(() => [
     header: sortable(t('common.name')),
     cell: ({ row }) => h('div', { class: 'flex items-center gap-2' }, [
       h('span', { class: 'text-highlighted font-medium' }, row.original.name),
+      row.original.isExample && h(UBadge, { label: t('onboarding.example.badge'), icon: 'i-lucide-sparkles', color: 'secondary', variant: 'soft', size: 'sm', class: 'rounded-full' }),
       row.original.archivedAt && h(UBadge, { label: t('projects.archived'), icon: 'i-lucide-archive', color: 'neutral', variant: 'outline', size: 'sm', class: 'rounded-full' })
     ])
   },
@@ -140,6 +159,7 @@ const columns = computed<TableColumn<ProjectRow>[]>(() => [
         icon="i-lucide-folder-kanban"
         :title="t('projects.empty')"
         :description="canManage ? t('projects.emptyCreate') : t('projects.emptyAsk')"
+        :actions="emptyActions"
       />
       <UTable
         v-else

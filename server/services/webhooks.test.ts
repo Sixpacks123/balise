@@ -8,6 +8,7 @@ import { taskInput } from '../../test/gitlab'
 import { webhookDeliveries, webhooks } from '../db/schema'
 import { queueWebhookDeliveries } from '../v1/webhook-events'
 import { listNotifications } from './notifications'
+import { createExampleProject } from './onboarding'
 import { createProject } from './projects'
 import { addComment } from './comments'
 import { createTask, deleteTask, updateTask } from './tasks'
@@ -130,6 +131,16 @@ describe('webhooks', () => {
 
     expect(await postJson(url, '{}', {}, [])).toMatchObject({ status: null, error: 'Address not allowed' })
     expect(await postJson(url.replace('127.0.0.1', 'localhost'), '{}', {}, [])).toMatchObject({ status: null, error: 'Address not allowed' })
+  })
+
+  it('leaves out the sample tasks of the example project', async () => {
+    const { owner, workspace, project } = await setup()
+    const webhook = await createWebhook(db, owner.id, workspace.id, config, { name: 'All', url, events: ['task.created'] })
+    await createExampleProject(db, owner.id, workspace.id, 'en')
+    await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Real work' })
+
+    await queueWebhookDeliveries(db, later(60_000))
+    expect((await deliveriesOf(webhook.id)).map(d => (d.payload as { task: { title: string } }).task.title)).toEqual(['Real work'])
   })
 
   it('queues the chosen events of the chosen projects, in the compact form of the API', async () => {
