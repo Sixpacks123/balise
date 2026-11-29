@@ -4,6 +4,7 @@ const props = defineProps<{ projectId: string | null }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const { run } = useToastAction()
 const { copy } = useClipboard()
 const { form, create, update, renew, remove } = useIntakeForm(() => props.projectId)
 
@@ -14,15 +15,6 @@ watch(form, (value) => {
   title.value = value?.title ?? ''
   intro.value = value?.intro ?? ''
 }, { immediate: true })
-
-async function run(action: () => Promise<unknown>, success?: string) {
-  try {
-    await action()
-    if (success) toast.add({ title: success, color: 'success' })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function copyLink() {
   copy(link.value)
