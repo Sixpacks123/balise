@@ -17,52 +17,17 @@ const { link, items, status, connect, disconnect, setMode, setFollowMergeRequest
 type Item = GitlabItem
 
 const state = reactive({ path: '' })
-const linking = ref(false)
-
-async function onLink() {
-  linking.value = true
-  try {
-    await connect(state)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-  linking.value = false
-}
+const { run: runLink, busy: linking } = useToastAction()
+const onLink = () => runLink(() => connect(state))
 
 const twoWay = computed(() => link.value?.mode === 'two_way')
-const savingMode = ref(false)
-
-async function onMode(value: boolean) {
-  savingMode.value = true
-  try {
-    await setMode(value ? 'two_way' : 'read')
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-  savingMode.value = false
-}
-
-async function onFollow(value: boolean) {
-  savingMode.value = true
-  try {
-    await setFollowMergeRequests(value)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-  savingMode.value = false
-}
+const { run: runMode, busy: savingMode } = useToastAction()
+const onMode = (value: boolean) => runMode(() => setMode(value ? 'two_way' : 'read'))
+const onFollow = (value: boolean) => runMode(() => setFollowMergeRequests(value))
 
 const importStateItems = computed(() => gitlabImportStates.map(value => ({ label: t(`gitlab.autoImport.states.${value}`), value })))
 
-async function onImportFilter(filter: Partial<GitlabImportFilter>) {
-  savingMode.value = true
-  try {
-    await setImportFilter(filter)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-  savingMode.value = false
-}
+const onImportFilter = (filter: Partial<GitlabImportFilter>) => runMode(() => setImportFilter(filter))
 
 const importing = ref<string>()
 

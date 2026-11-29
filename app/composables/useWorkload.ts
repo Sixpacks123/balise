@@ -10,7 +10,8 @@ export function useWorkload() {
   const { canSeeActivity } = usePermissions()
   const { data: workload, refresh, status } = useWorkspaceFetch(() => `${base.value}/workload`, {
     key: computed(() => `workload-${workspaceId.value}`),
-    query: { today: localDay() },
+    query: { today: useLocalDay() },
+    server: false,
     immediate: !!workspaceId.value && canSeeActivity.value
   })
 
@@ -43,7 +44,8 @@ export function useAbsences() {
   const { canSeeActivity } = usePermissions()
   const { data: absences, refresh } = useWorkspaceFetch(() => `${base.value}/absences`, {
     key: computed(() => `absences-${workspaceId.value}`),
-    query: { today: localDay() },
+    query: { today: useLocalDay() },
+    server: false,
     immediate: !!workspaceId.value && canSeeActivity.value
   })
 

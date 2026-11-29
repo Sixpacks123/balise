@@ -51,7 +51,7 @@ function canRemove(member: WorkloadRow) {
       />
       <UEmpty
         v-else-if="!workload.length"
-        :icon="status === 'pending' ? 'i-lucide-loader' : 'i-lucide-gauge'"
+        :icon="status === 'success' ? 'i-lucide-gauge' : 'i-lucide-loader'"
         :title="t('workload.empty')"
       />
       <div v-else class="max-w-4xl space-y-2">

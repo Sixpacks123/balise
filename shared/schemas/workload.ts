@@ -14,8 +14,7 @@ export const absenceParamsSchema = z.object({
 })
 
 export const workloadQuerySchema = z.object({
-  /** The local day of the reader; the day of the server by default. */
-  today: z.iso.date().optional()
+  today: z.iso.date().optional().describe('Local day of the reader, YYYY-MM-DD; the day of the server (UTC) by default')
 })
 
 export type CreateAbsenceInput = z.output<typeof createAbsenceSchema>

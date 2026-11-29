@@ -47,7 +47,7 @@ export async function createAbsence(db: Db, actorId: string, workspaceId: string
       .values({ workspaceId, userId, startDate: input.startDate, endDate: input.endDate, note: input.note, createdById: actorId })
       .returning({ id: absences.id, userId: absences.userId, startDate: absences.startDate, endDate: absences.endDate, note: absences.note })
     const [user] = await tx.select({ name: users.name }).from(users).where(eq(users.id, userId))
-    await logActivity(tx, { workspaceId, actorId, entityType: 'absence', entityId: row!.id, action: 'created', data: { name: user!.name, startDate: row!.startDate, endDate: row!.endDate } })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'absence', entityId: row!.id, action: 'created', data: { name: user!.name } })
     return row!
   })
 }
