@@ -190,7 +190,9 @@
     "reminder": "Reminder",
     "review_requested": "Your review is requested",
     "pipeline_failed": "The pipeline of your merge request failed",
-    "agent_submitted": "An agent finished it, ready for your review"
+    "agent_submitted": "An agent finished it, ready for your review",
+    "approval_requested": "Your approval is requested",
+    "approval_decided": "An approver decided"
   },
   "userMenu": {
     "theme": "Theme",
@@ -240,7 +242,11 @@
       "updated": "{actor} updated {ref}",
       "deleted": "{actor} deleted {ref} {title}",
       "related": "{actor} related {ref} to {other}",
-      "marked_duplicate": "{actor} marked {ref} as a duplicate of {original}"
+      "marked_duplicate": "{actor} marked {ref} as a duplicate of {original}",
+      "approval_requested": "{actor} asked for approval of {ref}",
+      "approval_decided": "{actor} decided on the approval of {ref}",
+      "approval_canceled": "{actor} canceled the approval request of {ref}",
+      "approval_restarted": "Approval of {ref} asked again after a change"
     },
     "comment": {
       "created": "{actor} commented on {ref}"
@@ -442,7 +448,13 @@
       "gitlabConflict": "Changed in Balise and GitLab at the same time: {fields}. The overwritten value is in the activity log.",
       "related": "{actor} related it to {other}",
       "unrelated": "{actor} removed the relation with {other}",
-      "marked_duplicate": "{actor} marked it as a duplicate of {other}"
+      "marked_duplicate": "{actor} marked it as a duplicate of {other}",
+      "approval_requested": "{actor} asked for approval",
+      "approval_approved": "{actor} approved",
+      "approval_rejected": "{actor} rejected",
+      "approval_canceled": "{actor} canceled the approval request",
+      "approval_restarted": "The description changed: approval asked again",
+      "doneWithoutApproval": "{actor} marked done without approval"
     },
     "gitlabIssue": {
       "label": "GitLab issue",
@@ -1241,6 +1253,11 @@
       "title": "No workspace yet",
       "description": "Create a workspace to start working with your team.",
       "action": "New workspace"
+    },
+    "approvals": {
+      "title": "Waiting for your approval",
+      "description": "Tasks someone asked you to approve.",
+      "from": "Asked by {name} on {date}"
     }
   },
   "mergeRequests": {
@@ -1402,5 +1419,41 @@
         "superseded": "Superseded"
       }
     }
+  },
+  "approvals": {
+    "title": "Approval",
+    "request": "Request approval",
+    "none": "No approval asked.",
+    "requested": "Approval requested",
+    "requestedBy": "Asked by {name} on {date}",
+    "mode": {
+      "all": "Everyone must approve",
+      "any": "One approval is enough"
+    },
+    "modeLabel": "Who must approve",
+    "status": {
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "canceled": "Canceled",
+      "outdated": "Outdated"
+    },
+    "decision": {
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "waiting": "Waiting",
+    "approve": "Approve",
+    "reject": "Reject",
+    "reasonPlaceholder": "Why? This comment is required.",
+    "cancel": "Cancel the request",
+    "override": "Mark done without approval",
+    "earlier": "Earlier request | Earlier requests ({n})",
+    "reviewers": "Approvers",
+    "message": "Message",
+    "restartOnChange": "Ask again if the description changes",
+    "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
+    "send": "Send the request",
+    "filter": "Awaiting approval"
   }
 }
