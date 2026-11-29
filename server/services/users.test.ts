@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { createTestUser, createTestWorkspace, lockInstanceSettings, useTestDb } from '../../test/db'
 import { instanceSettings, users } from '../db/schema'
 import { getMemberRole } from './access'
 import { inviteMember } from './invitations'
 import { createUser, findUserByEmail, getProfile, registerUser, updateProfile } from './users'
 
 const db = useTestDb()
+lockInstanceSettings(db)
 
 function newEmail() {
   return `${randomUUID()}@test.local`
