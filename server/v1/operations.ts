@@ -256,7 +256,7 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
   return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
 }
 
-async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20): Promise<V1TaskDetail> {
+async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, commentsSince?: Date): Promise<V1TaskDetail> {
   const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
@@ -264,12 +264,13 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
     listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
   ])
+  const recent = commentsSince ? comments.filter(comment => comment.createdAt > commentsSince) : comments
   return {
     ...directory.compactTask(task),
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     blocks: task.blocks.map(blocked => blocked.ref),
-    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    comments: (commentLimit ? recent.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     commentCount: comments.length,
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -286,17 +287,13 @@ function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) 
   return issue && { iid: issue.iid, url: issue.url, pending: issue.pending, error: issue.lastError }
 }
 
-/** Puts the latest handoff first and keeps only the comments written after it: the earlier ones are what it sums up. */
-async function handoffFirst(db: Db, auth: ApiAuth, taskId: string, result: V1TaskDetail) {
-  const handoff = await getHandoff(db, auth.userId, auth.workspaceId, taskId)
-  if (!handoff) {
-    return { handoff: null, ...result }
-  }
-  const at = handoff.updatedAt.toISOString()
+/** The task with its latest handoff first, and only the comments written after it: the earlier ones are what it sums up. */
+async function detailWithHandoff(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit?: number) {
+  const handoff = await getHandoff(db, auth.userId, auth.workspaceId, task.id)
+  const result = await detail(db, auth, task, directory, commentLimit, handoff?.updatedAt)
   return {
-    handoff: { done: handoff.done, files: handoff.files, remaining: handoff.remaining, risks: handoff.risks, author: handoff.authorName, at },
-    ...result,
-    comments: result.comments.filter(comment => comment.at > at)
+    handoff: handoff && { done: handoff.done, files: handoff.files, remaining: handoff.remaining, risks: handoff.risks, author: handoff.authorName, at: handoff.updatedAt.toISOString() },
+    ...result
   }
 }
 
@@ -310,7 +307,7 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
   const directory = await loadDirectory(db, auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const [result, project, parent, epic] = await Promise.all([
-    detail(db, auth, task, directory, 10).then(found => handoffFirst(db, auth, task.id, found)),
+    detailWithHandoff(db, auth, task, directory, 10),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
     task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
     task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null
@@ -428,7 +425,7 @@ export async function startTask(db: Db, client: GitlabClient, auth: ApiAuth, ref
   const directory = await loadDirectory(db, auth)
   const found = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const task = await takeTask(db, auth.userId, auth.workspaceId, found.id, input)
-  const result = await handoffFirst(db, auth, task.id, await detail(db, auth, task, directory))
+  const result = await detailWithHandoff(db, auth, task, directory)
   const open = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   if (open) {
     return { ...result, branch: open.ref, mergeRequest: open.url }

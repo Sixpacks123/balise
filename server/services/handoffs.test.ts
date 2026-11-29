@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { v1CreateTaskSchema, v1SubmitTaskSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { client } from '../../test/gitlab'
+import { comments, taskHandoffs } from '../db/schema'
 import { handleMcpMessage } from '../v1/mcp'
 import * as ops from '../v1/operations'
 import { createAgent } from './agents'
@@ -46,6 +48,18 @@ describe('handoffs', () => {
     const tool = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_task_context', arguments: { ref: task.ref } } }) as { result: { content: { text: string }[] } }
     expect(tool.result.content[0]!.text).toMatch(/^\{"handoff":\{"done":\["Session fixed"\]/)
     expect(await getHandoff(db, owner.id, workspace.id, task.id)).toMatchObject({ authorName: 'Claude Code', authorIsAgent: true })
+  })
+
+  it('compares dates, not text: a comment of the same second is kept only when written after the handoff', async () => {
+    const { owner, workspace, auth, ownerAuth, task } = await setup()
+    await ops.addComment(db, ownerAuth, task.ref, 'Same second, before')
+    await saveHandoff(db, owner.id, workspace.id, task.id, { done: ['Spec written'], files: [], remaining: [], risks: [] })
+    await ops.addComment(db, ownerAuth, task.ref, 'Same second, after')
+    await db.update(taskHandoffs).set({ updatedAt: new Date('2026-11-29T10:00:12.345Z') }).where(eq(taskHandoffs.taskId, task.id))
+    await db.update(comments).set({ createdAt: new Date('2026-11-29T10:00:12.000Z') }).where(eq(comments.body, 'Same second, before'))
+    await db.update(comments).set({ createdAt: new Date('2026-11-29T10:00:12.500Z') }).where(eq(comments.body, 'Same second, after'))
+
+    expect((await ops.getTaskContext(db, auth, task.ref)).comments).toMatchObject([{ body: 'Same second, after' }])
   })
 
   it('lets a member rewrite the handoff and signs it, refuses a viewer and hides it from another workspace', async () => {
