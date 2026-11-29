@@ -52,6 +52,30 @@ describe('mcp', () => {
     expect(await call(auth, 'get_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
   })
 
+  it('lists tasks as a table on request, JSON by default', async () => {
+    const auth = await setup()
+    await call(auth, 'create_label', { name: 'bug' })
+    await call(auth, 'create_label', { name: 'ui' })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Fix the export, then ship', labels: ['bug', 'ui'] })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Say "hello"', priority: 'high' })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Later' })
+    const text = async (args: Record<string, unknown>) => (await call(auth, 'search_tasks', args) as { result: { content: { text: string }[] } }).result.content[0]!.text
+
+    const [header, first, ...rest] = (await text({ format: 'table', fields: ['labels', 'title', 'priority'], limit: 2 })).split('\n')
+    expect(header).toBe('ref,title,priority,labels')
+    expect(['bug;ui', 'ui;bug'].map(labels => `BAL-1,"Fix the export, then ship",none,${labels}`)).toContain(first)
+    expect(rest).toEqual(['BAL-2,"Say \\"hello\\"",high,', 'next: 2'])
+    expect((await text({ format: 'table', cursor: '2' })).split('\n')).toEqual([
+      'ref,parent,title,status,priority,assignee,due,repeat,labels,milestone,cycle,epic,releases,blockedBy,updated',
+      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-/)
+    ])
+    expect(JSON.parse(await text({ fields: ['title'], limit: 1 }))).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Fix the export, then ship' }], next: '1' })
+
+    await call(auth, 'create_label', { name: 'needs,review' })
+    await call(auth, 'update_task', { ref: 'BAL-3', labels: ['needs,review'] })
+    expect(JSON.parse(await text({ format: 'table', fields: ['labels'] }))).toMatchObject({ tasks: [{ ref: 'BAL-1' }, { ref: 'BAL-2' }, { ref: 'BAL-3', labels: ['needs,review'] }] })
+  })
+
   it('reports errors as tool results', async () => {
     const auth = await setup(['read'])
 
