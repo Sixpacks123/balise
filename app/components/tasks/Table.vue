@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, resolveComponent, type VNodeChild } from 'vue'
-import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
+import { isFinished, taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 import type { BulkTaskChanges } from '#shared/schemas/tasks'
 import type { TableColumn } from '@nuxt/ui'
 
@@ -173,7 +173,7 @@ const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'dueDate',
     header: sortable(t('tasks.fields.due')),
     sortUndefined: 'last',
-    cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null)
+    cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: isFinished(row.original.status) }) : null)
   }
 ])
 

@@ -1,8 +1,7 @@
 import { and, asc, count, eq, gte, inArray, isNull, lt, notExists, notInArray, sql } from 'drizzle-orm'
+import { finishedStatuses } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { activityLog, approvalReviewers, approvals, guestProjects, members, projectMembers, projects, tasks, users, workspaces } from '../db/schema'
-
-const finished: ('done' | 'canceled')[] = ['done', 'canceled']
 
 /** Personal overview across every workspace the user belongs to. */
 export async function getOverview(db: Db, userId: string, now = new Date()) {
@@ -43,7 +42,7 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(workspaces, eq(workspaces.id, tasks.workspaceId))
-    .where(and(mine, notInArray(tasks.status, finished)))
+    .where(and(mine, notInArray(tasks.status, finishedStatuses)))
     .orderBy(sql`${tasks.dueDate} asc nulls last`, asc(tasks.number))
     .limit(100)
 
@@ -126,7 +125,7 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
     .select({ dueDate: sql<string>`${tasks.dueDate}::text`, count: count() })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(mine, notInArray(tasks.status, finished), lt(tasks.dueDate, horizon)))
+    .where(and(mine, notInArray(tasks.status, finishedStatuses), lt(tasks.dueDate, horizon)))
     .groupBy(tasks.dueDate)
   /** Open tasks by due week: overdue first (`week: null`), then this week and the next ones. */
   const workload: { week: string | null, count: number }[] = [

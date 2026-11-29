@@ -3,7 +3,7 @@ import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { addComment, deleteComment, listComments, updateComment } from './comments'
 import { createLabel } from './labels'
-import { createProject } from './projects'
+import { createProject, setProjectMember, updateProject } from './projects'
 import { nextDueDate } from '#shared/schemas/tasks'
 import { createMilestone } from './planning'
 import { createTask, deleteTask, deleteTasks, getTaskByRef, listTasks, updateTask, updateTasks } from './tasks'
@@ -162,21 +162,41 @@ describe('dependencies', () => {
     expect(await updateTask(db, owner.id, workspace.id, ui.id, { blockedByIds: [] })).toMatchObject({ blockedBy: [] })
   })
 
-  it('filters blocked and blocking tasks while the blocker is unfinished', async () => {
+  it('filters open tasks blocked by, or blocking, an unfinished task', async () => {
     const { owner, workspace, project } = await setup()
-    const blocker = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Blocker' })
-    const blocked = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Blocked' })
-    await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Free' })
+    const add = (title: string) => createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title })
+    const blocker = await add('Blocker')
+    const blocked = await add('Blocked')
+    await add('Free')
     await updateTask(db, owner.id, workspace.id, blocked.id, { blockedByIds: [blocker.id] })
-    const titles = async (query: { blocked?: boolean, blocking?: boolean }) =>
-      (await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 50, ...query })).map(task => task.title)
+    const titles = async (dependency: 'blocked' | 'blocking') =>
+      (await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 50, dependency })).map(task => task.title)
 
-    expect(await titles({ blocked: true })).toEqual(['Blocked'])
-    expect(await titles({ blocking: true })).toEqual(['Blocker'])
+    expect(await titles('blocked')).toEqual(['Blocked'])
+    expect(await titles('blocking')).toEqual(['Blocker'])
 
-    await updateTask(db, owner.id, workspace.id, blocker.id, { status: 'done' })
-    expect(await titles({ blocked: true })).toEqual([])
-    expect(await titles({ blocking: true })).toEqual([])
+    await updateTask(db, owner.id, workspace.id, blocked.id, { status: 'done' })
+    expect(await titles('blocked')).toEqual([])
+    expect(await titles('blocking')).toEqual([])
+
+    await updateTask(db, owner.id, workspace.id, blocked.id, { status: 'todo' })
+    await updateTask(db, owner.id, workspace.id, blocker.id, { status: 'canceled' })
+    expect(await titles('blocked')).toEqual([])
+    expect(await titles('blocking')).toEqual([])
+  })
+
+  it('leaves out blockers of a project the actor cannot see', async () => {
+    const { owner, workspace, project } = await setup()
+    const secret = await createProject(db, owner.id, workspace.id, { key: 'SEC', name: 'Secret', description: '' })
+    await updateProject(db, owner.id, workspace.id, secret.id, { isPrivate: true })
+    const viewer = await addTestMember(db, workspace.id, 'member')
+    await setProjectMember(db, owner.id, workspace.id, project.id, viewer.id, 'viewer')
+    const hidden = await createTask(db, owner.id, workspace.id, { ...base, projectId: secret.id, title: 'Hidden' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Waiting' })
+    await updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [hidden.id] })
+
+    expect(await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 50, dependency: 'blocked' })).toHaveLength(1)
+    expect(await listTasks(db, viewer.id, workspace.id, { projectId: project.id, limit: 50, dependency: 'blocked' })).toEqual([])
   })
 
   it('refuses a blocker from another workspace', async () => {

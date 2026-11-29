@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
-import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
+import { labelColors, taskDependencyFilters, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
@@ -163,8 +163,7 @@ export const v1TaskQuerySchema = z.object({
   cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
   release: z.string().trim().min(1).optional().describe('Release name, requires project'),
   parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
-  blocked: z.stringbool().optional().describe('true keeps tasks blocked by an unfinished task'),
-  blocking: z.stringbool().optional().describe('true keeps unfinished tasks that block another task'),
+  dependency: z.enum(taskDependencyFilters).optional().describe('blocked: unfinished tasks waiting on an unfinished task; blocking: unfinished tasks holding up an unfinished task'),
   q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().regex(/^\d+$/).optional().describe('next of the previous page'),
@@ -277,7 +276,8 @@ export const v1Milestone = z.object({
   closed: z.boolean(),
   done: z.number().describe('Tasks done'),
   total: z.number().describe('Tasks, canceled excluded'),
-  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished')
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished'),
+  blockedBy: z.array(z.string()).describe('References of unfinished tasks that may delay it: they block one of its open tasks and are planned after its target date, or not planned')
 })
 
 export const v1Cycle = z.object({
@@ -297,7 +297,8 @@ export const v1Release = z.object({
   gitlab: z.string().nullable().describe('GitLab release whose tag is the release name'),
   done: z.number(),
   total: z.number(),
-  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished')
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Done share against time gone until the target date; null without target date or tasks, or once finished'),
+  blockedBy: z.array(z.string()).describe('References of unfinished tasks that may delay it: they block one of its open tasks and are planned after its target date, or not planned')
 })
 
 export const v1Roadmap = z.object({

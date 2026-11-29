@@ -171,8 +171,8 @@ describe('api v1', () => {
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).tasks.map(t => t.ref)).toEqual(['BAL-2'])
     expect(await updateTask(db, auth, 'BAL-2', { parent: null })).toMatchObject({ parent: null })
     expect(await updateTask(db, auth, 'BAL-2', { blockedBy: ['bal-1'] })).toMatchObject({ blockedBy: ['BAL-1'] })
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ blocked: 'true' }))).tasks.map(t => t.ref)).toEqual(['BAL-2'])
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ blocking: 'true' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ dependency: 'blocked' }))).tasks.map(t => t.ref)).toEqual(['BAL-2'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ dependency: 'blocking' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ blocks: ['BAL-2'] })
   })
 
@@ -187,6 +187,11 @@ describe('api v1', () => {
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', release: 'v1.0.0' }))).tasks).toHaveLength(1)
     await expect(listTasks(db, auth, v1TaskQuerySchema.parse({ release: 'v1.0.0' }))).rejects.toMatchObject({ status: 400 })
     await expect(updateTask(db, auth, 'BAL-1', { milestone: 'Nope' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Available: MVP') })
+
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Unplanned' }))
+    await updateTask(db, auth, 'BAL-1', { blockedBy: ['BAL-2'] })
+    expect((await getRoadmap(db, auth, 'BAL')).milestones).toMatchObject([{ name: 'MVP', blockedBy: ['BAL-2'] }])
+    await updateTask(db, auth, 'BAL-1', { blockedBy: [] })
 
     await updateTask(db, auth, 'BAL-1', { status: 'done' })
     await updateRelease(db, auth, 'BAL', 'v1.0.0', { released: true })

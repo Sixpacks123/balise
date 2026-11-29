@@ -60,17 +60,22 @@ function selectDependencies(db: Db | Tx, workspaceId: string, side: 'blockedBy' 
     .where(and(eq(taskDependencies.workspaceId, workspaceId), inArray(own, ids), visible?.(linked.projectId)))
 }
 
-const blockers = alias(tasks, 'blockers')
-
-/** Tasks on one side of a dependency whose blocker is unfinished, the task on the other side visible. */
-function openDependencies(db: Db, workspaceId: string, side: 'blocked' | 'blocking', visible?: ProjectScope) {
-  const [own, other] = side === 'blocked' ? [taskDependencies.blockedId, taskDependencies.blockerId] : [taskDependencies.blockerId, taskDependencies.blockedId]
+/** Tasks blocked by an unfinished task the actor can see. */
+function blockedIds(db: Db, workspaceId: string, visible?: ProjectScope) {
   return db
-    .select({ id: own })
+    .select({ id: taskDependencies.blockedId })
     .from(taskDependencies)
-    .innerJoin(blockers, and(eq(blockers.id, taskDependencies.blockerId), eq(blockers.workspaceId, workspaceId)))
-    .innerJoin(linked, and(eq(linked.id, other), eq(linked.workspaceId, workspaceId)))
-    .where(and(eq(taskDependencies.workspaceId, workspaceId), notInArray(blockers.status, finishedStatuses), visible?.(linked.projectId)))
+    .innerJoin(linked, and(eq(linked.id, taskDependencies.blockerId), eq(linked.workspaceId, workspaceId)))
+    .where(and(eq(taskDependencies.workspaceId, workspaceId), notInArray(linked.status, finishedStatuses), visible?.(linked.projectId)))
+}
+
+/** Tasks blocking an unfinished task the actor can see. */
+function blockingIds(db: Db, workspaceId: string, visible?: ProjectScope) {
+  return db
+    .select({ id: taskDependencies.blockerId })
+    .from(taskDependencies)
+    .innerJoin(linked, and(eq(linked.id, taskDependencies.blockedId), eq(linked.workspaceId, workspaceId)))
+    .where(and(eq(taskDependencies.workspaceId, workspaceId), notInArray(linked.status, finishedStatuses), visible?.(linked.projectId)))
 }
 
 type DependencyRow = Awaited<ReturnType<typeof selectDependencies>>[number]
@@ -127,8 +132,9 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
     query.awaitingApproval
       ? inArray(tasks.id, db.select({ id: approvals.taskId }).from(approvals).where(and(eq(approvals.workspaceId, workspaceId), eq(approvals.status, 'pending'))))
       : undefined,
-    query.blocked ? inArray(tasks.id, openDependencies(db, workspaceId, 'blocked', visible)) : undefined,
-    query.blocking ? inArray(tasks.id, openDependencies(db, workspaceId, 'blocking', visible)) : undefined,
+    query.dependency
+      ? and(notInArray(tasks.status, finishedStatuses), inArray(tasks.id, query.dependency === 'blocked' ? blockedIds(db, workspaceId, visible) : blockingIds(db, workspaceId, visible)))
+      : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ), visible)
     .orderBy(asc(tasks.position), asc(tasks.number))

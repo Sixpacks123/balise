@@ -63,12 +63,6 @@ const dependencyItems = computed(() => [
   { label: t('filters.blocked'), icon: 'i-lucide-lock', value: 'blocked' as const },
   { label: t('filters.blocking'), icon: 'i-lucide-octagon-alert', value: 'blocking' as const }
 ])
-const dependency = computed({
-  get: () => filter.value.blocked ? 'blocked' : filter.value.blocking ? 'blocking' : undefined,
-  set: (value) => {
-    filter.value = { ...filter.value, blocked: value === 'blocked' || undefined, blocking: value === 'blocking' || undefined }
-  }
-})
 
 const { savedFilters, save, remove: deleteFilter } = useSavedFilters(() => project.value?.id)
 const saveOpen = ref(false)
@@ -235,7 +229,7 @@ if (typeof route.query.task === 'string') {
             class="min-w-24"
           />
           <USelect
-            v-model="dependency"
+            v-model="filter.dependency"
             icon="i-lucide-lock"
             :items="dependencyItems"
             :placeholder="t('filters.dependencies')"
