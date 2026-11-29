@@ -215,9 +215,9 @@ async function taskIdOf(db: Db, workspaceId: string, ref: string) {
   return task?.id ?? null
 }
 
-/** Counts an MCP tool call of an agent, with the task it names, and the size of its answer. Bookkeeping, outside the activity log. */
+/** Counts an MCP tool call of an agent, with the task it names when it succeeded, and the size of its answer. Bookkeeping, outside the activity log. */
 export async function recordAgentCall(db: Db, workspaceId: string, agentId: string, call: { tool: string | null, taskRef: string | null, bytes: number, error: boolean }) {
-  const taskId = call.taskRef ? await taskIdOf(db, workspaceId, call.taskRef) : null
+  const taskId = call.taskRef && !call.error ? await taskIdOf(db, workspaceId, call.taskRef) : null
   await db
     .insert(agentUsage)
     .values({ agentId, workspaceId, day: new Date().toISOString().slice(0, 10), tool: call.tool, taskId, calls: 1, errors: call.error ? 1 : 0, bytes: call.bytes })
@@ -280,9 +280,15 @@ export async function getAgentsOverview(db: Db, actorId: string, workspaceId: st
       .where(and(moved, eq(status, 'in_review')))
       .groupBy(activityLog.actorId)
   ])
-  const costly = (agentId: string) => byTask.filter(row => row.agentId === agentId).slice(0, TOP)
-  const taskIds = ids.flatMap(id => costly(id).map(row => row.taskId!))
-  const costlyTasks = taskIds.length ? await listTasks(db, actorId, workspaceId, { ids: taskIds, limit: taskIds.length }) : []
+  const taskIds = [...new Set(byTask.map(row => row.taskId!))]
+  const visibleTasks = taskIds.length ? await listTasks(db, actorId, workspaceId, { ids: taskIds, limit: taskIds.length }) : []
+  const costlyTasks = (agentId: string) => byTask
+    .filter(row => row.agentId === agentId)
+    .flatMap((row) => {
+      const task = visibleTasks.find(item => item.id === row.taskId)
+      return task ? [{ id: task.id, ref: task.ref, title: task.title, calls: row.calls, bytes: row.bytes }] : []
+    })
+    .slice(0, TOP)
   const moveCount = (agentId: string, to: string) => moves.find(row => row.agentId === agentId && row.status === to)?.tasks ?? 0
   return list.map((agent, index) => {
     const total = usage.find(row => row.agentId === agent.id)
@@ -294,10 +300,7 @@ export async function getAgentsOverview(db: Db, actorId: string, workspaceId: st
         errors: total?.errors ?? 0,
         bytes: total?.bytes ?? 0,
         byTool: byTool.filter(row => row.agentId === agent.id).slice(0, TOP).map(row => ({ tool: row.tool!, calls: row.calls, bytes: row.bytes })),
-        byTask: costly(agent.id).flatMap((row) => {
-          const task = costlyTasks.find(item => item.id === row.taskId)
-          return task ? [{ id: task.id, ref: task.ref, title: task.title, calls: row.calls, bytes: row.bytes }] : []
-        }),
+        byTask: costlyTasks(agent.id),
         started: moveCount(agent.id, 'in_progress'),
         submitted: moveCount(agent.id, 'in_review'),
         validated: validated.find(row => row.agentId === agent.id)?.tasks ?? 0

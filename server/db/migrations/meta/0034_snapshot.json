@@ -1,5 +1,5 @@
 {
-  "id": "b268191f-73b7-4728-9485-f5183176a0b5",
+  "id": "62f2a5ad-c0e4-4e4e-b4bc-5b9bf2689199",
   "prevId": "5a032848-dd2f-4bca-b097-2eb986e22db7",
   "version": "7",
   "dialect": "postgresql",
@@ -5254,19 +5254,6 @@
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "agent_usage_task_id_tasks_id_fk": {
-          "name": "agent_usage_task_id_tasks_id_fk",
-          "tableFrom": "agent_usage",
-          "tableTo": "tasks",
-          "columnsFrom": [
-            "task_id"
           ],
           "columnsTo": [
             "id"

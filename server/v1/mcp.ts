@@ -459,9 +459,16 @@ export function listTools(agent: AgentAccess | null) {
   }))
 }
 
+const toolListSizes = new Map<AgentAccess, number>()
+
 /** Size of the tools/list answer for an agent access, which the agent reads before any call. */
 export function toolListBytes(access: AgentAccess) {
-  return JSON.stringify({ tools: listTools(access) }).length
+  let size = toolListSizes.get(access)
+  if (size === undefined) {
+    size = JSON.stringify({ tools: listTools(access) }).length
+    toolListSizes.set(access, size)
+  }
+  return size
 }
 
 export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) {
