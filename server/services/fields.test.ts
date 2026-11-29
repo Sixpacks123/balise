@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { updateFieldSchema } from '#shared/schemas/fields'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { createField, deleteField, listFields, updateField } from './fields'
 import { createProject, listProjects } from './projects'
-import { createTask, getTask, updateTask } from './tasks'
+import { createTask, getTask, listTasks, updateTask } from './tasks'
 
 const db = useTestDb()
 
@@ -76,5 +77,21 @@ describe('custom fields', () => {
 
     const task = await createTask(db, member.id, workspace.id, { ...base, projectId: project.id, title: 'By a member', fields: { [field.id]: 'Acme' } })
     expect(task.fields).toEqual({ [field.id]: 'Acme' })
+  })
+
+  it('copies the values to the next occurrence of a recurring task', async () => {
+    const { owner, workspace, project } = await setup()
+    const client = await createField(db, owner.id, workspace.id, project.id, { name: 'Client', type: 'text' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Monthly report', dueDate: '2026-12-01', recurrence: 'monthly', fields: { [client.id]: 'Acme' } })
+
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'done' })
+
+    const next = (await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 10 })).find(item => item.id !== task.id)
+    expect(next).toMatchObject({ status: 'todo', fields: { [client.id]: 'Acme' } })
+  })
+
+  it('refuses an update with nothing to change', () => {
+    expect(updateFieldSchema.safeParse({}).success).toBe(false)
+    expect(updateFieldSchema.safeParse({ name: 'Client' }).success).toBe(true)
   })
 })

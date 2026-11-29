@@ -20,7 +20,9 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
   })
 
   useActivityEvents((event) => {
-    if (event.entityType === 'task') refresh()
+    // A project change can clear field values, when an option or a custom field is removed.
+    const project = event.entityType === 'project' && [event.entityId, 'all'].includes(toValue(projectId) ?? '')
+    if (event.entityType === 'task' || project) refresh()
   })
 
   async function create(input: CreateTaskInput) {

@@ -369,7 +369,8 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceI
     labelIds: task.labelIds,
     milestoneId: task.milestoneId,
     cycleId: null,
-    releaseIds: []
+    releaseIds: [],
+    fields: task.fields
   })
 }
 

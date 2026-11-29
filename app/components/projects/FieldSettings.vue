@@ -6,7 +6,7 @@ import { labelColors } from '#shared/schemas/tasks'
 const props = defineProps<{ project: ProjectItem }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const { run } = useToastAction()
 const { fields, create, update, remove } = useCustomFields(() => props.project.id)
 
 const typeIcons: Record<CustomFieldType, string> = {
@@ -22,14 +22,6 @@ const typeIcons: Record<CustomFieldType, string> = {
 const typeItems = computed(() => customFieldTypes.map(type => ({ label: t(`fields.types.${type}`), icon: typeIcons[type], value: type })))
 const colorItems = labelColors.map(color => ({ label: color, value: color, chip: { color } }))
 const hasOptions = (type: CustomFieldType) => type === 'select' || type === 'multi_select'
-
-async function run(action: () => Promise<unknown>) {
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function rename(field: CustomFieldItem, value: string) {
   const name = value.trim()
@@ -69,8 +61,9 @@ const newType = ref<CustomFieldType>('text')
 async function add() {
   const name = newName.value.trim()
   if (!name) return
-  await run(() => create({ name, type: newType.value }))
-  newName.value = ''
+  if (await run(() => create({ name, type: newType.value }))) {
+    newName.value = ''
+  }
 }
 
 const removing = ref<CustomFieldItem>()

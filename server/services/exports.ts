@@ -1,7 +1,7 @@
 import { taskPriorityLabels, taskStatusLabels, type FieldValue, type TaskQuery, type TaskSelectionExport } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { escapeXml, zip } from '../utils/zip'
-import { listFields, type CustomField } from './fields'
+import { listFields, readableFieldValue, type CustomField } from './fields'
 import { listLabels } from './labels'
 import { listMembers } from './members'
 import { listCycles, listMilestones, listReleases } from './planning'
@@ -141,13 +141,10 @@ async function tasksXlsx(db: Db, actorId: string, workspaceId: string, tasks: Ta
   const name = (list: { id: string, name: string }[], id: string | null) => list.find(item => item.id === id)?.name ?? ''
 
   const fieldText = (field: CustomField, value: FieldValue | undefined) => {
-    const label = (id: string) => field.options.find(option => option.id === id)?.label ?? ''
     if (value === undefined) return ''
-    if (field.type === 'select') return label(String(value))
-    if (field.type === 'multi_select') return (value as string[]).map(label).join(', ')
-    if (field.type === 'member') return members.find(m => m.userId === value)?.name ?? ''
     if (field.type === 'checkbox') return value ? 'Yes' : ''
-    return String(value)
+    const readable = readableFieldValue(field, value, id => members.find(m => m.userId === id)?.name)
+    return Array.isArray(readable) ? readable.join(', ') : String(readable)
   }
 
   const header = ['Ref', 'Title', 'Status', 'Priority', 'Assignee', 'Labels', 'Milestone', 'Cycle', 'Releases', 'Due', 'Created', 'Updated', ...fields.map(field => field.name)]

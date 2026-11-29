@@ -28,7 +28,7 @@ export const updateFieldSchema = z.object({
   name: fieldName.optional(),
   options: options.optional(),
   position: z.number().finite().optional()
-})
+}).refine(value => Object.values(value).some(field => field !== undefined), { message: 'Nothing to update' })
 
 export const fieldParamsSchema = z.object({
   workspaceId: z.uuid(),

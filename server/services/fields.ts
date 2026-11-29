@@ -2,12 +2,10 @@ import { and, asc, eq, inArray, max } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { fieldValueSchema, type CreateFieldInput, type UpdateFieldInput } from '#shared/schemas/fields'
 import type { FieldValue, FieldValues } from '#shared/schemas/tasks'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { customFields, projects, taskFieldValues } from '../db/schema'
 import { getProjectRole, requireProjectRole } from './access'
 import { logActivity } from './activity'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const columns = {
   id: customFields.id,
@@ -53,6 +51,17 @@ export async function valuesOf(db: Db | Tx, workspaceId: string, taskIds: string
   return values
 }
 
+/** A value as people read it: option labels instead of ids, and the member as `member` names them. */
+export function readableFieldValue(field: Pick<CustomField, 'type' | 'options'>, value: FieldValue, member: (userId: string) => string | undefined): FieldValue {
+  const label = (id: string) => field.options.find(option => option.id === id)?.label ?? id
+  switch (field.type) {
+    case 'select': return label(String(value))
+    case 'multi_select': return (value as string[]).map(label)
+    case 'member': return member(String(value)) ?? String(value)
+    default: return value
+  }
+}
+
 /** Checks values against the fields of the project, and returns them parsed. */
 export async function parseFieldValues(db: Db | Tx, workspaceId: string, projectId: string, input: FieldValues) {
   const fields = await fieldsOf(db, workspaceId, [projectId])
@@ -70,7 +79,7 @@ export async function parseFieldValues(db: Db | Tx, workspaceId: string, project
     if (!result.success) {
       throw createError({ status: 400, message: `Invalid value for field ${field.name}: ${result.error.issues[0]?.message ?? 'wrong type'}` })
     }
-    if (field.type === 'member' && !(await getProjectRole(db as Db, workspaceId, projectId, result.data as string))) {
+    if (field.type === 'member' && !(await getProjectRole(db, workspaceId, projectId, result.data as string))) {
       throw createError({ status: 400, message: `Field ${field.name}: this member has no access to the project` })
     }
     parsed[fieldId] = result.data

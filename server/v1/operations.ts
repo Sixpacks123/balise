@@ -12,7 +12,7 @@ import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
-import { listFields, type CustomField } from '../services/fields'
+import { readableFieldValue, type CustomField } from '../services/fields'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
@@ -109,12 +109,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       if (value === undefined) {
         continue
       }
-      const label = (id: string) => field.options.find(option => option.id === id)?.label ?? id
-      fields[field.name] = field.type === 'select'
-        ? label(String(value))
-        : field.type === 'multi_select'
-          ? (value as string[]).map(label)
-          : field.type === 'member' ? emailById.get(String(value)) ?? String(value) : value
+      fields[field.name] = readableFieldValue(field, value, id => emailById.get(id))
     }
     return fields
   }
@@ -262,7 +257,7 @@ export async function listProjects(db: Db, auth: ApiAuth) {
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
   requireManage(auth)
   const project = await createWorkspaceProject(db, auth.userId, auth.workspaceId, input)
-  return compactProject({ ...project, customFields: await listFields(db, auth.userId, auth.workspaceId, project.id) })
+  return compactProject({ ...project, customFields: [] })
 }
 
 export async function listMembers(db: Db, auth: ApiAuth) {

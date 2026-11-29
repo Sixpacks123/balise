@@ -255,7 +255,7 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
       meta: {
         class: { ...column.meta?.class, th: 'relative' },
         style: {
-          th: cell => ({ width: `${cell.getSize()}px` }),
+          th: cell => ({ width: `${cell.getSize()}px`, minWidth: `${cell.getSize()}px` }),
           td: cell => ({ width: `${cell.column.getSize()}px` })
         }
       }

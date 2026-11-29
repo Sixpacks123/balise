@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, not, notExists, or, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { agents, guestProjects, members, projectMembers, projects, users } from '../db/schema'
 
 export type Role = typeof members.$inferSelect.role
@@ -12,7 +12,7 @@ export function hasRole(role: Role, minimum: Role) {
   return rank[role] >= rank[minimum]
 }
 
-export async function getMemberRole(db: Db, workspaceId: string, userId: string) {
+export async function getMemberRole(db: Db | Tx, workspaceId: string, userId: string) {
   const [member] = await db
     .select({ role: members.role })
     .from(members)
@@ -65,7 +65,7 @@ export function projectScope(db: Db, workspaceId: string, userId: string, role: 
  * Role of a user on a project: the project role replaces the workspace role of members and viewers.
  * Workspace admins and owners keep theirs. Null when the project is not visible to the user.
  */
-export async function getProjectRole(db: Db, workspaceId: string, projectId: string, userId: string): Promise<Role | null> {
+export async function getProjectRole(db: Db | Tx, workspaceId: string, projectId: string, userId: string): Promise<Role | null> {
   const role = await getMemberRole(db, workspaceId, userId)
   if (!role) {
     return null
