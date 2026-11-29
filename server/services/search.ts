@@ -13,7 +13,7 @@ const noteDocument = sql`to_tsvector('simple', ${notes.body})`
 
 /** A few words of the text, from its best match, without markup. */
 function excerpt(text: AnyColumn | SQL, tsquery: SQL) {
-  return sql<string>`trim(ts_headline('simple', ${text}, ${tsquery}, 'MaxWords=20, MinWords=12, ShortWord=0, StartSel="", StopSel=""'))`
+  return sql<string | null>`nullif(trim(ts_headline('simple', ${text}, ${tsquery}, 'MaxWords=20, MinWords=12, ShortWord=0, StartSel="", StopSel=""')), '')`
 }
 
 /** Every word of the query, as a prefix: `fix log` finds "Fix login". */
