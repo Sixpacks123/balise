@@ -80,6 +80,18 @@ export const comments = pgTable('comments', {
   index().on(t.taskId, t.createdAt)
 ])
 
+/** The latest handoff of a task, replaced by each new one; the earlier ones stay in the comments of submit_task. */
+export const taskHandoffs = pgTable('task_handoffs', {
+  taskId: uuid().primaryKey().references(() => tasks.id, { onDelete: 'cascade' }),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  authorId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  done: text().array().notNull().default(sql`'{}'::text[]`),
+  files: text().array().notNull().default(sql`'{}'::text[]`),
+  remaining: text().array().notNull().default(sql`'{}'::text[]`),
+  risks: text().array().notNull().default(sql`'{}'::text[]`),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+})
+
 export const taskDependencies = pgTable('task_dependencies', {
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   blockerId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),

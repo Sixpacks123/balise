@@ -42,15 +42,18 @@ export async function listComments(db: Db, actorId: string, workspaceId: string,
 export async function addComment(db: Db, actorId: string, workspaceId: string, taskId: string, body: string) {
   const task = await getTask(db, actorId, workspaceId, taskId)
   await requireProjectRole(db, workspaceId, task.projectId, actorId, 'guest')
-  const id = await db.transaction(async (tx) => {
-    const [row] = await tx.insert(comments).values({ workspaceId, taskId, authorId: actorId, body }).returning({ id: comments.id })
-    await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: row!.id, action: 'created', data: { taskId, ref: task.ref } })
-    await noticeComment(tx, actorId, workspaceId, task, row!.id, body)
-    await queueTaskPush(tx, workspaceId, taskId)
-    return row!.id
-  })
+  const id = await db.transaction(tx => insertComment(tx, actorId, workspaceId, task, body))
   const [comment] = await selectComments(db, workspaceId, eq(comments.id, id))
   return comment!
+}
+
+/** Writes a comment whose rights the caller has checked, in the caller's transaction. */
+export async function insertComment(tx: Tx, actorId: string, workspaceId: string, task: { id: string, ref: string, projectId: string }, body: string) {
+  const [row] = await tx.insert(comments).values({ workspaceId, taskId: task.id, authorId: actorId, body }).returning({ id: comments.id })
+  await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: row!.id, action: 'created', data: { taskId: task.id, ref: task.ref } })
+  await noticeComment(tx, actorId, workspaceId, task, row!.id, body)
+  await queueTaskPush(tx, workspaceId, task.id)
+  return row!.id
 }
 
 export async function updateComment(db: Db, actorId: string, workspaceId: string, taskId: string, commentId: string, body: string) {

@@ -3,6 +3,7 @@ import { inviteRoles, passwordLoginPolicies, registrationModes, twoFactorPolicie
 
 const { settings, update } = useAdminSettings()
 const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 const registrationItems = computed(() => registrationModes.map(value => ({ value, label: t(`admin.settings.registration.${value}`) })))
@@ -11,14 +12,8 @@ const passwordLoginItems = computed(() => passwordLoginPolicies.map(value => ({ 
 const inviteRoleItems = computed(() => inviteRoles.map(value => ({ value, label: t(`roles.${value}`) })))
 const ssoLabels = computed(() => settings.value?.ssoProviders.map(provider => provider.label).join(', '))
 
-async function onChange(input: InstanceSettingsInput) {
-  try {
-    await update(input)
-    return true
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-    return false
-  }
+function onChange(input: InstanceSettingsInput) {
+  return run(() => update(input))
 }
 
 const name = ref('')

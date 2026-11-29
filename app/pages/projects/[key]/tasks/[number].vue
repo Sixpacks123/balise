@@ -15,7 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{ create: [defaults: Partial<CreateTaskInput>] }>()
 
 const route = useRoute()
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 const { canEdit } = usePermissions()
 const { epics } = useEpics(() => props.project.id)
@@ -113,11 +113,9 @@ async function removeTask() {
   if (!task.value) {
     return
   }
-  try {
-    await remove(task.value.id)
+  const { id } = task.value
+  if (await run(() => remove(id))) {
     await navigateTo(`/projects/${props.project.key}`)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 </script>
@@ -196,6 +194,8 @@ async function removeTask() {
           {{ t('tasks.noDescription') }}
         </p>
       </section>
+
+      <TasksHandoff :task="task" />
 
       <TasksGitlab v-if="gitlabItems.length" :items="gitlabItems" />
 
