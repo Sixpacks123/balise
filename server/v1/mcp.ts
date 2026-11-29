@@ -40,16 +40,23 @@ async function brief(task: Promise<unknown>) {
 
 const quoted = /[,;"\r\n]|^\s|\s$/
 
-function cell(value: unknown): string {
+type TaskPage = Awaited<ReturnType<typeof ops.listTasks>>
+
+/** Once joined by ;, a list item holding , ; or quotes could not be told apart: such a page stays JSON. */
+function tabular({ tasks }: TaskPage) {
+  return tasks.every(task => Object.values(task).every(value => !Array.isArray(value) || value.every(item => !quoted.test(item))))
+}
+
+function cell(value: unknown) {
   if (Array.isArray(value)) {
-    return value.map(cell).join(';')
+    return value.join(';')
   }
   const text = value === null || value === undefined ? '' : String(value)
   return quoted.test(text) ? JSON.stringify(text) : text
 }
 
 /** Long lists as a header and one line per task: the field names are not repeated on every task. */
-function taskTable({ tasks, next }: Awaited<ReturnType<typeof ops.listTasks>>, fields?: string[]) {
+function taskTable({ tasks, next }: TaskPage, fields?: string[]) {
   const columns = v1Task.keyof().options.filter(key => key === 'ref' || !fields || fields.includes(key))
   const rows = tasks.map(task => columns.map(key => cell(task[key])).join(','))
   return [columns.join(','), ...rows, ...(next ? [`next: ${next}`] : [])].join('\n')
@@ -85,12 +92,12 @@ const tools: Record<string, Tool> = {
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
-      format: z.enum(['json', 'table']).default('json').describe('table: a header line of field names, then one comma separated line per task and a last next line; lists are joined by ;, values holding , ; " or a line break are JSON quoted')
+      format: z.enum(['json', 'table']).default('json').describe('table: a header line of field names, then one comma separated line per task and a last next line. Not CSV: lists are joined by ;, a value holding , ; " or a line break is a JSON string, escaped with backslashes. A page whose list item holds , ; or " comes back as JSON')
     }),
     access: 'read',
     run: async (db, a, { format, ...query }: z.output<typeof v1TaskQuerySchema> & { format: 'json' | 'table' }) => {
       const page = await ops.listTasks(db, a, query)
-      return format === 'table' ? taskTable(page, query.fields) : page
+      return format === 'table' && tabular(page) ? taskTable(page, query.fields) : page
     }
   },
   get_task: {
