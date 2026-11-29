@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateMeetingInput, MeetingLocale, UpdateMeetingInput } from '#shared/schemas/meetings'
-import { parseActions, resolveMention, sameAction } from '#shared/utils/actions'
+import { parseActions, sameAction } from '#shared/utils/actions'
+import { resolveMention } from '#shared/utils/notation'
 import type { Db, Tx } from '../db'
 import { meetingActions, meetingParticipants, meetings, notifications, projects, tasks } from '../db/schema'
-import { getProjectRole, requireProjectRole, requireReader, type Role } from './access'
+import { getProjectRole, projectReaderIds, requireProjectRole, requireReader, type Role } from './access'
 import { logActivity } from './activity'
 import { listMembers } from './members'
 import { notifyUser } from './notifications'
@@ -48,9 +49,8 @@ async function assertParticipants(db: Db, workspaceId: string, projectId: string
 }
 
 async function projectPeople<T extends { userId: string, agent: unknown }>(db: Db, workspaceId: string, projectId: string, people: T[]) {
-  const humans = people.filter(person => !person.agent)
-  const roles = await Promise.all(humans.map(person => getProjectRole(db, workspaceId, projectId, person.userId)))
-  return humans.filter((_, index) => roles[index])
+  const readers = new Set(await projectReaderIds(db, workspaceId, projectId))
+  return people.filter(person => !person.agent && readers.has(person.userId))
 }
 
 async function participantsOf(db: Db, workspaceId: string, meetingIds: string[]) {
@@ -205,13 +205,14 @@ export async function createMeetingTasks(db: Db, actorId: string, workspaceId: s
     throw createError({ status: 400, message: 'Unknown action: save the notes first' })
   }
   const chosen = meeting.actions.filter(action => texts.includes(action.text) && !action.converted)
+  // One transaction per action: the reservation of its text, its task and the link between them.
   for (const action of chosen) {
-    const [reserved] = await db.insert(meetingActions).values({ workspaceId, meetingId, text: action.text }).onConflictDoNothing().returning({ id: meetingActions.id })
-    if (!reserved) {
-      continue
-    }
-    try {
-      const task = await createTask(db, actorId, workspaceId, {
+    await db.transaction(async (tx) => {
+      const [reserved] = await tx.insert(meetingActions).values({ workspaceId, meetingId, text: action.text }).onConflictDoNothing().returning({ id: meetingActions.id })
+      if (!reserved) {
+        return
+      }
+      const task = await createTask(tx, actorId, workspaceId, {
         projectId: meeting.projectId,
         parentId: null,
         title: action.title,
@@ -226,14 +227,9 @@ export async function createMeetingTasks(db: Db, actorId: string, workspaceId: s
         cycleId: null,
         releaseIds: []
       })
-      await db.update(meetingActions).set({ taskId: task.id }).where(and(eq(meetingActions.workspaceId, workspaceId), eq(meetingActions.id, reserved.id)))
-    } catch (error) {
-      await db.delete(meetingActions).where(and(eq(meetingActions.workspaceId, workspaceId), eq(meetingActions.id, reserved.id)))
-      throw error
-    }
-  }
-  if (chosen.length) {
-    await db.transaction(tx => logActivity(tx, { workspaceId, actorId, entityType: 'meeting', entityId: meetingId, action: 'updated', data: { title: meeting.title, fields: ['actions'] } }))
+      await tx.update(meetingActions).set({ taskId: task.id }).where(and(eq(meetingActions.workspaceId, workspaceId), eq(meetingActions.id, reserved.id)))
+      await logActivity(tx, { workspaceId, actorId, entityType: 'meeting', entityId: meetingId, action: 'updated', data: { title: meeting.title, fields: ['actions'] } })
+    })
   }
   return getMeeting(db, actorId, workspaceId, meetingId)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseActions, parseDay, resolveMention } from './actions'
+import { parseActions } from './actions'
 
 describe('meeting actions', () => {
   it('reads the title, the mention and the date of each action line', () => {
@@ -22,23 +22,14 @@ describe('meeting actions', () => {
     expect(parseActions('Action: call Bob\nAction: call Bob\nAction: @paul', '2026-11-29').map(action => action.title)).toEqual(['call Bob'])
   })
 
-  it('takes the next such day when the year is missing, and leaves invalid dates in the title', () => {
-    expect(parseDay('05/01', '2026-11-29')).toBe('2027-01-05')
-    expect(parseDay('29/11', '2026-11-29')).toBe('2026-11-29')
-    expect(parseDay('3/2/27', '2026-11-29')).toBe('2027-02-03')
+  it('reads a date only with a two or four digit year, as the quick add does', () => {
     expect(parseActions('Action: fix 31/02', '2026-11-29')).toEqual([{ text: 'fix 31/02', title: 'fix 31/02', mention: null, due: null }])
+    expect(parseActions('Action: ship 1/2/202', '2026-11-29')[0]).toMatchObject({ title: 'ship 1/2/202', due: null })
+    expect(parseActions('Action: ship 3/2/27', '2026-11-29')[0]).toMatchObject({ title: 'ship', due: '2027-02-03' })
   })
 
-  it('finds the member of a mention only when one matches', () => {
-    const people = [
-      { userId: '1', name: 'Paul Martin', email: 'pmartin@acme.io' },
-      { userId: '2', name: 'Paul Durand', email: 'paul@acme.io' },
-      { userId: '3', name: 'Élodie Roy', email: 'eroy@acme.io' }
-    ]
-    expect(resolveMention('paul', people)?.userId).toBe('2')
-    expect(resolveMention('elodie', people)?.userId).toBe('3')
-    expect(resolveMention('PaulMartin', people)?.userId).toBe('1')
-    expect(resolveMention('nobody', people)).toBeNull()
-    expect(resolveMention('roy', [...people, { userId: '4', name: 'Roy', email: 'r1@acme.io' }, { userId: '5', name: 'Roy', email: 'r2@acme.io' }])).toBeNull()
+  it('takes the mention as the quick add does, email included and punctuation left out', () => {
+    expect(parseActions('Action: call the bank @paul.', '2026-11-29')[0]).toMatchObject({ title: 'call the bank', mention: 'paul' })
+    expect(parseActions('Action: call @paul@acme.io', '2026-11-29')[0]).toMatchObject({ title: 'call', mention: 'paul@acme.io' })
   })
 })

@@ -1,8 +1,9 @@
 import * as z from 'zod'
+import { isTimeZone, quickLocales } from '../quick-task'
 import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
-import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
+import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
@@ -21,7 +22,10 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
   parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
-  title: z.string().trim().min(1).max(300),
+  title: z.string().trim().min(1).max(300).optional().describe('Required unless quick is given'),
+  quick: z.string().trim().min(1).max(1000).optional().describe('One line read like the quick add of Balise: "Fix the login tomorrow @paul #bug !p1 ^beta". @member (email, full name, unique first name or me; with access to the project), #label, !p1 to !p4 or !urgent/!high/!medium/!low, ^milestone, and a date (today, tomorrow, friday, next friday, in 3 days, by 12/15, 2026-12-15, also in French); the rest is the title. What it finds replaces the other fields, labels add up'),
+  timeZone: z.string().refine(isTimeZone, 'Unknown time zone').default('UTC').describe('IANA time zone that relative dates in quick are read in, e.g. Europe/Paris'),
+  locale: z.enum(quickLocales).default('en').describe('Order of a numeric date in quick: en reads 12/15, fr reads 15/12'),
   description: z.string().max(20000).default('').describe('Markdown'),
   status: status.default('todo'),
   priority: priority.default('none'),
@@ -33,7 +37,7 @@ export const v1CreateTaskSchema = z.object({
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
   epic: z.string().trim().min(1).max(200).nullable().default(null).describe('Epic id or title, in the same project'),
   releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project')
-})
+}).refine(task => task.title || task.quick, { message: 'Give a title or quick', path: ['title'] })
 
 export const v1UpdateTaskSchema = z.object({
   parent: taskRefSchema.nullable().optional().describe('Parent task in the same project, or null to detach'),
@@ -230,12 +234,8 @@ export const v1StartTaskSchema = z.object({
   force: z.boolean().default(false).describe('Take the task even if someone else is assigned. Only when the user asks.')
 })
 
-const reportItems = z.array(z.string().trim().min(1).max(500)).max(30)
-
-export const v1SubmitTaskSchema = z.object({
-  done: reportItems.min(1).describe('What was done, one short line each'),
-  remaining: reportItems.default([]).describe('What is left to do'),
-  risks: reportItems.default([]).describe('Points the reviewer should check')
+export const v1SubmitTaskSchema = handoffSchema.extend({
+  done: handoffSchema.shape.done.unwrap().min(1).describe('What was done, one short line each')
 })
 
 export const v1GitlabIssueSchema = z.object({
@@ -255,7 +255,17 @@ export const v1TaskDetail = v1Task.extend({
   duplicates: z.array(z.string()).describe('References of the duplicates of this task')
 })
 
+export const v1Handoff = z.object({
+  done: z.array(z.string()),
+  files: z.array(z.string()),
+  remaining: z.array(z.string()),
+  risks: z.array(z.string()),
+  author: z.string().nullable().describe('Who wrote it, the agent that worked or a person'),
+  at: z.string()
+}).describe('Latest handoff, left by whoever worked on the task last: start from it; comments are those written after it')
+
 export const v1StartedTask = v1TaskDetail.extend({
+  handoff: v1Handoff.nullable(),
   branch: z.string().nullable().describe('Git branch to work on, when the project is linked to GitLab'),
   mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
 })

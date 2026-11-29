@@ -12,6 +12,8 @@ const editing = ref(false)
 const form = ref(meetingForm())
 const notes = ref('')
 const chosen = ref<string[]>([])
+// A new action starts checked; one the user unchecked stays unchecked when the meeting reloads.
+const seenActions = new Set<string>()
 
 // The notes being typed are kept when the meeting reloads; they follow the server only while unchanged.
 const savedNotes = ref<string>()
@@ -19,10 +21,14 @@ watch(meeting, (value) => {
   if (!value) return
   if (savedNotes.value === undefined || notes.value === savedNotes.value) notes.value = value.notes
   savedNotes.value = value.notes
-  chosen.value = value.actions.filter(action => !action.converted).map(action => action.text)
+  const open = value.actions.filter(action => !action.converted).map(action => action.text)
+  chosen.value = open.filter(text => chosen.value.includes(text) || !seenActions.has(text))
+  open.forEach(text => seenActions.add(text))
 }, { immediate: true })
 watch(() => props.meetingId, () => {
   savedNotes.value = undefined
+  seenActions.clear()
+  chosen.value = []
 })
 
 const participants = computed(() => [
@@ -57,7 +63,7 @@ function createChosen() {
 async function sendMinutes() {
   await run(async () => {
     const { sent } = await send()
-    toast.add({ title: t('meetings.sent', sent), color: 'success' })
+    toast.add({ title: t('meetings.sent', sent), color: sent ? 'success' : 'warning' })
   })
 }
 </script>

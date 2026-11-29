@@ -5,7 +5,7 @@ defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const { run } = useToastAction()
 const { favorites, recents, reorder } = useFavorites()
 
 const icons: Record<string, string> = { project: 'i-lucide-folder', task: 'i-lucide-square-check', saved_filter: 'i-lucide-bookmark' }
@@ -29,11 +29,7 @@ async function drop(targetId: string) {
   if (!from || from === targetId) return
   const ids = favorites.value.map(item => item.id).filter(id => id !== from)
   ids.splice(ids.indexOf(targetId), 0, from)
-  try {
-    await reorder(ids)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  await run(() => reorder(ids))
 }
 </script>
 

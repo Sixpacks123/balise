@@ -92,6 +92,22 @@ export async function getProjectRole(db: Db, workspaceId: string, projectId: str
   return project.projectRole ?? role
 }
 
+/** The members who can see a project, by the rules of getProjectRole, in one query. */
+export async function projectReaderIds(db: Db, workspaceId: string, projectId: string) {
+  const rows = await db
+    .select({ userId: members.userId, role: members.role, isPrivate: projects.isPrivate, projectRole: projectMembers.role, guest: guestProjects.projectId, restricted: agents.userId })
+    .from(members)
+    .innerJoin(users, and(eq(users.id, members.userId), isNull(users.disabledAt)))
+    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
+    .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, members.userId)))
+    .leftJoin(guestProjects, and(eq(guestProjects.projectId, projects.id), eq(guestProjects.userId, members.userId)))
+    .leftJoin(agents, and(eq(agents.userId, members.userId), eq(agents.allProjects, false)))
+    .where(eq(members.workspaceId, workspaceId))
+  return rows
+    .filter(row => row.role === 'guest' ? !!row.guest : hasRole(row.role, 'admin') || !((row.isPrivate || row.restricted) && !row.projectRole))
+    .map(row => row.userId)
+}
+
 /** requireRole on a project: 404 when the project is not visible, 403 when the project role is too low. */
 export async function requireProjectRole(db: Db, workspaceId: string, projectId: string, userId: string, minimum: Role) {
   const role = await getProjectRole(db, workspaceId, projectId, userId)
