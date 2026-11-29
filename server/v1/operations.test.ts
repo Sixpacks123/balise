@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
+import { v1CreateEpicSchema, v1CreateMeetingSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateDecisionSchema, v1CreateRiskSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, createMeeting, getMeeting, listMeetings, meetingToTasks, updateMeeting, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, listDecisions, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -17,6 +17,20 @@ async function setup() {
 }
 
 describe('api v1', () => {
+  it('plans meetings, writes the minutes and turns actions into tasks', async () => {
+    const { owner, auth } = await setup()
+    const meeting = await createMeeting(db, auth, 'BAL', v1CreateMeetingSchema.parse({ title: 'Kickoff', start: '2026-12-01T10:00:00+01:00', participants: ['me'], guests: ['Client'] }))
+    expect(meeting).toMatchObject({ start: '2026-12-01T09:00:00.000Z', minutes: 60, participants: [owner.email], guests: ['Client'], notes: '', actions: [] })
+
+    const local = owner.email.split('@')[0]
+    const written = await updateMeeting(db, auth, 'BAL', meeting.id, { notes: `Action: write the plan @${local} 03/12` })
+    expect(written.actions).toEqual([{ text: `write the plan @${local} 03/12`, title: 'write the plan', assignee: owner.email, due: '2026-12-03', task: null }])
+    expect((await meetingToTasks(db, auth, 'BAL', meeting.id, [written.actions[0]!.text])).actions[0]!.task).toBe('BAL-1')
+
+    expect((await listMeetings(db, auth, 'BAL')).map(m => m.title)).toEqual(['Kickoff'])
+    expect((await getMeeting(db, auth, 'BAL', meeting.id)).notes).toContain('write the plan')
+  })
+
   it('manages webhooks by project keys', async () => {
     const { auth } = await setup()
     const config = { key: 'a'.repeat(64), allowedHosts: ['127.0.0.1'] }

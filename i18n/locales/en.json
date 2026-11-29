@@ -191,6 +191,8 @@
     "review_requested": "Your review is requested",
     "pipeline_failed": "The pipeline of your merge request failed",
     "agent_submitted": "An agent finished it, ready for your review",
+    "meeting_invited": "Invitation to a meeting on {date}",
+    "meeting_soon": "The meeting starts soon, {date}",
     "approval_requested": "Your approval is requested",
     "approval_decided": "An approver decided",
     "webhook_disabled": "Disabled after repeated failures. Check the URL, then turn it back on."
@@ -279,6 +281,11 @@
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
     },
+    "meeting": {
+      "created": "{actor} planned the meeting {title}",
+      "updated": "{actor} updated the meeting {title}",
+      "deleted": "{actor} deleted the meeting {title}"
+    },
     "webhook": {
       "created": "{actor} created webhook {name}",
       "updated": "{actor} updated webhook {name}",
@@ -306,6 +313,7 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
+      "meetings": "Meetings",
       "registers": "Risks & decisions"
     },
     "kinds": {
@@ -1102,14 +1110,14 @@
         "tasks": "My tasks",
         "reminders": "My reminders",
         "todos": "My to-dos",
-        "planning": "Milestones, releases and cycles"
+        "planning": "Milestones, releases, cycles and meetings"
       },
       "create": "Get the URL",
       "regenerate": "New URL",
       "copy": "URL of {name}: copy it now, it will not be shown again. A new URL stops the previous one.",
       "subscribe": "Add to my calendar",
       "projects": "Project calendars",
-      "projectsHelp": "Milestones, releases and cycles of one project, to share with the team.",
+      "projectsHelp": "Milestones, releases, cycles and meetings of one project, to share with the team.",
       "pickProject": "Pick a project",
       "lastUsed": "last read {date}",
       "neverUsed": "never read yet"
@@ -1443,6 +1451,45 @@
     "sent": "Request sent, thank you",
     "sentWithEmail": "You will get an email when the team handles it.",
     "again": "Send another request"
+  },
+  "meetings": {
+    "new": "New meeting",
+    "empty": "No meeting yet",
+    "emptyHelp": "Plan the meetings of the project, write the minutes, and turn the actions into tasks.",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "noParticipant": "No participant",
+    "hasNotes": "Minutes",
+    "edit": "Edit",
+    "minutes": "{count} min",
+    "export": "Export Markdown",
+    "send": "Send to participants",
+    "sent": "No email sent | Sent to 1 participant | Sent to {count} participants",
+    "fields": {
+      "title": "Title",
+      "startsAt": "Date and time",
+      "duration": "Duration (min)",
+      "location": "Location",
+      "locationPlaceholder": "Room or video call link",
+      "participants": "Participants",
+      "guests": "Other participants",
+      "guestsHelp": "Names of people without an account, press Enter after each one.",
+      "agenda": "Agenda",
+      "agendaHelp": "One item per line."
+    },
+    "notes": {
+      "title": "Minutes",
+      "placeholder": "What was said",
+      "help": "A line like “Action: prepare the demo {'@'}paul 05/12” becomes a task once saved.",
+      "save": "Save the minutes",
+      "saved": "Minutes saved",
+      "empty": "No minutes yet."
+    },
+    "actions": {
+      "title": "Actions",
+      "create": "Create the tasks | Create 1 task | Create {count} tasks",
+      "created": "No task created | 1 task created | {count} tasks created"
+    }
   },
   "registers": {
     "none": "None",

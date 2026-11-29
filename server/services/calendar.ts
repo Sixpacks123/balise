@@ -6,6 +6,7 @@ import type { Db } from '../db'
 import { calendarFeeds, projects, reminders, tasks, workspaces } from '../db/schema'
 import { requireProjectRole, requireReader } from './access'
 import { getInstanceName } from './admin'
+import { listMeetingsSince } from './meetings'
 import { renderCalendar, type CalendarEvent } from './ical'
 import * as planning from './planning'
 import { listProjects } from './projects'
@@ -158,6 +159,16 @@ export async function renderCalendarFeed(db: Db, token: string, baseUrl: string)
     }
     for (const cycle of cycles) {
       events.push({ uid: `cycle-${cycle.id}@balise`, summary: say('cycle', cycle.name), date: cycle.startDate, endDate: cycle.endDate, url: cycle.projectId ? link(`/projects/${keyOf.get(cycle.projectId)}/cycles`) : undefined })
+    }
+    for (const meeting of await listMeetingsSince(db, userId, workspaceId, daysAgo(90), scope)) {
+      events.push({
+        uid: `meeting-${meeting.id}@balise`,
+        summary: meeting.title,
+        at: meeting.startsAt,
+        minutes: meeting.durationMinutes,
+        url: link(`/projects/${keyOf.get(meeting.projectId)}/meetings?meeting=${meeting.id}`),
+        description: meeting.location || undefined
+      })
     }
   }
 

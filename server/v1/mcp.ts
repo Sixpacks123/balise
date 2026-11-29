@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateMeetingSchema, v1MeetingParamsSchema, v1MeetingTasksSchema, v1UpdateMeetingFields, v1RequestApprovalSchema, v1DecideApprovalSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -19,6 +19,7 @@ Save tokens: get_task_context reads a task with all it needs in one call; search
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
+Meetings (list_meetings, get_meeting, create_meeting, update_meeting) keep their minutes; lines "Action: do something @name 05/12" become tasks with meeting_to_tasks.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -189,6 +190,36 @@ const tools: Record<string, Tool> = {
     input: v1UpdateEpicFields.extend(v1EpicParamsSchema.shape),
     access: 'manage',
     run: (db, a, { key, epic, ...args }: z.output<typeof v1UpdateEpicFields> & { key: string, epic: string }) => ops.updateEpic(db, a, key, epic, args)
+  },
+  list_meetings: {
+    description: 'Meetings of a project, most recent first, with participants and agenda.',
+    input: v1ProjectParamsSchema,
+    access: 'read',
+    run: (db, a, { key }: { key: string }) => ops.listMeetings(db, a, key)
+  },
+  get_meeting: {
+    description: 'A meeting with its minutes and the action lines found in them, and the task each one became.',
+    input: v1MeetingParamsSchema,
+    access: 'read',
+    run: (db, a, { key, id }: { key: string, id: string }) => ops.getMeeting(db, a, key, id)
+  },
+  create_meeting: {
+    description: 'Plan a meeting in a project. Member participants are notified and reminded before it starts.',
+    input: v1CreateMeetingSchema.extend(v1ProjectParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { key, ...args }: z.output<typeof v1CreateMeetingSchema> & { key: string }) => ops.createMeeting(db, a, key, args)
+  },
+  update_meeting: {
+    description: 'Update a meeting or write its minutes (notes). Only the given fields change.',
+    input: v1UpdateMeetingFields.extend(v1MeetingParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateMeetingFields> & { key: string, id: string }) => ops.updateMeeting(db, a, key, id, args)
+  },
+  meeting_to_tasks: {
+    description: 'Turn action lines of the minutes into tasks of the project, by their text as get_meeting lists them. Already converted ones are skipped.',
+    input: v1MeetingTasksSchema.extend(v1MeetingParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { key, id, actions }: { key: string, id: string, actions: string[] }) => ops.meetingToTasks(db, a, key, id, actions)
   },
   list_risks: {
     description: 'Risk register of a project: probability, impact, criticality, status, owner, mitigation and its task.',
