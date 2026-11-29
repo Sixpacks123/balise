@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
+import type { Locale } from '#shared/schemas/locales'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
@@ -549,7 +550,7 @@ export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: st
   return compactRelease({ ...row, gitlabUrl: release.gitlabUrl, progress: release.progress })
 }
 
-export async function getReleaseNotes(db: Db, auth: ApiAuth, key: string, name: string, options: { locale: 'en' | 'fr', refs: boolean }) {
+export async function getReleaseNotes(db: Db, auth: ApiAuth, key: string, name: string, options: { locale: Locale, refs: boolean }) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
   const { markdown } = await generateReleaseNotes(db, auth.userId, auth.workspaceId, release.id, options)

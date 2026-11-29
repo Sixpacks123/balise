@@ -4,8 +4,10 @@ import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks, webhooks } from '../db/schema'
 import { hasRole, requireReader, requireRole } from './access'
 import { publishPersonalEvent } from './activity'
-import { pushChannel } from './push'
 import { getTask } from './tasks'
+
+/** Wakes the push job once the transaction commits */
+export const pushChannel = 'push_send'
 
 export async function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
   await publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)

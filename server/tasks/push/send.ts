@@ -6,10 +6,7 @@ export default defineTask({
     description: 'Send new notifications to the browsers subscribed to Web Push'
   },
   async run() {
-    const vapid = useRuntimeConfig().vapid
-    if (!vapid.publicKey || !vapid.privateKey || !vapid.subject) {
-      return { result: { sent: 0, failed: 0 } }
-    }
-    return { result: await sendPendingPushes(useDb(), vapid) }
+    const vapid = useVapid()
+    return { result: vapid ? await sendPendingPushes(useDb(), vapid) : { sent: 0, failed: 0 } }
   }
 })

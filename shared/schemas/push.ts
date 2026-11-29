@@ -1,17 +1,23 @@
 import * as z from 'zod'
+import { locales } from './locales'
 
-export const locales = ['en', 'fr'] as const
-export type Locale = typeof locales[number]
+/** Push services of the browsers (Chrome, Firefox, Safari, Edge): no other host is ever called. */
+const pushServiceHosts = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com']
 
-const pushEndpoint = z.url({ protocol: /^https$/ }).max(2000)
-const base64url = z.string().regex(/^[\w-]+$/).max(200)
+export function isPushServiceUrl(url: string) {
+  const { protocol, hostname } = new URL(url)
+  return protocol === 'https:' && pushServiceHosts.some(host => hostname === host || hostname.endsWith(`.${host}`))
+}
+
+const pushEndpoint = z.url().max(2000).refine(isPushServiceUrl, 'Unknown push service')
 
 /** PushSubscription.toJSON() of the browser, with the language of the texts */
 export const pushSubscriptionSchema = z.object({
   endpoint: pushEndpoint,
   keys: z.object({
-    p256dh: base64url,
-    auth: base64url
+    // Uncompressed P-256 point: 65 bytes starting with 0x04
+    p256dh: z.string().regex(/^B[\w-]{86}$/),
+    auth: z.string().regex(/^[\w-]{22}$/)
   }),
   locale: z.enum(locales)
 })

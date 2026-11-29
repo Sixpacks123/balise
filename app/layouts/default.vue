@@ -4,14 +4,16 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 const { isSearchOpen } = useDashboard()
 const { t } = useI18n()
 
-const { current, select, refresh: refreshWorkspaces, ready } = useWorkspaces()
+const { workspaces, current, select, refresh: refreshWorkspaces, ready } = useWorkspaces()
 await ready
 const { profile } = useProfile()
+usePushSync()
 
 const route = useRoute()
 // Links of push notifications name their workspace.
-if (typeof route.query.workspace === 'string') {
-  select(route.query.workspace)
+const linkedWorkspace = workspaces.value.find(workspace => workspace.id === route.query.workspace)
+if (linkedWorkspace) {
+  select(linkedWorkspace.id)
 }
 watchEffect(() => {
   if (profile.value?.twoFactorSetupRequired && route.path !== '/settings/security') {

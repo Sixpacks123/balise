@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { calendarContents, calendarLocales, type CalendarContent, type CalendarLocale } from '#shared/schemas/calendar'
+import { calendarContents, type CalendarContent } from '#shared/schemas/calendar'
+import { locales, type Locale } from '#shared/schemas/locales'
 
 const { current } = useWorkspaces()
 const { feeds, create, update, remove } = useCalendarFeeds()
@@ -10,11 +11,11 @@ const { t, locale } = useI18n()
 const personal = computed(() => feeds.value.find(feed => !feed.projectId))
 const projectFeeds = computed(() => feeds.value.filter(feed => feed.projectId).map(feed => ({ ...feed, project: projects.value.find(p => p.id === feed.projectId) })))
 const contentItems = computed(() => calendarContents.map(value => ({ value, label: t(`settings.calendar.contents.${value}`) })))
-const localeItems = calendarLocales.map(value => ({ value, label: value === 'fr' ? 'Français' : 'English' }))
+const localeItems = locales.map(value => ({ value, label: value === 'fr' ? 'Français' : 'English' }))
 const projectItems = computed(() => projects.value.filter(p => !feeds.value.some(feed => feed.projectId === p.id)).map(p => ({ label: `${p.key} · ${p.name}`, value: p.id })))
 
 const include = ref<CalendarContent[]>([...calendarContents])
-const feedLocale = ref<CalendarLocale>(locale.value === 'fr' ? 'fr' : 'en')
+const feedLocale = ref<Locale>(locale.value === 'fr' ? 'fr' : 'en')
 watch(personal, (feed) => {
   if (feed) {
     include.value = [...feed.include]

@@ -1,5 +1,5 @@
 {
-  "id": "f85d19dc-e5c7-4db7-8ec1-6d43aeb1d0da",
+  "id": "f14b14bf-4c3b-4c02-955c-510dc8de3f50",
   "prevId": "e0aaa08d-180e-4ab6-9df0-7c0266bcd12a",
   "version": "7",
   "dialect": "postgresql",
@@ -4184,6 +4184,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "push_subscriptions_sessionId_unique": {
+          "name": "push_subscriptions_sessionId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "session_id"
+          ]
+        },
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
           "nullsNotDistinct": false,

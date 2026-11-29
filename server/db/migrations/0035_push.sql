@@ -7,6 +7,7 @@ CREATE TABLE "push_subscriptions" (
 	"auth" text NOT NULL,
 	"locale" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "push_subscriptions_sessionId_unique" UNIQUE("session_id"),
 	CONSTRAINT "push_subscriptions_endpoint_unique" UNIQUE("endpoint")
 );
 --> statement-breakpoint

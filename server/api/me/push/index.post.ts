@@ -4,7 +4,7 @@ import { subscribePush } from '../../../services/push'
 
 export default defineEventHandler(async (event) => {
   const { user, sessionId } = await requireSessionId(event)
-  if (!useRuntimeConfig().vapid.publicKey) {
+  if (!useVapid()) {
     throw createError({ status: 503, message: 'Web Push is not configured' })
   }
   const input = await readValidatedBody(event, pushSubscriptionSchema)

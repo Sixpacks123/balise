@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { agentAccesses } from './agents'
+import { locales } from './locales'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
@@ -340,7 +341,7 @@ export const v1UpdateReleaseFields = z.object({
 export const v1UpdateReleaseSchema = v1UpdateReleaseFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
 
 export const v1ReleaseNotesQuerySchema = z.object({
-  locale: z.enum(['en', 'fr']).default('en').describe('Language of the section titles'),
+  locale: z.enum(locales).default('en').describe('Language of the section titles'),
   refs: z.stringbool().default(true).describe('false hides task references and merge requests, for a customer-facing version')
 })
 

@@ -1,7 +1,5 @@
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 'node:crypto'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { encryptPayload, sendPush, vapidAuthorization } from './web-push'
 
 function keyPair() {
@@ -40,26 +38,15 @@ describe('web push', () => {
     const browser = createECDH('prime256v1')
     browser.generateKeys()
     const auth = Buffer.from('0123456789abcdef')
-    const received: { headers: Record<string, unknown>, body: Buffer }[] = []
-    const server = createServer((req, res) => {
-      const chunks: Buffer[] = []
-      req.on('data', chunk => chunks.push(chunk))
-      req.on('end', () => {
-        received.push({ headers: req.headers, body: Buffer.concat(chunks) })
-        res.writeHead(201).end()
-      })
-    })
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-    const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/push`
-    try {
-      const status = await sendPush({ endpoint, p256dh: browser.getPublicKey('base64url'), auth: auth.toString('base64url') }, { title: 'BAL-1 Call the client' }, vapid)
-      expect(status).toBe(201)
-    } finally {
-      server.close()
-    }
+    const fetcher = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(null, { status: 201 }))
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/abc'
+    const status = await sendPush({ endpoint, p256dh: browser.getPublicKey('base64url'), auth: auth.toString('base64url') }, { title: 'BAL-1 Call the client' }, vapid, fetcher)
+    expect(status).toBe(201)
 
-    const { headers, body } = received[0]!
-    expect(headers).toMatchObject({ 'content-encoding': 'aes128gcm', 'ttl': '86400' })
+    const [url, init] = fetcher.mock.calls[0]!
+    expect(url).toBe(endpoint)
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error', headers: { 'content-encoding': 'aes128gcm', 'ttl': '86400' } })
+    const body = init!.body as Buffer
     const salt = body.subarray(0, 16)
     const senderKey = body.subarray(21, 86)
     const ikm = Buffer.from(hkdfSync('sha256', browser.computeSecret(senderKey), auth, Buffer.concat([Buffer.from('WebPush: info\0'), browser.getPublicKey(), senderKey]), 32))
@@ -70,7 +57,20 @@ describe('web push', () => {
     expect(JSON.parse(plaintext.subarray(0, -1).toString())).toEqual({ title: 'BAL-1 Call the client' })
   })
 
+  it('only calls the push services of the browsers', async () => {
+    const fetcher = vi.fn(async () => new Response(null, { status: 201 }))
+    const target = { p256dh: keyPair().publicKey, auth: 'MDEyMzQ1Njc4OWFiY2RlZg' }
+    for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://evil-fcm.googleapis.com.example.com/x', 'https://notfcm.googleapis.com/x']) {
+      expect(await sendPush({ ...target, endpoint }, {}, vapid, fetcher)).toBeNull()
+    }
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(await sendPush({ ...target, endpoint: 'https://wns2-par02p.notify.windows.com/w/?token=x' }, {}, vapid, fetcher)).toBe(201)
+  })
+
   it('returns null when the push service cannot be reached', async () => {
-    expect(await sendPush({ endpoint: 'http://127.0.0.1:1/push', p256dh: keyPair().publicKey, auth: 'MDEyMzQ1Njc4OWFiY2RlZg' }, {}, vapid)).toBeNull()
+    const fetcher = vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+    expect(await sendPush({ endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/x', p256dh: keyPair().publicKey, auth: 'MDEyMzQ1Njc4OWFiY2RlZg' }, {}, vapid, fetcher)).toBeNull()
   })
 })

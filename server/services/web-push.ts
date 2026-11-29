@@ -1,4 +1,5 @@
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign, type ECDH } from 'node:crypto'
+import { isPushServiceUrl } from '#shared/schemas/push'
 
 export type VapidConfig = {
   /** Uncompressed P-256 public key, base64url */
@@ -51,10 +52,13 @@ export function vapidAuthorization(endpoint: string, vapid: VapidConfig, now = D
   return `vapid t=${unsigned}.${signature}, k=${vapid.publicKey}`
 }
 
-/** Returns the status of the push service, null when it could not be reached. */
-export async function sendPush(target: PushTarget, payload: object, vapid: VapidConfig) {
+/** Returns the status of the push service, null when it could not be reached. Only known push services are called, without following redirects. */
+export async function sendPush(target: PushTarget, payload: object, vapid: VapidConfig, fetcher: typeof fetch = fetch) {
+  if (!isPushServiceUrl(target.endpoint)) {
+    return null
+  }
   try {
-    const response = await fetch(target.endpoint, {
+    const response = await fetcher(target.endpoint, {
       method: 'POST',
       headers: {
         'authorization': vapidAuthorization(target.endpoint, vapid),

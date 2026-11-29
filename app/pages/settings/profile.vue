@@ -13,7 +13,6 @@ const localeItems = computed(() => locales.value.map(item => ({ label: item.name
 
 const { available: pushAvailable, denied: pushDenied, enabled: pushEnabled, enable: enablePush, disable: disablePush } = usePush()
 const { run, busy } = useToastAction()
-watch(locale, () => pushEnabled.value && run(enablePush))
 
 const state = reactive<UpdateProfileInput>({ name: '', email: '' })
 watch(profile, (value) => {

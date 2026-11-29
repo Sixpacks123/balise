@@ -1,7 +1,8 @@
 import { and, asc, eq, gte } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskStatuses } from '#shared/schemas/tasks'
-import type { CalendarLocale, CreateCalendarFeedInput, UpdateCalendarFeedInput } from '#shared/schemas/calendar'
+import type { CreateCalendarFeedInput, UpdateCalendarFeedInput } from '#shared/schemas/calendar'
+import type { Locale } from '#shared/schemas/locales'
 import type { Db } from '../db'
 import { calendarFeeds, projects, reminders, tasks, workspaces } from '../db/schema'
 import { requireProjectRole, requireReader } from './access'
@@ -72,7 +73,7 @@ export async function deleteCalendarFeed(db: Db, actorId: string, workspaceId: s
   }
 }
 
-const texts: Record<CalendarLocale, Record<'milestone' | 'release' | 'cycle' | 'reminder' | 'todo', string>> = {
+const texts: Record<Locale, Record<'milestone' | 'release' | 'cycle' | 'reminder' | 'todo', string>> = {
   en: { milestone: 'Milestone: {name}', release: 'Release {name}', cycle: 'Cycle: {name}', reminder: 'Reminder: {name}', todo: 'To-do: {name}' },
   fr: { milestone: 'Jalon : {name}', release: 'Release {name}', cycle: 'Cycle : {name}', reminder: 'Rappel : {name}', todo: 'To-do : {name}' }
 }

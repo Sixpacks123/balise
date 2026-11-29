@@ -1,4 +1,4 @@
-import type { Locale } from '../../../shared/schemas/push'
+import type { Locale } from '../../../shared/schemas/locales'
 import { sql } from 'drizzle-orm'
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { gitlabItems } from './gitlab'
@@ -47,7 +47,7 @@ export const notifications = pgTable('notifications', {
 export const pushSubscriptions = pgTable('push_subscriptions', {
   id: uuid().primaryKey().defaultRandom(),
   userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
-  sessionId: uuid().notNull().references(() => sessions.id, { onDelete: 'cascade' }),
+  sessionId: uuid().notNull().unique().references(() => sessions.id, { onDelete: 'cascade' }),
   endpoint: text().notNull().unique(),
   p256dh: text().notNull(),
   auth: text().notNull(),
