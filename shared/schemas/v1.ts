@@ -5,6 +5,7 @@ import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
+import { decisionStatuses, riskLevels, riskStatuses } from './registers'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -428,6 +429,94 @@ export const v1EpicDetail = v1Epic.extend({
   tasks: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks directly in this epic')
 })
 
+const riskLevel = z.enum(riskLevels)
+const planName = z.string().trim().min(1)
+
+export const v1RegisterParamsSchema = z.object({
+  key: projectKeySchema.describe('Project key, e.g. BAL'),
+  id: z.uuid().describe('Risk or decision id')
+})
+
+export const v1CreateRiskSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(20000).default(''),
+  probability: riskLevel.default('medium'),
+  impact: riskLevel.default('medium'),
+  owner: assignee.nullable().default(null).describe('Member email, or "me"'),
+  mitigation: z.string().max(20000).default('').describe('What is done to reduce the risk; its first line becomes the task title with risk_to_task'),
+  status: z.enum(riskStatuses).default('open'),
+  review: z.iso.date().nullable().default(null).describe('Next review date, YYYY-MM-DD'),
+  milestone: planName.nullable().default(null).describe('Milestone name in the project'),
+  release: planName.nullable().default(null).describe('Release name in the project')
+})
+
+export const v1UpdateRiskFields = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().max(20000).optional(),
+  probability: riskLevel.optional(),
+  impact: riskLevel.optional(),
+  owner: assignee.nullable().optional().describe('Member email, "me", or null'),
+  mitigation: z.string().max(20000).optional(),
+  status: z.enum(riskStatuses).optional(),
+  review: z.iso.date().nullable().optional(),
+  milestone: planName.nullable().optional(),
+  release: planName.nullable().optional()
+})
+
+export const v1UpdateRiskSchema = v1UpdateRiskFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1Risk = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  probability: riskLevel,
+  impact: riskLevel,
+  criticality: riskLevel.describe('Probability times impact: high from 6, medium from 3, scoring low 1, medium 2, high 3'),
+  status: z.enum(riskStatuses),
+  owner: z.string().nullable().describe('Member email'),
+  mitigation: z.string(),
+  task: z.string().nullable().describe('Reference of the mitigation task'),
+  review: z.string().nullable(),
+  milestone: z.string().nullable(),
+  release: z.string().nullable()
+})
+
+export const v1CreateDecisionSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  context: z.string().max(20000).default('').describe('Why a decision was needed'),
+  decision: z.string().max(20000).default('').describe('What was decided'),
+  date: z.iso.date().nullable().default(null).describe('Day of the decision, YYYY-MM-DD'),
+  decider: assignee.nullable().default(null).describe('Member email, or "me"'),
+  status: z.enum(decisionStatuses).default('proposed'),
+  supersededBy: z.uuid().nullable().default(null).describe('Id of the decision that replaces this one; sets the status to superseded'),
+  tasks: z.array(taskRefSchema).max(50).default([]).describe('Linked tasks of the project')
+})
+
+export const v1UpdateDecisionFields = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  context: z.string().max(20000).optional(),
+  decision: z.string().max(20000).optional(),
+  date: z.iso.date().nullable().optional(),
+  decider: assignee.nullable().optional(),
+  status: z.enum(decisionStatuses).optional(),
+  supersededBy: z.uuid().nullable().optional(),
+  tasks: z.array(taskRefSchema).max(50).optional().describe('Replaces all linked tasks')
+})
+
+export const v1UpdateDecisionSchema = v1UpdateDecisionFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1Decision = z.object({
+  id: z.string(),
+  title: z.string(),
+  context: z.string(),
+  decision: z.string(),
+  date: z.string().nullable(),
+  decider: z.string().nullable().describe('Member email'),
+  status: z.enum(decisionStatuses),
+  supersededBy: z.string().nullable().describe('Id of the replacing decision'),
+  tasks: z.array(z.string()).describe('Task references')
+})
+
 export const v1RequestApprovalSchema = z.object({
   approvers: z.array(z.email().trim().toLowerCase()).min(1).max(20).describe('Emails of members or guests who can see the project'),
   message: z.string().trim().max(2000).default(''),
@@ -476,5 +565,9 @@ export type V1TaskDetail = z.output<typeof v1TaskDetail>
 export type V1GitlabQuery = z.output<typeof v1GitlabQuerySchema>
 export type V1CreateEpic = z.output<typeof v1CreateEpicSchema>
 export type V1UpdateEpic = z.output<typeof v1UpdateEpicFields>
+export type V1CreateRisk = z.output<typeof v1CreateRiskSchema>
+export type V1UpdateRisk = z.output<typeof v1UpdateRiskFields>
+export type V1CreateDecision = z.output<typeof v1CreateDecisionSchema>
+export type V1UpdateDecision = z.output<typeof v1UpdateDecisionFields>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
