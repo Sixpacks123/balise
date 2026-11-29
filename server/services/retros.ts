@@ -2,14 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, isNull, lt, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateRetroCardInput, RetroTaskInput, UpdateRetroCardInput } from '#shared/schemas/retros'
-import type { CreateTaskInput } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { cycles, projects, retroCards, retroVotes, tasks, users } from '../db/schema'
 import { hasRole, notFound, requireReader, type Role } from './access'
 import { logActivity, publishEvent } from './activity'
 import { requireOn } from './planning'
 import { requireModule } from './projects'
-import { assertNewTask, insertTask } from './tasks'
+import { assertNewTask, insertTask, taskFromText } from './tasks'
 
 const cycleColumns = { id: cycles.id, projectId: cycles.projectId, name: cycles.name, startDate: cycles.startDate, endDate: cycles.endDate, retroHidden: cycles.retroHidden }
 
@@ -76,8 +75,8 @@ export async function getRetro(db: Db, actorId: string, workspaceId: string, cyc
       })
       .from(retroCards)
       .leftJoin(users, eq(users.id, retroCards.authorId))
-      .leftJoin(tasks, and(eq(tasks.id, retroCards.taskId), visible(tasks.projectId)))
-      .leftJoin(projects, eq(projects.id, tasks.projectId))
+      .leftJoin(tasks, and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, retroCards.taskId), visible(tasks.projectId)))
+      .leftJoin(projects, and(eq(projects.workspaceId, workspaceId), eq(projects.id, tasks.projectId)))
       .where(and(
         eq(retroCards.workspaceId, workspaceId),
         or(
@@ -200,22 +199,7 @@ export async function createRetroTask(db: Db, actorId: string, workspaceId: stri
   if (cycle.projectId && cycle.projectId !== input.projectId) {
     throw createError({ status: 400, message: 'The task goes in the project of the cycle' })
   }
-  const [firstLine = '', ...rest] = card.text.split('\n')
-  const task: CreateTaskInput = {
-    projectId: input.projectId,
-    parentId: null,
-    title: firstLine.trim().slice(0, 200),
-    description: rest.join('\n').trim(),
-    status: 'todo',
-    priority: 'none',
-    assigneeId: input.assigneeId,
-    dueDate: input.dueDate,
-    recurrence: null,
-    labelIds: [],
-    milestoneId: null,
-    cycleId: null,
-    releaseIds: []
-  }
+  const task = taskFromText(input.projectId, card.text, { assigneeId: input.assigneeId, dueDate: input.dueDate })
   await assertNewTask(db, actorId, workspaceId, task)
   return db.transaction(async (tx) => {
     const id = await insertTask(tx, actorId, workspaceId, task)

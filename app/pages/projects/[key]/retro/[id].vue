@@ -83,7 +83,7 @@ async function submitTask(input: RetroTaskInput) {
         :cards="cardsOf(column)"
         :editable="editable"
         :can-manage="retro.canManage"
-        @add="text => run(() => addCard({ column, text }))"
+        :add="text => run(() => addCard({ column, text }))"
         @update="(card, text) => run(() => updateCard(card.id, { text }))"
         @remove="card => run(() => removeCard(card.id))"
         @vote="card => run(() => vote(card.id))"

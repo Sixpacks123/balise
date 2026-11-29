@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { labelScope, nextDueDate, taskRefPattern, taskTitleMax, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
 import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
@@ -307,6 +307,27 @@ export async function assertNewTask(db: Db, actorId: string, workspaceId: string
   await assertEpic(db, workspaceId, input.projectId, input.epicId)
 }
 
+/** A todo task of a project made from a text: its first line is the title, the rest the description. */
+export function taskFromText(projectId: string, text: string, fields: Partial<CreateTaskInput> = {}): CreateTaskInput {
+  const [firstLine = '', ...rest] = text.trim().split('\n')
+  return {
+    projectId,
+    parentId: null,
+    title: firstLine.trim().slice(0, taskTitleMax),
+    description: rest.join('\n').trim(),
+    status: 'todo',
+    priority: 'none',
+    assigneeId: null,
+    dueDate: null,
+    recurrence: null,
+    labelIds: [],
+    milestoneId: null,
+    cycleId: null,
+    releaseIds: [],
+    ...fields
+  }
+}
+
 export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
   await assertNewTask(db, actorId, workspaceId, input)
   return db.transaction(async (tx) => {
@@ -390,10 +411,11 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input, overridden))
+  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, overridden))
 }
 
-async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
+/** Writes a change to a task whose rights and references the caller has checked, in the caller's transaction. */
+export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
   const taskId = before.id
   const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, ...fields } = input
   await tx
@@ -460,7 +482,7 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
     const updated: Task[] = []
     for (const task of before) {
       const labelIds = changesLabels ? [...new Set([...task.labelIds, ...addLabelIds])].filter(id => !removeLabelIds.includes(id)) : undefined
-      updated.push(await applyUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
+      updated.push(await applyTaskUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
     }
     return updated
   })

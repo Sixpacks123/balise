@@ -30,7 +30,9 @@ export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
 
-const title = z.string().trim().min(1).max(300)
+export const taskTitleMax = 300
+
+const title = z.string().trim().min(1).max(taskTitleMax)
 const description = z.string().max(20000)
 const dueDate = z.iso.date().nullable()
 
@@ -135,11 +137,22 @@ export const commentParamsSchema = taskParamsSchema.extend({
   commentId: z.uuid()
 })
 
+const handoffItems = z.array(z.string().trim().min(1).max(500)).max(30).default([])
+
+/** What the last person or agent who worked on a task leaves to the next one, written by them. */
+export const handoffSchema = z.object({
+  done: handoffItems.describe('What was done, one short line each'),
+  files: handoffItems.describe('Files touched, one path each'),
+  remaining: handoffItems.describe('What is left to do'),
+  risks: handoffItems.describe('Pitfalls met, and points the reviewer should check')
+})
+
 export type CreateTaskInput = z.output<typeof createTaskSchema>
 export type UpdateTaskInput = z.output<typeof updateTaskSchema>
 export type BulkUpdateTasksInput = z.output<typeof bulkUpdateTasksSchema>
 export type BulkTaskChanges = Omit<z.input<typeof bulkUpdateTasksSchema>, 'taskIds'>
 export type TaskQuery = z.output<typeof taskQuerySchema>
+export type HandoffInput = z.output<typeof handoffSchema>
 export type CreateLabelInput = z.output<typeof createLabelSchema>
 
 export const taskExportQuerySchema = taskQuerySchema.omit({ limit: true })

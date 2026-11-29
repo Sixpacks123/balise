@@ -5,7 +5,7 @@ import type { Db, Tx } from '../db'
 import { decisions, decisionTasks, milestones, projects, releases, risks, tasks } from '../db/schema'
 import { getMemberRole, notFound, requireProjectRole, type Role } from './access'
 import { logActivity } from './activity'
-import { createTask } from './tasks'
+import { createTask, taskFromText } from './tasks'
 
 const riskColumns = {
   id: risks.id,
@@ -131,25 +131,16 @@ export async function createRiskTask(db: Db, actorId: string, workspaceId: strin
   if (risk.mitigationTaskId) {
     throw createError({ status: 409, message: 'This risk already has a mitigation task' })
   }
-  const [firstLine = '', ...rest] = risk.mitigation.trim().split('\n')
-  if (!firstLine.trim()) {
-    throw createError({ status: 400, message: 'Write the mitigation of the risk first' })
-  }
-  const task = await createTask(db, actorId, workspaceId, {
-    projectId: risk.projectId,
-    parentId: null,
-    title: firstLine.trim().slice(0, 200),
-    description: rest.join('\n').trim(),
-    status: 'todo',
+  const input = taskFromText(risk.projectId, risk.mitigation, {
     priority: riskCriticality(risk) === 'high' ? 'high' : 'none',
     assigneeId: risk.ownerId,
     dueDate: risk.reviewDate,
-    recurrence: null,
-    labelIds: [],
-    milestoneId: risk.milestoneId,
-    cycleId: null,
-    releaseIds: []
+    milestoneId: risk.milestoneId
   })
+  if (!input.title) {
+    throw createError({ status: 400, message: 'Write the mitigation of the risk first' })
+  }
+  const task = await createTask(db, actorId, workspaceId, input)
   const updated = await db.transaction(tx => saveRisk(tx, actorId, workspaceId, riskId, { mitigationTaskId: task.id }, ['mitigationTaskId']))
   return { ...updated, mitigationTaskRef: task.ref }
 }

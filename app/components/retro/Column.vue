@@ -2,9 +2,8 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { RetroColumn } from '#shared/schemas/retros'
 
-const props = defineProps<{ column: RetroColumn, cards: RetroCardItem[], editable: boolean, canManage: boolean }>()
+const props = defineProps<{ column: RetroColumn, cards: RetroCardItem[], editable: boolean, canManage: boolean, add: (text: string) => Promise<boolean> }>()
 const emit = defineEmits<{
-  add: [text: string]
   update: [card: RetroCardItem, text: string]
   remove: [card: RetroCardItem]
   vote: [card: RetroCardItem]
@@ -24,10 +23,10 @@ const text = ref('')
 const editingId = ref<string>()
 const draft = ref('')
 
-function add() {
-  if (!text.value.trim()) return
-  emit('add', text.value)
-  text.value = ''
+async function submit() {
+  if (text.value.trim() && await props.add(text.value)) {
+    text.value = ''
+  }
 }
 
 function save(card: RetroCardItem) {
@@ -138,7 +137,7 @@ const menus = computed(() => new Map(props.cards.map(card => [card.id, menu(card
       </li>
     </ul>
 
-    <form v-if="editable" class="space-y-2" @submit.prevent="add">
+    <form v-if="editable" class="space-y-2" @submit.prevent="submit">
       <UTextarea
         v-model="text"
         autoresize
@@ -146,7 +145,7 @@ const menus = computed(() => new Map(props.cards.map(card => [card.id, menu(card
         :maxlength="2000"
         :placeholder="t(`retro.placeholders.${column}`)"
         class="w-full"
-        @keydown.enter.exact.prevent="add"
+        @keydown.enter.exact.prevent="submit"
       />
       <UButton
         type="submit"
