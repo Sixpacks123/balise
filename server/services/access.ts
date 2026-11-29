@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNull, not, or, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, not, notExists, or, type SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
-import { guestProjects, members, projectMembers, projects, users } from '../db/schema'
+import { agents, guestProjects, members, projectMembers, projects, users } from '../db/schema'
 
 export type Role = typeof members.$inferSelect.role
 
@@ -36,10 +36,16 @@ export function guestProjectIds(db: Db, workspaceId: string, userId: string) {
   return db.select({ id: guestProjects.projectId }).from(guestProjects).where(and(eq(guestProjects.workspaceId, workspaceId), eq(guestProjects.userId, userId)))
 }
 
+/** An agent limited to some projects: every project is private to it, and it is a member of the allowed ones. */
+function restrictedAgent(db: Db, userId: string) {
+  return db.select({ id: agents.userId }).from(agents).where(and(eq(agents.userId, userId), eq(agents.allProjects, false)))
+}
+
 /** Public projects, and the private ones the user is a member of. */
 export function memberProjectIds(db: Db, workspaceId: string, userId: string) {
   const mine = db.select({ id: projectMembers.projectId }).from(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, userId)))
-  return db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), or(not(projects.isPrivate), inArray(projects.id, mine))))
+  const shared = and(not(projects.isPrivate), notExists(restrictedAgent(db, userId)))
+  return db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), or(shared, inArray(projects.id, mine))))
 }
 
 /** Condition on a project id column limiting a user to the projects they can see. */
@@ -65,10 +71,11 @@ export async function getProjectRole(db: Db, workspaceId: string, projectId: str
     return null
   }
   const [project] = await db
-    .select({ isPrivate: projects.isPrivate, projectRole: projectMembers.role, guest: guestProjects.projectId })
+    .select({ isPrivate: projects.isPrivate, projectRole: projectMembers.role, guest: guestProjects.projectId, restricted: agents.userId })
     .from(projects)
     .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, userId)))
     .leftJoin(guestProjects, and(eq(guestProjects.projectId, projects.id), eq(guestProjects.userId, userId)))
+    .leftJoin(agents, and(eq(agents.userId, userId), eq(agents.allProjects, false)))
     .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
   if (!project) {
     return null
@@ -79,7 +86,7 @@ export async function getProjectRole(db: Db, workspaceId: string, projectId: str
   if (hasRole(role, 'admin')) {
     return role
   }
-  if (project.isPrivate && !project.projectRole) {
+  if ((project.isPrivate || project.restricted) && !project.projectRole) {
     return null
   }
   return project.projectRole ?? role

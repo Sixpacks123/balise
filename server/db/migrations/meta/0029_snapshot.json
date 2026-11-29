@@ -1,5 +1,5 @@
 {
-  "id": "9d7f220e-1225-4b35-b7f5-cb8a45c95c3d",
+  "id": "dc430a09-fb64-49f4-81c9-37b7bcc00f59",
   "prevId": "ed8474ff-cb9a-42a2-bbd3-cddd6234fd0a",
   "version": "7",
   "dialect": "postgresql",
@@ -3897,12 +3897,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "webhook_id": {
-          "name": "webhook_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kind": {
           "name": "kind",
           "type": "notification_kind",
@@ -4005,19 +3999,6 @@
           "tableTo": "gitlab_items",
           "columnsFrom": [
             "gitlab_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notifications_webhook_id_webhooks_id_fk": {
-          "name": "notifications_webhook_id_webhooks_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id"
           ],
           "columnsTo": [
             "id"
@@ -5155,16 +5136,15 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.webhook_deliveries": {
-      "name": "webhook_deliveries",
+    "public.agent_usage": {
+      "name": "agent_usage",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
+        "agent_id": {
+          "name": "agent_id",
           "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
+          "primaryKey": false,
+          "notNull": true
         },
         "workspace_id": {
           "name": "workspace_id",
@@ -5172,116 +5152,46 @@
           "primaryKey": false,
           "notNull": true
         },
-        "webhook_id": {
-          "name": "webhook_id",
-          "type": "uuid",
+        "day": {
+          "name": "day",
+          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "event": {
-          "name": "event",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "activity_id": {
-          "name": "activity_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "payload": {
-          "name": "payload",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "webhook_delivery_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "attempts": {
-          "name": "attempts",
+        "calls": {
+          "name": "calls",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
-        "next_attempt_at": {
-          "name": "next_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "response_status": {
-          "name": "response_status",
+        "errors": {
+          "name": "errors",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_ms": {
-          "name": "duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "default": 0
         },
-        "delivered_at": {
-          "name": "delivered_at",
-          "type": "timestamp with time zone",
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {
-        "webhook_deliveries_status_next_attempt_at_index": {
-          "name": "webhook_deliveries_status_next_attempt_at_index",
+        "agent_usage_workspace_id_day_index": {
+          "name": "agent_usage_workspace_id_day_index",
           "columns": [
             {
-              "expression": "status",
+              "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "next_attempt_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_deliveries_webhook_id_created_at_index": {
-          "name": "webhook_deliveries_webhook_id_created_at_index",
-          "columns": [
-            {
-              "expression": "webhook_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
+              "expression": "day",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5294,9 +5204,22 @@
         }
       },
       "foreignKeys": {
-        "webhook_deliveries_workspace_id_workspaces_id_fk": {
-          "name": "webhook_deliveries_workspace_id_workspaces_id_fk",
-          "tableFrom": "webhook_deliveries",
+        "agent_usage_agent_id_agents_user_id_fk": {
+          "name": "agent_usage_agent_id_agents_user_id_fk",
+          "tableFrom": "agent_usage",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "user_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agent_usage_workspace_id_workspaces_id_fk": {
+          "name": "agent_usage_workspace_id_workspaces_id_fk",
+          "tableFrom": "agent_usage",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5306,47 +5229,31 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "webhook_deliveries_webhook_id_webhooks_id_fk": {
-          "name": "webhook_deliveries_webhook_id_webhooks_id_fk",
-          "tableFrom": "webhook_deliveries",
-          "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "webhook_deliveries_webhookId_activityId_event_unique": {
-          "name": "webhook_deliveries_webhookId_activityId_event_unique",
-          "nullsNotDistinct": false,
+      "compositePrimaryKeys": {
+        "agent_usage_agent_id_day_pk": {
+          "name": "agent_usage_agent_id_day_pk",
           "columns": [
-            "webhook_id",
-            "activity_id",
-            "event"
+            "agent_id",
+            "day"
           ]
         }
       },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.webhooks": {
-      "name": "webhooks",
+    "public.agents": {
+      "name": "agents",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
+          "notNull": true
         },
         "workspace_id": {
           "name": "workspace_id",
@@ -5354,69 +5261,26 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "events": {
-          "name": "events",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_ids": {
-          "name": "project_ids",
-          "type": "uuid[]",
+        "access": {
+          "name": "access",
+          "type": "agent_access",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{}'"
+          "default": "'contribute'"
         },
-        "secret_encrypted": {
-          "name": "secret_encrypted",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
+        "all_projects": {
+          "name": "all_projects",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "failure_count": {
-          "name": "failure_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "disabled_reason": {
-          "name": "disabled_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cursor_at": {
-          "name": "cursor_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -5427,8 +5291,8 @@
         }
       },
       "indexes": {
-        "webhooks_workspace_id_index": {
-          "name": "webhooks_workspace_id_index",
+        "agents_workspace_id_index": {
+          "name": "agents_workspace_id_index",
           "columns": [
             {
               "expression": "workspace_id",
@@ -5444,9 +5308,22 @@
         }
       },
       "foreignKeys": {
-        "webhooks_workspace_id_workspaces_id_fk": {
-          "name": "webhooks_workspace_id_workspaces_id_fk",
-          "tableFrom": "webhooks",
+        "agents_user_id_users_id_fk": {
+          "name": "agents_user_id_users_id_fk",
+          "tableFrom": "agents",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "agents_workspace_id_workspaces_id_fk": {
+          "name": "agents_workspace_id_workspaces_id_fk",
+          "tableFrom": "agents",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5457,12 +5334,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "webhooks_created_by_id_users_id_fk": {
-          "name": "webhooks_created_by_id_users_id_fk",
-          "tableFrom": "webhooks",
+        "agents_owner_id_users_id_fk": {
+          "name": "agents_owner_id_users_id_fk",
+          "tableFrom": "agents",
           "tableTo": "users",
           "columnsFrom": [
-            "created_by_id"
+            "owner_id"
           ],
           "columnsTo": [
             "id"
@@ -5634,7 +5511,7 @@
         "due",
         "review_requested",
         "pipeline_failed",
-        "webhook_disabled"
+        "agent_submitted"
       ]
     },
     "public.intake_kind": {
@@ -5672,13 +5549,13 @@
         "task"
       ]
     },
-    "public.webhook_delivery_status": {
-      "name": "webhook_delivery_status",
+    "public.agent_access": {
+      "name": "agent_access",
       "schema": "public",
       "values": [
-        "pending",
-        "success",
-        "failed"
+        "read",
+        "contribute",
+        "manage"
       ]
     }
   },

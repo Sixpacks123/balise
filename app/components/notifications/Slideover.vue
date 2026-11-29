@@ -14,6 +14,7 @@ const icons: Record<NotificationItem['kind'], string> = {
   reminder: 'i-lucide-alarm-clock',
   review_requested: 'i-lucide-git-pull-request',
   pipeline_failed: 'i-lucide-circle-x',
+  agent_submitted: 'i-lucide-bot',
   webhook_disabled: 'i-lucide-webhook-off'
 }
 

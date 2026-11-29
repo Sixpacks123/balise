@@ -31,7 +31,7 @@ async function ownerSubjects(db: Db, workspaceId: string) {
     .innerJoin(users, eq(users.id, members.userId))
     .where(and(eq(members.workspaceId, workspaceId), eq(members.role, 'owner'), isNull(users.disabledAt)))
     .limit(1)
-  return owner ? webhookSubjects(db, { userId: owner.userId, workspaceId, role: 'owner', scopes: ['read'] }) : null
+  return owner ? webhookSubjects(db, { userId: owner.userId, workspaceId, role: 'owner', scopes: ['read'], agent: null }) : null
 }
 
 async function describeEntries(subjects: Subjects, entries: Entry[]) {

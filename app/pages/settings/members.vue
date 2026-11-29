@@ -8,7 +8,7 @@ const q = ref('')
 
 const filteredMembers = computed(() => {
   const search = q.value.toLowerCase()
-  return members.value.filter(member => member.name.toLowerCase().includes(search) || member.email.toLowerCase().includes(search))
+  return members.value.filter(member => !member.agent && (member.name.toLowerCase().includes(search) || member.email.toLowerCase().includes(search)))
 })
 </script>
 

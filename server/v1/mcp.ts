@@ -1,8 +1,10 @@
 import * as z from 'zod'
+import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
+import { recordAgentCall } from '../services/agents'
 import * as ops from './operations'
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -10,6 +12,9 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
+To work on a task, call start_task (it gives the branch to use), then submit_task when done. Never merge: a person reviews the merge request.
+Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
+Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -17,143 +22,158 @@ Personal to-dos (list_todos, add_todo, update_todo) are the token owner's privat
 type Tool = {
   description: string
   input: z.ZodObject
-  readOnly: boolean
+  /** Least agent access that may call the tool; read tools only need the read scope. */
+  access: AgentAccess
   run: (db: Db, auth: ApiAuth, args: never) => Promise<unknown>
 }
 
 const none = z.object({})
 
+/** Writes answer with the compact task: get_task reads the rest when needed. */
+async function brief(task: Promise<unknown>) {
+  return v1Task.parse(await task)
+}
+
 const tools: Record<string, Tool> = {
   whoami: {
     description: 'Workspace, user, role and scopes of the current token.',
     input: none,
-    readOnly: true,
+    access: 'read',
     run: (db, a) => ops.me(db, a)
   },
   list_projects: {
     description: 'Active projects of the workspace, with their keys. A general project has no cycles, GitLab or releases.',
     input: none,
-    readOnly: true,
+    access: 'read',
     run: (db, a) => ops.listProjects(db, a)
   },
   list_members: {
     description: 'Members of the workspace, with their emails and roles.',
     input: none,
-    readOnly: true,
+    access: 'read',
     run: (db, a) => ops.listMembers(db, a)
   },
   list_labels: {
     description: 'Labels available in the workspace.',
     input: none,
-    readOnly: true,
+    access: 'read',
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description.',
-    input: v1TaskQuerySchema.extend({ status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses') }),
-    readOnly: true,
+    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    input: v1TaskQuerySchema.extend({
+      status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
+      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')
+    }),
+    access: 'read',
     run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
   },
   get_task: {
-    description: 'A task with its description and comments.',
+    description: 'A task with its description and latest comments (commentCount tells how many there are).',
+    input: v1TaskDetailQuerySchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'read',
+    run: (db, a, { ref, ...query }: z.output<typeof v1TaskDetailQuerySchema> & { ref: string }) => ops.getTask(db, a, ref, query)
+  },
+  get_task_context: {
+    description: 'Everything needed to work on a task, in one call: the task, its parent, blockers, epic, branch, merge request, latest comments and the label names you may use. Prefer it to several reads.',
     input: v1TaskRefParamsSchema,
-    readOnly: true,
-    run: (db, a, args: { ref: string }) => ops.getTask(db, a, args.ref)
+    access: 'read',
+    run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
   },
   list_my_merge_requests: {
     description: 'Open GitLab merge requests waiting on the user: to review, assigned, or written by them, with pipeline and merge status.',
     input: none,
-    readOnly: true,
+    access: 'read',
     run: (db, a) => ops.listMyMergeRequests(db, a)
   },
   list_gitlab: {
     description: 'Recent GitLab issues, merge requests, pipelines, tags and releases of a project, with the task each one mentions.',
     input: v1GitlabQuerySchema.extend(v1ProjectParamsSchema.shape),
-    readOnly: true,
+    access: 'read',
     run: (db, a, { key, ...query }: z.output<typeof v1GitlabQuerySchema> & { key: string }) => ops.listProjectGitlab(db, a, key, query)
   },
   get_roadmap: {
     description: 'Milestones, cycles and releases of a project, with how many of their tasks are done.',
     input: v1ProjectParamsSchema,
-    readOnly: true,
+    access: 'read',
     run: (db, a, { key }: { key: string }) => ops.getRoadmap(db, a, key)
   },
   create_milestone: {
     description: 'Create a milestone in a project.',
     input: v1CreateMilestoneSchema.extend(v1ProjectParamsSchema.shape),
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, ...input }: z.output<typeof v1CreateMilestoneSchema> & { key: string }) => ops.createMilestone(db, a, key, input)
   },
   create_cycle: {
     description: 'Create a cycle (time-boxed iteration) in a project.',
     input: v1CreateCycleSchema.safeExtend(v1ProjectParamsSchema.shape),
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, ...input }: z.output<typeof v1CreateCycleSchema> & { key: string }) => ops.createCycle(db, a, key, input)
   },
   create_release: {
     description: 'Plan a release in a project. Attach tasks with update_task releases.',
     input: v1CreateReleaseSchema.extend(v1ProjectParamsSchema.shape),
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, ...input }: z.output<typeof v1CreateReleaseSchema> & { key: string }) => ops.createRelease(db, a, key, input)
   },
   update_release: {
     description: 'Update a release, or mark it released with released: true.',
     input: v1UpdateReleaseFields.extend(v1PlanningParamsSchema.shape),
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
   },
   get_release_notes: {
     description: 'Release notes of a release: the saved ones and a Markdown draft from its finished tasks, grouped by label. Reword the draft for the audience, then save it with update_release notes.',
     input: v1ReleaseNotesQuerySchema.extend({ refs: z.boolean().default(true) }).extend(v1PlanningParamsSchema.shape),
-    readOnly: true,
+    access: 'read',
     run: (db, a, { key, name, ...options }: { key: string, name: string, locale: 'en' | 'fr', refs: boolean }) => ops.getReleaseNotes(db, a, key, name, options)
   },
   publish_gitlab_release: {
     description: 'Publish a release in GitLab, for an admin of a project synced two-way: creates the tag named after the release from the default branch if missing, and the GitLab release, then marks it released. Ask the user to confirm first: a published GitLab release is public to the project.',
     input: v1PlanningParamsSchema,
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, name }: { key: string, name: string }) => ops.publishGitlabRelease(db, useGitlabClient(), a, key, name)
   },
   list_epics: {
     description: 'Epics of a project: goals grouping its tasks, possibly nested, with how many of their tasks are done.',
     input: v1ProjectParamsSchema,
-    readOnly: true,
+    access: 'read',
     run: (db, a, { key }: { key: string }) => ops.listEpics(db, a, key)
   },
   get_epic: {
     description: 'An epic with its description, sub-epics and tasks.',
     input: v1EpicParamsSchema,
-    readOnly: true,
+    access: 'read',
     run: (db, a, { key, epic }: { key: string, epic: string }) => ops.getEpic(db, a, key, epic)
   },
   create_epic: {
     description: 'Create an epic in a project. Put tasks of the project in it with update_task epic.',
     input: v1CreateEpicSchema.extend(v1ProjectParamsSchema.shape),
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, ...args }: z.output<typeof v1CreateEpicSchema> & { key: string }) => ops.createEpic(db, a, key, args)
   },
   update_epic: {
     description: 'Update an epic: title, description, status, parent epic or labels.',
     input: v1UpdateEpicFields.extend(v1EpicParamsSchema.shape),
-    readOnly: false,
+    access: 'manage',
     run: (db, a, { key, epic, ...args }: z.output<typeof v1UpdateEpicFields> & { key: string, epic: string }) => ops.updateEpic(db, a, key, epic, args)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',
     input: v1CreateTaskSchema,
-    readOnly: false,
-    run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => ops.createTask(db, a, args)
+    access: 'contribute',
+    run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => brief(ops.createTask(db, a, args))
   },
   update_task: {
     description: 'Update a task. Only the given fields change; labels replaces all labels.',
     input: v1UpdateTaskSchema.extend(v1TaskRefParamsSchema.shape),
-    readOnly: false,
-    run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => ops.updateTask(db, a, ref, args)
+    access: 'contribute',
+    run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => brief(ops.updateTask(db, a, ref, args))
   },
   delete_task: {
     description: 'Delete a task for good, with its comments. Prefer status canceled unless the user asks to delete it.',
     input: v1TaskRefParamsSchema,
-    readOnly: false,
+    access: 'manage',
     run: async (db, a, args: { ref: string }) => {
       await ops.deleteTask(db, a, args.ref)
       return { deleted: args.ref }
@@ -162,79 +182,91 @@ const tools: Record<string, Tool> = {
   link_tasks: {
     description: 'Relate two tasks, in any project of the workspace, without blocking either. Use update_task blockedBy for a blocking dependency.',
     input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
-    readOnly: false,
-    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.relateTask(db, a, ref, task)
+    access: 'contribute',
+    run: (db, a, { ref, task }: { ref: string, task: string }) => brief(ops.relateTask(db, a, ref, task))
   },
   unlink_tasks: {
     description: 'Remove the relation, or the duplicate mark, between two tasks. A task closed as duplicate stays canceled.',
     input: v1RelatedParamsSchema,
-    readOnly: false,
-    run: (db, a, { ref, other }: { ref: string, other: string }) => ops.unrelateTask(db, a, ref, other)
+    access: 'contribute',
+    run: (db, a, { ref, other }: { ref: string, other: string }) => brief(ops.unrelateTask(db, a, ref, other))
   },
   mark_duplicate: {
     description: 'Mark a task as a duplicate of an original task: it is canceled, gets a comment pointing to the original, and the original lists it.',
     input: v1TaskLinkSchema.extend(v1TaskRefParamsSchema.shape),
-    readOnly: false,
-    run: (db, a, { ref, task }: { ref: string, task: string }) => ops.markDuplicate(db, a, ref, task)
+    access: 'contribute',
+    run: (db, a, { ref, task }: { ref: string, task: string }) => brief(ops.markDuplicate(db, a, ref, task))
+  },
+  start_task: {
+    description: 'Start working on a task: assigns it to you, moves it to in progress and, in a project synced two-way with GitLab, opens a branch and a draft merge request (or returns the open one). Returns the task with its description, comments and the branch to use.',
+    input: v1StartTaskSchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { ref, ...input }: z.output<typeof v1StartTaskSchema> & { ref: string }) => ops.startTask(db, useGitlabClient(), a, ref, input)
+  },
+  submit_task: {
+    description: 'Hand a task you worked on back for review: moves it to in review, posts your report as a comment with the merge request, and notifies the person responsible for you. Never merge: a person reviews and merges.',
+    input: v1SubmitTaskSchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { ref, ...input }: z.output<typeof v1SubmitTaskSchema> & { ref: string }) => brief(ops.submitTask(db, a, ref, input))
   },
   comment_task: {
     description: 'Add a Markdown comment to a task, for example to report progress.',
     input: v1CommentSchema.extend(v1TaskRefParamsSchema.shape),
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, args: { ref: string, body: string }) => ops.addComment(db, a, args.ref, args.body)
   },
   remind_task: {
     description: 'Remind the token owner about a task at a given time. The reminder shows up in Balise notifications.',
     input: v1ReminderSchema.extend(v1TaskRefParamsSchema.shape),
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, args: { ref: string, at: string }) => ops.remindTask(db, a, args.ref, args.at)
   },
   create_gitlab_issue: {
     description: 'Create a GitLab issue from a task and keep both in sync (title, description, open or closed, due date, assignee, labels, priority, milestone). The project must be synced two-way.',
     input: v1TaskRefParamsSchema,
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, { ref }: { ref: string }) => ops.createGitlabIssue(db, useGitlabClient(), a, ref)
   },
   link_gitlab_issue: {
     description: 'Link a task to an existing GitLab issue of its project. The task takes the issue fields, then both stay in sync.',
     input: v1GitlabIssueSchema.extend(v1TaskRefParamsSchema.shape),
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, { ref, iid }: { ref: string, iid: number }) => ops.linkGitlabIssue(db, useGitlabClient(), a, ref, iid)
   },
   create_gitlab_merge_request: {
     description: 'Create a branch and a draft merge request in GitLab for a task, from the default branch. The merge request closes the linked issue when merged. The project must be synced two-way.',
     input: v1TaskRefParamsSchema,
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, { ref }: { ref: string }) => ops.createGitlabMergeRequest(db, useGitlabClient(), a, ref)
   },
   import_gitlab_issue: {
     description: 'Create a task from a GitLab issue of a project synced two-way, and keep both in sync.',
     input: v1GitlabIssueSchema.extend(v1ProjectParamsSchema.shape),
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, { key, iid }: { key: string, iid: number }) => ops.importGitlabIssue(db, useGitlabClient(), a, key, iid)
   },
   list_todos: {
     description: 'Personal to-dos of the token owner, outside projects: open ones by due date, or recently done ones with done: true.',
     input: v1TodoQuerySchema.extend({ done: z.boolean().default(false) }),
-    readOnly: true,
+    access: 'read',
     run: (db, a, args: { done: boolean }) => ops.listTodos(db, a, args.done)
   },
   add_todo: {
     description: 'Add a personal to-do for the token owner, outside projects. Only they can see it.',
     input: v1CreateTodoSchema,
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, args: z.output<typeof v1CreateTodoSchema>) => ops.createTodo(db, a, args)
   },
   update_todo: {
     description: 'Update a personal to-do, or check it with done: true.',
     input: v1UpdateTodoSchema.extend(v1TodoParamsSchema.shape),
-    readOnly: false,
+    access: 'contribute',
     run: (db, a, { id, ...args }: z.output<typeof v1UpdateTodoSchema> & { id: string }) => ops.updateTodo(db, a, id, args)
   },
   create_label: {
     description: 'Create a label in the workspace.',
     input: v1CreateLabelSchema,
-    readOnly: false,
+    access: 'manage',
     run: (db, a, args: z.output<typeof v1CreateLabelSchema>) => ops.createLabel(db, a, args)
   }
 }
@@ -261,8 +293,13 @@ function failure(id: JsonRpcId, code: number, message: string) {
   return { jsonrpc: '2.0' as const, id, error: { code, message } }
 }
 
+/** Empty values are left out of tool results: an absent field reads as empty, for fewer tokens. */
+function compactJson(value: unknown) {
+  return JSON.stringify(value, (_key, item) => item === null || item === '' || (Array.isArray(item) && !item.length) ? undefined : item)
+}
+
 function toolText(value: unknown) {
-  return { content: [{ type: 'text', text: value === undefined ? 'OK' : JSON.stringify(value) }] }
+  return { content: [{ type: 'text', text: value === undefined ? 'OK' : compactJson(value) }] }
 }
 
 function toolError(message: string) {
@@ -282,8 +319,12 @@ async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>
   if (!tool) {
     return toolError(`Unknown tool ${call.name}`)
   }
-  if (!auth.scopes.includes(tool.readOnly ? 'read' : 'write')) {
-    return toolError(`This token lacks the ${tool.readOnly ? 'read' : 'write'} scope`)
+  const readOnly = tool.access === 'read'
+  if (!auth.scopes.includes(readOnly ? 'read' : 'write')) {
+    return toolError(`This token lacks the ${readOnly ? 'read' : 'write'} scope`)
+  }
+  if (!allowed(auth, tool)) {
+    return toolError(`This agent may not call ${call.name}: its owner can give it ${tool.access} access in Balise`)
   }
   try {
     const args = tool.input.parse(call.arguments)
@@ -293,12 +334,27 @@ async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>
   }
 }
 
-export function listTools() {
-  return Object.entries(tools).map(([name, tool]) => ({
+async function callAndCount(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
+  const answer = await callTool(db, auth, call)
+  if (auth.agent) {
+    await recordAgentCall(db, auth.workspaceId, auth.userId, { bytes: answer.content[0]!.text.length, error: 'isError' in answer })
+  }
+  return answer
+}
+
+const accessRank: Record<AgentAccess, number> = { read: 0, contribute: 1, manage: 2 }
+
+function allowed(auth: ApiAuth, tool: Tool) {
+  return !auth.agent || accessRank[auth.agent] >= accessRank[tool.access]
+}
+
+/** An agent only sees the tools it may call, which also keeps the list short. */
+export function listTools(auth: ApiAuth) {
+  return Object.entries(tools).filter(([, tool]) => allowed(auth, tool)).map(([name, tool]) => ({
     name,
     description: tool.description,
     inputSchema: z.toJSONSchema(tool.input, { io: 'input', unrepresentable: 'any' }),
-    annotations: { readOnlyHint: tool.readOnly }
+    annotations: { readOnlyHint: tool.access === 'read' }
   }))
 }
 
@@ -324,10 +380,10 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
     case 'ping':
       return result(id, {})
     case 'tools/list':
-      return result(id, { tools: listTools() })
+      return result(id, { tools: listTools(auth) })
     case 'tools/call': {
       const call = callSchema.safeParse(params)
-      return call.success ? result(id, await callTool(db, auth, call.data)) : failure(id, -32602, 'Invalid params')
+      return call.success ? result(id, await callAndCount(db, auth, call.data)) : failure(id, -32602, 'Invalid params')
     }
     default:
       return failure(id, -32601, `Method not found: ${method}`)

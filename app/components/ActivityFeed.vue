@@ -2,13 +2,13 @@
 import { AnimatePresence, motion } from 'motion-v'
 import type { TaskStatus } from '#shared/schemas/tasks'
 
-const props = defineProps<{ workspaceId: string }>()
+const props = defineProps<{ workspaceId: string, agents?: boolean }>()
 
 const { t, te, locale } = useI18n()
-const { entries } = useActivity(() => props.workspaceId)
+const { entries } = useActivity(() => props.workspaceId, props.agents)
 
 function describe(entry: typeof entries.value[number]) {
-  const actor = entry.actorName ?? t('activity.someone')
+  const actor = entry.actorName ? (entry.actorIsAgent ? `${entry.actorName} (${t('common.agent')})` : entry.actorName) : t('activity.someone')
   const member = entry.memberName ?? t('activity.formerUser')
   const data = entry.data
   const role = data.role ? t(`roles.${data.role}`) : ''

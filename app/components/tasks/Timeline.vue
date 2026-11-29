@@ -12,7 +12,7 @@ const { comments, add, remove } = useTaskComments(() => props.task.id)
 const { entries } = useTaskActivity(() => props.task.id)
 
 function describe(entry: typeof entries.value[number]) {
-  const actor = entry.data.source === 'gitlab' ? 'GitLab' : entry.actorName ?? t('activity.someone')
+  const actor = entry.data.source === 'gitlab' ? 'GitLab' : entry.actorName ? (entry.actorIsAgent ? `${entry.actorName} (${t('common.agent')})` : entry.actorName) : t('activity.someone')
   if (entry.action === 'gitlab_issue_linked' || entry.action === 'gitlab_issue_unlinked') {
     return t(`tasks.timeline.${entry.action === 'gitlab_issue_linked' ? 'gitlabLinked' : 'gitlabUnlinked'}`, { actor, iid: entry.data.iid })
   }
@@ -39,13 +39,13 @@ const items = computed<Item[]>(() => [
     at: new Date(entry.createdAt).getTime(),
     title: describe(entry),
     date: new Date(entry.createdAt).toLocaleString(locale.value),
-    icon: entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
+    icon: entry.actorIsAgent ? 'i-lucide-bot' : entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
   })),
   ...comments.value.map(comment => ({
     at: new Date(comment.createdAt).getTime(),
-    title: comment.authorName ?? t('tasks.timeline.formerMember'),
+    title: comment.authorName ? (comment.authorIsAgent ? `${comment.authorName} (${t('common.agent')})` : comment.authorName) : t('tasks.timeline.formerMember'),
     date: new Date(comment.createdAt).toLocaleString(locale.value),
-    icon: 'i-lucide-message-square',
+    icon: comment.authorIsAgent ? 'i-lucide-bot' : 'i-lucide-message-square',
     slot: 'comment' as const,
     commentId: comment.id,
     authorId: comment.authorId,

@@ -53,7 +53,8 @@
     "cancel": "Annuler",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "add": "Ajouter"
+    "add": "Ajouter",
+    "agent": "Agent"
   },
   "roles": {
     "owner": "propriétaire",
@@ -74,34 +75,29 @@
       "noAccount": "Pas encore de compte ?",
       "createOne": "En créer un",
       "forgot": "Mot de passe oublié ?",
-      "welcome": "Bon retour",
       "landing": {
         "kicker": "Gestion de projet, auto-hébergée",
         "hero": {
-          "plan": "Humains.",
-          "ship": "Agents.",
-          "repeat": "Même cap."
+          "plan": "Vos projets.",
+          "ship": "Votre code.",
+          "repeat": "Un seul cap."
         },
         "lines": {
-          "one": "Claude Code lit et fait avancer vos tâches via MCP.",
-          "two": "Issues, MR et pipelines GitLab, dans les deux sens.",
-          "three": "Epics, roadmap, cycles et releases, en temps réel."
+          "one": "Projets, tâches et releases, en temps réel.",
+          "two": "Synchronisé avec GitLab, dans les deux sens.",
+          "three": "Epics, roadmap, cycles et tableaux."
         },
         "features": {
           "projects": "Projets",
           "tasks": "Tâches",
-          "agents": "Agents",
           "epics": "Epics",
           "releases": "Releases",
           "gitlab": "GitLab"
         },
         "stickers": {
-          "agent": "Claude · BAL-42 → En revue",
           "task": "BAL-42 · En cours",
           "mr": "MR !128 fusionnée",
-          "pipeline": "Pipeline #881 réussi",
           "release": "v1.4 livrée",
-          "epic": "Epic Onboarding · 3/5",
           "cycle": "Cycle 12 · 80 %"
         }
       }
@@ -159,7 +155,27 @@
     "settings": "Paramètres",
     "admin": "Administration",
     "goTo": "Aller à",
-    "mergeRequests": "Merge requests"
+    "mergeRequests": "Merge requests",
+    "agents": "Agents"
+  },
+  "agents": {
+    "title": "Agents",
+    "manage": "Gérer",
+    "idle": "Rien en cours.",
+    "toReview": "À relire",
+    "stats": {
+      "started": "Prises",
+      "submitted": "Rendues",
+      "validated": "Validées",
+      "calls": "Appels MCP",
+      "size": "Ko renvoyés"
+    },
+    "statsHint": "7 derniers jours. Validées : tâches rendues désormais terminées. Ko renvoyés : taille des réponses MCP, une mesure approchée des tokens consommés.",
+    "empty": {
+      "title": "Aucun agent pour l'instant",
+      "description": "Donnez à Claude Code, ou à un autre agent de code, son propre accès à cet espace et suivez son travail ici.",
+      "action": "Ajouter un agent"
+    }
   },
   "workspaces": {
     "new": "Nouvel espace de travail",
@@ -173,6 +189,7 @@
     "reminder": "Rappel",
     "review_requested": "On vous demande une relecture",
     "pipeline_failed": "Le pipeline de votre merge request a échoué",
+    "agent_submitted": "Un agent l'a terminée, à vous de relire",
     "webhook_disabled": "Désactivé après des échecs répétés. Vérifiez l'URL, puis réactivez-le."
   },
   "userMenu": {
@@ -202,6 +219,12 @@
       "projects_changed": "{actor} a modifié les projets de l'invité {member}",
       "left": "{member} a quitté l'espace de travail",
       "removed": "{actor} a retiré {member}"
+    },
+    "agent": {
+      "created": "{actor} a ajouté l'agent {name}",
+      "updated": "{actor} a modifié l'agent {name}",
+      "token_regenerated": "{actor} a renouvelé le token de l'agent {name}",
+      "deleted": "{actor} a retiré l'agent {name}"
     },
     "invitation": {
       "created": "{actor} a invité {email} en tant que {role}",
@@ -894,6 +917,7 @@
       "labels": "Labels",
       "tokens": "Tokens API",
       "calendar": "Agenda",
+      "agents": "Agents",
       "webhooks": "Webhooks"
     },
     "general": {
@@ -986,6 +1010,29 @@
       "expires": "expire le {date}",
       "noExpiry": "sans expiration",
       "revoke": "Révoquer"
+    },
+    "agents": {
+      "description": "Les agents de code comme Claude Code travaillent dans cet espace avec leur propre token. Leurs actions et commentaires sont signés à leur nom, pour votre compte. Ils ne mergent jamais.",
+      "create": "Ajouter un agent",
+      "accessLabel": "Accès",
+      "access": {
+        "read": "Lecture",
+        "contribute": "Contribution",
+        "manage": "Gestion"
+      },
+      "accessHint": {
+        "read": "Lit les tâches, la roadmap et GitLab. Ne modifie rien.",
+        "contribute": "Travaille aussi sur les tâches : statut, commentaires, sous-tâches, issue GitLab, branche et merge request.",
+        "manage": "Planifie et range aussi : jalons, cycles, releases, epics, labels, suppression et releases GitLab."
+      },
+      "projects": "Projets",
+      "allProjects": "Tous les projets",
+      "allProjectsHint": "Vide : tous les projets que vous voyez",
+      "copy": "Copiez le token de l'agent maintenant, il ne sera plus affiché.",
+      "regenerate": "Nouveau token",
+      "for": "pour {name}",
+      "noOwner": "sans propriétaire, token désactivé",
+      "empty": "Aucun agent pour l'instant."
     },
     "calendar": {
       "description": "Suivez vos échéances et le planning des projets dans Outlook, Google Agenda ou Thunderbird. L'URL est secrète : qui la possède voit ce que vous voyez.",
