@@ -14,6 +14,8 @@ const props = defineProps<{
   /** Statuses of the project, for bulk changes on tasks of one project. */
   statuses?: ProjectStatusItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
+  /** Project whose column layout the user keeps, or 'all' for the workspace list. */
+  layoutOf: string | 'all'
   /** Makes the cells editable in place, for members who can edit. */
   update?: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
@@ -138,8 +140,7 @@ useShortcuts('shortcuts.groups.list', () => props.tasks.length
     ]
   : [])
 
-const columns = computed<TableColumn<TaskItem>[]>(() => [
-  selectColumn,
+const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
   { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
@@ -178,6 +179,116 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null)
   }
 ])
+
+const { layout: savedLayout, save: saveLayout } = useTableLayout(() => props.layoutOf)
+// The server renders the default layout: the saved one is applied once mounted, so hydration matches.
+const mounted = useMounted()
+const layout = computed(() => mounted.value ? savedLayout.value : { order: [], hidden: [], widths: {} })
+
+/** Default widths; the title takes the space left. */
+const defaultWidths: Record<string, number> = { ref: 96, status: 150, priority: 120, assignee: 180, labels: 200, dueDate: 130 }
+const fixedColumns = ['title']
+
+function columnId(column: TableColumn<TaskItem>) {
+  return column.id ?? (column as { accessorKey: string }).accessorKey
+}
+
+const columnLabels = computed(() => ({
+  ref: t('tasks.fields.ref'),
+  status: t('tasks.fields.status'),
+  title: t('tasks.fields.title'),
+  priority: t('tasks.fields.priority'),
+  assignee: t('tasks.fields.assignee'),
+  labels: t('tasks.fields.labels'),
+  dueDate: t('tasks.fields.due')
+} as Record<string, string>))
+
+type ResizableHeader = { getResizeHandler: () => (event: unknown) => void, column: { getIsResizing: () => boolean, resetSize: () => void } }
+
+function resizeHandle(header: ResizableHeader) {
+  return h('div', {
+    'role': 'separator',
+    'aria-orientation': 'vertical',
+    'aria-label': t('tasks.columns.resize'),
+    'class': ['absolute end-0 inset-y-0 w-1.5 cursor-col-resize select-none touch-none hover:bg-primary/40', header.column.getIsResizing() && 'bg-primary/60'],
+    'onMousedown': header.getResizeHandler(),
+    'onTouchstart': header.getResizeHandler(),
+    'onDblclick': () => header.column.resetSize(),
+    'onClick': (event: MouseEvent) => event.stopPropagation()
+  })
+}
+
+const columns = computed<TableColumn<TaskItem>[]>(() => [
+  selectColumn,
+  ...taskColumns.value.map((column): TableColumn<TaskItem> => {
+    const id = columnId(column)
+    if (fixedColumns.includes(id)) {
+      return { ...column, id, enableHiding: false, enableResizing: false }
+    }
+    const header = column.header
+    return {
+      ...column,
+      id,
+      size: defaultWidths[id],
+      minSize: 48,
+      header: context => h('div', { class: 'flex items-center' }, [
+        typeof header === 'function' ? header(context) : header,
+        resizeHandle(context.header)
+      ]),
+      meta: {
+        class: { th: 'relative' },
+        style: {
+          th: cell => ({ width: `${cell.getSize()}px` }),
+          td: cell => ({ width: `${cell.column.getSize()}px` })
+        }
+      }
+    }
+  })
+])
+
+const columnIds = computed(() => taskColumns.value.map(columnId))
+
+const columnOrder = computed(() => {
+  const known = layout.value.order.filter(id => columnIds.value.includes(id))
+  return ['select', ...known, ...columnIds.value.filter(id => !known.includes(id))]
+})
+const columnVisibility = computed(() => Object.fromEntries(layout.value.hidden.map(id => [id, false])))
+
+// Widths change on every mouse move while resizing: shown at once, saved once the drag stops.
+const sizing = ref<Record<string, number>>({})
+watch(() => layout.value.widths, (widths) => {
+  sizing.value = { ...widths }
+}, { immediate: true })
+const saveWidths = useDebounceFn((widths: Record<string, number>) => saveLayout({ ...layout.value, widths }), 400)
+
+function setSizing(widths: Record<string, number> | undefined = {}) {
+  sizing.value = widths
+  saveWidths(Object.fromEntries(Object.entries(widths).map(([id, width]) => [id, Math.round(width)])))
+}
+
+const chooserColumns = computed(() => columnOrder.value
+  .filter(id => id !== 'select')
+  .map(id => ({ id, label: columnLabels.value[id] ?? id, visible: !layout.value.hidden.includes(id), fixed: fixedColumns.includes(id) })))
+
+function toggleColumn(id: string, visible: boolean) {
+  const hidden = layout.value.hidden.filter(other => other !== id)
+  saveLayout({ ...layout.value, hidden: visible ? hidden : [...hidden, id] }).catch(showError)
+}
+
+function moveColumn(index: number, step: -1 | 1) {
+  const order = chooserColumns.value.map(column => column.id)
+  const [id] = order.splice(index, 1)
+  order.splice(index + step, 0, id!)
+  saveLayout({ ...layout.value, order }).catch(showError)
+}
+
+function resetLayout() {
+  saveLayout({ order: [], hidden: [], widths: {} }).catch(showError)
+}
+
+function showError(error: unknown) {
+  toast.add({ title: errorMessage(error), color: 'error' })
+}
 </script>
 
 <template>
@@ -200,17 +311,78 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     @export="exportSelection"
     @clear="selection = {}"
   />
+  <div v-if="tasks.length" class="flex justify-end">
+    <UPopover>
+      <UButton
+        :label="t('tasks.columns.title')"
+        icon="i-lucide-columns-3"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+      />
+      <template #content>
+        <div class="p-2 space-y-1 w-64">
+          <div
+            v-for="(column, index) in chooserColumns"
+            :key="column.id"
+            class="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-elevated/60"
+          >
+            <UCheckbox
+              :model-value="column.visible"
+              :label="column.label"
+              :disabled="column.fixed"
+              class="flex-1"
+              @update:model-value="(value: boolean | 'indeterminate') => toggleColumn(column.id, !!value)"
+            />
+            <UButton
+              icon="i-lucide-arrow-up"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              :disabled="index === 0"
+              :aria-label="t('tasks.columns.moveUp', { column: column.label })"
+              @click="moveColumn(index, -1)"
+            />
+            <UButton
+              icon="i-lucide-arrow-down"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              :disabled="index === chooserColumns.length - 1"
+              :aria-label="t('tasks.columns.moveDown', { column: column.label })"
+              @click="moveColumn(index, 1)"
+            />
+          </div>
+          <USeparator class="my-1" />
+          <UButton
+            :label="t('tasks.columns.reset')"
+            icon="i-lucide-rotate-ccw"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            block
+            @click="resetLayout"
+          />
+        </div>
+      </template>
+    </UPopover>
+  </div>
   <UTable
     v-if="tasks.length"
     ref="table"
     v-model:sorting="sorting"
     v-model:row-selection="selection"
+    :column-order="columnOrder"
+    :column-visibility="columnVisibility"
+    :column-sizing="sizing"
+    :column-sizing-options="{ enableColumnResizing: true, columnResizeMode: 'onChange' }"
     :data="tasks"
     :columns="columns"
     :get-row-id="(task: TaskItem) => task.id"
     class="shrink-0 cursor-pointer"
     :ui="{ base: 'table-fixed' }"
     :meta="{ class: { tr: row => row.id === activeId ? 'bg-elevated/70' : '' } }"
+    @update:column-sizing="setSizing"
     @select="(_, row) => emit('open', row.original)"
   />
 </template>
