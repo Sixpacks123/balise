@@ -6,12 +6,12 @@ import type { AgentAccess } from '#shared/schemas/agents'
 import type { HandoffInput } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
 import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
-import { hasRole, projectScope, requireRole, type Role } from './access'
+import { hasRole, projectScope, requireProjectRole, requireRole, type Role } from './access'
 import { logActivity } from './activity'
-import { addComment } from './comments'
-import { saveHandoff } from './handoffs'
+import { insertComment } from './comments'
+import { writeHandoff } from './handoffs'
 import { notifyUser } from './notifications'
-import { getTask, listTasks, updateTask } from './tasks'
+import { applyTaskUpdate, getTask, listTasks, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
 
 const roleFor = (access: AgentAccess) => access === 'read' ? 'viewer' as const : 'member' as const
@@ -188,23 +188,24 @@ function reportBody(report: HandoffInput, mergeRequest: string | null) {
   ].join('\n').trim()
 }
 
-/** Hands a task back for review: the report becomes the handoff of the task and a comment, and the owner of the agent that did it is notified. */
+/** Hands a task back for review, in one transaction: the report becomes the handoff of the task and a comment, and the owner of the agent that did it is notified. */
 export async function submitTask(db: Db, actorId: string, workspaceId: string, taskId: string, report: HandoffInput, mergeRequest: string | null) {
   const task = await getTask(db, actorId, workspaceId, taskId)
   if (task.assigneeId !== actorId) {
     throw createError({ status: 409, message: `${task.ref} is not assigned to you: take it first` })
   }
-  const updated = await updateTask(db, actorId, workspaceId, taskId, { status: 'in_review' })
-  const comment = await addComment(db, actorId, workspaceId, taskId, reportBody(report, mergeRequest))
-  await saveHandoff(db, actorId, workspaceId, taskId, report)
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const ownerId = await agentOwnerId(db, workspaceId, actorId)
-  if (ownerId) {
-    await db.transaction(async (tx) => {
-      await tx.insert(notifications).values({ workspaceId, userId: ownerId, taskId, kind: 'agent_submitted', key: `agent:${comment.id}` })
+  return db.transaction(async (tx) => {
+    const updated = await applyTaskUpdate(tx, actorId, workspaceId, task, { status: 'in_review' })
+    const commentId = await insertComment(tx, actorId, workspaceId, task, reportBody(report, mergeRequest))
+    await writeHandoff(tx, actorId, workspaceId, task, report)
+    if (ownerId) {
+      await tx.insert(notifications).values({ workspaceId, userId: ownerId, taskId, kind: 'agent_submitted', key: `agent:${commentId}` })
       await notifyUser(tx, workspaceId, ownerId)
-    })
-  }
-  return updated
+    }
+    return updated
+  })
 }
 
 /** Counts an MCP tool call of an agent and the size of its answer. Bookkeeping, outside the activity log. */
