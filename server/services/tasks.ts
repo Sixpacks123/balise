@@ -476,7 +476,7 @@ async function trashTasks(tx: Tx, actorId: string, workspaceId: string, found: T
     .returning({ id: tasks.id })
   await skipIssuesOf(tx, workspaceId, trashed.map(task => task.id))
   for (const task of found) {
-    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title } })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title, projectId: task.projectId } })
   }
 }
 
