@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import { closedTaskStatuses } from '#shared/schemas/tasks'
+import { finishedStatuses } from '#shared/schemas/tasks'
 import { absenceOn, type CreateAbsenceInput } from '#shared/schemas/workload'
 import type { Db } from '../db'
 import { absences, agents, members, projects, tasks, users } from '../db/schema'
@@ -90,7 +90,7 @@ export async function getWorkload(db: Db, actorId: string, workspaceId: string, 
       .where(and(
         eq(tasks.workspaceId, workspaceId),
         isNotNull(tasks.assigneeId),
-        notInArray(tasks.status, closedTaskStatuses),
+        notInArray(tasks.status, finishedStatuses),
         isNull(projects.archivedAt),
         visible(tasks.projectId)
       ))
