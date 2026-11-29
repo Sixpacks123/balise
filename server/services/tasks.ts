@@ -113,6 +113,7 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
   ), visible)
     .orderBy(asc(tasks.position), asc(tasks.number))
     .limit(query.limit)
+    .offset(query.offset ?? 0)
   return withLabels(db, workspaceId, rows, visible)
 }
 

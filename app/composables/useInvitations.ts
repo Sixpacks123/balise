@@ -8,11 +8,10 @@ export function useInvitations() {
   const { canManage } = usePermissions()
   const { refresh: refreshMembers } = useMembers()
 
-  const { data: invitations, refresh } = useFetch(() => `${base.value}/invitations`, {
+  const { data: invitations, refresh } = useWorkspaceFetch(() => `${base.value}/invitations`, {
     key: computed(() => `invitations-${workspaceId.value}`),
-    default: () => [],
     immediate: !!workspaceId.value && canManage.value,
-    watch: [workspaceId, canManage]
+    watch: [canManage]
   })
 
   useActivityEvents((event) => {

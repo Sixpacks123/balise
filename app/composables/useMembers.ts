@@ -6,11 +6,8 @@ export type MemberItem = InternalApi['/api/workspaces/:workspaceId/members']['ge
 export function useMembers() {
   const { workspaceId, base } = useWorkspaceApi()
   const { refresh: refreshWorkspaces } = useWorkspaces()
-  const { data: members, refresh } = useFetch(() => `${base.value}/members`, {
-    key: computed(() => `members-${workspaceId.value}`),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+  const { data: members, refresh } = useWorkspaceFetch(() => `${base.value}/members`, {
+    key: computed(() => `members-${workspaceId.value}`)
   })
 
   useActivityEvents((event) => {

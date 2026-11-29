@@ -15,14 +15,8 @@ export function shortcutPath(item: { kind: string, itemId: string, projectKey: s
 export function useFavorites() {
   const { workspaceId, base } = useWorkspaceApi()
   const { user } = useUserSession()
-  const options = (name: string) => ({
-    key: computed(() => `${name}-${workspaceId.value}`),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
-  })
-  const { data: favorites, refresh } = useFetch(() => `${base.value}/favorites`, options('favorites'))
-  const { data: recents, refresh: refreshRecents } = useFetch(() => `${base.value}/recents`, options('recents'))
+  const { data: favorites, refresh } = useWorkspaceFetch(() => `${base.value}/favorites`, { key: computed(() => `favorites-${workspaceId.value}`) })
+  const { data: recents, refresh: refreshRecents } = useWorkspaceFetch(() => `${base.value}/recents`, { key: computed(() => `recents-${workspaceId.value}`) })
 
   useActivityEvents((event) => {
     if (event.entityType === 'favorite' && event.entityId === user.value?.id) refresh()

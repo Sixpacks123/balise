@@ -5,11 +5,8 @@ export type NotificationItem = InternalApi['/api/workspaces/:workspaceId/notific
 export function useNotifications() {
   const { workspaceId, base } = useWorkspaceApi()
   const { user } = useUserSession()
-  const { data: notifications, refresh } = useFetch(() => `${base.value}/notifications`, {
-    key: computed(() => `notifications-${workspaceId.value}`),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+  const { data: notifications, refresh } = useWorkspaceFetch(() => `${base.value}/notifications`, {
+    key: computed(() => `notifications-${workspaceId.value}`)
   })
   const unread = computed(() => notifications.value.filter(notification => !notification.readAt).length)
 
