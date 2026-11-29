@@ -1,13 +1,18 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import type { GitlabClient } from './gitlab'
-import { sessions, users } from '../db/schema'
+import { agents, sessions, users } from '../db/schema'
 import { assertEmailDomainAllowed, getPasswordLoginPolicy, getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
 
+/** A person's account: agents have no password and never sign in. */
 export async function findUserByEmail(db: Db, email: string) {
-  return db.query.users.findFirst({ where: eq(users.email, email) })
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.email, email), notExists(db.select({ id: agents.userId }).from(agents).where(eq(agents.userId, users.id)))))
+  return user
 }
 
 export async function findActiveUser(db: Db, userId: string) {

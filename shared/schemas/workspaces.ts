@@ -63,5 +63,6 @@ export type CreateTokenInput = z.output<typeof createTokenSchema>
 export const activityQuerySchema = z.object({
   before: z.coerce.date().optional(),
   taskId: z.uuid().optional(),
+  agents: z.stringbool().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50)
 })

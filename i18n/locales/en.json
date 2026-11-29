@@ -53,7 +53,8 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "delete": "Delete",
-    "add": "Add"
+    "add": "Add",
+    "agent": "Agent"
   },
   "roles": {
     "owner": "owner",
@@ -74,34 +75,29 @@
       "noAccount": "No account yet?",
       "createOne": "Create one",
       "forgot": "Forgot password?",
-      "welcome": "Welcome back",
       "landing": {
         "kicker": "Project management, self-hosted",
         "hero": {
-          "plan": "Humans.",
-          "ship": "Agents.",
-          "repeat": "Same page."
+          "plan": "Your projects.",
+          "ship": "Your code.",
+          "repeat": "One place."
         },
         "lines": {
-          "one": "Claude Code reads and moves your tasks through MCP.",
-          "two": "GitLab issues, MRs and pipelines, both ways.",
-          "three": "Epics, roadmap, cycles and releases, in real time."
+          "one": "Projects, tasks and releases, in real time.",
+          "two": "Synced with GitLab, both ways.",
+          "three": "Epics, roadmap, cycles and boards."
         },
         "features": {
           "projects": "Projects",
           "tasks": "Tasks",
-          "agents": "Agents",
           "epics": "Epics",
           "releases": "Releases",
           "gitlab": "GitLab"
         },
         "stickers": {
-          "agent": "Claude · BAL-42 → In review",
           "task": "BAL-42 · In progress",
           "mr": "MR !128 merged",
-          "pipeline": "Pipeline #881 passed",
           "release": "v1.4 shipped",
-          "epic": "Epic Onboarding · 3/5",
           "cycle": "Cycle 12 · 80%"
         }
       }
@@ -159,7 +155,27 @@
     "settings": "Settings",
     "admin": "Administration",
     "goTo": "Go to",
-    "mergeRequests": "Merge requests"
+    "mergeRequests": "Merge requests",
+    "agents": "Agents"
+  },
+  "agents": {
+    "title": "Agents",
+    "manage": "Manage",
+    "idle": "Nothing in progress.",
+    "toReview": "To review",
+    "stats": {
+      "started": "Started",
+      "submitted": "Submitted",
+      "validated": "Validated",
+      "calls": "MCP calls",
+      "size": "KB returned"
+    },
+    "statsHint": "Last 7 days. Validated: submitted tasks that are now done. KB returned is the size of the MCP answers, a rough measure of the tokens they cost.",
+    "empty": {
+      "title": "No agents yet",
+      "description": "Give Claude Code, or another coding agent, its own access to this workspace and follow its work here.",
+      "action": "Add an agent"
+    }
   },
   "workspaces": {
     "new": "New workspace",
@@ -172,7 +188,8 @@
     "due": "Due {date}",
     "reminder": "Reminder",
     "review_requested": "Your review is requested",
-    "pipeline_failed": "The pipeline of your merge request failed"
+    "pipeline_failed": "The pipeline of your merge request failed",
+    "agent_submitted": "An agent finished it, ready for your review"
   },
   "userMenu": {
     "theme": "Theme",
@@ -201,6 +218,12 @@
       "projects_changed": "{actor} changed the projects of guest {member}",
       "left": "{member} left the workspace",
       "removed": "{actor} removed {member}"
+    },
+    "agent": {
+      "created": "{actor} added agent {name}",
+      "updated": "{actor} changed agent {name}",
+      "token_regenerated": "{actor} renewed the token of agent {name}",
+      "deleted": "{actor} removed agent {name}"
     },
     "invitation": {
       "created": "{actor} invited {email} as {role}",
@@ -609,7 +632,13 @@
       "assignee": "Assignee",
       "unassigned": "Unassigned",
       "submit": "Create task"
-    }
+    },
+    "kinds": {
+      "bug": "Bug",
+      "request": "Request",
+      "question": "Question"
+    },
+    "fromForm": "Public form {form}"
   },
   "search": {
     "placeholder": "Search tasks, projects, milestones, members...",
@@ -879,7 +908,8 @@
       "members": "Members",
       "labels": "Labels",
       "tokens": "API tokens",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "agents": "Agents"
     },
     "general": {
       "title": "Workspace",
@@ -971,6 +1001,29 @@
       "expires": "expires {date}",
       "noExpiry": "no expiry",
       "revoke": "Revoke"
+    },
+    "agents": {
+      "description": "Coding agents such as Claude Code work in this workspace through their own token. Their actions and comments are marked as theirs, on your behalf. They never merge.",
+      "create": "Add agent",
+      "accessLabel": "Access",
+      "access": {
+        "read": "Read",
+        "contribute": "Contribute",
+        "manage": "Manage"
+      },
+      "accessHint": {
+        "read": "Reads tasks, the roadmap and GitLab. Changes nothing.",
+        "contribute": "Also works on tasks: status, comments, subtasks, GitLab issue, branch and merge request.",
+        "manage": "Also plans and cleans up: milestones, cycles, releases, epics, labels, deletion and GitLab releases."
+      },
+      "projects": "Projects",
+      "allProjects": "All projects",
+      "allProjectsHint": "Empty: every project you can see",
+      "copy": "Copy the agent token now, it will not be shown again.",
+      "regenerate": "New token",
+      "for": "for {name}",
+      "noOwner": "no owner, token disabled",
+      "empty": "No agents yet."
     },
     "calendar": {
       "description": "Follow your due dates and the project planning in Outlook, Google Calendar or Thunderbird. The URL is secret: whoever has it sees what you see.",
@@ -1253,5 +1306,40 @@
     "labels": "Change the labels",
     "dueDate": "Change the due date",
     "comment": "Comment"
+  },
+  "intakeForm": {
+    "title": "Public form",
+    "descriptionWorkspace": "A link anyone can open, without an account, to report a bug or ask for something. Requests arrive in the triage inbox.",
+    "descriptionProject": "A link anyone can open, without an account, to report a bug or ask for something about this project. Requests arrive in the triage inbox.",
+    "create": "Create the link",
+    "enabled": "Form open",
+    "enabledHelp": "Turn it off to stop accepting requests at once.",
+    "link": "Link to share",
+    "copy": "Copy",
+    "copied": "Link copied",
+    "formTitle": "Title shown on the form",
+    "intro": "Introduction",
+    "introHelp": "Plain text shown above the form, for instance when you answer.",
+    "saved": "Form saved",
+    "renew": "New link",
+    "renewed": "New link created: the previous one no longer works",
+    "delete": "Delete the form"
+  },
+  "publicForm": {
+    "title": "Send a request",
+    "unavailable": "This form is not available",
+    "unavailableDescription": "The link may be wrong, or the form was closed.",
+    "kind": "Type",
+    "fields": {
+      "title": "Title",
+      "description": "Details",
+      "email": "Your email"
+    },
+    "optional": "Optional",
+    "emailHelp": "To hear back when the request is handled. Only the team sees it.",
+    "send": "Send",
+    "sent": "Request sent, thank you",
+    "sentWithEmail": "You will get an email when the team handles it.",
+    "again": "Send another request"
   }
 }

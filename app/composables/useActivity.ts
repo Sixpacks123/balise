@@ -1,5 +1,9 @@
-export function useActivity(workspaceId: MaybeRefOrGetter<string>) {
-  const { data: entries, refresh } = useFetch(() => `/api/workspaces/${toValue(workspaceId)}/activity`, { default: () => [] })
+/** agents keeps only what coding agents did. */
+export function useActivity(workspaceId: MaybeRefOrGetter<string>, agents = false) {
+  const { data: entries, refresh } = useFetch(() => `/api/workspaces/${toValue(workspaceId)}/activity`, {
+    query: agents ? { agents: 'true' } : {},
+    default: () => []
+  })
 
   useActivityEvents(() => refresh())
 

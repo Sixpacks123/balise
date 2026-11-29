@@ -11,7 +11,7 @@ const db = useTestDb()
 async function setup() {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
-  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'] }
+  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
   await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development' })
   await createLabel(db, auth, { name: 'bug', color: 'error' })
   return { owner, workspace, auth }
@@ -43,6 +43,7 @@ describe('api v1', () => {
       subtasks: [],
       blocks: [],
       comments: [],
+      commentCount: 0,
       gitlab: [],
       issue: null,
       related: [],
@@ -55,8 +56,8 @@ describe('api v1', () => {
     const task = await getTask(db, auth, 'bal-1')
     expect(task).toMatchObject({ status: 'done', assignee: null, labels: ['bug'], comments: [{ body: 'Done in !42', author: 'Test' }] })
 
-    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).toEqual([])
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).map(t => t.ref)).toEqual(['BAL-1'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).tasks).toEqual([])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
   })
 
   it('sets and filters project statuses by name', async () => {
@@ -67,7 +68,7 @@ describe('api v1', () => {
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Check' }))
     expect(await updateTask(db, auth, 'BAL-1', { statusName: 'qa' })).toMatchObject({ status: 'in_review', statusName: 'QA' })
     await expect(updateTask(db, auth, 'BAL-1', { statusName: 'Nope' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('QA') })
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', statusName: 'QA' }))).map(t => t.ref)).toEqual(['BAL-1'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', statusName: 'QA' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
     expect((await listProjects(db, auth))[0]!.statuses).toContainEqual({ name: 'QA', category: 'in_review' })
   })
 
@@ -110,7 +111,7 @@ describe('api v1', () => {
 
     expect(child.parent).toBe('BAL-1')
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ subtasks: [{ ref: 'BAL-2', title: 'Child', status: 'todo' }] })
-    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).map(t => t.ref)).toEqual(['BAL-2'])
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ parent: 'BAL-1' }))).tasks.map(t => t.ref)).toEqual(['BAL-2'])
     expect(await updateTask(db, auth, 'BAL-2', { parent: null })).toMatchObject({ parent: null })
     expect(await updateTask(db, auth, 'BAL-2', { blockedBy: ['bal-1'] })).toMatchObject({ blockedBy: ['BAL-1'] })
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ blocks: ['BAL-2'] })
@@ -124,7 +125,7 @@ describe('api v1', () => {
 
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Ship', milestone: 'mvp', cycle: 'Sprint 1', releases: ['v1.0.0'] }))
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ milestone: 'MVP', cycle: 'Sprint 1', releases: ['v1.0.0'] })
-    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', release: 'v1.0.0' }))).toHaveLength(1)
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', release: 'v1.0.0' }))).tasks).toHaveLength(1)
     await expect(listTasks(db, auth, v1TaskQuerySchema.parse({ release: 'v1.0.0' }))).rejects.toMatchObject({ status: 400 })
     await expect(updateTask(db, auth, 'BAL-1', { milestone: 'Nope' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Available: MVP') })
 
@@ -156,9 +157,9 @@ describe('api v1', () => {
   it('applies the role of the token owner', async () => {
     const { workspace } = await setup()
     const viewer = await addTestMember(db, workspace.id, 'viewer')
-    const auth: ApiAuth = { userId: viewer.id, workspaceId: workspace.id, role: 'viewer', scopes: ['read', 'write'] }
+    const auth: ApiAuth = { userId: viewer.id, workspaceId: workspace.id, role: 'viewer', scopes: ['read', 'write'], agent: null }
 
-    expect(await me(db, auth)).toEqual({ workspace: 'Test', user: viewer.email, role: 'viewer', scopes: ['read', 'write'] })
+    expect(await me(db, auth)).toEqual({ workspace: 'Test', user: viewer.email, role: 'viewer', scopes: ['read', 'write'], agent: null })
     await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x' }))).rejects.toMatchObject({ status: 403 })
   })
 

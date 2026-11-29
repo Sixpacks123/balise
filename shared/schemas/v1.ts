@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
@@ -13,20 +14,6 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
   value => typeof value === 'string' ? value.split(',').map(part => part.trim()).filter(Boolean) : value,
   z.array(item)
 )
-
-export const v1TaskQuerySchema = z.object({
-  project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
-  status: csv(status).optional().describe('One or more status categories, comma separated in a query string'),
-  statusName: z.string().trim().min(1).max(40).optional().describe('Status name in the project, requires project'),
-  assignee: assignee.optional().describe('Member email, or "me"'),
-  label: z.string().trim().min(1).optional().describe('Label name'),
-  milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
-  cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
-  release: z.string().trim().min(1).optional().describe('Release name, requires project'),
-  parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
-  q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
-  limit: z.coerce.number().int().min(1).max(200).default(50)
-})
 
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
@@ -68,6 +55,10 @@ export const v1TaskRefParamsSchema = z.object({
   ref: taskRefSchema.describe('Task reference, e.g. BAL-12')
 })
 
+export const v1TaskDetailQuerySchema = z.object({
+  comments: z.coerce.number().int().min(0).max(500).default(20).describe('How many of the latest comments to return')
+})
+
 export const v1RelatedParamsSchema = v1TaskRefParamsSchema.extend({
   other: taskRefSchema.describe('Reference of the other task')
 })
@@ -107,9 +98,10 @@ export const v1CommentSchema = z.object({
 
 export const v1Me = z.object({
   workspace: z.string(),
-  user: z.string().describe('Email of the token owner'),
+  user: z.string().describe('Email of the token owner, or name of the agent'),
   role: z.enum(roles),
-  scopes: z.array(z.enum(tokenScopes))
+  scopes: z.array(z.enum(tokenScopes)),
+  agent: z.enum(agentAccesses).nullable().describe('Access of an agent token: read, contribute (work on tasks) or manage (also plan, label, delete, publish). Null for a person\'s token')
 })
 
 export const v1Project = z.object({
@@ -124,7 +116,8 @@ export const v1Project = z.object({
 export const v1Member = z.object({
   email: z.string(),
   name: z.string(),
-  role: z.enum(roles)
+  role: z.enum(roles),
+  agent: z.boolean().describe('A coding agent acting for a person, not a person')
 })
 
 export const v1Label = z.object({
@@ -149,6 +142,22 @@ export const v1Task = z.object({
   releases: z.array(z.string()),
   blockedBy: z.array(z.string()).describe('References of unfinished or finished tasks blocking this one'),
   updated: z.string()
+})
+
+export const v1TaskQuerySchema = z.object({
+  project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
+  status: csv(status).optional().describe('One or more status categories, comma separated in a query string'),
+  statusName: z.string().trim().min(1).max(40).optional().describe('Status name in the project, requires project'),
+  assignee: assignee.optional().describe('Member email, or "me"'),
+  label: z.string().trim().min(1).optional().describe('Label name'),
+  milestone: z.string().trim().min(1).optional().describe('Milestone name, requires project'),
+  cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
+  release: z.string().trim().min(1).optional().describe('Release name, requires project'),
+  parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
+  q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().regex(/^\d+$/).optional().describe('next of the previous page'),
+  fields: csv(v1Task.keyof()).optional().describe('Keep only these fields of each task, comma separated in a query string; ref is always kept')
 })
 
 export const v1Comment = z.object({
@@ -208,6 +217,18 @@ export const v1GitlabMergeRequest = z.object({
   branch: z.string()
 })
 
+export const v1StartTaskSchema = z.object({
+  force: z.boolean().default(false).describe('Take the task even if someone else is assigned. Only when the user asks.')
+})
+
+const reportItems = z.array(z.string().trim().min(1).max(500)).max(30)
+
+export const v1SubmitTaskSchema = z.object({
+  done: reportItems.min(1).describe('What was done, one short line each'),
+  remaining: reportItems.default([]).describe('What is left to do'),
+  risks: reportItems.default([]).describe('Points the reviewer should check')
+})
+
 export const v1GitlabIssueSchema = z.object({
   iid: z.coerce.number().int().positive().describe('Issue number in the GitLab project (iid)')
 })
@@ -216,12 +237,26 @@ export const v1TaskDetail = v1Task.extend({
   description: z.string(),
   subtasks: z.array(v1Task.pick({ ref: true, title: true, status: true, statusName: true })),
   blocks: z.array(z.string()).describe('References of the tasks this one blocks'),
-  comments: z.array(v1Comment),
+  comments: z.array(v1Comment).describe('Latest comments, oldest first'),
+  commentCount: z.number().describe('All comments of the task, to know if some were left out'),
   gitlab: z.array(v1GitlabItem.omit({ task: true })).describe('GitLab issues and merge requests that mention the task'),
   issue: v1GitlabIssue.nullable().describe('GitLab issue kept in sync with the task, in a project synced two-way'),
   related: z.array(z.string()).describe('References of related tasks'),
   duplicateOf: z.string().nullable().describe('Original task, when this one is a duplicate'),
   duplicates: z.array(z.string()).describe('References of the duplicates of this task')
+})
+
+export const v1StartedTask = v1TaskDetail.extend({
+  branch: z.string().nullable().describe('Git branch to work on, when the project is linked to GitLab'),
+  mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
+})
+
+export const v1TaskContext = v1StartedTask.extend({
+  project: z.object({ key: z.string(), name: z.string() }),
+  parentTask: v1Task.pick({ ref: true, title: true, status: true }).extend({ description: z.string() }).nullable(),
+  blockers: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks blocking this one'),
+  epicDetail: z.object({ title: z.string(), description: z.string() }).nullable(),
+  workspaceLabels: z.array(z.string()).describe('Label names usable in update_task labels')
 })
 
 export const v1Milestone = z.object({

@@ -118,7 +118,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours.
 - **Notes de version** (#108) : générées depuis les tâches d'une release, groupées par label. Fait (PR #117).
 - **Page publique en lecture** (#109) : roadmap ou release partagée par lien, champs limités.
-- **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus.
+- **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus. Fait : formulaire par workspace ou par projet, sans champs supplémentaires ni pièces jointes (pas encore de documents).
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
 - **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
@@ -141,6 +141,12 @@ Proposé le 2026-11-28, validé par Aubin : ce qui manque à un chef de projet q
 - **Prise en main** (#133) : projet exemple, checklist de démarrage, états vides guidants.
 
 Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.
+
+## Agents de code
+
+Demandé par Aubin le 2026-11-28, ❓ à discuter : Aubin n'est pas sûr de garder cette direction.
+
+- **Piloter les agents de code** (#150) ❓ : tokens d'agent avec nom et badge, garde-fous par token (outils, projets, jamais de merge), `start_task` et `submit_task` avec validation humaine, vue Agents, et MCP économe en tokens (contexte de tâche en un appel, champs choisis, pagination, commentaires bornés, métriques).
 
 ## Phase 4 — seulement si le besoin est réel
 

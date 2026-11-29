@@ -19,6 +19,11 @@ const memberItems = computed(() => [{ label: t('triage.acceptModal.unassigned'),
 
 const state = reactive<Partial<AcceptIntakeRequestInput>>({ status: 'backlog', priority: 'none', assigneeId: null })
 
+// A request from a project form goes to that project by default.
+watch(() => props.request, (request) => {
+  if (request?.formProjectId) state.projectId = request.formProjectId
+})
+
 const open = computed({
   get: () => !!props.request,
   set: value => !value && emit('close')

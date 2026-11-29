@@ -137,9 +137,11 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
 - Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
   de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useLabels`, `useMembers`,
   `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`,
-  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useProjectStatuses`. Les droits côté UI viennent de `usePermissions`.
+  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useProjectStatuses`, `useAgents`. Les droits côté UI viennent de `usePermissions`.
 - Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent
   les données après succès. Il s'abonne lui-même aux événements temps réel (`useActivityEvents`) de son domaine.
+- Une liste du workspace courant se charge avec `useWorkspaceFetch` (`createUseFetch` : vide par défaut,
+  rechargée quand le workspace change).
 - Les URL partent de `useWorkspaceApi().base`. Les listes partagées entre composants ont une `key` explicite
   (`tasks-<workspace>-<project>`), pour que deux appels du même composable partagent le même cache.
 - Les types de données viennent de l'API, pas d'une copie à la main :
