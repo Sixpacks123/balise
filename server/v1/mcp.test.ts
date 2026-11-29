@@ -23,7 +23,7 @@ describe('mcp', () => {
     const auth = await setup()
 
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }))
-      .toMatchObject({ id: 1, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'balise' } } })
+      .toMatchObject({ id: 1, result: { protocolVersion: '2025-03-26', capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'balise' } } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', method: 'notifications/initialized' })).toBeNull()
 
     const list = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 2, method: 'tools/list' })
@@ -85,9 +85,42 @@ describe('mcp', () => {
     expect(await call(auth, 'drop_database')).toMatchObject({ result: { isError: true, content: [{ text: 'Unknown tool drop_database' }] } })
     expect(await call(auth, 'constructor')).toMatchObject({ result: { isError: true, content: [{ text: 'Unknown tool constructor' }] } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 7, method: 'prompts/get', params: { name: 'constructor' } })).toMatchObject({ error: { code: -32602 } })
-    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 3, method: 'resources/list' })).toMatchObject({ error: { code: -32601 } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 3, method: 'completion/complete' })).toMatchObject({ error: { code: -32601 } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { arguments: {} } })).toMatchObject({ id: 4, error: { code: -32602 } })
     expect(await handleMcpMessage(db, auth, { id: 5, method: 'ping' })).toMatchObject({ id: null, error: { code: -32600 } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 6, method: 'ping' })).toEqual({ jsonrpc: '2.0', id: 6, result: {} })
+  })
+  it('lists and reads tasks and projects as resources', async () => {
+    const auth = await setup()
+    await call(auth, 'create_task', { project: 'BAL', title: 'Mine', assignee: 'me' })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Unassigned' })
+    await call(auth, 'create_release', { key: 'BAL', name: 'v1.0.0' })
+
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/templates/list' }))
+      .toMatchObject({ result: { resourceTemplates: [{ uriTemplate: 'balise://task/{ref}' }, { uriTemplate: 'balise://project/{key}' }] } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 2, method: 'resources/list' })).toMatchObject({
+      result: { resources: [{ uri: 'balise://project/BAL', name: 'BAL', title: 'Balise' }, { uri: 'balise://task/BAL-1', name: 'BAL-1', title: 'Mine' }] }
+    })
+
+    const read = (uri: string) => handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri } })
+    const task = await read('balise://task/bal-2') as { result: { contents: { uri: string, mimeType: string, text: string }[] } }
+    expect(task.result.contents[0]).toMatchObject({ uri: 'balise://task/bal-2', mimeType: 'application/json' })
+    expect(JSON.parse(task.result.contents[0]!.text)).toMatchObject({ ref: 'BAL-2', title: 'Unassigned', project: { key: 'BAL' } })
+    const project = await read('balise://project/BAL') as { result: { contents: { text: string }[] } }
+    expect(JSON.parse(project.result.contents[0]!.text)).toMatchObject({ key: 'BAL', name: 'Balise', releases: [{ name: 'v1.0.0' }] })
+
+    expect(await read('balise://task/BAL-404')).toMatchObject({ error: { code: -32002, message: 'Task not found' } })
+    expect(await read('balise://project/NOPE')).toMatchObject({ error: { code: -32002, message: 'Project not found' } })
+    expect(await read('balise://task/nope')).toMatchObject({ error: { code: -32602, message: expect.stringContaining('Invalid arguments') } })
+    expect(await read('https://example.com')).toMatchObject({ error: { code: -32002, message: 'Unknown resource https://example.com' } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 4, method: 'resources/read', params: {} })).toMatchObject({ error: { code: -32602 } })
+  })
+
+  it('needs the read scope for resources', async () => {
+    const auth = await setup(['write'])
+
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/list' })).toMatchObject({ error: { code: -32602, message: 'This token lacks the read scope' } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 2, method: 'resources/read', params: { uri: 'balise://project/BAL' } }))
+      .toMatchObject({ error: { code: -32602, message: 'This token lacks the read scope' } })
   })
 })

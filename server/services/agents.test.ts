@@ -107,6 +107,22 @@ describe('agents', () => {
     expect((await ops.listProjects(db, auth)).map(p => p.key).sort()).toEqual(['API', 'WEB'])
   })
 
+  it('shows an agent only the resources of its projects', async () => {
+    const { owner, workspace, web, api } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    await createTask(auth, { project: 'WEB', title: 'Allowed', assignee: 'me' })
+    const hidden = await createTask(auth, { project: 'API', title: 'Hidden', assignee: 'me' })
+    await updateAgent(db, owner.id, workspace.id, agent.id, { projectIds: [web.id] })
+
+    const resources = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/list' }) as { result: { resources: { uri: string }[] } }
+    expect(resources.result.resources.map(resource => resource.uri)).toEqual(['balise://project/WEB', 'balise://task/WEB-1'])
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: `balise://project/${api.key}` } }))
+      .toMatchObject({ error: { code: -32002, message: 'Project not found' } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: `balise://task/${hidden.ref}` } }))
+      .toMatchObject({ error: { code: -32002 } })
+  })
+
   it('stops the token when the owner leaves or loses the role the agent has', async () => {
     const { owner, workspace } = await setup()
     const dev = await addTestMember(db, workspace.id, 'member')
@@ -254,12 +270,13 @@ describe('agents', () => {
     await callTool(auth, 'delete_task', { ref: second.ref })
     await ops.updateTask(db, ownerAuth, first.ref, { status: 'done' })
     await callTool(auth, 'get_task', { ref: first.ref })
+    await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: `balise://task/${first.ref}` } })
 
     const [overview] = await getAgentsOverview(db, owner.id, workspace.id)
     expect(overview).toMatchObject({
       name: 'Claude Code',
       tasks: [{ ref: second.ref, status: 'in_progress' }],
-      week: { calls: 3, errors: 1, started: 2, submitted: 1, validated: 1 }
+      week: { calls: 4, errors: 1, started: 2, submitted: 1, validated: 1 }
     })
     expect(overview!.week.bytes).toBeGreaterThan(0)
 

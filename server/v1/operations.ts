@@ -544,14 +544,22 @@ function compactRelease(r: ReleaseRow) {
   return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl ?? null, ...r.progress, health: r.health ?? null }
 }
 
-export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
-  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+async function roadmapOf(db: Db, auth: ApiAuth, project: Project) {
   const [milestones, cycles, releases] = await Promise.all([
     planning.listMilestones(db, auth.userId, auth.workspaceId, project.id),
     planning.listCycles(db, auth.userId, auth.workspaceId, project.id),
     planning.listReleases(db, auth.userId, auth.workspaceId, project.id)
   ])
   return { milestones: milestones.map(compactMilestone), cycles: cycles.map(compactCycle), releases: releases.map(compactRelease) }
+}
+
+export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
+  return roadmapOf(db, auth, await getProjectByKey(db, auth.userId, auth.workspaceId, key))
+}
+
+export async function getProjectOverview(db: Db, auth: ApiAuth, key: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  return { ...compactProject(project), ...await roadmapOf(db, auth, project) }
 }
 
 export async function createMilestone(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateMilestoneSchema>) {
