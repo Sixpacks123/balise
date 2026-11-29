@@ -3,7 +3,7 @@ import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1Creat
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, getTaskContext, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -114,6 +114,29 @@ describe('api v1', () => {
 
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).tasks).toEqual([])
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
+  })
+
+  it('answers only what changed since a previous read', async () => {
+    const { auth } = await setup()
+    for (const title of ['Commented', 'Edited', 'Related', 'Untouched']) {
+      await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title }))
+    }
+    await addComment(db, auth, 'BAL-1', 'Seen')
+    const { at } = await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL' }))
+
+    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ since: at }))).toEqual({ tasks: [], next: null, at: expect.any(String), unchanged: true })
+    expect(await getTaskContext(db, auth, 'BAL-1', { since: at })).toEqual({ ref: 'BAL-1', at: expect.any(String), unchanged: true })
+
+    await addComment(db, auth, 'BAL-1', 'New')
+    await updateTask(db, auth, 'BAL-2', { status: 'in_progress' })
+    await relateTask(db, auth, 'BAL-3', 'BAL-1')
+
+    const changed = await listTasks(db, auth, v1TaskQuerySchema.parse({ since: at, fields: 'status' }))
+    expect(changed).toMatchObject({ tasks: [{ ref: 'BAL-1' }, { ref: 'BAL-2', status: 'in_progress' }, { ref: 'BAL-3' }], unchanged: undefined })
+    expect(await getTaskContext(db, auth, 'BAL-1', { since: at })).toMatchObject({ comments: [{ body: 'New' }], commentCount: 2 })
+    expect(await getTaskContext(db, auth, 'BAL-4', { since: at })).toMatchObject({ unchanged: true })
+    expect(await getTaskContext(db, auth, 'BAL-4')).toMatchObject({ ref: 'BAL-4', title: 'Untouched', at: expect.any(String) })
+    expect(v1TaskQuerySchema.safeParse({ since: 'yesterday' }).success).toBe(false)
   })
 
   it('groups tasks in epics of their project, by id or title', async () => {

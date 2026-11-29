@@ -3,7 +3,7 @@ import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
-  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskContextQuerySchema, v1TaskDetailQuerySchema, v1Unchanged, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
   V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema
 } from '#shared/schemas/v1'
@@ -25,7 +25,7 @@ import * as planning from '../services/planning'
 import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
-import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, isTaskChangedSince, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
 import type { ApiAuth } from '../services/tokens'
@@ -220,8 +220,9 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
   return { name: label.name, color: label.color }
 }
 
-/** A page of tasks; next is the cursor of the following page, null on the last one. */
-export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null }> {
+/** A page of tasks; next is the cursor of the following page, null on the last one. With since, only the tasks changed after it. */
+export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null, at: string, unchanged?: true }> {
+  const at = new Date().toISOString()
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
@@ -235,6 +236,7 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
     releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
     q: query.q,
+    changedSince: query.since ? new Date(query.since) : undefined,
     limit: query.limit + 1,
     offset: Number(query.cursor ?? 0)
   })
@@ -242,7 +244,9 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
   const page = tasks.slice(0, query.limit).map(directory.compactTask)
   return {
     tasks: fields ? page.map(task => Object.fromEntries(Object.entries(task).filter(([key]) => fields.has(key)))) : page,
-    next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null
+    next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null,
+    at,
+    unchanged: query.since && !tasks.length ? true : undefined
   }
 }
 
@@ -288,10 +292,18 @@ export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.outpu
   return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory, query.comments)
 }
 
-/** Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, and the labels it may use. */
-export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promise<z.output<typeof v1TaskContext>> {
-  const directory = await loadDirectory(db, auth)
+/**
+ * Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, and the labels it may use.
+ * With since, only the comments posted after it, or unchanged when nothing changed.
+ */
+export async function getTaskContext(db: Db, auth: ApiAuth, ref: string, query: z.output<typeof v1TaskContextQuerySchema> = {}): Promise<z.output<typeof v1TaskContext> | z.output<typeof v1Unchanged>> {
+  const at = new Date().toISOString()
+  const since = query.since ? new Date(query.since) : undefined
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  if (since && !(await isTaskChangedSince(db, auth.userId, auth.workspaceId, task.id, since))) {
+    return { ref: task.ref, at, unchanged: true }
+  }
+  const directory = await loadDirectory(db, auth)
   const [result, project, parent, epic] = await Promise.all([
     detail(db, auth, task, directory, 10),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
@@ -301,6 +313,8 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
   const mergeRequest = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   return {
     ...result,
+    comments: since ? result.comments.filter(comment => new Date(comment.at) > since) : result.comments,
+    at,
     branch: mergeRequest?.ref ?? null,
     mergeRequest: mergeRequest?.url ?? null,
     project: { key: project.key, name: project.name },
