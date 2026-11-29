@@ -1,5 +1,5 @@
 import { inflateRawSync } from 'node:zlib'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createNoteSchema } from '#shared/schemas/memory'
 import { createDecisionSchema } from '#shared/schemas/registers'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
@@ -121,22 +121,22 @@ describe('exports', () => {
     const [task] = await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 1 })
     const note = (body: string, fields: Partial<{ kind: 'fact' | 'convention' | 'pitfall', taskId: string, replacesId: string }> = {}) =>
       createNote(db, owner.id, workspace.id, createNoteSchema.parse({ projectId: project.id, body, ...fields }))
-    await note('One test file next to each service\nwith createTestUser', { kind: 'convention' })
+    const day = (await note('One test file next to each service\nwith createTestUser', { kind: 'convention' })).createdAt.toISOString().slice(0, 10)
     await note('Amounts are stored in cents', { taskId: task!.id })
     const old = await note('The migration locks the tasks table', { kind: 'pitfall' })
     await note('The migration runs at night', { kind: 'pitfall', replacesId: old.id })
     const decision = (fields: object) => createDecision(db, owner.id, workspace.id, createDecisionSchema.parse({ projectId: project.id, ...fields }))
-    const kept = await decision({ title: 'PostgreSQL only', context: 'One database to run', decision: 'No Redis', decidedOn: '2026-11-01', deciderId: owner.id, status: 'accepted', taskIds: [task!.id] })
+    const kept = await decision({ title: 'PostgreSQL\n  only', context: 'One database to run', decision: 'No Redis', decidedOn: '2026-11-01', deciderId: owner.id, status: 'accepted', taskIds: [task!.id] })
     await decision({ title: 'Redis for the cache', supersededById: kept.id })
 
-    const { key, files } = await exportMemory(db, owner.id, workspace.id, project.id)
-    const today = new Date().toISOString().slice(0, 10)
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-29T12:00:00Z') })
+    const { key, files } = await exportMemory(db, owner.id, workspace.id, project.id).finally(() => vi.useRealTimers())
     const content = Object.fromEntries(files.map(file => [file.path, file.content]))
 
     expect(key).toBe('BAL')
     expect(Object.keys(content)).toEqual(['conventions.md', 'notes.md', 'decisions.md'])
-    expect(content['conventions.md']).toBe(`---\nproject: BAL\nname: "Balise"\ntype: conventions\nexported: ${today}\nsource: balise\n---\n\n# Balise conventions\n\n- One test file next to each service\n  with createTestUser (Test · ${today})\n`)
-    expect(content['notes.md']).toContain(`## Facts\n\n- Amounts are stored in cents (${task!.ref} · Test · ${today})\n\n## Pitfalls\n\n- The migration runs at night (Test · ${today})\n`)
+    expect(content['conventions.md']).toBe(`---\nproject: "BAL"\nname: "Balise"\ntype: conventions\nexported: 2026-11-29\nsource: balise\n---\n\n# Balise conventions\n\n- One test file next to each service\n  with createTestUser (Test · ${day})\n`)
+    expect(content['notes.md']).toContain(`## Facts\n\n- Amounts are stored in cents (${task!.ref} · Test · ${day})\n\n## Pitfalls\n\n- The migration runs at night (Test · ${day})\n`)
     expect(content['notes.md']).not.toContain('locks')
     expect(content['decisions.md']).toContain(`# Balise decisions\n\n## PostgreSQL only\n\naccepted · 2026-11-01 · Test · ${task!.ref}\n\n### Context\n\nOne database to run\n\n### Decision\n\nNo Redis\n`)
     expect(content['decisions.md']).not.toContain('Redis for the cache')

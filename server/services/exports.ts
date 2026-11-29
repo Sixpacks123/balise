@@ -234,10 +234,12 @@ export type MemoryFile = { path: string, content: string }
 type Note = Awaited<ReturnType<typeof listNotes>>[number]
 type Decision = Awaited<ReturnType<typeof listDecisions>>[number]
 
+const oneLine = (text: string) => text.replace(/\s+/g, ' ')
+
 /** A Markdown file with a YAML front matter, readable as is by Obsidian. */
 function memoryFile(project: { key: string, name: string }, type: string, sections: string[]): MemoryFile {
-  const frontMatter = ['---', `project: ${project.key}`, `name: ${JSON.stringify(project.name)}`, `type: ${type}`, `exported: ${new Date().toISOString().slice(0, 10)}`, 'source: balise', '---']
-  return { path: `${type}.md`, content: [frontMatter.join('\n'), `# ${project.name} ${type}`, ...sections].join('\n\n') + '\n' }
+  const frontMatter = ['---', `project: ${JSON.stringify(project.key)}`, `name: ${JSON.stringify(project.name)}`, `type: ${type}`, `exported: ${new Date().toISOString().slice(0, 10)}`, 'source: balise', '---']
+  return { path: `${type}.md`, content: [frontMatter.join('\n'), `# ${oneLine(project.name)} ${type}`, ...sections].join('\n\n') + '\n' }
 }
 
 function noteList(notes: Note[]) {
@@ -255,7 +257,7 @@ function noteList(notes: Note[]) {
 function decisionSection(decision: Decision, deciders: { id: string, name: string }[]) {
   const details = [decision.status, decision.decidedOn, deciders.find(user => user.id === decision.deciderId)?.name, decision.tasks.map(task => task.ref).join(', ')]
   return [
-    `## ${decision.title}`,
+    `## ${oneLine(decision.title)}`,
     details.filter(Boolean).join(' · '),
     ...(decision.context ? ['### Context', decision.context] : []),
     ...(decision.decision ? ['### Decision', decision.decision] : [])

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
+import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema, v1RecallQuerySchema, v1RememberSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, exportMemory, recall, remember, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -218,6 +218,20 @@ describe('api v1', () => {
 
     expect(await me(db, auth)).toEqual({ workspace: 'Test', user: viewer.email, role: 'viewer', scopes: ['read', 'write'], agent: null, owner: null })
     await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x' }))).rejects.toMatchObject({ status: 403 })
+  })
+
+  it('remembers and recalls notes, and exports the memory, by project key and task reference', async () => {
+    const { auth } = await setup()
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Store amounts' }))
+
+    const note = await remember(db, auth, 'BAL', v1RememberSchema.parse({ kind: 'convention', note: 'Amounts are stored in cents', task: 'BAL-1' }))
+    expect(note).toMatchObject({ kind: 'convention', note: 'Amounts are stored in cents', task: 'BAL-1', agent: false })
+    expect(await recall(db, auth, 'BAL', v1RecallQuerySchema.parse({ q: 'amounts' }))).toMatchObject([{ id: note.id }])
+
+    const files = await exportMemory(db, auth, 'BAL')
+    expect(files.map(file => file.path)).toEqual(['conventions.md', 'notes.md', 'decisions.md'])
+    expect(files[0]!.content).toContain('- Amounts are stored in cents (BAL-1')
+    await expect(exportMemory(db, auth, 'NOPE')).rejects.toMatchObject({ status: 404 })
   })
 
   it('manages the personal to-dos of the token owner', async () => {
