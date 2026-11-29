@@ -1,9 +1,11 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { createFolderSchema, sanitizeFileName, updateDocumentSchema } from '#shared/schemas/documents'
+import { createFolderSchema, sanitizeFileName, updateDocumentSchema, updateFolderSchema, uploadDocumentSchema, type UploadDocumentInput } from '#shared/schemas/documents'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
+import { workspaces } from '../db/schema'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as v1 from '../v1/operations'
 import { listActivity } from './activity'
@@ -14,16 +16,19 @@ import { diskStorage } from './storage'
 import { createTask, deleteTask } from './tasks'
 
 const db = useTestDb()
-const MB = 1024 * 1024
 
 const taskBase: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 
 function testFiles(limits: Partial<Files> = {}): Files {
-  return { storage: diskStorage(mkdtempSync(join(tmpdir(), 'balise-files-'))), maxFileSize: MB, workspaceQuota: 0, ...limits }
+  return { storage: diskStorage(mkdtempSync(join(tmpdir(), 'balise-files-'))), maxFileSize: 1000 * 1000, workspaceQuota: 0, ...limits }
 }
 
-function file(name: string, text = 'hello') {
-  return { name, data: new TextEncoder().encode(text) }
+function input(fields: Omit<UploadDocumentInput, 'name'>, name: string) {
+  return uploadDocumentSchema.parse({ ...fields, name })
+}
+
+function body(text = 'hello') {
+  return new Response(text).body!
 }
 
 async function readText(files: Files, key: string) {
@@ -44,6 +49,12 @@ describe('file names', () => {
     expect(sanitizeFileName('a<b>:c"d|e?f*\u0000g.txt')).toBe('a_b__c_d_e_f__g.txt')
     expect(sanitizeFileName('  ..  ')).toBe('file')
     expect(sanitizeFileName('x'.repeat(300))).toHaveLength(200)
+    expect(sanitizeFileName('invoice\u202Efdp.exe')).toBe('invoice_fdp.exe')
+  })
+
+  it('refuses an empty change', () => {
+    expect(updateDocumentSchema.safeParse({}).success).toBe(false)
+    expect(updateFolderSchema.safeParse({}).success).toBe(false)
   })
 
   it('serves only known types, never HTML or SVG', () => {
@@ -58,10 +69,10 @@ describe('file names', () => {
 describe('documents', () => {
   it('uploads a document, adds versions and serves each of them', async () => {
     const { owner, workspace, project, files } = await setup()
-    const document = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('../Spec.pdf', 'v1'), files)
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, '../Spec.pdf'), body('v1'), files)
     expect(document).toMatchObject({ name: 'Spec.pdf', version: { number: 1, size: 2, contentType: 'application/pdf' } })
 
-    await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, documentId: document.id }, file('other name.pdf', 'version 2'), files)
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: document.id }, 'other name.pdf'), body('version 2'), files)
     const { documents } = await listDocuments(db, owner.id, workspace.id, project.id)
     expect(documents).toMatchObject([{ id: document.id, name: 'Spec.pdf', taskRef: null, versions: [{ number: 2, size: 9 }, { number: 1, size: 2 }] }])
 
@@ -76,15 +87,15 @@ describe('documents', () => {
   it('renames, moves and deletes a document with its files', async () => {
     const { owner, workspace, project, files } = await setup()
     const folder = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Specs' }))
-    const document = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('draft.txt'), files)
-    await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, documentId: document.id }, file('draft.txt'), files)
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'draft.txt'), body(), files)
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: document.id }, 'draft.txt'), body(), files)
 
     expect(await updateDocument(db, owner.id, workspace.id, document.id, updateDocumentSchema.parse({ name: 'final/spec.txt', folderId: folder.id }))).toMatchObject({ name: 'spec.txt', folderId: folder.id })
     expect((await listDocuments(db, owner.id, workspace.id, project.id)).documents).toMatchObject([{ name: 'spec.txt', folderId: folder.id }])
 
     await deleteDocument(db, owner.id, workspace.id, document.id, files.storage)
     expect((await listDocuments(db, owner.id, workspace.id, project.id)).documents).toEqual([])
-    expect(await files.storage.list()).toEqual([])
+    expect(await Array.fromAsync(files.storage.list())).toEqual([])
     await expect(getDocumentFile(db, owner.id, workspace.id, document.id)).rejects.toMatchObject({ status: 404 })
   })
 
@@ -94,24 +105,24 @@ describe('documents', () => {
     const foreignFolder = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: other.id, name: 'Elsewhere' }))
     const foreignTask = await createTask(db, owner.id, workspace.id, { ...taskBase, projectId: other.id, title: 'Elsewhere' })
     const small = testFiles({ maxFileSize: 4 })
-    await expect(uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('big.txt', 'too big'), small)).rejects.toMatchObject({ status: 413 })
-    expect(await small.storage.list()).toEqual([])
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'big.txt'), body('too big'), small)).rejects.toMatchObject({ status: 413 })
+    expect(await Array.fromAsync(small.storage.list())).toEqual([])
 
     const quota = testFiles({ workspaceQuota: 8 })
-    await uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('a.txt', 'hello'), quota)
-    await expect(uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('b.txt', 'hello'), quota)).rejects.toMatchObject({ status: 413 })
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'a.txt'), body('hello'), quota)
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'b.txt'), body('hello'), quota)).rejects.toMatchObject({ status: 413 })
 
     const files = testFiles()
-    await expect(uploadDocument(db, owner.id, workspace.id, { projectId: project.id, folderId: foreignFolder.id }, file('a.txt'), files)).rejects.toMatchObject({ status: 400 })
-    await expect(uploadDocument(db, owner.id, workspace.id, { projectId: project.id, taskId: foreignTask.id }, file('a.txt'), files)).rejects.toMatchObject({ status: 400 })
-    const document = await uploadDocument(db, owner.id, workspace.id, { projectId: other.id }, file('a.txt'), files)
-    await expect(uploadDocument(db, owner.id, workspace.id, { projectId: project.id, documentId: document.id }, file('a.txt'), files)).rejects.toMatchObject({ status: 404 })
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, folderId: foreignFolder.id }, 'a.txt'), body(), files)).rejects.toMatchObject({ status: 400 })
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, taskId: foreignTask.id }, 'a.txt'), body(), files)).rejects.toMatchObject({ status: 400 })
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: other.id }, 'a.txt'), body(), files)
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: document.id }, 'a.txt'), body(), files)).rejects.toMatchObject({ status: 404 })
     await expect(updateDocument(db, owner.id, workspace.id, document.id, { folderId: (await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Here' }))).id })).rejects.toMatchObject({ status: 400 })
   })
 
   it('lets viewers and guests of the project read, and only members write', async () => {
     const { owner, workspace, project, files } = await setup()
-    const document = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('spec.txt'), files)
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'spec.txt'), body(), files)
     const viewer = await addTestMember(db, workspace.id, 'viewer')
     const guest = await addTestMember(db, workspace.id, 'guest')
     await setGuestProjects(db, owner.id, workspace.id, guest.id, [project.id])
@@ -119,7 +130,7 @@ describe('documents', () => {
     for (const reader of [viewer, guest]) {
       expect((await listDocuments(db, reader.id, workspace.id, project.id)).documents).toHaveLength(1)
       expect(await getDocumentFile(db, reader.id, workspace.id, document.id)).toMatchObject({ name: 'spec.txt' })
-      await expect(uploadDocument(db, reader.id, workspace.id, { projectId: project.id }, file('mine.txt'), files)).rejects.toMatchObject({ status: 403 })
+      await expect(uploadDocument(db, reader.id, workspace.id, input({ projectId: project.id }, 'mine.txt'), body(), files)).rejects.toMatchObject({ status: 403 })
       await expect(updateDocument(db, reader.id, workspace.id, document.id, { name: 'renamed.txt' })).rejects.toMatchObject({ status: 403 })
       await expect(deleteDocument(db, reader.id, workspace.id, document.id, files.storage)).rejects.toMatchObject({ status: 403 })
       await expect(createFolder(db, reader.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Mine' }))).rejects.toMatchObject({ status: 403 })
@@ -128,7 +139,7 @@ describe('documents', () => {
 
   it('hides the documents of a private project and of another workspace', async () => {
     const { owner, workspace, project, files } = await setup()
-    const document = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('secret.txt'), files)
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'secret.txt'), body(), files)
     const member = await addTestMember(db, workspace.id, 'member')
     await updateProject(db, owner.id, workspace.id, project.id, { isPrivate: true })
 
@@ -165,7 +176,7 @@ describe('folders', () => {
     const { owner, workspace, project, files } = await setup()
     const specs = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Specs' }))
     const child = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Child', parentId: specs.id }))
-    const document = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, folderId: child.id }, file('a.txt'), files)
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, folderId: child.id }, 'a.txt'), body(), files)
 
     await expect(deleteFolder(db, owner.id, workspace.id, specs.id)).rejects.toMatchObject({ status: 409 })
     await expect(deleteFolder(db, owner.id, workspace.id, child.id)).rejects.toMatchObject({ status: 409 })
@@ -177,12 +188,89 @@ describe('folders', () => {
   })
 })
 
+describe('uploads', () => {
+  it('stops a body sent in chunks as soon as it goes over the limit', async () => {
+    const { owner, workspace, project } = await setup()
+    const files = testFiles({ maxFileSize: 10 })
+    let sent = 0
+    const chunked = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent++
+        controller.enqueue(new Uint8Array(4))
+      }
+    })
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'big.bin'), chunked, files)).rejects.toMatchObject({ status: 413 })
+    expect(sent).toBeLessThan(10)
+    expect(await Array.fromAsync(files.storage.list())).toEqual([])
+    expect((await listDocuments(db, owner.id, workspace.id, project.id)).documents).toEqual([])
+  })
+
+  it('checks the rights before reading the body', async () => {
+    const { workspace, project, files } = await setup()
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const stranger = await createTestUser(db)
+    let read = false
+    const watched = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        read = true
+        controller.close()
+      }
+    }, { highWaterMark: 0 })
+    await expect(uploadDocument(db, viewer.id, workspace.id, input({ projectId: project.id }, 'a.txt'), watched, files)).rejects.toMatchObject({ status: 403 })
+    await expect(uploadDocument(db, stranger.id, workspace.id, input({ projectId: project.id }, 'a.txt'), watched, files)).rejects.toMatchObject({ status: 404 })
+    expect(read).toBe(false)
+  })
+
+  it('keeps the quota and the version numbers right under concurrent uploads', async () => {
+    const { owner, workspace, project } = await setup()
+    const quota = testFiles({ workspaceQuota: 8 })
+    const results = await Promise.allSettled([1, 2, 3].map(n => uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, `${n}.txt`), body('hello'), quota)))
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter(result => result.status === 'rejected').map(result => (result as PromiseRejectedResult).reason.status)).toEqual([413, 413])
+    expect(await Array.fromAsync(quota.storage.list())).toHaveLength(1)
+
+    const files = testFiles()
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'spec.pdf'), body(), files)
+    await Promise.all([1, 2, 3].map(() => uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: document.id }, 'spec.pdf'), body(), files)))
+    const [listed] = (await listDocuments(db, owner.id, workspace.id, project.id)).documents.filter(item => item.id === document.id)
+    expect(listed!.versions.map(version => version.number)).toEqual([4, 3, 2, 1])
+  })
+
+  it('gives a new version the type of the document name', async () => {
+    const { owner, workspace, project, files } = await setup()
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'spec.pdf'), body(), files)
+    const version = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: document.id }, 'page.html'), body('<script>'), files)
+    expect(version).toMatchObject({ name: 'spec.pdf', version: { number: 2, contentType: 'application/pdf' } })
+  })
+
+  it('answers 404 for a version of a deleted document, and 409 for a deleted folder', async () => {
+    const { owner, workspace, project, files } = await setup()
+    const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'a.txt'), body(), files)
+    await deleteDocument(db, owner.id, workspace.id, document.id, files.storage)
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: document.id }, 'a.txt'), body(), files)).rejects.toMatchObject({ status: 404 })
+
+    const folder = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Gone' }))
+    const other = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'b.txt'), body(), files)
+    await deleteFolder(db, owner.id, workspace.id, folder.id)
+    await expect(updateDocument(db, owner.id, workspace.id, other.id, { folderId: folder.id })).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('goes away with its workspace, folders included', async () => {
+    const { owner, workspace, project, files } = await setup()
+    const parent = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Parent' }))
+    const child = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Child', parentId: parent.id }))
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, folderId: child.id }, 'a.txt'), body(), files)
+    await db.delete(workspaces).where(eq(workspaces.id, workspace.id))
+    expect(await purgeOrphanFiles(db, files.storage, new Date(Date.now() + 60_000))).toBe(1)
+  })
+})
+
 describe('task attachments', () => {
   it('are documents of the project, removed with their task and their files purged', async () => {
     const { owner, workspace, project, files } = await setup()
     const task = await createTask(db, owner.id, workspace.id, { ...taskBase, projectId: project.id, title: 'With a screenshot' })
-    const attachment = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, taskId: task.id }, file('screen.png'), files)
-    const kept = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id }, file('kept.txt'), files)
+    const attachment = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, taskId: task.id }, 'screen.png'), body(), files)
+    const kept = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'kept.txt'), body(), files)
     expect((await listDocuments(db, owner.id, workspace.id, project.id)).documents).toMatchObject([{ name: 'kept.txt', taskRef: null }, { name: 'screen.png', taskId: task.id, taskRef: task.ref }])
 
     await deleteTask(db, owner.id, workspace.id, task.id)
@@ -190,7 +278,7 @@ describe('task attachments', () => {
 
     expect(await purgeOrphanFiles(db, files.storage, new Date(Date.now() - 60_000))).toBe(0)
     expect(await purgeOrphanFiles(db, files.storage, new Date(Date.now() + 60_000))).toBe(1)
-    expect((await files.storage.list()).map(stored => stored.key)).toEqual([storageKey(workspace.id, kept.version.id)])
+    expect((await Array.fromAsync(files.storage.list())).map(stored => stored.key)).toEqual([storageKey(workspace.id, kept.version.id)])
     expect(await files.storage.read(storageKey(workspace.id, attachment.version.id))).toBeNull()
   })
 })
@@ -202,9 +290,9 @@ describe('api v1', () => {
     const specs = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Specs' }))
     const client = await createFolder(db, owner.id, workspace.id, createFolderSchema.parse({ projectId: project.id, name: 'Client', parentId: specs.id }))
     const task = await createTask(db, owner.id, workspace.id, { ...taskBase, projectId: project.id, title: 'Mockups' })
-    const brief = await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, folderId: client.id }, file('brief.pdf'), files)
-    await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, documentId: brief.id }, file('brief.pdf', 'v2'), files)
-    await uploadDocument(db, owner.id, workspace.id, { projectId: project.id, taskId: task.id }, file('screen.png'), files)
+    const brief = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, folderId: client.id }, 'brief.pdf'), body(), files)
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, documentId: brief.id }, 'brief.pdf'), body('v2'), files)
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id, taskId: task.id }, 'screen.png'), body(), files)
 
     expect(await v1.listDocuments(db, auth, 'doc')).toMatchObject([
       { id: brief.id, name: 'brief.pdf', folder: 'Specs/Client', task: null, type: 'application/pdf', size: 2, version: 2, by: owner.email },

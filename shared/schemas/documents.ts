@@ -1,9 +1,9 @@
 import * as z from 'zod'
 
-/** Last segment of a path, without control or reserved characters, at most 200 characters. */
+/** Last segment of a path, without control, format (bidi overrides) or reserved characters, at most 200 characters. */
 export function sanitizeFileName(name: string) {
   const clean = (name.split(/[/\\]/).pop() ?? '')
-    .replace(/[\p{Cc}<>:"|?*]/gu, '_')
+    .replace(/[\p{Cc}\p{Cf}<>:"|?*]/gu, '_')
     .replace(/\s+/g, ' ')
     .replace(/^[\s.]+|[\s.]+$/g, '')
     .slice(0, 200)
@@ -17,18 +17,21 @@ export const documentQuerySchema = z.object({
   projectId: z.uuid()
 })
 
-/** Form fields sent with the file. documentId adds a version to an existing document. */
+/** Query of an upload, whose body is the file itself. documentId adds a version to an existing document. */
 export const uploadDocumentSchema = z.object({
   projectId: z.uuid(),
+  name: z.string().min(1).max(1000).transform(sanitizeFileName),
   folderId: z.uuid().optional(),
   taskId: z.uuid().optional(),
   documentId: z.uuid().optional()
 })
 
+const notEmpty = (input: object) => Object.keys(input).length > 0
+
 export const updateDocumentSchema = z.object({
   name: fileName.optional(),
   folderId: z.uuid().nullable().optional()
-})
+}).refine(notEmpty, 'Nothing to update')
 
 export const createFolderSchema = z.object({
   projectId: z.uuid(),
@@ -39,7 +42,7 @@ export const createFolderSchema = z.object({
 export const updateFolderSchema = z.object({
   name: folderName.optional(),
   parentId: z.uuid().nullable().optional()
-})
+}).refine(notEmpty, 'Nothing to update')
 
 export const documentParamsSchema = z.object({
   workspaceId: z.uuid(),

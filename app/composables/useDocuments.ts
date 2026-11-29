@@ -24,13 +24,8 @@ export function useDocuments(projectId: MaybeRefOrGetter<string | undefined>) {
   async function upload(files: File[], fields: { folderId?: string | null, taskId?: string, documentId?: string } = {}) {
     try {
       for (const file of files) {
-        const body = new FormData()
-        body.append('projectId', toValue(projectId)!)
-        for (const [name, value] of Object.entries(fields)) {
-          if (value) body.append(name, value)
-        }
-        body.append('file', file)
-        await $fetch(`${base.value}/documents`, { method: 'POST', body })
+        const query = { ...fields, folderId: fields.folderId ?? undefined, projectId: toValue(projectId), name: file.name }
+        await $fetch(`${base.value}/documents`, { method: 'POST', query, body: file })
       }
     } finally {
       await refresh()

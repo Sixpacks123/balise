@@ -1,4 +1,5 @@
-const units = [[1024 * 1024, 'megabyte'], [1024, 'kilobyte'], [1, 'byte']] as const
+/** Decimal units, like the size limit of the server. */
+const units = [[1000 * 1000, 'megabyte'], [1000, 'kilobyte'], [1, 'byte']] as const
 
 export function fileSize(bytes: number, locale: string) {
   const [factor, unit] = units.find(([factor]) => bytes >= factor) ?? units[2]

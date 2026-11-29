@@ -14,9 +14,7 @@ const { members } = useMembers()
 const { folders, documents, upload, update, remove, createFolder, updateFolder, removeFolder, fileUrl } = useDocuments(() => props.project.id)
 
 const UButton = resolveComponent('UButton')
-const UBadge = resolveComponent('UBadge')
 const UDropdownMenu = resolveComponent('UDropdownMenu')
-const UIcon = resolveComponent('UIcon')
 const ULink = resolveComponent('ULink')
 const TasksAssignee = resolveComponent('TasksAssignee')
 const TableSortHeader = resolveComponent('TableSortHeader')
@@ -60,16 +58,17 @@ function sortable(label: string): TableColumn<Row>['header'] {
 const sorting = ref([{ id: 'name', desc: false }])
 
 function nameCell(row: Row) {
+  const link = { color: 'neutral', variant: 'link', label: row.name, class: 'max-w-md p-0 font-medium text-highlighted' } as const
   if (row.folder) {
-    return h(ULink, { to: folderLink(row.folder.id), class: 'inline-flex items-center gap-2 font-medium text-highlighted' }, () => [h(UIcon, { name: 'i-lucide-folder', class: 'size-4 text-muted' }), row.name])
+    return h(UButton, { ...link, icon: 'i-lucide-folder', to: folderLink(row.folder.id) })
   }
   const document = row.document!
   const type = document.versions[0]?.contentType ?? ''
-  const label = [h(UIcon, { name: fileIcon(type), class: 'size-4 text-muted shrink-0' }), h('span', { class: 'truncate' }, row.name)]
-  const linkClass = 'inline-flex max-w-md items-center gap-2 font-medium text-highlighted hover:underline'
-  return type.startsWith('image/')
-    ? h('button', { type: 'button', class: linkClass, onClick: () => previewing.value = document }, label)
-    : h(ULink, { to: fileUrl(document.id), external: true, download: true, class: linkClass }, () => label)
+  return h(UButton, {
+    ...link,
+    icon: fileIcon(type),
+    ...(type.startsWith('image/') ? { onClick: () => previewing.value = document } : { to: fileUrl(document.id), external: true, download: true })
+  })
 }
 
 const columns = computed<TableColumn<Row>[]>(() => [
@@ -104,7 +103,7 @@ const columns = computed<TableColumn<Row>[]>(() => [
     id: 'version',
     cell: ({ row }) => {
       const count = row.original.document?.versions.length ?? 0
-      return count > 1 && h(UBadge, { label: t('documents.versionNumber', { n: count }), color: 'neutral', variant: 'subtle', class: 'cursor-pointer', onClick: () => versionsOf.value = row.original.document! })
+      return count > 1 && h(UButton, { label: t('documents.versionNumber', { n: count }), color: 'neutral', variant: 'soft', size: 'xs', onClick: () => versionsOf.value = row.original.document! })
     }
   },
   {

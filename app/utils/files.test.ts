@@ -4,8 +4,8 @@ import { fileIcon, fileSize } from './files'
 describe('files', () => {
   it('formats a size in the largest fitting unit', () => {
     expect(fileSize(0, 'en')).toBe('0 byte')
-    expect(fileSize(1536, 'en')).toBe('1.5 kB')
-    expect(fileSize(3 * 1024 * 1024, 'fr')).toMatch(/^3\sMo$/)
+    expect(fileSize(1500, 'en')).toBe('1.5 kB')
+    expect(fileSize(3_000_000, 'fr')).toMatch(/^3\sMo$/)
   })
 
   it('picks an icon from the type', () => {

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, inArray, max, sum } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, max, sql, sum } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateFolderInput, UpdateDocumentInput, UpdateFolderInput, UploadDocumentInput } from '#shared/schemas/documents'
-import { sanitizeFileName } from '#shared/schemas/documents'
 import type { Db } from '../db'
 import { documentFolders, documents, documentVersions, projects, tasks } from '../db/schema'
 import { requireProjectRole, type Role } from './access'
@@ -85,6 +84,19 @@ async function assertTask(db: Db, workspaceId: string, projectId: string, taskId
   }
 }
 
+/** The folder or task a write points to was deleted meanwhile: the foreign key refuses it. */
+async function conflictOnMissingLink<T>(write: Promise<T>, message: string) {
+  try {
+    return await write
+  } catch (error) {
+    const { code, cause } = error as { code?: string, cause?: { code?: string } }
+    if (code === '23503' || cause?.code === '23503') {
+      throw createError({ status: 409, message })
+    }
+    throw error
+  }
+}
+
 /** Folders and documents of a project, each document with its versions, latest first. */
 export async function listDocuments(db: Db, actorId: string, workspaceId: string, projectId: string) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'viewer')
@@ -97,14 +109,14 @@ export async function listDocuments(db: Db, actorId: string, workspaceId: string
     db
       .select({ id: documents.id, folderId: documents.folderId, taskId: documents.taskId, key: projects.key, taskNumber: tasks.number, name: documents.name, createdAt: documents.createdAt, updatedAt: documents.updatedAt })
       .from(documents)
-      .innerJoin(projects, eq(projects.id, documents.projectId))
-      .leftJoin(tasks, eq(tasks.id, documents.taskId))
+      .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), eq(projects.id, documents.projectId)))
+      .leftJoin(tasks, and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, documents.taskId)))
       .where(and(eq(documents.workspaceId, workspaceId), eq(documents.projectId, projectId)))
       .orderBy(asc(documents.name)),
     db
       .select({ id: documentVersions.id, documentId: documentVersions.documentId, number: documentVersions.number, size: documentVersions.size, contentType: documentVersions.contentType, uploadedById: documentVersions.uploadedById, createdAt: documentVersions.createdAt })
       .from(documentVersions)
-      .innerJoin(documents, eq(documents.id, documentVersions.documentId))
+      .innerJoin(documents, and(eq(documents.workspaceId, workspaceId), eq(documents.id, documentVersions.documentId)))
       .where(and(eq(documentVersions.workspaceId, workspaceId), eq(documents.projectId, projectId)))
       .orderBy(desc(documentVersions.number))
   ])
@@ -118,13 +130,14 @@ export async function listDocuments(db: Db, actorId: string, workspaceId: string
   }
 }
 
-/** Stores the file, then records it as a new document or, with documentId, as the next version of that document. */
-export async function uploadDocument(db: Db, actorId: string, workspaceId: string, input: UploadDocumentInput, file: { name: string, data: Uint8Array }, files: Files) {
+/**
+ * Streams the body to the storage, then records it as a new document or, with documentId, as the next version of that document.
+ * Rights are checked before the body is read. The quota and the version number are decided under a lock of the workspace.
+ */
+export async function uploadDocument(db: Db, actorId: string, workspaceId: string, input: UploadDocumentInput, body: ReadableStream<Uint8Array>, files: Files) {
   await requireProjectRole(db, workspaceId, input.projectId, actorId, 'member')
-  const name = sanitizeFileName(file.name)
-  let existing: { id: string, name: string } | undefined
   if (input.documentId) {
-    [existing] = await db.select({ id: documents.id, name: documents.name }).from(documents).where(and(eq(documents.workspaceId, workspaceId), eq(documents.projectId, input.projectId), eq(documents.id, input.documentId)))
+    const [existing] = await db.select({ id: documents.id }).from(documents).where(and(eq(documents.workspaceId, workspaceId), eq(documents.projectId, input.projectId), eq(documents.id, input.documentId)))
     if (!existing) {
       notFound('Document')
     }
@@ -132,40 +145,41 @@ export async function uploadDocument(db: Db, actorId: string, workspaceId: strin
     await assertFolder(db, workspaceId, input.projectId, input.folderId)
     await assertTask(db, workspaceId, input.projectId, input.taskId)
   }
-  const size = file.data.byteLength
-  if (size > files.maxFileSize) {
-    throw createError({ status: 413, message: `File is larger than ${Math.floor(files.maxFileSize / 1024 / 1024)} MB` })
-  }
-  if (files.workspaceQuota) {
-    const [used] = await db.select({ total: sum(documentVersions.size).mapWith(Number) }).from(documentVersions).where(eq(documentVersions.workspaceId, workspaceId))
-    if ((used?.total ?? 0) + size > files.workspaceQuota) {
-      throw createError({ status: 413, message: 'The storage quota of the workspace is reached' })
-    }
-  }
 
   const versionId = randomUUID()
   const key = storageKey(workspaceId, versionId)
-  await files.storage.write(key, file.data)
+  const size = await files.storage.write(key, body, files.maxFileSize)
   try {
-    return await db.transaction(async (tx) => {
+    return await conflictOnMissingLink(db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`documents:${workspaceId}`}, 0))`)
+      if (files.workspaceQuota) {
+        const [used] = await tx.select({ total: sum(documentVersions.size).mapWith(Number) }).from(documentVersions).where(eq(documentVersions.workspaceId, workspaceId))
+        if ((used?.total ?? 0) + size > files.workspaceQuota) {
+          throw createError({ status: 413, message: 'The storage quota of the workspace is reached' })
+        }
+      }
+      const existing = input.documentId && and(eq(documents.workspaceId, workspaceId), eq(documents.projectId, input.projectId), eq(documents.id, input.documentId))
       const [document] = existing
-        ? await tx.update(documents).set({ updatedAt: new Date() }).where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, existing.id))).returning()
-        : await tx.insert(documents).values({ workspaceId, projectId: input.projectId, folderId: input.folderId, taskId: input.taskId, name, createdById: actorId }).returning()
-      const [last] = await tx.select({ number: max(documentVersions.number) }).from(documentVersions).where(eq(documentVersions.documentId, document!.id))
+        ? await tx.update(documents).set({ updatedAt: new Date() }).where(existing).returning()
+        : await tx.insert(documents).values({ workspaceId, projectId: input.projectId, folderId: input.folderId, taskId: input.taskId, name: input.name, createdById: actorId }).returning()
+      if (!document) {
+        notFound('Document')
+      }
+      const [last] = await tx.select({ number: max(documentVersions.number) }).from(documentVersions).where(and(eq(documentVersions.workspaceId, workspaceId), eq(documentVersions.documentId, document.id)))
       const [version] = await tx
         .insert(documentVersions)
-        .values({ id: versionId, workspaceId, documentId: document!.id, number: (last?.number ?? 0) + 1, size, contentType: contentTypeOf(name), uploadedById: actorId })
+        .values({ id: versionId, workspaceId, documentId: document.id, number: (last?.number ?? 0) + 1, size, contentType: contentTypeOf(document.name), uploadedById: actorId })
         .returning()
       await logActivity(tx, {
         workspaceId,
         actorId,
         entityType: 'document',
-        entityId: document!.id,
-        action: existing ? 'version_added' : 'created',
-        data: { name: document!.name, projectId: input.projectId, number: version!.number }
+        entityId: document.id,
+        action: input.documentId ? 'version_added' : 'created',
+        data: { name: document.name, projectId: input.projectId, number: version!.number }
       })
-      return { ...document!, version: version! }
-    })
+      return { ...document, version: version! }
+    }), 'The folder or task was deleted')
   } catch (error) {
     await files.storage.remove(key)
     throw error
@@ -175,15 +189,18 @@ export async function uploadDocument(db: Db, actorId: string, workspaceId: strin
 export async function updateDocument(db: Db, actorId: string, workspaceId: string, documentId: string, input: UpdateDocumentInput) {
   const { projectId } = await requireOnDocument(db, actorId, workspaceId, documentId, 'member')
   await assertFolder(db, workspaceId, projectId, input.folderId)
-  return db.transaction(async (tx) => {
+  return conflictOnMissingLink(db.transaction(async (tx) => {
     const [row] = await tx
       .update(documents)
       .set({ ...input, updatedAt: new Date() })
       .where(and(eq(documents.workspaceId, workspaceId), eq(documents.id, documentId)))
       .returning()
-    await logActivity(tx, { workspaceId, actorId, entityType: 'document', entityId: documentId, action: 'updated', data: { name: row!.name, projectId, fields: Object.keys(input) } })
-    return row!
-  })
+    if (!row) {
+      notFound('Document')
+    }
+    await logActivity(tx, { workspaceId, actorId, entityType: 'document', entityId: documentId, action: 'updated', data: { name: row.name, projectId, fields: Object.keys(input) } })
+    return row
+  }), 'The folder was deleted')
 }
 
 /** Deletes the document and the files of all its versions. A file left behind is removed by purgeOrphanFiles. */
@@ -216,11 +233,11 @@ export async function getDocumentFile(db: Db, actorId: string, workspaceId: stri
 export async function createFolder(db: Db, actorId: string, workspaceId: string, input: CreateFolderInput) {
   await requireProjectRole(db, workspaceId, input.projectId, actorId, 'member')
   await assertFolder(db, workspaceId, input.projectId, input.parentId)
-  return db.transaction(async (tx) => {
+  return conflictOnMissingLink(db.transaction(async (tx) => {
     const [row] = await tx.insert(documentFolders).values({ ...input, workspaceId, createdById: actorId }).returning()
     await logActivity(tx, { workspaceId, actorId, entityType: 'folder', entityId: row!.id, action: 'created', data: { name: row!.name, projectId: input.projectId } })
     return row!
-  })
+  }), 'The parent folder was deleted')
 }
 
 /** A folder cannot move into itself or one of its subfolders. */
@@ -240,46 +257,60 @@ export async function updateFolder(db: Db, actorId: string, workspaceId: string,
     await assertFolder(db, workspaceId, projectId, input.parentId)
     await assertNoCycle(db, workspaceId, projectId, folderId, input.parentId)
   }
-  return db.transaction(async (tx) => {
+  return conflictOnMissingLink(db.transaction(async (tx) => {
     const [row] = await tx.update(documentFolders).set(input).where(and(eq(documentFolders.workspaceId, workspaceId), eq(documentFolders.id, folderId))).returning()
-    await logActivity(tx, { workspaceId, actorId, entityType: 'folder', entityId: folderId, action: 'updated', data: { name: row!.name, projectId, fields: Object.keys(input) } })
-    return row!
-  })
+    if (!row) {
+      notFound('Folder')
+    }
+    await logActivity(tx, { workspaceId, actorId, entityType: 'folder', entityId: folderId, action: 'updated', data: { name: row.name, projectId, fields: Object.keys(input) } })
+    return row
+  }), 'The parent folder was deleted')
 }
 
-/** Only an empty folder can be deleted, so that no file goes away unnoticed. */
+/** Only an empty folder can be deleted, so that no file goes away unnoticed: its documents and subfolders hold it through their foreign key. */
 export async function deleteFolder(db: Db, actorId: string, workspaceId: string, folderId: string) {
   const projectId = await requireOnFolder(db, actorId, workspaceId, folderId, 'member')
-  const [[document], [child]] = await Promise.all([
-    db.select({ id: documents.id }).from(documents).where(and(eq(documents.workspaceId, workspaceId), eq(documents.folderId, folderId))).limit(1),
-    db.select({ id: documentFolders.id }).from(documentFolders).where(and(eq(documentFolders.workspaceId, workspaceId), eq(documentFolders.parentId, folderId))).limit(1)
-  ])
-  if (document || child) {
-    throw createError({ status: 409, message: 'The folder is not empty' })
-  }
-  await db.transaction(async (tx) => {
+  await conflictOnMissingLink(db.transaction(async (tx) => {
     const [row] = await tx.delete(documentFolders).where(and(eq(documentFolders.workspaceId, workspaceId), eq(documentFolders.id, folderId))).returning({ name: documentFolders.name })
-    await logActivity(tx, { workspaceId, actorId, entityType: 'folder', entityId: folderId, action: 'deleted', data: { name: row!.name, projectId } })
-  })
+    if (!row) {
+      notFound('Folder')
+    }
+    await logActivity(tx, { workspaceId, actorId, entityType: 'folder', entityId: folderId, action: 'deleted', data: { name: row.name, projectId } })
+  }), 'The folder is not empty')
+}
+
+async function removeOrphans(db: Db, storage: FileStorage, keys: string[]) {
+  const found = await db
+    .select({ id: documentVersions.id, workspaceId: documentVersions.workspaceId })
+    .from(documentVersions)
+    .where(inArray(documentVersions.id, keys.map(key => key.split('/')[1]!)))
+  const kept = new Set(found.map(version => storageKey(version.workspaceId, version.id)))
+  const orphans = keys.filter(key => !kept.has(key))
+  await Promise.all(orphans.map(key => storage.remove(key)))
+  return orphans.length
 }
 
 /**
- * Removes the stored files that no version points to any more: those of deleted tasks and workspaces, or a removal that failed.
- * Only files older than `before`, so that an upload in progress is left alone.
+ * Removes the stored files that no version points to any more (deleted tasks and workspaces, a removal that failed),
+ * and the writes interrupted midway. Only files older than `before`, so that an upload in progress is left alone.
  */
 export async function purgeOrphanFiles(db: Db, storage: FileStorage, before: Date) {
-  const stale = (await storage.list()).filter(file => file.modifiedAt < before).map(file => file.key)
   let removed = 0
-  for (let start = 0; start < stale.length; start += 500) {
-    const keys = stale.slice(start, start + 500)
-    const found = await db
-      .select({ id: documentVersions.id, workspaceId: documentVersions.workspaceId })
-      .from(documentVersions)
-      .where(inArray(documentVersions.id, keys.map(key => key.split('/')[1]!)))
-    const kept = new Set(found.map(version => storageKey(version.workspaceId, version.id)))
-    const orphans = keys.filter(key => !kept.has(key))
-    await Promise.all(orphans.map(key => storage.remove(key)))
-    removed += orphans.length
+  let batch: string[] = []
+  for await (const file of storage.list()) {
+    if (file.modifiedAt >= before) {
+      continue
+    }
+    if (file.key.endsWith('.part')) {
+      await storage.remove(file.key)
+      removed++
+    } else {
+      batch.push(file.key)
+    }
+    if (batch.length === 500) {
+      removed += await removeOrphans(db, storage, batch)
+      batch = []
+    }
   }
-  return removed
+  return removed + (batch.length ? await removeOrphans(db, storage, batch) : 0)
 }
