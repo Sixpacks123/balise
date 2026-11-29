@@ -52,6 +52,7 @@ const viewOff = computed(() => {
 
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
+const showQuickAdd = computed(() => canEdit.value && !project.value?.archivedAt && ['', '/board'].some(view => route.path === `/projects/${route.params.key}${view}`))
 
 const statusItems = computed(() => taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), value: status })))
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId })))
@@ -263,6 +264,14 @@ if (typeof route.query.task === 'string') {
           </UDropdownMenu>
         </div>
       </div>
+      <TasksQuickAdd
+        v-if="project && !viewOff && showQuickAdd"
+        :project="project"
+        :members="members"
+        :labels="labels"
+        :milestones="planning.milestones"
+        @expand="createTask"
+      />
       <NuxtPage
         v-if="project && !viewOff"
         :project="project"
