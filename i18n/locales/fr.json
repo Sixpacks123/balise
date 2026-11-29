@@ -296,7 +296,8 @@
       "calendar": "Calendrier",
       "roadmap": "Roadmap",
       "cycles": "Cycles",
-      "epics": "Epics"
+      "epics": "Epics",
+      "registers": "Risques et décisions"
     },
     "kinds": {
       "label": "Type",
@@ -1372,6 +1373,59 @@
     "sent": "Demande envoyée, merci",
     "sentWithEmail": "Vous recevrez un email quand l’équipe l’aura traitée.",
     "again": "Envoyer une autre demande"
+  },
+  "registers": {
+    "none": "Aucun",
+    "levels": {
+      "low": "Faible",
+      "medium": "Moyen",
+      "high": "Fort"
+    },
+    "fields": {
+      "title": "Titre",
+      "status": "Statut",
+      "description": "Description"
+    },
+    "risks": {
+      "title": "Risques",
+      "new": "Nouveau risque",
+      "empty": "Aucun risque",
+      "emptyHelp": "Listez ce qui pourrait mal tourner, sa probabilité, sa gravité et ce que vous faites pour l'éviter.",
+      "probability": "Probabilité",
+      "impact": "Impact",
+      "criticality": "Criticité",
+      "owner": "Responsable",
+      "reviewDate": "Date de revue",
+      "plan": "Jalon ou release",
+      "mitigation": "Action de réduction",
+      "mitigationHelp": "La première ligne devient le titre de la tâche.",
+      "mitigationTask": "Tâche de réduction",
+      "createTask": "Transformer l'action en tâche",
+      "highRisk": "Risque fort",
+      "status": {
+        "open": "Ouvert",
+        "mitigated": "Maîtrisé",
+        "occurred": "Survenu",
+        "closed": "Clos"
+      }
+    },
+    "decisions": {
+      "title": "Décisions",
+      "new": "Nouvelle décision",
+      "empty": "Aucune décision",
+      "emptyHelp": "Gardez la trace de ce qui a été décidé, pourquoi, par qui et quand.",
+      "context": "Contexte",
+      "decision": "Décision",
+      "decidedOn": "Date",
+      "decider": "Décidé par",
+      "supersededBy": "Remplacée par",
+      "tasks": "Tâches liées",
+      "status": {
+        "proposed": "Proposée",
+        "accepted": "Actée",
+        "superseded": "Remplacée"
+      }
+    }
   },
   "approvals": {
     "title": "Validation",
