@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { listActivity, logActivity, workspaceChannel } from './activity'
+import { activityLog } from '../db/schema'
+import { listActivity, logActivities, logActivity, workspaceChannel } from './activity'
 import { addMember, removeMember } from './members'
 import { createProject } from './projects'
 import { createTask, updateTask } from './tasks'
@@ -25,6 +28,23 @@ describe('activity', () => {
     expect(otherReceived).toEqual([])
     await listener.unlisten()
     await otherListener.unlisten()
+  })
+
+  it('logs many entries with a single event', async () => {
+    const user = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, user.id)
+    const received: string[] = []
+    const listener = await db.client.listen(workspaceChannel(workspace.id), payload => received.push(payload))
+    const entries = Array.from({ length: 1200 }, () => ({ workspaceId: workspace.id, actorId: user.id, entityType: 'label', entityId: randomUUID(), action: 'created' }))
+
+    await db.transaction(tx => logActivities(tx, entries, { entityType: 'label', entityId: workspace.id, action: 'imported' }))
+    await db.transaction(tx => logActivities(tx, [], { entityType: 'label', entityId: workspace.id, action: 'imported' }))
+
+    await expect.poll(() => received.length).toBe(1)
+    expect(JSON.parse(received[0]!)).toMatchObject({ entityType: 'label', entityId: workspace.id, action: 'imported', actorId: user.id })
+    const logged = await db.select().from(activityLog).where(eq(activityLog.workspaceId, workspace.id))
+    expect(logged.filter(entry => entry.action === 'created')).toHaveLength(1200)
+    await listener.unlisten()
   })
 
   it('records member changes and lists them for members only', async () => {

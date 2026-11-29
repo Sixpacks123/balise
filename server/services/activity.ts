@@ -33,6 +33,20 @@ export async function logActivity(tx: Db | Tx, input: ActivityInput) {
   return entry!
 }
 
+const activityBatch = 1000
+
+/** Logs many entries of one workspace at once, with a single event for all of them, so that each list refreshes once. */
+export async function logActivities(tx: Tx, entries: ActivityInput[], event: Pick<ActivityInput, 'entityType' | 'entityId' | 'action'>) {
+  if (!entries.length) {
+    return
+  }
+  for (let i = 0; i < entries.length; i += activityBatch) {
+    await tx.insert(activityLog).values(entries.slice(i, i + activityBatch))
+  }
+  const { workspaceId, actorId } = entries[0]!
+  await publishEvent(tx, workspaceId, { id: randomUUID(), ...event, actorId, createdAt: new Date() })
+}
+
 /** Relays an event to the WebSocket clients of the workspace. */
 export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id: string, entityType: string, entityId: string, action: string, actorId: string | null, createdAt: Date }) {
   await tx.execute(sql`select pg_notify(${workspaceChannel(workspaceId)}, ${JSON.stringify(event)})`)

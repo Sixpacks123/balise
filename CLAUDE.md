@@ -15,7 +15,7 @@ On avance par phases. On ne commence pas une phase tant que la précédente n'es
 - **Phase 3 — Confort** : rappels, tâches récurrentes, sous-tâches.
 - **Phase 4** : pages collaboratives, Gantt, analytics. Seulement si le besoin est réel.
 
-Hors périmètre tant que ce n'est pas décidé : time tracking, champs custom, workflows configurables, import Jira/Plane.
+Hors périmètre tant que ce n'est pas décidé : time tracking, champs custom, workflows configurables.
 Ne pas ajouter de fonctionnalité qui n'est pas dans la phase en cours.
 
 Phases en cours : 1, 2 et 3. Aubin a décidé le 2026-11-28 de les enchaîner sans attendre l'usage quotidien des précédentes.
@@ -137,7 +137,7 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
 - Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
   de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useTaskHandoff`, `useLabels`, `useMembers`,
   `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`,
-  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useAgents`, `useTableLayout`, `useWebhooks`. Les droits côté UI viennent de `usePermissions`.
+  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useAgents`, `useTableLayout`, `useWebhooks`, `useTaskImport`. Les droits côté UI viennent de `usePermissions`.
 - Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent
   les données après succès. Il s'abonne lui-même aux événements temps réel (`useActivityEvents`) de son domaine.
 - Une liste du workspace courant se charge avec `useWorkspaceFetch` (`createUseFetch` : vide par défaut,

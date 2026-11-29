@@ -30,6 +30,8 @@ export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
 
+export const taskMaxLabels = 20
+
 const title = z.string().trim().min(1).max(300)
 const description = z.string().max(20000)
 const dueDate = z.iso.date().nullable()
@@ -44,7 +46,7 @@ export const createTaskSchema = z.object({
   assigneeId: z.uuid().nullable().default(null),
   dueDate: dueDate.default(null),
   recurrence: z.enum(taskRecurrences).nullable().default(null),
-  labelIds: z.array(z.uuid()).max(20).default([]),
+  labelIds: z.array(z.uuid()).max(taskMaxLabels).default([]),
   milestoneId: z.uuid().nullable().default(null),
   cycleId: z.uuid().nullable().default(null),
   epicId: z.uuid().nullable().optional(),
@@ -60,7 +62,7 @@ export const updateTaskSchema = z.object({
   assigneeId: z.uuid().nullable().optional(),
   dueDate: dueDate.optional(),
   recurrence: z.enum(taskRecurrences).nullable().optional(),
-  labelIds: z.array(z.uuid()).max(20).optional(),
+  labelIds: z.array(z.uuid()).max(taskMaxLabels).optional(),
   milestoneId: z.uuid().nullable().optional(),
   cycleId: z.uuid().nullable().optional(),
   epicId: z.uuid().nullable().optional(),

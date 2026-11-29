@@ -77,9 +77,12 @@ export async function getProjectRole(db: Db, workspaceId: string, projectId: str
     .leftJoin(guestProjects, and(eq(guestProjects.projectId, projects.id), eq(guestProjects.userId, userId)))
     .leftJoin(agents, and(eq(agents.userId, userId), eq(agents.allProjects, false)))
     .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
-  if (!project) {
-    return null
-  }
+  return project ? roleOnProject(role, project) : null
+}
+
+type ProjectAccess = { isPrivate: boolean, projectRole: Role | null, guest: string | null, restricted: string | null }
+
+function roleOnProject(role: Role, project: ProjectAccess): Role | null {
   if (role === 'guest') {
     return project.guest ? 'guest' : null
   }
@@ -90,6 +93,20 @@ export async function getProjectRole(db: Db, workspaceId: string, projectId: str
     return null
   }
   return project.projectRole ?? role
+}
+
+/** Active members of the workspace who can see a project, in one query. */
+export async function projectReaders(db: Db, workspaceId: string, projectId: string) {
+  const rows = await db
+    .select({ userId: users.id, email: users.email, name: users.name, role: members.role, isPrivate: projects.isPrivate, projectRole: projectMembers.role, guest: guestProjects.projectId, restricted: agents.userId })
+    .from(members)
+    .innerJoin(users, and(eq(users.id, members.userId), isNull(users.disabledAt)))
+    .innerJoin(projects, and(eq(projects.workspaceId, members.workspaceId), eq(projects.id, projectId)))
+    .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, members.userId)))
+    .leftJoin(guestProjects, and(eq(guestProjects.projectId, projects.id), eq(guestProjects.userId, members.userId)))
+    .leftJoin(agents, and(eq(agents.userId, members.userId), eq(agents.allProjects, false)))
+    .where(eq(members.workspaceId, workspaceId))
+  return rows.filter(row => roleOnProject(row.role, row)).map(({ userId, email, name }) => ({ userId, email, name }))
 }
 
 /** requireRole on a project: 404 when the project is not visible, 403 when the project role is too low. */
