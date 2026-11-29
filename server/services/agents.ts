@@ -5,12 +5,12 @@ import { createError } from 'nuxt/server'
 import type { AgentAccess } from '#shared/schemas/agents'
 import type { HandoffInput } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
-import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
+import { activityLog, agents, agentUsage, apiTokens, members, projectMembers, projects, tasks, users } from '../db/schema'
 import { hasRole, projectScope, requireProjectRole, requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { insertComment } from './comments'
 import { writeHandoff } from './handoffs'
-import { notifyUser } from './notifications'
+import { notify } from './inbox'
 import { applyTaskUpdate, getTask, listTasks, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
 
@@ -169,10 +169,12 @@ export async function takeTask(db: Db, actorId: string, workspaceId: string, tas
   if (task.status === 'done' || task.status === 'canceled') {
     throw createError({ status: 409, message: `${task.ref} is already ${task.status}` })
   }
-  if (task.assigneeId && task.assigneeId !== actorId && !options.force && task.assigneeId !== await agentOwnerId(db, workspaceId, actorId)) {
+  const ownerId = await agentOwnerId(db, workspaceId, actorId)
+  if (task.assigneeId && task.assigneeId !== actorId && !options.force && task.assigneeId !== ownerId) {
     throw createError({ status: 409, message: `${task.ref} is assigned to someone else: take it only if the user asks, with force` })
   }
-  return updateTask(db, actorId, workspaceId, taskId, { assigneeId: actorId, status: 'in_progress' })
+  // The owner of an agent hears of its work once, when it hands the task back.
+  return updateTask(db, actorId, workspaceId, taskId, { assigneeId: actorId, status: 'in_progress' }, ownerId ? [ownerId] : [])
 }
 
 function reportBody(report: HandoffInput, mergeRequest: string | null) {
@@ -197,13 +199,12 @@ export async function submitTask(db: Db, actorId: string, workspaceId: string, t
   await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const ownerId = await agentOwnerId(db, workspaceId, actorId)
   return db.transaction(async (tx) => {
-    const updated = await applyTaskUpdate(tx, actorId, workspaceId, task, { status: 'in_review' })
-    const commentId = await insertComment(tx, actorId, workspaceId, task, reportBody(report, mergeRequest))
+    // The owner hears of it once, as agent_submitted.
+    const owner = ownerId ? [ownerId] : []
+    const updated = await applyTaskUpdate(tx, actorId, workspaceId, task, { status: 'in_review' }, false, owner)
+    const commentId = await insertComment(tx, actorId, workspaceId, task, reportBody(report, mergeRequest), owner)
     await writeHandoff(tx, actorId, workspaceId, task, report)
-    if (ownerId) {
-      await tx.insert(notifications).values({ workspaceId, userId: ownerId, taskId, kind: 'agent_submitted', key: `agent:${commentId}` })
-      await notifyUser(tx, workspaceId, ownerId)
-    }
+    await notify(tx, { workspaceId, actorId, kind: 'agent_submitted', userIds: owner, taskId, key: `agent:${commentId}` })
     return updated
   })
 }

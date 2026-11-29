@@ -1,9 +1,14 @@
 import type { CreateWorkspaceInput } from '#shared/schemas/workspaces'
 
+/** Id of the workspace chosen by the user; the first one when it is not theirs. */
+export function useCurrentWorkspaceId() {
+  return useCookie<string | null>('balise-workspace', { default: () => null })
+}
+
 export function useWorkspaces() {
   const request = useFetch('/api/workspaces', { key: 'workspaces', default: () => [] })
   const { data: workspaces, refresh } = request
-  const currentId = useCookie<string | null>('balise-workspace', { default: () => null })
+  const currentId = useCurrentWorkspaceId()
   const current = computed(() => workspaces.value.find(w => w.id === currentId.value) ?? workspaces.value[0] ?? null)
 
   function select(id: string) {

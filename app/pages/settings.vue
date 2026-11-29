@@ -13,6 +13,10 @@ const links = computed(() => [{
   icon: 'i-lucide-user',
   to: '/settings/profile'
 }, {
+  label: t('settings.nav.notifications'),
+  icon: 'i-lucide-bell',
+  to: '/settings/notifications'
+}, {
   label: t('settings.nav.security'),
   icon: 'i-lucide-shield-check',
   to: '/settings/security'

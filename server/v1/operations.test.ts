@@ -3,7 +3,7 @@ import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1Creat
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, listNotifications, readNotifications, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -17,6 +17,18 @@ async function setup() {
 }
 
 describe('api v1', () => {
+  it('lists the notifications of the token owner, by task reference', async () => {
+    const { workspace, auth } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const memberAuth: ApiAuth = { userId: member.id, workspaceId: workspace.id, role: 'member', scopes: ['read', 'write'], agent: null }
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Ping', description: `@${member.email} please` }))
+    const [notification] = await listNotifications(db, memberAuth, 'unread')
+    expect(notification).toMatchObject({ kind: 'mentioned', task: 'BAL-1', title: 'Ping', read: false })
+    expect(await readNotifications(db, memberAuth, [notification!.id])).toEqual({ ok: true })
+    expect(await listNotifications(db, memberAuth, 'unread')).toEqual([])
+    expect(await listNotifications(db, memberAuth, 'all')).toMatchObject([{ read: true }])
+  })
+
   it('manages webhooks by project keys', async () => {
     const { auth } = await setup()
     const config = { key: 'a'.repeat(64), allowedHosts: ['127.0.0.1'] }

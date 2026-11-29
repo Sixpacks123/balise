@@ -1,7 +1,8 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema, v1NotificationQuerySchema } from '#shared/schemas/v1'
+import { markNotificationsReadSchema } from '#shared/schemas/notifications'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -21,7 +22,8 @@ Split a task into subtasks with create_task and parent (one level only). Record 
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
-Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
+Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.
+The token owner's notifications (list_notifications, mark_notifications_read) tell who assigned or mentioned them; mention a member in a comment or description with @their-email.`
 
 type Tool = {
   description: string
@@ -342,6 +344,18 @@ const tools: Record<string, Tool> = {
     input: v1GitlabIssueSchema.extend(v1ProjectParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { key, iid }: { key: string, iid: number }) => ops.importGitlabIssue(db, useGitlabClient(), a, key, iid)
+  },
+  list_notifications: {
+    description: 'Notifications of the token owner: unread by default, or all, or mentions only. Tasks by reference.',
+    input: v1NotificationQuerySchema,
+    access: 'read',
+    run: (db, a, { filter }: z.output<typeof v1NotificationQuerySchema>) => ops.listNotifications(db, a, filter)
+  },
+  mark_notifications_read: {
+    description: 'Mark notifications of the token owner read, by id, or all of them without ids.',
+    input: markNotificationsReadSchema,
+    access: 'contribute',
+    run: (db, a, { ids }: z.output<typeof markNotificationsReadSchema>) => ops.readNotifications(db, a, ids)
   },
   list_todos: {
     description: 'Personal to-dos of the token owner, outside projects: open ones by due date, or recently done ones with done: true.',

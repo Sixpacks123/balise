@@ -27,6 +27,7 @@ const parent = computed(() => props.tasks.find(item => item.id === task.value?.p
 const { status, remove } = useTasks(() => props.project.id)
 const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
+const { following, setFollowing } = useTaskFollow(() => task.value?.id)
 
 const { record } = useFavorites()
 watch(() => task.value?.id, (id) => {
@@ -128,7 +129,18 @@ async function removeTask() {
     <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-6 lg:pb-6">
       <div class="sticky -top-4 z-10 -mb-2 flex items-center justify-between gap-2 bg-default py-2 sm:-top-6 lg:top-0 lg:pt-6">
         <UBreadcrumb :items="breadcrumb" />
-        <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+        <div class="flex items-center gap-1">
+          <UButton
+            :label="following ? t('tasks.follow.unfollow') : t('tasks.follow.follow')"
+            :icon="following ? 'i-lucide-bell-off' : 'i-lucide-bell'"
+            size="sm"
+            color="neutral"
+            variant="ghost"
+            :aria-pressed="following"
+            @click="run(() => setFollowing(!following))"
+          />
+          <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+        </div>
       </div>
       <div class="space-y-2">
         <UInput

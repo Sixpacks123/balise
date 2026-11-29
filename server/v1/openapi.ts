@@ -2,8 +2,9 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1Notification, v1NotificationQuerySchema, v1RequestApprovalSchema, v1DecideApprovalSchema
 } from '#shared/schemas/v1'
+import { markNotificationsReadSchema } from '#shared/schemas/notifications'
 
 type Operation = {
   method: 'get' | 'post' | 'put' | 'patch' | 'delete'
@@ -74,6 +75,8 @@ export const operations: Operation[] = [
   { method: 'delete', path: '/tasks/{ref}/gitlab-issue', summary: 'Unlink the GitLab issue. The issue is left as it is.', status: 204 },
   { method: 'post', path: '/tasks/{ref}/gitlab-merge-request', summary: 'Create a branch and a draft merge request for the task, closing its GitLab issue when merged (project synced two-way)', response: v1GitlabMergeRequest, status: 201 },
   { method: 'post', path: '/tasks/{ref}/reminders', summary: 'Remind the token owner about a task', body: v1ReminderSchema, response: v1Reminder, status: 201 },
+  { method: 'get', path: '/notifications', summary: 'Notifications of the token owner in the workspace, latest first', query: v1NotificationQuerySchema, response: z.array(v1Notification) },
+  { method: 'post', path: '/notifications/read', summary: 'Mark notifications read, or all of them without ids', body: markNotificationsReadSchema, response: z.object({ ok: z.boolean() }) },
   { method: 'get', path: '/todos', summary: 'Personal to-dos of the token owner, outside projects', query: v1TodoQuerySchema, response: z.array(v1Todo) },
   { method: 'post', path: '/todos', summary: 'Add a personal to-do', body: v1CreateTodoSchema, response: v1Todo, status: 201 },
   { method: 'patch', path: '/todos/{id}', summary: 'Update a personal to-do, or check it with done: true', body: v1UpdateTodoSchema, response: v1Todo },

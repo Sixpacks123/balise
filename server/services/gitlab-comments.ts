@@ -1,7 +1,8 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { Db } from '../db'
-import { comments, gitlabCommentNotes, members, users, type gitlabTaskIssues } from '../db/schema'
+import { comments, gitlabCommentNotes, members, tasks, users, type gitlabTaskIssues } from '../db/schema'
 import { logActivity } from './activity'
+import { noticeComment } from './comments'
 import type { GitlabClient, GitlabLink, GitlabNote } from './gitlab'
 
 type TaskIssue = Pick<typeof gitlabTaskIssues.$inferSelect, 'id' | 'taskId' | 'issueIid' | 'linkedAt'>
@@ -81,6 +82,8 @@ export async function syncComments(db: Db, client: GitlabClient, link: GitlabLin
         const [comment] = await tx.insert(comments).values({ workspaceId, taskId: issue.taskId, authorId, body: commentBody(note, !!authorId), createdAt: new Date(note.created_at) }).returning({ id: comments.id })
         await tx.insert(gitlabCommentNotes).values({ workspaceId, taskIssueId: issue.id, commentId: comment!.id, noteId: note.id, origin: 'gitlab', body: note.body })
         await logActivity(tx, { workspaceId, actorId: null, entityType: 'comment', entityId: comment!.id, action: 'created', data: { taskId: issue.taskId, source: 'gitlab' } })
+        const [task] = await tx.select({ id: tasks.id, projectId: tasks.projectId }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, issue.taskId)))
+        await noticeComment(tx, authorId, workspaceId, task!, comment!.id, note.body)
       })
     }
   }

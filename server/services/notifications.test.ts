@@ -37,9 +37,9 @@ describe('reminders and notifications', () => {
   it('notifies the assignee the day before the due date, unless the task is done', async () => {
     const { owner, workspace, project } = await setup()
     const member = await addTestMember(db, workspace.id, 'member')
-    await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Ship', assigneeId: member.id, dueDate: '2026-12-02' })
-    const done = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Already shipped', assigneeId: member.id, dueDate: '2026-12-02' })
-    await updateTask(db, owner.id, workspace.id, done.id, { status: 'done' })
+    await createTask(db, member.id, workspace.id, { ...base, projectId: project.id, title: 'Ship', assigneeId: member.id, dueDate: '2026-12-02' })
+    const done = await createTask(db, member.id, workspace.id, { ...base, projectId: project.id, title: 'Already shipped', assigneeId: member.id, dueDate: '2026-12-02' })
+    await updateTask(db, member.id, workspace.id, done.id, { status: 'done' })
 
     await sendReminders(db, new Date('2026-12-01T10:00:00Z'))
     await sendReminders(db, new Date('2026-12-01T10:01:00Z'))

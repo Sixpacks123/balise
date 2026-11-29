@@ -9,6 +9,7 @@ import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
+import { notificationFilters } from './notifications'
 
 const status = z.enum(taskStatuses)
 const priority = z.enum(taskPriorities)
@@ -392,6 +393,21 @@ export const v1Todo = z.object({
   notes: z.string(),
   due: z.string().nullable(),
   done: z.boolean()
+})
+
+export const v1NotificationQuerySchema = z.object({
+  filter: z.enum(notificationFilters).default('unread').describe('unread (default), all, or mentions only; at most 100, latest first')
+})
+
+export const v1Notification = z.object({
+  id: z.string(),
+  kind: z.string().describe('assigned, mentioned, commented, status_changed, intake_decided, reminder, due, review_requested, pipeline_failed…'),
+  task: z.string().nullable().describe('Task reference, e.g. BAL-12'),
+  title: z.string().nullable().describe('Task title, or the intake request title'),
+  actor: z.string().nullable().describe('Name of who caused it; null for GitLab or Balise'),
+  comment: z.string().nullable().describe('Id of the comment, for mentioned and commented'),
+  read: z.boolean(),
+  at: z.string()
 })
 
 const epicRef = z.string().trim().min(1).max(200)

@@ -97,7 +97,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps.
 - **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes.
 - **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle.
-- **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
+- **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email. Fait (PR #212) : boîte de réception `/inbox` (non lues, toutes, mentions), mentions `@email` avec menu dans l'éditeur, suivi de tâche, notifications assigné, mentionné, commenté, statut changé et demande traitée, canal par type (app, e-mail, aucun), e-mails immédiats et résumé quotidien ou hebdo, désinscription par lien signé, v1 et MCP.
 - **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
 - **Champs personnalisés** (#92) : texte, nombre, date, listes, membre ; filtrables, dans l'export.
 - **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown.

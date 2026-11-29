@@ -7,6 +7,7 @@ import { escapeLike, type Db, type Tx } from '../db'
 import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
+import { mentionedMembers, notify, taskWatcherIds, watchTask } from './inbox'
 import { latestApprovals, restartApproval } from './approvals'
 import { assertLabels } from './labels'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
@@ -334,6 +335,7 @@ export async function insertTask(tx: Tx, actorId: string | null, workspaceId: st
   await setReleases(tx, workspaceId, row!.id, releaseIds)
   const ref = `${project.key}-${project.number}`
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row!.id, action: 'created', data: { ref, title: input.title } })
+  await noticeNewTask(tx, actorId, workspaceId, row!.id, input)
   if (createIssue) {
     await queueIssueCreation(tx, workspaceId, input.projectId, row!.id)
   }
@@ -381,7 +383,8 @@ function assertApproval(task: Task, input: UpdateTaskInput, role: Role) {
   return true
 }
 
-export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput) {
+/** `except`: users told of this change by another notice, who get none for it here. */
+export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput, except: string[] = []) {
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
   const role = await requireProjectRole(db, workspaceId, before.projectId, actorId, 'member')
   const overridden = assertApproval(before, input, role)
@@ -390,11 +393,11 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, overridden))
+  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, overridden, except))
 }
 
 /** Writes a change to a task whose rights and references the caller has checked, in the caller's transaction. */
-export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
+export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false, except: string[] = []) {
   const taskId = before.id
   const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, ...fields } = input
   await tx
@@ -424,6 +427,7 @@ export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: stri
     await restartApproval(tx, actorId, workspaceId, before)
   }
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
+  await noticeUpdate(tx, actorId, workspaceId, before, input, except)
   if (['title', 'description', 'status', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
     await queueTaskPush(tx, workspaceId, taskId)
   }
@@ -487,4 +491,32 @@ export async function deleteTasks(db: Db, actorId: string, workspaceId: string, 
       await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title, projectId: task.projectId } })
     }
   })
+}
+
+/** The creator, the assignee and the mentioned members follow a new task; the assignee and the mentioned are told. */
+async function noticeNewTask(tx: Tx, actorId: string | null, workspaceId: string, taskId: string, input: CreateTaskInput) {
+  const mentioned = await mentionedMembers(tx, workspaceId, input.projectId, input.description)
+  await watchTask(tx, workspaceId, taskId, [actorId, input.assigneeId, ...mentioned])
+  const base = { workspaceId, actorId, taskId, projectId: input.projectId }
+  await notify(tx, { ...base, kind: 'assigned', userIds: [input.assigneeId] })
+  await notify(tx, { ...base, kind: 'mentioned', userIds: mentioned.filter(id => id !== input.assigneeId) })
+}
+
+/** A new assignee or newly mentioned member is told and follows; followers learn of a status change. */
+async function noticeUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, except: string[]) {
+  const base = { workspaceId, actorId, taskId: before.id, projectId: before.projectId, except }
+  const assignee = input.assigneeId && input.assigneeId !== before.assigneeId ? input.assigneeId : null
+  const already = input.description === undefined ? [] : await mentionedMembers(tx, workspaceId, before.projectId, before.description)
+  const mentioned = input.description === undefined
+    ? []
+    : (await mentionedMembers(tx, workspaceId, before.projectId, input.description)).filter(id => !already.includes(id))
+  await watchTask(tx, workspaceId, before.id, [assignee, ...mentioned])
+  const told = [
+    ...await notify(tx, { ...base, kind: 'assigned', userIds: [assignee] }),
+    ...await notify(tx, { ...base, kind: 'mentioned', userIds: mentioned })
+  ]
+  if (input.status && input.status !== before.status) {
+    const watchers = await taskWatcherIds(tx, workspaceId, before.id)
+    await notify(tx, { ...base, kind: 'status_changed', userIds: watchers.filter(id => !told.includes(id)) })
+  }
 }

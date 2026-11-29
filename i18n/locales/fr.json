@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "inbox": "Boîte de réception"
   },
   "agents": {
     "title": "Agents",
@@ -193,7 +194,15 @@
     "agent_submitted": "Un agent l'a terminée, à vous de relire",
     "approval_requested": "Votre validation est demandée",
     "approval_decided": "Un valideur a décidé",
-    "webhook_disabled": "Désactivé après des échecs répétés. Vérifiez l'URL, puis réactivez-le."
+    "webhook_disabled": "Désactivé après des échecs répétés. Vérifiez l'URL, puis réactivez-le.",
+    "someone": "Quelqu'un",
+    "seeAll": "Tout voir",
+    "assigned": "{actor} vous l'a assignée",
+    "mentioned": "{actor} vous a mentionné",
+    "commented": "{actor} a commenté",
+    "status_changed": "{actor} a changé son statut",
+    "intakeAccepted": "Votre demande a été acceptée",
+    "intakeDeclined": "Votre demande a été refusée"
   },
   "userMenu": {
     "theme": "Thème",
@@ -517,6 +526,10 @@
       "moveUp": "Déplacer {column} vers la gauche",
       "moveDown": "Déplacer {column} vers la droite",
       "reset": "Réinitialiser les colonnes"
+    },
+    "follow": {
+      "follow": "Suivre",
+      "unfollow": "Ne plus suivre"
     }
   },
   "gitlab": {
@@ -976,7 +989,8 @@
       "tokens": "Tokens API",
       "calendar": "Agenda",
       "agents": "Agents",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "notifications": "Notifications"
     },
     "general": {
       "title": "Espace de travail",
@@ -1532,5 +1546,66 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "inbox": {
+    "title": "Boîte de réception",
+    "markAllRead": "Tout marquer lu",
+    "filters": {
+      "unread": "Non lues",
+      "all": "Toutes",
+      "mentions": "Mentions"
+    },
+    "empty": {
+      "unread": "Rien de non lu",
+      "all": "Aucune notification",
+      "mentions": "Aucune mention"
+    },
+    "emptyDescription": "Suivez une tâche pour être prévenu de ses commentaires et de ses changements de statut."
+  },
+  "notificationSettings": {
+    "title": "Notifications",
+    "description": "Où chaque notification vous parvient, et les e-mails que vous recevez.",
+    "saved": "Préférences enregistrées",
+    "channels": {
+      "title": "Canaux",
+      "description": "Dans l'application seulement, aussi par e-mail, ou pas du tout. Les rappels, les échéances et les notifications GitLab restent toujours dans l'application.",
+      "app": "Application",
+      "email": "Application et e-mail",
+      "none": "Aucun"
+    },
+    "kinds": {
+      "assigned": "Une tâche vous est assignée",
+      "mentioned": "On vous mentionne",
+      "commented": "Un commentaire sur une tâche suivie",
+      "status_changed": "Un changement de statut sur une tâche suivie",
+      "intake_decided": "Votre demande est traitée"
+    },
+    "email": {
+      "title": "E-mails",
+      "description": "Chaque e-mail contient un lien pour ne plus en recevoir."
+    },
+    "digest": {
+      "label": "Résumé",
+      "description": "Un récapitulatif de vos notifications non lues.",
+      "off": "Désactivé",
+      "daily": "Quotidien",
+      "weekly": "Hebdomadaire"
+    },
+    "locale": {
+      "label": "Langue des e-mails",
+      "description": "Langue des e-mails que vous recevez."
+    },
+    "locales": {
+      "en": "Anglais",
+      "fr": "Français"
+    }
+  },
+  "unsubscribe": {
+    "title": "E-mails de notification",
+    "description": "Ne plus recevoir aucun e-mail de notification ni le résumé. Vos notifications restent dans l'application.",
+    "confirm": "Arrêter les e-mails",
+    "done": "Vous ne recevrez plus d'e-mails de notification. Vous pouvez les réactiver dans vos préférences de notification.",
+    "settings": "Préférences de notification",
+    "login": "Se connecter"
   }
 }

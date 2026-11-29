@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import { intakeForms, intakeRequests, projects, tasks, users, workspaces } from '../db/schema'
 import { requireProjectRole, requireRole } from './access'
 import { logActivity } from './activity'
+import { notify } from './inbox'
 import { generateToken } from './secrets'
 import { assertNewTask, insertTask } from './tasks'
 
@@ -113,13 +114,14 @@ export async function acceptIntakeRequest(db: Db, actorId: string, workspaceId: 
       .update(intakeRequests)
       .set({ status: 'accepted', triagedById: actorId, triagedAt: new Date() })
       .where(stillPending(workspaceId, requestId))
-      .returning({ id: intakeRequests.id })
+      .returning({ id: intakeRequests.id, createdById: intakeRequests.createdById })
     if (!claimed) {
       throw createError({ status: 409, message: 'This request was already triaged' })
     }
     const taskId = await insertTask(tx, actorId, workspaceId, task)
     await tx.update(intakeRequests).set({ taskId }).where(and(eq(intakeRequests.workspaceId, workspaceId), eq(intakeRequests.id, requestId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'intake', entityId: requestId, action: 'accepted', data: { title: request.title } })
+    await notify(tx, { workspaceId, actorId, kind: 'intake_decided', userIds: [claimed.createdById], taskId, projectId: input.projectId, intakeRequestId: requestId })
   })
   return findRequest(db, workspaceId, requestId)
 }
@@ -132,11 +134,12 @@ export async function declineIntakeRequest(db: Db, actorId: string, workspaceId:
       .update(intakeRequests)
       .set({ status: 'declined', triagedById: actorId, triagedAt: new Date() })
       .where(stillPending(workspaceId, requestId))
-      .returning({ id: intakeRequests.id })
+      .returning({ id: intakeRequests.id, createdById: intakeRequests.createdById })
     if (!declined) {
       throw createError({ status: 409, message: 'This request was already triaged' })
     }
     await logActivity(tx, { workspaceId, actorId, entityType: 'intake', entityId: requestId, action: 'declined', data: { title: request.title } })
+    await notify(tx, { workspaceId, actorId, kind: 'intake_decided', userIds: [declined.createdById], intakeRequestId: requestId })
   })
   return findRequest(db, workspaceId, requestId)
 }
