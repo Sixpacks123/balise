@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion-v'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { CreateTodoInput } from '#shared/schemas/todos'
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t, d } = useI18n()
 const { canEdit } = usePermissions()
 
@@ -25,11 +25,8 @@ const draftDue = computed({
 
 async function add() {
   if (!draft.title.trim()) return
-  try {
-    await create({ ...draft })
+  if (await run(() => create({ ...draft }))) {
     Object.assign(draft, { title: '', notes: '', dueDate: null })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
@@ -42,12 +39,8 @@ const sections = computed(() => [
   { id: 'someday', icon: 'i-lucide-cloud', class: 'text-secondary', items: todos.value.filter(t => !t.dueDate) }
 ].filter(section => section.items.length))
 
-async function setDone(todo: TodoItem, done: boolean) {
-  try {
-    await (done ? update : updateDone)(todo.id, { done })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function setDone(todo: TodoItem, done: boolean) {
+  return run(() => (done ? update : updateDone)(todo.id, { done }))
 }
 
 const editing = ref<TodoItem>()
@@ -57,7 +50,7 @@ function actions(todo: TodoItem): DropdownMenuItem[] {
   return [
     { label: t('todos.actions.edit'), icon: 'i-lucide-pencil', onSelect: () => editing.value = todo },
     ...(canEdit.value ? [{ label: t('todos.actions.convert'), icon: 'i-lucide-folder-input', onSelect: () => converting.value = todo }] : []),
-    { label: t('todos.actions.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: () => remove(todo.id).catch(error => toast.add({ title: errorMessage(error), color: 'error' })) }
+    { label: t('todos.actions.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: () => run(() => remove(todo.id)) }
   ]
 }
 

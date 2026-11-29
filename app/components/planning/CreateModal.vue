@@ -7,6 +7,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { create } = usePlanning(() => props.projectId)
 const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 const type = ref<'milestone' | 'release'>(props.kind === 'release' ? 'release' : 'milestone')
@@ -37,13 +38,10 @@ async function onSubmit() {
     toast.add({ title: parsed.error.issues[0]?.message ?? t('errors.invalidInput'), color: 'error' })
     return
   }
-  try {
-    await create(kind.value, parsed.data)
+  if (await run(() => create(kind.value, parsed.data))) {
     Object.assign(state, { name: '', description: '', targetDate: '', startDate: '', endDate: '', shared: false })
     open.value = false
     emit('created')
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 </script>

@@ -13,8 +13,9 @@ export function useOnboarding() {
 
   useActivityEvents((event) => {
     const step = stepOf[event.entityType]
-    // A project event can also create or delete the example project.
-    if (step && !onboarding.value?.hidden && (step === 'project' || !onboarding.value?.steps.find(s => s.step === step)?.done)) {
+    // A project event can also create or delete the example project; a removal can undo a step already done.
+    const undoes = ['deleted', 'removed', 'canceled', 'unlinked'].includes(event.action)
+    if (step && !onboarding.value?.hidden && (step === 'project' || undoes || !onboarding.value?.steps.find(s => s.step === step)?.done)) {
       refresh()
     }
   })
