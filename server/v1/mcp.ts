@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -19,6 +19,7 @@ Save tokens: get_task_context reads a task with all it needs in one call; search
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
+Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
@@ -160,6 +161,48 @@ const tools: Record<string, Tool> = {
     input: v1UpdateEpicFields.extend(v1EpicParamsSchema.shape),
     access: 'manage',
     run: (db, a, { key, epic, ...args }: z.output<typeof v1UpdateEpicFields> & { key: string, epic: string }) => ops.updateEpic(db, a, key, epic, args)
+  },
+  list_risks: {
+    description: 'Risk register of a project: probability, impact, criticality, status, owner, mitigation and its task.',
+    input: v1ProjectParamsSchema,
+    access: 'read',
+    run: (db, a, { key }: { key: string }) => ops.listRisks(db, a, key)
+  },
+  create_risk: {
+    description: 'Add a risk to the register of a project.',
+    input: v1CreateRiskSchema.extend(v1ProjectParamsSchema.shape),
+    access: 'manage',
+    run: (db, a, { key, ...args }: z.output<typeof v1CreateRiskSchema> & { key: string }) => ops.createRisk(db, a, key, args)
+  },
+  update_risk: {
+    description: 'Update a risk by id. Only the given fields change.',
+    input: v1UpdateRiskFields.extend(v1RegisterParamsSchema.shape),
+    access: 'manage',
+    run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateRiskFields> & { key: string, id: string }) => ops.updateRisk(db, a, key, id, args)
+  },
+  risk_to_task: {
+    description: 'Turn the mitigation of a risk into a task assigned to the risk owner and linked to the risk.',
+    input: v1RegisterParamsSchema,
+    access: 'manage',
+    run: (db, a, { key, id }: { key: string, id: string }) => ops.riskToTask(db, a, key, id)
+  },
+  list_decisions: {
+    description: 'Decision log of a project, most recent first: context, decision, who decided, status and linked tasks.',
+    input: v1ProjectParamsSchema,
+    access: 'read',
+    run: (db, a, { key }: { key: string }) => ops.listDecisions(db, a, key)
+  },
+  create_decision: {
+    description: 'Record a decision in a project.',
+    input: v1CreateDecisionSchema.extend(v1ProjectParamsSchema.shape),
+    access: 'manage',
+    run: (db, a, { key, ...args }: z.output<typeof v1CreateDecisionSchema> & { key: string }) => ops.createDecision(db, a, key, args)
+  },
+  update_decision: {
+    description: 'Update a decision by id, or mark it replaced with supersededBy. Only the given fields change; tasks replaces all linked tasks.',
+    input: v1UpdateDecisionFields.extend(v1RegisterParamsSchema.shape),
+    access: 'manage',
+    run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateDecisionFields> & { key: string, id: string }) => ops.updateDecision(db, a, key, id, args)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist.',

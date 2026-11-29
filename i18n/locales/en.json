@@ -296,7 +296,8 @@
       "calendar": "Calendar",
       "roadmap": "Roadmap",
       "cycles": "Cycles",
-      "epics": "Epics"
+      "epics": "Epics",
+      "registers": "Risks & decisions"
     },
     "kinds": {
       "label": "Type",
@@ -1365,6 +1366,59 @@
     "sent": "Request sent, thank you",
     "sentWithEmail": "You will get an email when the team handles it.",
     "again": "Send another request"
+  },
+  "registers": {
+    "none": "None",
+    "levels": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "fields": {
+      "title": "Title",
+      "status": "Status",
+      "description": "Description"
+    },
+    "risks": {
+      "title": "Risks",
+      "new": "New risk",
+      "empty": "No risk yet",
+      "emptyHelp": "List what could go wrong, how likely and how bad it would be, and what you do about it.",
+      "probability": "Probability",
+      "impact": "Impact",
+      "criticality": "Criticality",
+      "owner": "Owner",
+      "reviewDate": "Review date",
+      "plan": "Milestone or release",
+      "mitigation": "Mitigation",
+      "mitigationHelp": "The first line becomes the title of the task.",
+      "mitigationTask": "Mitigation task",
+      "createTask": "Turn the mitigation into a task",
+      "highRisk": "High risk",
+      "status": {
+        "open": "Open",
+        "mitigated": "Mitigated",
+        "occurred": "Occurred",
+        "closed": "Closed"
+      }
+    },
+    "decisions": {
+      "title": "Decisions",
+      "new": "New decision",
+      "empty": "No decision yet",
+      "emptyHelp": "Keep track of what was decided, why, by whom and when.",
+      "context": "Context",
+      "decision": "Decision",
+      "decidedOn": "Date",
+      "decider": "Decided by",
+      "supersededBy": "Replaced by",
+      "tasks": "Linked tasks",
+      "status": {
+        "proposed": "Proposed",
+        "accepted": "Accepted",
+        "superseded": "Superseded"
+      }
+    }
   },
   "approvals": {
     "title": "Approval",
