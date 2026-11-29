@@ -97,6 +97,7 @@ export const v1CommentSchema = z.object({
 export const v1Me = z.object({
   workspace: z.string(),
   user: z.string().describe('Email of the token owner, or name of the agent'),
+  owner: z.string().nullable().describe('For an agent token: email of the person it works for'),
   role: z.enum(roles),
   scopes: z.array(z.enum(tokenScopes)),
   agent: z.enum(agentAccesses).nullable().describe('Access of an agent token: read, contribute (work on tasks) or manage (also plan, label, delete, publish). Null for a person\'s token')
