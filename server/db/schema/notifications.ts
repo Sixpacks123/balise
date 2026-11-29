@@ -1,8 +1,9 @@
+import type { Locale } from '../../../shared/schemas/push'
 import { sql } from 'drizzle-orm'
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { gitlabItems } from './gitlab'
 import { tasks } from './tasks'
-import { users } from './users'
+import { sessions, users } from './users'
 import { webhooks } from './webhooks'
 import { workspaces } from './workspaces'
 
@@ -33,8 +34,26 @@ export const notifications = pgTable('notifications', {
   kind: notificationKind().notNull(),
   key: text().notNull(),
   readAt: timestamp({ withTimezone: true }),
+  /** Set once the push job has handled it, sent or not */
+  pushedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   unique().on(t.userId, t.key),
-  index().on(t.workspaceId, t.userId, t.createdAt)
+  index().on(t.workspaceId, t.userId, t.createdAt),
+  index().on(t.createdAt).where(sql`${t.pushedAt} is null`)
+])
+
+/** A browser that receives Web Push notifications, removed with its session */
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  sessionId: uuid().notNull().references(() => sessions.id, { onDelete: 'cascade' }),
+  endpoint: text().notNull().unique(),
+  p256dh: text().notNull(),
+  auth: text().notNull(),
+  /** Language of the notification texts */
+  locale: text().$type<Locale>().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  index().on(t.userId)
 ])

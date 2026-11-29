@@ -11,6 +11,10 @@ const { t, locale, locales, setLocale } = useI18n()
 
 const localeItems = computed(() => locales.value.map(item => ({ label: item.name, value: item.code })))
 
+const { available: pushAvailable, denied: pushDenied, enabled: pushEnabled, enable: enablePush, disable: disablePush } = usePush()
+const { run, busy } = useToastAction()
+watch(locale, () => pushEnabled.value && run(enablePush))
+
 const state = reactive<UpdateProfileInput>({ name: '', email: '' })
 watch(profile, (value) => {
   if (value) {
@@ -146,6 +150,21 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
         :items="localeItems"
         class="w-40 lg:ms-auto"
         @update:model-value="setLocale"
+      />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('profile.push.title')"
+      :description="pushDenied ? t('profile.push.denied') : pushAvailable ? t('profile.push.description') : t('profile.push.unavailable')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USwitch
+        :model-value="pushEnabled"
+        :disabled="!pushAvailable || pushDenied || busy"
+        :label="t('profile.push.label')"
+        class="lg:ms-auto"
+        @update:model-value="value => run(value ? enablePush : disablePush)"
       />
     </UPageCard>
 

@@ -35,6 +35,13 @@
       "unlink": "Unlink",
       "username": "GitLab username",
       "link": "Link"
+    },
+    "push": {
+      "title": "Push notifications",
+      "description": "Receive your notifications on this device, even when Balise is closed.",
+      "label": "On this device",
+      "unavailable": "Not available: this browser does not support push, or the administrator has not configured it.",
+      "denied": "Blocked in the settings of this browser. Allow notifications for Balise there, then reload."
     }
   },
   "errors": {
@@ -1511,5 +1518,8 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "pwa": {
+    "offline": "You are offline. The page shows the last data loaded."
   }
 }

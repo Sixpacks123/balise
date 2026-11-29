@@ -1,13 +1,15 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks, webhooks } from '../db/schema'
 import { hasRole, requireReader, requireRole } from './access'
 import { publishPersonalEvent } from './activity'
+import { pushChannel } from './push'
 import { getTask } from './tasks'
 
-export function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
-  return publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
+export async function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
+  await publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
+  await tx.execute(sql`select pg_notify(${pushChannel}, '')`)
 }
 
 export async function listReminders(db: Db, actorId: string, workspaceId: string, taskId: string) {
