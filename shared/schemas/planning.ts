@@ -74,12 +74,14 @@ export const viewSortSchema = z.object({
   desc: z.boolean()
 })
 
+/** projectId only narrows a view of every project. */
+export const viewFilterSchema = taskFilterSchema.extend({ projectId: z.uuid().optional() })
+
 const viewFields = {
   name: z.string().trim().min(1).max(60),
   scope: z.enum(viewScopes).describe('personal: only its author sees it; shared: every member of the workspace'),
   display: z.enum(viewDisplays),
-  /** projectId only narrows a view of every project. */
-  filter: taskFilterSchema.extend({ projectId: z.uuid().optional() }),
+  filter: viewFilterSchema,
   /** Null keeps the default order. */
   sort: viewSortSchema.nullable(),
   /** Null keeps each viewer's own columns. */
@@ -117,7 +119,7 @@ export type CreateReleaseInput = z.output<typeof createReleaseSchema>
 export type ReleaseNotesOptions = z.output<typeof releaseNotesQuerySchema>
 export type UpdateReleaseInput = z.output<typeof updateReleaseSchema>
 export type TaskFilter = z.output<typeof taskFilterSchema>
-export type ViewFilter = z.output<typeof viewFields.filter>
+export type ViewFilter = z.output<typeof viewFilterSchema>
 export type ViewScope = typeof viewScopes[number]
 export type ViewDisplay = typeof viewDisplays[number]
 export type ViewSort = z.output<typeof viewSortSchema>

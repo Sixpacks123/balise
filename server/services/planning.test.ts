@@ -5,7 +5,7 @@ import type * as z from 'zod'
 import { createSavedFilterSchema } from '#shared/schemas/planning'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { activityLog, tasks } from '../db/schema'
+import { activityLog, savedFilters, tasks } from '../db/schema'
 import { listActivity } from './activity'
 import { setGuestProjects } from './members'
 import {
@@ -151,6 +151,23 @@ describe('saved views', () => {
     await expect(getSavedFilter(db, outsider.id, outsiderWorkspace.id, everywhere.id)).rejects.toMatchObject({ status: 404 })
     await expect(updateSavedFilter(db, outsider.id, outsiderWorkspace.id, everywhere.id, { name: 'Stolen' })).rejects.toMatchObject({ status: 404 })
     await expect(createSavedFilter(db, outsider.id, outsiderWorkspace.id, view({ projectId: project.id }))).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('reads a stored filter, sort or layout that no longer matches the schemas as the defaults', async () => {
+    const { owner, workspace, project } = await setup()
+    const [row] = await db.insert(savedFilters).values({
+      workspaceId: workspace.id,
+      userId: owner.id,
+      projectId: project.id,
+      name: 'Old',
+      filter: sql`'{"status":"todo","assigneeId":"nobody"}'::jsonb`,
+      sort: sql`'{"column":"title"}'::jsonb`,
+      layout: sql`'["ref"]'::jsonb`
+    }).returning({ id: savedFilters.id })
+
+    const defaults = { filter: {}, sort: null, layout: null }
+    expect(await getSavedFilter(db, owner.id, workspace.id, row!.id)).toMatchObject(defaults)
+    expect(await listSavedFilters(db, owner.id, workspace.id)).toMatchObject([{ name: 'Old', ...defaults }])
   })
 })
 

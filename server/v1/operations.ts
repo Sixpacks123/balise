@@ -229,7 +229,7 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
 export async function listViews(db: Db, auth: ApiAuth): Promise<z.output<typeof v1View>[]> {
   const [views, projects] = await Promise.all([
     planning.listSavedFilters(db, auth.userId, auth.workspaceId),
-    listWorkspaceProjects(db, auth.userId, auth.workspaceId)
+    listWorkspaceProjects(db, auth.userId, auth.workspaceId, { includeArchived: true })
   ])
   const keyOf = new Map(projects.map(project => [project.id, project.key]))
   return views.map(view => ({

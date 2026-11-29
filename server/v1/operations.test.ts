@@ -246,6 +246,9 @@ describe('api v1', () => {
     expect(await refs({ view: view.id, status: 'done' })).toEqual(['BAL-3'])
     expect(await refs({ view: 'Everything' })).toHaveLength(4)
     await expect(listTasks(db, auth, v1TaskQuerySchema.parse({ view: 'Nope' }))).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Views: Bugs to triage, Everything') })
+
+    await updateWorkspaceProject(db, auth.userId, auth.workspaceId, project.id, { archived: true })
+    expect((await listViews(db, auth))[0]).toMatchObject({ name: 'Bugs to triage', project: 'BAL' })
   })
 
   it('uses workspace cycles from any project', async () => {

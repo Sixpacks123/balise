@@ -88,7 +88,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   list_views: {
-    description: 'Saved views of the task list: the user\'s own and those shared with the workspace. Pass one as search_tasks view to get its tasks, filtered and sorted like in Balise.',
+    description: 'Saved views of the task list: the user\'s own and those shared with the workspace. Pass one as search_tasks view to get its tasks with its filter and sort. A view without a sort lists tasks in their manual order, not by ref as the Balise table does.',
     input: none,
     access: 'read',
     run: (db, a) => ops.listViews(db, a)

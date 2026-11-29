@@ -4,9 +4,11 @@ import type {
   CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, CreateSavedFilterInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput,
   UpdateSavedFilterInput, ViewFilter, ViewScope
 } from '#shared/schemas/planning'
+import { viewFilterSchema, viewSortSchema } from '#shared/schemas/planning'
+import { tableLayoutSchema } from '#shared/schemas/layouts'
 import type { Db, Tx } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
-import { getProjectRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
+import { getProjectRoles, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
 import { logActivity, publishPersonalEvent } from './activity'
 import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
@@ -367,6 +369,19 @@ const viewColumns = {
   updatedAt: savedFilters.updatedAt
 }
 
+/**
+ * filter, sort and layout as stored are only typed, not checked: older rows may not match the schemas.
+ * Whatever does not parse falls back to no filter and the default order and columns.
+ */
+function readView<T extends { filter: unknown, sort: unknown, layout: unknown }>(row: T) {
+  return {
+    ...row,
+    filter: viewFilterSchema.safeParse(row.filter).data ?? {},
+    sort: viewSortSchema.nullable().safeParse(row.sort).data ?? null,
+    layout: tableLayoutSchema.nullable().safeParse(row.layout).data ?? null
+  }
+}
+
 type View = { id: string, projectId: string | null, userId: string, name: string, scope: ViewScope }
 
 /** The actor's own views, and the shared ones, of the projects they can see or of every project. */
@@ -405,9 +420,8 @@ async function logView(tx: Tx, actorId: string, workspaceId: string, before: Vie
 export async function listSavedFilters(db: Db, actorId: string, workspaceId: string) {
   const { role, visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(viewColumns).from(savedFilters).where(visibleViews(workspaceId, actorId, visible)).orderBy(asc(savedFilters.name))
-  const projectIds = [...new Set(rows.flatMap(row => row.projectId ?? []))]
-  const projectRoles = new Map(await Promise.all(projectIds.map(async id => [id, await getProjectRole(db, workspaceId, id, actorId)] as const)))
-  return rows.map(row => ({ ...row, editable: canChange(row.projectId ? projectRoles.get(row.projectId) ?? role : role, actorId, row) }))
+  const projectRoles = await getProjectRoles(db, workspaceId, [...new Set(rows.flatMap(row => row.projectId ?? []))], actorId)
+  return rows.map(row => ({ ...readView(row), editable: canChange(row.projectId ? projectRoles.get(row.projectId) ?? role : role, actorId, row) }))
 }
 
 export async function getSavedFilter(db: Db, actorId: string, workspaceId: string, id: string) {
@@ -416,7 +430,7 @@ export async function getSavedFilter(db: Db, actorId: string, workspaceId: strin
   if (!row) {
     notFound('View')
   }
-  return row
+  return readView(row)
 }
 
 /** A project view only shows its own project. */
@@ -435,7 +449,7 @@ export async function createSavedFilter(db: Db, actorId: string, workspaceId: st
       .values({ workspaceId, userId: actorId, ...input, filter: viewFilter(input.projectId, input.filter) })
       .returning(viewColumns)
     await logView(tx, actorId, workspaceId, null, row!)
-    return row!
+    return readView(row!)
   })
 }
 
@@ -451,7 +465,7 @@ export async function updateSavedFilter(db: Db, actorId: string, workspaceId: st
       .where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.id, id)))
       .returning(viewColumns)
     await logView(tx, actorId, workspaceId, before, row!)
-    return row!
+    return readView(row!)
   })
 }
 
