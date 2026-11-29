@@ -226,6 +226,14 @@ if (typeof route.query.task === 'string') {
             class="min-w-24"
           />
           <UButton
+            :label="t('approvals.filter')"
+            icon="i-lucide-stamp"
+            color="neutral"
+            :variant="filter.awaitingApproval ? 'soft' : 'outline'"
+            :aria-pressed="!!filter.awaitingApproval"
+            @click="filter.awaitingApproval = filter.awaitingApproval ? undefined : true"
+          />
+          <UButton
             :label="t('common.export')"
             icon="i-lucide-download"
             color="neutral"

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, gte, inArray, isNull, lt, notExists, notInArray, sql } from 'drizzle-orm'
 import type { Db } from '../db'
-import { activityLog, guestProjects, members, projectMembers, projects, tasks, workspaces } from '../db/schema'
+import { activityLog, approvalReviewers, approvals, guestProjects, members, projectMembers, projects, tasks, users, workspaces } from '../db/schema'
 
 const finished: ('done' | 'canceled')[] = ['done', 'canceled']
 
@@ -46,6 +46,35 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
     .where(and(mine, notInArray(tasks.status, finished)))
     .orderBy(sql`${tasks.dueDate} asc nulls last`, asc(tasks.number))
     .limit(100)
+
+  const toApprove = await db
+    .select({
+      id: approvals.id,
+      workspaceId: tasks.workspaceId,
+      workspaceName: workspaces.name,
+      projectKey: projects.key,
+      number: tasks.number,
+      title: tasks.title,
+      requesterName: users.name,
+      createdAt: approvals.createdAt
+    })
+    .from(approvalReviewers)
+    .innerJoin(approvals, eq(approvals.id, approvalReviewers.approvalId))
+    .innerJoin(tasks, eq(tasks.id, approvals.taskId))
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .innerJoin(workspaces, eq(workspaces.id, tasks.workspaceId))
+    .leftJoin(users, eq(users.id, approvals.requestedById))
+    .where(and(
+      eq(approvalReviewers.userId, userId),
+      isNull(approvalReviewers.decision),
+      eq(approvals.status, 'pending'),
+      inArray(tasks.workspaceId, myWorkspaces),
+      isNull(projects.archivedAt),
+      notExists(hiddenFromGuest),
+      notExists(hiddenPrivate)
+    ))
+    .orderBy(asc(approvals.createdAt))
+    .limit(50)
 
   const byStatus = await db
     .select({ status: tasks.status, count: count() })
@@ -111,6 +140,8 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
 
   return {
     openTasks: openTasks.map(({ projectKey, number, ...task }) => ({ ...task, projectKey, ref: `${projectKey}-${number}` })),
+    /** Approval requests waiting for the user's decision */
+    approvals: toApprove.map(({ projectKey, number, ...approval }) => ({ ...approval, ref: `${projectKey}-${number}` })),
     byStatus,
     byProject,
     completedPerWeek,

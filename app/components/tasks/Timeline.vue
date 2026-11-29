@@ -25,6 +25,15 @@ function describe(entry: typeof entries.value[number]) {
   if (entry.action === 'related' || entry.action === 'unrelated' || entry.action === 'marked_duplicate') {
     return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
   }
+  if (entry.action === 'approval_decided') {
+    return t(`tasks.timeline.approval_${entry.data.decision === 'approved' ? 'approved' : 'rejected'}`, { actor })
+  }
+  if (entry.action.startsWith('approval_')) {
+    return t(`tasks.timeline.${entry.action}`, { actor })
+  }
+  if (entry.data.approvalOverridden) {
+    return t('tasks.timeline.doneWithoutApproval', { actor })
+  }
   if (entry.data.status) {
     return t('tasks.timeline.moved', { actor, status: entry.data.statusName ?? statusMeta[entry.data.status as TaskStatus]?.label ?? entry.data.status })
   }
@@ -39,7 +48,7 @@ const items = computed<Item[]>(() => [
     at: new Date(entry.createdAt).getTime(),
     title: describe(entry),
     date: new Date(entry.createdAt).toLocaleString(locale.value),
-    icon: entry.actorIsAgent ? 'i-lucide-bot' : entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
+    icon: entry.actorIsAgent ? 'i-lucide-bot' : entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.action.startsWith('approval_') ? 'i-lucide-stamp' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
   })),
   ...comments.value.map(comment => ({
     at: new Date(comment.createdAt).getTime(),

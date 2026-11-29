@@ -62,7 +62,8 @@ export const taskFilterSchema = z.object({
   labelId: z.uuid().optional(),
   milestoneId: z.uuid().optional(),
   cycleId: z.uuid().optional(),
-  releaseId: z.uuid().optional()
+  releaseId: z.uuid().optional(),
+  awaitingApproval: z.boolean().optional()
 })
 
 export const createSavedFilterSchema = z.object({

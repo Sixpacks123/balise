@@ -117,5 +117,6 @@ export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter &
     && (!filter.milestoneId || task.milestoneId === filter.milestoneId)
     && (!filter.cycleId || task.cycleId === filter.cycleId)
     && (!filter.releaseId || task.releaseIds.includes(filter.releaseId))
+    && (!filter.awaitingApproval || task.approval === 'pending')
   )
 }

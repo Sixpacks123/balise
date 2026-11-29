@@ -195,6 +195,8 @@ async function removeTask() {
 
       <TasksDependencies :task="task" />
 
+      <TasksApprovals :task="task" @override="save({ status: 'done', overrideApproval: true })" />
+
       <TasksTimeline :task="task" />
     </div>
 
