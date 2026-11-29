@@ -14,7 +14,7 @@ export function useNotes(projectId: MaybeRefOrGetter<string | undefined>) {
   })
 
   useActivityEvents((event) => {
-    if (toValue(projectId) && ['note', 'task'].includes(event.entityType)) refresh()
+    if (toValue(projectId) && event.entityType === 'note') refresh()
   })
 
   async function create(input: Omit<CreateNoteInput, 'projectId'>) {
