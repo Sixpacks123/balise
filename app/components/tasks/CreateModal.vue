@@ -14,7 +14,7 @@ const emit = defineEmits<{ created: [task: TaskItem] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { create } = useTasks(() => props.project.id)
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 function initial(): CreateTaskInput {
@@ -40,14 +40,12 @@ function pickTemplate(templateId: string | null) {
 watch([() => props.project.id, () => props.defaults], () => Object.assign(state, initial()))
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
-  try {
+  await run(async () => {
     const task = await create(event.data)
     Object.assign(state, initial())
     open.value = false
     emit('created', task)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  })
 }
 </script>
 

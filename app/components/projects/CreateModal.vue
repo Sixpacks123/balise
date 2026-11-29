@@ -6,7 +6,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const { create } = useProjects()
-const toast = useToast()
+const { run } = useToastAction()
 const { templates } = useProjectTemplates()
 const templateItems = computed(() => templates.value.map(template => ({
   label: template.name,
@@ -21,14 +21,12 @@ function blank(): CreateProjectInput & { kind: ProjectKind } {
 const state = reactive(blank())
 
 async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
-  try {
+  await run(async () => {
     const project = await create(event.data)
     Object.assign(state, blank())
     open.value = false
     await navigateTo(`/projects/${project.key}`)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  })
 }
 </script>
 
