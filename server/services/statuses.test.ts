@@ -84,6 +84,19 @@ describe('project statuses', () => {
     expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ status: 'todo', statusId: todo.id })
   })
 
+  it('treats tasks moved with their status as changed: logged, and the next occurrence of a recurring one', async () => {
+    const { owner, workspace, project } = await setup()
+    const qa = await createStatus(db, owner.id, workspace.id, project.id, { name: 'QA', category: 'in_review' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Weekly check', statusId: qa.id, dueDate: '2026-12-07', recurrence: 'weekly' })
+
+    await updateStatus(db, owner.id, workspace.id, project.id, qa.id, { category: 'done', name: 'Shipped' })
+
+    const all = await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 10 })
+    expect(all.find(item => item.id !== task.id)).toMatchObject({ title: 'Weekly check', status: 'todo', dueDate: '2026-12-14', recurrence: 'weekly' })
+    const activity = await listActivity(db, owner.id, workspace.id, { taskId: task.id, limit: 10 })
+    expect(activity.find(entry => entry.action === 'updated')).toMatchObject({ data: { status: 'done', statusName: 'Shipped' } })
+  })
+
   it('keeps one todo and one done status, and unique names', async () => {
     const { owner, workspace, project } = await setup()
     const statuses = await listStatuses(db, owner.id, workspace.id, project.id)

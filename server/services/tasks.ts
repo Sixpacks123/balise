@@ -45,7 +45,7 @@ function selectTasks(db: Db | Tx, workspaceId: string, where: SQL | undefined, v
     .select(columns)
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
-    .innerJoin(projectStatuses, eq(projectStatuses.id, tasks.statusId))
+    .innerJoin(projectStatuses, and(eq(projectStatuses.id, tasks.statusId), eq(projectStatuses.workspaceId, workspaceId)))
     .leftJoin(parents, and(eq(parents.id, tasks.parentId), eq(parents.workspaceId, workspaceId)))
     .where(and(eq(tasks.workspaceId, workspaceId), visible?.(tasks.projectId), where))
 }
@@ -391,20 +391,20 @@ function assertApproval(task: Task, input: UpdateTaskInput, target: TaskStatus |
 export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput) {
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
   const role = await requireProjectRole(db, workspaceId, before.projectId, actorId, 'member')
-  const target = input.statusId ? (await statusById(db, workspaceId, before.projectId, input.statusId)).status : input.status
-  const overridden = assertApproval(before, input, target, role)
   await assertAssignee(db, workspaceId, before.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input, overridden))
+  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input, role))
 }
 
-async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
+/** The approval is checked against the status applied, after the fallback of a category the project lacks. */
+async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, role: Role) {
   const taskId = before.id
   const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, status, statusId, ...fields } = input
   const { statusName, ...statusColumns } = await resolveStatus(tx, workspaceId, before.projectId, { status, statusId }, before)
+  const overridden = assertApproval(before, input, statusColumns.status, role)
   const moved = statusColumns.statusId !== undefined && statusColumns.statusId !== before.statusId
   await tx
     .update(tasks)
@@ -456,10 +456,6 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
   if (fields.statusId && projectIds.length > 1) {
     throw createError({ status: 400, message: 'A status can only be set on tasks of one project' })
   }
-  const target = fields.statusId && projectIds[0] ? (await statusById(db, workspaceId, projectIds[0], fields.statusId)).status : fields.status
-  for (const task of before) {
-    assertApproval(task, fields, target, 'member')
-  }
   for (const projectId of projectIds) {
     await assertAssignee(db, workspaceId, projectId, fields.assigneeId)
   }
@@ -475,7 +471,7 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
     const updated: Task[] = []
     for (const task of before) {
       const labelIds = changesLabels ? [...new Set([...task.labelIds, ...addLabelIds])].filter(id => !removeLabelIds.includes(id)) : undefined
-      updated.push(await applyUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
+      updated.push(await applyUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields, 'member'))
     }
     return updated
   })

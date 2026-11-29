@@ -247,12 +247,15 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
 export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null }> {
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
+  if (query.statusName && !project) {
+    throw createError({ status: 400, message: 'Filtering by status name requires a project' })
+  }
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, {
     projectId: project?.id,
     parentId: parent?.id,
     status: query.status,
-    statusId: query.statusName ? [await statusIdRequiringProject(db, auth, project?.id, query.statusName)] : undefined,
+    statusId: query.statusName && project ? [(await statusId(db, auth, project.id, query.statusName))!] : undefined,
     assigneeId: directory.assigneeId(query.assignee) ?? undefined,
     labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
     milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
@@ -268,13 +271,6 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     tasks: fields ? page.map(task => Object.fromEntries(Object.entries(task).filter(([key]) => fields.has(key)))) : page,
     next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null
   }
-}
-
-async function statusIdRequiringProject(db: Db, auth: ApiAuth, projectId: string | undefined, name: string) {
-  if (!projectId) {
-    throw createError({ status: 400, message: 'Filtering by status name requires a project' })
-  }
-  return (await statusId(db, auth, projectId, name))!
 }
 
 async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {

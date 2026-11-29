@@ -64,8 +64,9 @@ export function statusView(status: StatusLike): Meta {
   return { label: status.name ?? category.label, icon: category.icon, color: status.color, iconClass: colorText[status.color] }
 }
 
-export function taskStatusView(task: { status: TaskStatus, statusName: string | null, statusColor: BadgeColor }) {
-  return statusView({ category: task.status, name: task.statusName, color: task.statusColor })
+/** The project status of a task, as a status badge or select shows it. */
+export function taskStatusOf(task: { status: TaskStatus, statusName: string | null, statusColor: BadgeColor }): StatusLike {
+  return { category: task.status, name: task.statusName, color: task.statusColor }
 }
 
 /** A select or menu item with the colored icon of a status or priority. */

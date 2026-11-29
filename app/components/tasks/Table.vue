@@ -140,13 +140,19 @@ useShortcuts('shortcuts.groups.list', () => props.tasks.length
     ]
   : [])
 
+/** Order of the project statuses, as on the board; by category on the workspace list. */
+function statusRank(task: TaskItem) {
+  const index = props.statuses?.findIndex(status => status.id === task.statusId) ?? -1
+  return index === -1 ? taskStatuses.indexOf(task.status) : index
+}
+
 const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
   { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
     header: sortable(t('tasks.fields.status')),
-    sortingFn: (a, b) => taskStatuses.indexOf(a.original.status) - taskStatuses.indexOf(b.original.status),
-    cell: ({ row }) => cell(row.original, 'status', () => h(TasksStatusBadge, { status: { category: row.original.status, name: row.original.statusName, color: row.original.statusColor } }))
+    sortingFn: (a, b) => statusRank(a.original) - statusRank(b.original),
+    cell: ({ row }) => cell(row.original, 'status', () => h(TasksStatusBadge, { status: taskStatusOf(row.original) }))
   },
   {
     accessorKey: 'title',

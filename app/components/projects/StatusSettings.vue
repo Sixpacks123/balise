@@ -5,19 +5,11 @@ import { labelColors, requiredStatusCategories, taskStatuses, type TaskStatus } 
 const props = defineProps<{ project: ProjectItem }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const { run } = useToastAction()
 const { statuses, create, update, remove } = useProjectStatuses(() => props.project.id)
 
 const colorItems = labelColors.map(color => ({ label: color, value: color, chip: { color } }))
 const categoryItems = computed(() => taskStatuses.map(category => ({ ...metaItem(statusMeta[category]), value: category })))
-
-async function run(action: () => Promise<unknown>) {
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function rename(status: ProjectStatusItem, value: string) {
   const name = value.trim()
@@ -49,8 +41,9 @@ const newCategory = ref<TaskStatus>('in_progress')
 async function add() {
   const name = newName.value.trim()
   if (!name) return
-  await run(() => create({ name, category: newCategory.value, color: defaultColor(newCategory.value) }))
-  newName.value = ''
+  if (await run(() => create({ name, category: newCategory.value, color: defaultColor(newCategory.value) }))) {
+    newName.value = ''
+  }
 }
 
 function defaultColor(category: TaskStatus) {
@@ -72,8 +65,9 @@ function askRemove(status: ProjectStatusItem) {
 async function confirmRemove() {
   const status = removing.value
   if (!status) return
-  await run(() => remove(status.id, replacementId.value))
-  removing.value = undefined
+  if (await run(() => remove(status.id, replacementId.value))) {
+    removing.value = undefined
+  }
 }
 </script>
 

@@ -116,7 +116,7 @@ function saveTitle() {
       :aria-label="t('tasks.fields.status')"
       @update:model-value="setStatus"
     >
-      <TasksStatusBadge :status="{ category: task.status, name: task.statusName, color: task.statusColor }" />
+      <TasksStatusBadge :status="taskStatusOf(task)" />
     </USelect>
 
     <USelect

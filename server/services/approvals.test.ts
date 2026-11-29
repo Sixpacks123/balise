@@ -9,7 +9,7 @@ import { listActivity } from './activity'
 import { setGuestProjects } from './members'
 import { getOverview } from './overview'
 import { createProject } from './projects'
-import { createStatus } from './statuses'
+import { createStatus, deleteStatus, listStatuses, updateStatus } from './statuses'
 import { createTask, getTask, updateTask, updateTasks } from './tasks'
 
 const db = useTestDb()
@@ -86,6 +86,30 @@ describe('approvals', () => {
 
     await expect(updateTask(db, member.id, workspace.id, task.id, { statusId: shipped.id })).rejects.toMatchObject({ status: 409 })
     await expect(updateTasks(db, member.id, workspace.id, { taskIds: [task.id], addLabelIds: [], removeLabelIds: [], statusId: shipped.id })).rejects.toMatchObject({ status: 409 })
+  })
+
+  it('blocks canceled when the project has no canceled status and falls back to done', async () => {
+    const { owner, workspace, project, task, member, guest } = await setup()
+    await requestApproval(db, member.id, workspace.id, task.id, ask([guest.id]))
+    const canceled = (await listStatuses(db, owner.id, workspace.id, project.id)).find(status => status.category === 'canceled')!
+    await deleteStatus(db, owner.id, workspace.id, project.id, canceled.id)
+
+    await expect(updateTask(db, member.id, workspace.id, task.id, { status: 'canceled' })).rejects.toMatchObject({ status: 409 })
+    await expect(updateTasks(db, member.id, workspace.id, { taskIds: [task.id], addLabelIds: [], removeLabelIds: [], status: 'canceled' })).rejects.toMatchObject({ status: 409 })
+    expect((await getTask(db, owner.id, workspace.id, task.id)).status).toBe('todo')
+  })
+
+  it('keeps tasks waiting for approval out of done when their status moves to done', async () => {
+    const { owner, workspace, project, task, member, guest } = await setup()
+    await requestApproval(db, member.id, workspace.id, task.id, ask([guest.id]))
+    const statuses = await listStatuses(db, owner.id, workspace.id, project.id)
+    const qa = await createStatus(db, owner.id, workspace.id, project.id, { name: 'QA', category: 'in_review' })
+    await updateTask(db, owner.id, workspace.id, task.id, { statusId: qa.id })
+
+    await expect(updateStatus(db, owner.id, workspace.id, project.id, qa.id, { category: 'done' })).rejects.toMatchObject({ status: 409, message: expect.stringContaining('WEB-1') })
+    const done = statuses.find(status => status.category === 'done')!
+    await expect(deleteStatus(db, owner.id, workspace.id, project.id, qa.id, done.id)).rejects.toMatchObject({ status: 409 })
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ status: 'in_review', statusId: qa.id })
   })
 
   it('asks again after a change of the description when the request says so', async () => {

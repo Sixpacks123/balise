@@ -8,7 +8,9 @@ import type { Db, Tx } from '../db'
 import { projects, projectStatuses, tasks } from '../db/schema'
 import { requireProjectRole } from './access'
 import { logActivity } from './activity'
+import { latestApprovals } from './approvals'
 import { queueTaskPush } from './gitlab-issues'
+import { scheduleNextOccurrenceOf } from './tasks'
 
 const columns = {
   id: projectStatuses.id,
@@ -58,15 +60,21 @@ export async function statusOf(tx: Db | Tx, workspaceId: string, projectId: stri
 
 type StatusColumns = { statusId: string, status: TaskStatus, statusName: string | null }
 
-/** A status of the project, by id. */
-export async function statusById(tx: Db | Tx, workspaceId: string, projectId: string, statusId: string): Promise<StatusColumns> {
-  const [row] = await tx
+/** A status of the project, by id; `missing` is the error status when it is not one, 400 for an input and 404 for a route. */
+async function findStatus(db: Db | Tx, workspaceId: string, projectId: string, statusId: string, missing: 400 | 404 = 404) {
+  const [row] = await db
     .select(columns)
     .from(projectStatuses)
     .where(and(eq(projectStatuses.workspaceId, workspaceId), eq(projectStatuses.projectId, projectId), eq(projectStatuses.id, statusId)))
   if (!row) {
-    throw createError({ status: 400, message: 'Unknown status for this project' })
+    throw createError({ status: missing, message: missing === 400 ? 'Unknown status for this project' : 'Status not found' })
   }
+  return row
+}
+
+/** Status columns of a task, from a status id of its project. */
+export async function statusById(tx: Db | Tx, workspaceId: string, projectId: string, statusId: string): Promise<StatusColumns> {
+  const row = await findStatus(tx, workspaceId, projectId, statusId, 400)
   return { statusId: row.id, status: row.category, statusName: row.name }
 }
 
@@ -82,17 +90,6 @@ export async function resolveStatus(tx: Db | Tx, workspaceId: string, projectId:
     return statusOf(tx, workspaceId, projectId, input.status)
   }
   return {}
-}
-
-async function findStatus(db: Db | Tx, workspaceId: string, projectId: string, statusId: string) {
-  const [row] = await db
-    .select(columns)
-    .from(projectStatuses)
-    .where(and(eq(projectStatuses.workspaceId, workspaceId), eq(projectStatuses.projectId, projectId), eq(projectStatuses.id, statusId)))
-  if (!row) {
-    throw createError({ status: 404, message: 'Status not found' })
-  }
-  return row
 }
 
 async function assertKeepsRequired(db: Db, workspaceId: string, status: ProjectStatus) {
@@ -120,19 +117,38 @@ async function logStatusChange(tx: Tx, actorId: string, workspaceId: string, pro
   await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: projectId, action: 'updated', data: { key: project!.key, fields: ['statuses'], ...data } })
 }
 
-/** Moves the tasks of a status to the category of another one, and pushes those that opened or closed to GitLab. */
-async function moveTasks(tx: Tx, workspaceId: string, from: ProjectStatus, to: { id: string, category: TaskStatus }) {
+/**
+ * Moves the tasks of a status to another one, with the rules of a status change: tasks not approved
+ * cannot be done, a recurring task done gets its next occurrence, and those that open or close go to GitLab.
+ */
+async function moveTasks(tx: Tx, actorId: string, workspaceId: string, from: ProjectStatus, to: ProjectStatus) {
   const moved = await tx
+    .select({ id: tasks.id, number: tasks.number, title: tasks.title, key: projects.key })
+    .from(tasks)
+    .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.statusId, from.id)))
+  const done = to.category === 'done' && from.category !== 'done'
+  if (done) {
+    const approvals = await latestApprovals(tx, workspaceId, moved.map(task => task.id))
+    const blocked = moved.filter(task => approvals.has(task.id) && approvals.get(task.id) !== 'approved')
+    if (blocked.length) {
+      throw createError({ status: 409, message: `${blocked.map(task => `${task.key}-${task.number}`).join(', ')} cannot be done before approval` })
+    }
+  }
+  await tx
     .update(tasks)
     .set({ statusId: to.id, status: to.category, updatedAt: new Date() })
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.statusId, from.id)))
-    .returning({ id: tasks.id })
-  if (closed(from.category) !== closed(to.category)) {
-    for (const task of moved) {
+  for (const task of moved) {
+    const data = { ref: `${task.key}-${task.number}`, title: task.title, fields: ['statusId'], status: to.category, statusName: to.name }
+    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'updated', data })
+    if (closed(from.category) !== closed(to.category)) {
       await queueTaskPush(tx, workspaceId, task.id)
     }
+    if (done) {
+      await scheduleNextOccurrenceOf(tx, actorId, workspaceId, task.id)
+    }
   }
-  return moved.length
 }
 
 export async function createStatus(db: Db, actorId: string, workspaceId: string, projectId: string, input: CreateStatusInput) {
@@ -168,7 +184,7 @@ export async function updateStatus(db: Db, actorId: string, workspaceId: string,
       .where(and(eq(projectStatuses.workspaceId, workspaceId), eq(projectStatuses.id, statusId)))
       .returning(columns)
     if (input.category && input.category !== before.category) {
-      await moveTasks(tx, workspaceId, before, row!)
+      await moveTasks(tx, actorId, workspaceId, before, row!)
     }
     await logStatusChange(tx, actorId, workspaceId, projectId, { change: 'status_updated', name: row!.name })
     return row!
@@ -187,13 +203,10 @@ export async function deleteStatus(db: Db, actorId: string, workspaceId: string,
   if (replacementId === statusId) {
     throw createError({ status: 400, message: 'A status cannot replace itself' })
   }
-  const replacement = replacementId ? await findStatus(db, workspaceId, projectId, replacementId).catch(() => null) : null
-  if (replacementId && !replacement) {
-    throw createError({ status: 400, message: 'Unknown replacement status for this project' })
-  }
+  const replacement = replacementId ? await findStatus(db, workspaceId, projectId, replacementId, 400) : null
   await db.transaction(async (tx) => {
     if (replacement) {
-      await moveTasks(tx, workspaceId, status, replacement)
+      await moveTasks(tx, actorId, workspaceId, status, replacement)
     }
     await tx.delete(projectStatuses).where(and(eq(projectStatuses.workspaceId, workspaceId), eq(projectStatuses.id, statusId)))
     await logStatusChange(tx, actorId, workspaceId, projectId, { change: 'status_deleted', name: status.name })

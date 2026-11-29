@@ -65,7 +65,7 @@ export const updateStatusSchema = z.object({
   category: z.enum(taskStatuses).optional(),
   color: z.enum(labelColors).optional(),
   position: z.number().finite().optional()
-})
+}).refine(value => Object.values(value).some(field => field !== undefined), { message: 'Nothing to update' })
 
 export const deleteStatusSchema = z.object({
   replacementId: z.uuid().optional()

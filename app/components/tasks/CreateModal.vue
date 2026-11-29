@@ -19,7 +19,7 @@ const { t } = useI18n()
 function initial(): CreateTaskInput {
   const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
   Object.assign(task, props.defaults)
-  task.statusId ??= props.project.statuses.find(status => status.category === (task.status ?? 'todo'))?.id
+  task.statusId ??= props.project.statuses.find(status => status.category === task.status)?.id
   return task
 }
 
