@@ -98,7 +98,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes.
 - **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle.
 - **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
-- **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
+- **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées. Fait (PR #220) : extension des filtres sauvegardés (portée, tri, colonnes, affichage, vue de tous les projets), vues partagées dans la barre latérale et épinglables, lien direct `?view=`, journal et temps réel, `GET /api/v1/views`, `list_views` et `view` dans `search_tasks`.
 - **Champs personnalisés** (#92) : texte, nombre, date, listes, membre ; filtrables, dans l'export.
 - **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown.
 - **Environnements** (#94) : tâche déployée en recette ou en prod, lu depuis les déploiements GitLab.

@@ -285,6 +285,12 @@
       "deleted": "{actor} deleted webhook {name}",
       "secret_renewed": "{actor} renewed the secret of webhook {name}",
       "disabled": "Webhook {name} was disabled after repeated failures"
+    },
+    "saved_filter": {
+      "shared": "{actor} shared the view {name}",
+      "updated": "{actor} updated the view {name}",
+      "unshared": "{actor} stopped sharing the view {name}",
+      "deleted": "{actor} deleted the view {name}"
     }
   },
   "projects": {
@@ -335,11 +341,22 @@
   },
   "filters": {
     "search": "Filter tasks...",
-    "clear": "Clear",
-    "saved": "Saved filters",
-    "saveCurrent": "Save current filter",
-    "save": "Save filter",
-    "delete": "Delete filter"
+    "clear": "Clear"
+  },
+  "views": {
+    "title": "Views",
+    "personal": "My views",
+    "shared": "Shared views",
+    "saveAs": "Save as new view",
+    "saveChanges": "Save changes to the view",
+    "saved": "View saved",
+    "edit": "Edit view",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "close": "Close view",
+    "changed": "Changed",
+    "shareWithWorkspace": "Share with the workspace",
+    "shareHint": "Every member sees it in the sidebar. Its author and the admins can change it."
   },
   "tasks": {
     "rename": "Rename",

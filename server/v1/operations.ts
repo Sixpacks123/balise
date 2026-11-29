@@ -7,7 +7,7 @@ import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
+  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook, v1View
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -226,21 +226,53 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
   return { name: label.name, color: label.color }
 }
 
+export async function listViews(db: Db, auth: ApiAuth): Promise<z.output<typeof v1View>[]> {
+  const [views, projects] = await Promise.all([
+    planning.listSavedFilters(db, auth.userId, auth.workspaceId),
+    listWorkspaceProjects(db, auth.userId, auth.workspaceId, { includeArchived: true })
+  ])
+  const keyOf = new Map(projects.map(project => [project.id, project.key]))
+  return views.map(view => ({
+    id: view.id,
+    name: view.name,
+    project: view.projectId && (keyOf.get(view.projectId) ?? null),
+    shared: view.scope === 'shared',
+    display: view.display
+  }))
+}
+
+async function findView(db: Db, auth: ApiAuth, value: string) {
+  const views = await planning.listSavedFilters(db, auth.userId, auth.workspaceId)
+  const matches = views.filter(view => view.id === value || view.name.toLowerCase() === value.toLowerCase())
+  if (matches.length > 1) {
+    throw createError({ status: 400, message: `Several views are named ${value}, use an id: ${matches.map(view => view.id).join(', ')}` })
+  }
+  if (!matches[0]) {
+    throw createError({ status: 400, message: `Unknown view ${value}. Views: ${views.map(view => view.name).join(', ') || 'none'}` })
+  }
+  return matches[0]
+}
+
 /** A page of tasks; next is the cursor of the following page, null on the last one. */
 export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null }> {
   const directory = await loadDirectory(db, auth)
+  const view = query.view ? await findView(db, auth, query.view) : undefined
+  const filter = view?.filter ?? {}
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
+  const projectId = project?.id ?? view?.projectId ?? filter.projectId
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, {
-    projectId: project?.id,
+    projectId,
     parentId: parent?.id,
-    status: query.status,
-    assigneeId: directory.assigneeId(query.assignee) ?? undefined,
-    labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
-    milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
-    cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
-    releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
-    q: query.q,
+    status: query.status ?? filter.status,
+    assigneeId: directory.assigneeId(query.assignee) ?? filter.assigneeId,
+    labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0] ?? filter.labelId,
+    milestoneId: directory.planningId('milestone', projectId, query.milestone) ?? filter.milestoneId,
+    cycleId: directory.planningId('cycle', projectId, query.cycle) ?? filter.cycleId,
+    releaseId: directory.planningId('release', projectId, query.release) ?? filter.releaseId,
+    awaitingApproval: filter.awaitingApproval,
+    q: query.q ?? filter.q,
+    sort: view?.sort,
     limit: query.limit + 1,
     offset: Number(query.cursor ?? 0)
   })

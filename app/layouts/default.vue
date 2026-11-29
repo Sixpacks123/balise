@@ -29,6 +29,17 @@ const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing && !m.draft).length)
+const { of: viewsOf } = useSavedFilters()
+
+/** Shared views of a project, or of every project, listed under it. */
+function sharedViews(projectId: string | null, projectKey: string | null) {
+  return viewsOf(projectId).filter(view => view.scope === 'shared').map(view => ({
+    label: view.name,
+    icon: 'i-lucide-users',
+    to: viewPath(view.id, projectKey),
+    onSelect: close
+  }))
+}
 
 const close = () => {
   open.value = false
@@ -44,6 +55,7 @@ const links = computed(() => [{
   icon: 'i-lucide-list-checks',
   to: '/tasks',
   badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
+  children: sharedViews(null, null),
   onSelect: close
 }, {
   label: t('nav.mergeRequests'),
@@ -64,6 +76,7 @@ const links = computed(() => [{
   children: projects.value.filter(p => !p.archivedAt).map(project => ({
     label: project.name,
     to: `/projects/${project.key}`,
+    children: sharedViews(project.id, project.key),
     onSelect: close
   }))
 }, {
@@ -103,7 +116,7 @@ const groups = computed(() => [...!term.value && recents.value.length
       label: t('favorites.recents'),
       items: recents.value.map(item => ({
         label: item.title,
-        suffix: item.ref ?? item.projectKey,
+        suffix: item.ref ?? item.projectKey ?? undefined,
         icon: item.kind === 'task' ? 'i-lucide-square-check' : 'i-lucide-folder',
         to: shortcutPath(item)
       }))

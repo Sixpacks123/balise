@@ -5,10 +5,12 @@ import type { Db } from '../db'
 import { favorites, projects, recentItems, savedFilters, tasks } from '../db/schema'
 import { requireReader, type ProjectScope } from './access'
 import { publishPersonalEvent } from './activity'
+import { visibleViews } from './planning'
 
 const RECENT_LIMIT = 10
 
-export type ShortcutTarget = { title: string, projectKey: string, ref: string | null }
+/** projectKey is null for a view of every project. */
+export type ShortcutTarget = { title: string, projectKey: string | null, ref: string | null }
 
 /**
  * Titles of the items the actor can still see. A deleted or hidden item is left out,
@@ -29,8 +31,8 @@ async function resolve(db: Db, workspaceId: string, actorId: string, visible: Pr
       : [],
     filterIds.length
       ? db.select({ id: savedFilters.id, title: savedFilters.name, projectKey: projects.key }).from(savedFilters)
-          .innerJoin(projects, eq(projects.id, savedFilters.projectId))
-          .where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.userId, actorId), inArray(savedFilters.id, filterIds), visible(savedFilters.projectId)))
+          .leftJoin(projects, eq(projects.id, savedFilters.projectId))
+          .where(and(visibleViews(workspaceId, actorId, visible), inArray(savedFilters.id, filterIds)))
       : []
   ])
   const targets = new Map<string, ShortcutTarget>()

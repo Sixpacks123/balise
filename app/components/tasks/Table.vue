@@ -2,6 +2,8 @@
 import { h, resolveComponent, type VNodeChild } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 import type { BulkTaskChanges } from '#shared/schemas/tasks'
+import type { TableLayout } from '#shared/schemas/layouts'
+import { viewSortColumns, type ViewSort } from '#shared/schemas/planning'
 import type { TableColumn } from '@nuxt/ui'
 
 const props = defineProps<{
@@ -18,6 +20,10 @@ const props = defineProps<{
   update?: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
+/** Sort of a saved view; null shows the newest tasks first. */
+const sort = defineModel<ViewSort | null>('sort', { default: null })
+/** Columns of a saved view: changes stay in the view until it is saved. Null uses the user's own layout. */
+const viewLayout = defineModel<TableLayout | null>('layout', { default: null })
 
 const { t } = useI18n()
 const toast = useToast()
@@ -58,7 +64,13 @@ function cell(task: TaskItem, column: 'title' | 'status' | 'priority' | 'assigne
 const TableSortHeader = resolveComponent('TableSortHeader')
 const sortable = (label: string): TableColumn<TaskItem>['header'] => ({ column }) => h(TableSortHeader, { column, label })
 
-const sorting = ref([{ id: 'ref', desc: true }])
+const sorting = computed({
+  get: () => [sort.value ? { id: sort.value.column, desc: sort.value.desc } : { id: 'ref', desc: true }],
+  set: (state: { id: string, desc: boolean }[]) => {
+    const column = viewSortColumns.find(id => id === state[0]?.id)
+    sort.value = column ? { column, desc: state[0]!.desc } : null
+  }
+})
 
 const selection = ref<Record<string, boolean>>({})
 const selectedIds = computed(() => props.tasks.filter(task => selection.value[task.id]).map(task => task.id))
@@ -171,10 +183,18 @@ const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
   }
 ])
 
-const { layout: savedLayout, save: saveLayout } = useTableLayout(() => props.layoutOf)
+const { layout: savedLayout, save: saveOwnLayout } = useTableLayout(() => props.layoutOf)
 // The server renders the default layout: the saved one is applied once mounted, so hydration matches.
 const mounted = useMounted()
-const layout = computed(() => mounted.value ? savedLayout.value : { order: [], hidden: [], widths: {} })
+const layout = computed(() => mounted.value ? viewLayout.value ?? savedLayout.value : { order: [], hidden: [], widths: {} })
+
+async function saveLayout(next: TableLayout) {
+  if (viewLayout.value) {
+    viewLayout.value = next
+  } else {
+    await saveOwnLayout(next)
+  }
+}
 
 /** Default widths; the title takes the space left. */
 const defaultWidths: Record<string, number> = { ref: 96, status: 150, priority: 120, assignee: 180, labels: 200, dueDate: 130 }

@@ -66,30 +66,33 @@ export function projectScope(db: Db, workspaceId: string, userId: string, role: 
  * Workspace admins and owners keep theirs. Null when the project is not visible to the user.
  */
 export async function getProjectRole(db: Db, workspaceId: string, projectId: string, userId: string): Promise<Role | null> {
-  const role = await getMemberRole(db, workspaceId, userId)
+  return (await getProjectRoles(db, workspaceId, [projectId], userId)).get(projectId) ?? null
+}
+
+/** getProjectRole for several projects in one query; projects missing from the map are not visible. */
+export async function getProjectRoles(db: Db, workspaceId: string, projectIds: string[], userId: string): Promise<Map<string, Role>> {
+  const roles = new Map<string, Role>()
+  const role = projectIds.length ? await getMemberRole(db, workspaceId, userId) : null
   if (!role) {
-    return null
+    return roles
   }
-  const [project] = await db
-    .select({ isPrivate: projects.isPrivate, projectRole: projectMembers.role, guest: guestProjects.projectId, restricted: agents.userId })
+  const rows = await db
+    .select({ id: projects.id, isPrivate: projects.isPrivate, projectRole: projectMembers.role, guest: guestProjects.projectId, restricted: agents.userId })
     .from(projects)
     .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, userId)))
     .leftJoin(guestProjects, and(eq(guestProjects.projectId, projects.id), eq(guestProjects.userId, userId)))
     .leftJoin(agents, and(eq(agents.userId, userId), eq(agents.allProjects, false)))
-    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId)))
-  if (!project) {
-    return null
+    .where(and(eq(projects.workspaceId, workspaceId), inArray(projects.id, projectIds)))
+  for (const project of rows) {
+    if (role === 'guest') {
+      if (project.guest) roles.set(project.id, 'guest')
+    } else if (hasRole(role, 'admin')) {
+      roles.set(project.id, role)
+    } else if (project.projectRole || !(project.isPrivate || project.restricted)) {
+      roles.set(project.id, project.projectRole ?? role)
+    }
   }
-  if (role === 'guest') {
-    return project.guest ? 'guest' : null
-  }
-  if (hasRole(role, 'admin')) {
-    return role
-  }
-  if ((project.isPrivate || project.restricted) && !project.projectRole) {
-    return null
-  }
-  return project.projectRole ?? role
+  return roles
 }
 
 /** requireRole on a project: 404 when the project is not visible, 403 when the project role is too low. */

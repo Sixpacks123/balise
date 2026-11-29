@@ -253,6 +253,13 @@
       "when": 1795958806483,
       "tag": "0035_omniscient_reavers",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795972427798,
+      "tag": "0036_shared_views",
+      "breakpoints": true
     }
   ]
 }

@@ -28,7 +28,8 @@ describe('mcp', () => {
 
     const list = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 2, method: 'tools/list' })
     const tools = (list as { result: { tools: { name: string, inputSchema: { properties?: object } }[] } }).result.tools
-    expect(tools.map(t => t.name)).toContain('create_task')
+    expect(tools.map(t => t.name)).toEqual(expect.arrayContaining(['create_task', 'list_views']))
+    expect(tools.find(t => t.name === 'search_tasks')!.inputSchema.properties).toHaveProperty('view')
     expect(tools.find(t => t.name === 'update_task')!.inputSchema.properties).toHaveProperty('ref')
   })
 

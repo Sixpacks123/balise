@@ -6,6 +6,7 @@ import { projectKeySchema, projectKinds } from './projects'
 import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
+import { viewDisplays } from './planning'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
@@ -158,7 +159,16 @@ export const v1Task = z.object({
   updated: z.string()
 })
 
+export const v1View = z.object({
+  id: z.string(),
+  name: z.string(),
+  project: z.string().nullable().describe('Project key, null for a view of every project'),
+  shared: z.boolean().describe('Shared with the workspace, else personal'),
+  display: z.enum(viewDisplays).describe('How people look at it in Balise')
+})
+
 export const v1TaskQuerySchema = z.object({
+  view: z.string().trim().min(1).max(100).optional().describe('Saved view id or name (list_views): its filters and sort apply, the other parameters replace the matching filters'),
   project: projectKeySchema.optional().describe('Project key, e.g. BAL'),
   status: csv(status).optional().describe('One or more statuses, comma separated in a query string'),
   assignee: assignee.optional().describe('Member email, or "me"'),

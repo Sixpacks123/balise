@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { TaskFilter } from '#shared/schemas/planning'
+import type { TableLayout } from '#shared/schemas/layouts'
+import type { ViewDisplay, ViewFilter, ViewSort } from '#shared/schemas/planning'
 import { taskStatuses } from '#shared/schemas/tasks'
 
 const { t } = useI18n()
@@ -11,13 +12,15 @@ const { canEdit } = usePermissions()
 const { tasks, update, updateMany, removeMany } = useTasks('all')
 const { user } = useUserSession()
 
-const view = ref<'list' | 'board'>('list')
+const display = ref<ViewDisplay>('list')
 const viewItems = computed(() => [
   { label: t('projects.views.list'), icon: 'i-lucide-list', value: 'list' },
   { label: t('projects.views.board'), icon: 'i-lucide-square-kanban', value: 'board' }
 ])
 
-const filter = ref<TaskFilter & { projectId?: string }>({})
+const filter = ref<ViewFilter>({})
+const sort = ref<ViewSort | null>(null)
+const layout = ref<TableLayout | null>(null)
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
 
@@ -40,20 +43,29 @@ function openTask(task: TaskItem) {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <UTabs
-        v-model="view"
+        v-model="display"
         :items="viewItems"
         :content="false"
         size="xs"
         variant="link"
         color="secondary"
       />
-      <UButton
-        :label="t('tasks.myOpen')"
-        icon="i-lucide-user-check"
-        color="neutral"
-        variant="ghost"
-        @click="onlyMine"
-      />
+      <div class="flex items-center gap-1.5">
+        <UButton
+          :label="t('tasks.myOpen')"
+          icon="i-lucide-user-check"
+          color="neutral"
+          variant="ghost"
+          @click="onlyMine"
+        />
+        <TasksViews
+          v-model:filter="filter"
+          v-model:sort="sort"
+          v-model:layout="layout"
+          v-model:display="display"
+          :project-id="null"
+        />
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -105,7 +117,9 @@ function openTask(task: TaskItem) {
     </div>
 
     <TasksTable
-      v-if="view === 'list'"
+      v-if="display === 'list'"
+      v-model:sort="sort"
+      v-model:layout="layout"
       :tasks="visibleTasks"
       :members="members"
       :labels="labels"

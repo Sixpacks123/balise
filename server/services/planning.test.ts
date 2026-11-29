@@ -1,13 +1,18 @@
+import { randomUUID } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import type * as z from 'zod'
+import { createSavedFilterSchema } from '#shared/schemas/planning'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { activityLog, tasks } from '../db/schema'
+import { activityLog, savedFilters, tasks } from '../db/schema'
+import { listActivity } from './activity'
 import { setGuestProjects } from './members'
 import {
-  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, horizonOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
+  createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, getSavedFilter, healthOf, horizonOf, listCycles, listMilestones, listReleases, listSavedFilters,
+  updateMilestone, updateRelease, updateSavedFilter
 } from './planning'
-import { createProject } from './projects'
+import { createProject, updateProject } from './projects'
 import { createTask, listTasks, updateTask } from './tasks'
 
 const db = useTestDb()
@@ -65,15 +70,104 @@ describe('planning', () => {
     await expect(createCycle(db, outsider.id, outsiderWorkspace.id, { projectId: project.id, name: 'x', startDate: '2026-12-01', endDate: '2026-12-02' })).rejects.toMatchObject({ status: 404 })
     await expect(updateMilestone(db, outsider.id, outsiderWorkspace.id, foreign.id, { name: 'Stolen' })).rejects.toMatchObject({ status: 404 })
   })
+})
 
-  it('keeps saved filters personal', async () => {
+describe('saved views', () => {
+  const view = (input: Partial<z.input<typeof createSavedFilterSchema>> & { projectId: string | null }) => createSavedFilterSchema.parse({ name: 'View', filter: {}, ...input })
+  const loggedActions = async (workspaceId: string) => (await db.select({ action: activityLog.action }).from(activityLog)
+    .where(and(eq(activityLog.workspaceId, workspaceId), eq(activityLog.entityType, 'saved_filter')))
+    .orderBy(activityLog.createdAt)).map(row => row.action)
+
+  it('keeps personal views to their author, out of the activity log', async () => {
     const { owner, workspace, project } = await setup()
     const viewer = await addTestMember(db, workspace.id, 'viewer')
 
-    const filter = await createSavedFilter(db, viewer.id, workspace.id, { projectId: project.id, name: 'Mine', filter: { status: ['todo'], assigneeId: viewer.id } })
-    expect(await listSavedFilters(db, viewer.id, workspace.id, project.id)).toEqual([filter])
-    expect(await listSavedFilters(db, owner.id, workspace.id, project.id)).toEqual([])
-    await expect(deleteSavedFilter(db, owner.id, workspace.id, filter.id)).rejects.toMatchObject({ status: 404 })
+    const mine = await createSavedFilter(db, viewer.id, workspace.id, view({ projectId: project.id, name: 'Mine', filter: { status: ['todo'], assigneeId: viewer.id } }))
+    expect(mine).toMatchObject({ scope: 'personal', display: 'list', sort: null, layout: null })
+    expect(await listSavedFilters(db, viewer.id, workspace.id)).toEqual([{ ...mine, editable: true }])
+    expect(await listSavedFilters(db, owner.id, workspace.id)).toEqual([])
+    await expect(getSavedFilter(db, owner.id, workspace.id, mine.id)).rejects.toMatchObject({ status: 404 })
+    await expect(deleteSavedFilter(db, owner.id, workspace.id, mine.id)).rejects.toMatchObject({ status: 404 })
+
+    await updateSavedFilter(db, viewer.id, workspace.id, mine.id, { name: 'Todo' })
+    await deleteSavedFilter(db, viewer.id, workspace.id, mine.id)
+    expect(await loggedActions(workspace.id)).toEqual([])
+  })
+
+  it('shares views with the workspace, changed by their author or an admin', async () => {
+    const { owner, workspace, project } = await setup()
+    const author = await addTestMember(db, workspace.id, 'member')
+    const other = await addTestMember(db, workspace.id, 'member')
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const input = view({
+      projectId: project.id,
+      name: 'Bugs to triage',
+      scope: 'shared',
+      display: 'board',
+      filter: { status: ['backlog'], projectId: randomUUID() },
+      sort: { column: 'priority', desc: true },
+      layout: { order: ['title'], hidden: ['labels'], widths: {} }
+    })
+
+    await expect(createSavedFilter(db, viewer.id, workspace.id, input)).rejects.toMatchObject({ status: 403 })
+    const shared = await createSavedFilter(db, author.id, workspace.id, input)
+    expect(shared.filter).toEqual({ status: ['backlog'] })
+
+    expect(await listSavedFilters(db, viewer.id, workspace.id)).toMatchObject([{ id: shared.id, editable: false }])
+    expect(await listSavedFilters(db, owner.id, workspace.id)).toMatchObject([{ id: shared.id, editable: true }])
+    await expect(updateSavedFilter(db, other.id, workspace.id, shared.id, { name: 'Mine now' })).rejects.toMatchObject({ status: 403 })
+    await expect(deleteSavedFilter(db, viewer.id, workspace.id, shared.id)).rejects.toMatchObject({ status: 403 })
+
+    expect(await updateSavedFilter(db, author.id, workspace.id, shared.id, { sort: null })).toMatchObject({ sort: null, display: 'board' })
+    await updateSavedFilter(db, owner.id, workspace.id, shared.id, { scope: 'personal' })
+    expect(await listSavedFilters(db, other.id, workspace.id)).toEqual([])
+    expect(await listSavedFilters(db, author.id, workspace.id)).toMatchObject([{ id: shared.id, scope: 'personal' }])
+    await updateSavedFilter(db, author.id, workspace.id, shared.id, { scope: 'shared' })
+    await deleteSavedFilter(db, owner.id, workspace.id, shared.id)
+
+    expect(await loggedActions(workspace.id)).toEqual(['shared', 'updated', 'unshared', 'shared', 'deleted'])
+  })
+
+  it('shows views of every project, and hides those of projects out of reach', async () => {
+    const { owner, workspace, project } = await setup()
+    const secret = await createProject(db, owner.id, workspace.id, { key: 'SEC', name: 'Secret', description: '' })
+    await updateProject(db, owner.id, workspace.id, secret.id, { isPrivate: true })
+    const guest = await addTestMember(db, workspace.id, 'guest')
+    await setGuestProjects(db, owner.id, workspace.id, guest.id, [project.id])
+    const member = await addTestMember(db, workspace.id, 'member')
+
+    const everywhere = await createSavedFilter(db, owner.id, workspace.id, view({ projectId: null, name: 'Everywhere', scope: 'shared', filter: { projectId: project.id } }))
+    expect(everywhere.filter).toEqual({ projectId: project.id })
+    const hidden = await createSavedFilter(db, owner.id, workspace.id, view({ projectId: secret.id, name: 'Hidden', scope: 'shared' }))
+
+    expect((await listSavedFilters(db, member.id, workspace.id)).map(v => v.name)).toEqual(['Everywhere'])
+    expect((await listSavedFilters(db, guest.id, workspace.id)).map(v => v.name)).toEqual(['Everywhere'])
+    await expect(getSavedFilter(db, member.id, workspace.id, hidden.id)).rejects.toMatchObject({ status: 404 })
+    await expect(createSavedFilter(db, member.id, workspace.id, view({ projectId: secret.id }))).rejects.toMatchObject({ status: 404 })
+    expect((await listActivity(db, member.id, workspace.id, { limit: 10 })).filter(entry => entry.entityType === 'saved_filter').map(entry => entry.data.name)).toEqual(['Everywhere'])
+
+    const outsider = await createTestUser(db)
+    const outsiderWorkspace = await createTestWorkspace(db, outsider.id)
+    await expect(getSavedFilter(db, outsider.id, outsiderWorkspace.id, everywhere.id)).rejects.toMatchObject({ status: 404 })
+    await expect(updateSavedFilter(db, outsider.id, outsiderWorkspace.id, everywhere.id, { name: 'Stolen' })).rejects.toMatchObject({ status: 404 })
+    await expect(createSavedFilter(db, outsider.id, outsiderWorkspace.id, view({ projectId: project.id }))).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('reads a stored filter, sort or layout that no longer matches the schemas as the defaults', async () => {
+    const { owner, workspace, project } = await setup()
+    const [row] = await db.insert(savedFilters).values({
+      workspaceId: workspace.id,
+      userId: owner.id,
+      projectId: project.id,
+      name: 'Old',
+      filter: sql`'{"status":"todo","assigneeId":"nobody"}'::jsonb`,
+      sort: sql`'{"column":"title"}'::jsonb`,
+      layout: sql`'["ref"]'::jsonb`
+    }).returning({ id: savedFilters.id })
+
+    const defaults = { filter: {}, sort: null, layout: null }
+    expect(await getSavedFilter(db, owner.id, workspace.id, row!.id)).toMatchObject(defaults)
+    expect(await listSavedFilters(db, owner.id, workspace.id)).toMatchObject([{ name: 'Old', ...defaults }])
   })
 })
 
