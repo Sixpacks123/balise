@@ -1431,6 +1431,7 @@
   "memory": {
     "new": "New note",
     "edit": "Edit note",
+    "export": "Export Markdown",
     "empty": "No note yet",
     "emptyHelp": "Keep the facts, conventions and pitfalls worth knowing on this project. Agents read them with the task context and add their own.",
     "kind": "Type",

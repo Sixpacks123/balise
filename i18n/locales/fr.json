@@ -1431,6 +1431,7 @@
   "memory": {
     "new": "Nouvelle note",
     "edit": "Modifier la note",
+    "export": "Exporter en Markdown",
     "empty": "Aucune note pour l'instant",
     "emptyHelp": "Gardez les faits, conventions et pièges utiles à connaître sur ce projet. Les agents les lisent avec le contexte de la tâche et ajoutent les leurs.",
     "kind": "Type",

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1Note, v1RecallQuerySchema, v1RememberSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1Note, v1MemoryFile, v1RecallQuerySchema, v1RememberSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -53,6 +53,7 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/projects/{key}/decisions/{id}', summary: 'Update a decision, or mark it replaced with supersededBy', body: v1UpdateDecisionSchema, response: v1Decision },
   { method: 'get', path: '/projects/{key}/notes', summary: 'Recall the current notes of the project memory, most relevant to a task or words first, latest first otherwise', query: v1RecallQuerySchema, response: z.array(v1Note) },
   { method: 'post', path: '/projects/{key}/notes', summary: 'Remember a fact, convention or pitfall in the project memory, shared with the team and its agents', body: v1RememberSchema, response: v1Note, status: 201 },
+  { method: 'get', path: '/projects/{key}/memory', summary: 'Export the current memory of the project as Markdown files: conventions, facts and pitfalls, and decisions not superseded', response: z.array(v1MemoryFile) },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },
