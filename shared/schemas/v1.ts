@@ -6,6 +6,7 @@ import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSch
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
+import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -430,6 +431,63 @@ export const v1EpicDetail = v1Epic.extend({
   tasks: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks directly in this epic')
 })
 
+export const v1WebhookParamsSchema = z.object({
+  id: z.uuid()
+})
+
+export const v1CreateWebhookSchema = createWebhookSchema.omit({ projectIds: true }).extend({
+  url: createWebhookSchema.shape.url.describe('Receives a POST for each event. Private addresses are refused.'),
+  projects: z.array(projectKeySchema).max(500).default([]).describe('Project keys; empty for every project')
+})
+
+export const v1UpdateWebhookSchema = updateWebhookSchema.omit({ projectIds: true }).extend({
+  projects: z.array(projectKeySchema).max(500).optional().describe('Replaces the projects; empty for every project'),
+  enabled: updateWebhookSchema.shape.enabled.describe('true turns back on a webhook disabled after failures')
+})
+
+export const v1Webhook = z.object({
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+  events: z.array(z.enum(webhookEvents)),
+  projects: z.array(z.string()).describe('Project keys; empty for every project'),
+  enabled: z.boolean(),
+  failures: z.number().describe('Deliveries failed after every retry, in a row'),
+  disabledReason: z.string().nullable()
+})
+
+export const v1WebhookCreated = v1Webhook.extend({
+  secret: z.string().describe('HMAC key of X-Balise-Signature. Shown once.')
+})
+
+export const v1WebhookDelivery = z.object({
+  id: z.string(),
+  event: z.string(),
+  status: z.enum(['pending', 'success', 'failed']),
+  attempts: z.number(),
+  http: z.number().nullable().describe('HTTP status of the last attempt'),
+  ms: z.number().nullable().describe('Duration of the last attempt'),
+  error: z.string().nullable(),
+  at: z.string(),
+  next: z.string().nullable().describe('Next attempt of a pending delivery')
+})
+
+const webhookHead = {
+  at: z.string().describe('Time of the event'),
+  actor: z.string().nullable().describe('Email of the member, null for GitLab or Balise itself')
+}
+
+/** Bodies POSTed to webhooks, by event. The task is read when the delivery is queued, about a minute after the event. */
+export const v1WebhookPayloads = {
+  'task.created': z.object({ event: z.literal('task.created'), ...webhookHead, task: v1Task }),
+  'task.updated': z.object({ event: z.literal('task.updated'), ...webhookHead, task: v1Task, changes: z.array(z.string()).describe('Changed fields') }),
+  'task.done': z.object({ event: z.literal('task.done'), ...webhookHead, task: v1Task, changes: z.array(z.string()) }),
+  'task.deleted': z.object({ event: z.literal('task.deleted'), ...webhookHead, task: z.object({ ref: z.string(), title: z.string() }) }),
+  'comment.created': z.object({ event: z.literal('comment.created'), ...webhookHead, task: v1Task, comment: v1Comment }),
+  'release.released': z.object({ event: z.literal('release.released'), ...webhookHead, project: z.string().nullable().describe('Project key'), release: v1Release }),
+  'ping': z.object({ event: z.literal('ping'), at: z.string(), webhook: z.string().describe('Webhook name') })
+}
+
 const riskLevel = z.enum(riskLevels)
 const planName = z.string().trim().min(1)
 
@@ -572,3 +630,5 @@ export type V1CreateDecision = z.output<typeof v1CreateDecisionSchema>
 export type V1UpdateDecision = z.output<typeof v1UpdateDecisionFields>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
+export type V1CreateWebhook = z.output<typeof v1CreateWebhookSchema>
+export type V1UpdateWebhook = z.output<typeof v1UpdateWebhookSchema>
