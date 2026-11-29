@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
+import { createTaskTemplateSchema } from '#shared/schemas/templates'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { listLabels as listWorkspaceLabels } from '../services/labels'
+import { createProjectTemplate, createTaskTemplate } from '../services/templates'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, listTemplates, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -11,7 +14,7 @@ async function setup() {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
   const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
-  await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development' })
+  await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development', template: null })
   await createLabel(db, auth, { name: 'bug', color: 'error' })
   return { owner, workspace, auth }
 }
@@ -202,6 +205,26 @@ describe('api v1', () => {
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Plan', cycle: 'q1' }))
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ cycle: 'Q1' })
     expect((await getRoadmap(db, auth, 'BAL')).cycles).toEqual([{ name: 'Q1', start: '2027-01-01', end: '2027-03-31', shared: true, done: 0, total: 1 }])
+  })
+
+  it('lists templates and creates tasks and projects from them by name', async () => {
+    const { owner, workspace, auth } = await setup()
+    const [bug] = await listWorkspaceLabels(db, owner.id, workspace.id)
+    await createTaskTemplate(db, owner.id, workspace.id, createTaskTemplateSchema.parse({ name: 'Bug', titlePrefix: '[Bug] ', description: '## Steps', priority: 'high', labelIds: [bug!.id], subtasks: ['Reproduce'] }))
+    await createMilestone(db, auth, 'BAL', { name: 'Beta', description: '', target: null })
+    await createProjectTemplate(db, owner.id, workspace.id, { projectId: (await listWorkspaceProjects(db, owner.id, workspace.id))[0]!.id, name: 'Product', description: '' })
+
+    expect(await listTemplates(db, auth)).toEqual({
+      tasks: [{ name: 'Bug', prefix: '[Bug] ', description: '## Steps', priority: 'high', labels: ['bug'], subtasks: ['Reproduce'] }],
+      projects: [{ name: 'Product', description: '', milestones: 1, tasks: 0 }]
+    })
+
+    expect(await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Login fails', template: 'bug' }))).toMatchObject({ ref: 'BAL-1', title: '[Bug] Login fails', priority: 'high', labels: ['bug'], description: '## Steps' })
+    expect(await getTask(db, auth, 'BAL-2')).toMatchObject({ parent: 'BAL-1', title: 'Reproduce' })
+    await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x', template: 'Spike' }))).rejects.toMatchObject({ status: 400, message: 'Unknown task template Spike. Templates: Bug' })
+
+    await createProject(db, auth, { key: 'NEW', name: 'New', description: '', kind: 'development', template: 'product' })
+    expect(await getRoadmap(db, auth, 'NEW')).toMatchObject({ milestones: [{ name: 'Beta' }] })
   })
 
   it('explains unknown members and labels', async () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { createTaskSchema, type CreateTaskInput } from '#shared/schemas/tasks'
+import { applyTaskTemplate } from '#shared/schemas/templates'
 
 const props = defineProps<{
   project: ProjectItem
@@ -17,12 +18,25 @@ const toast = useToast()
 const { t } = useI18n()
 
 function initial(): CreateTaskInput {
-  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
+  const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [], templateId: undefined }
   return Object.assign(task, props.defaults)
 }
 
 const state = reactive(initial())
 const { similar } = useSimilarTasks(() => state.title)
+
+const { templates } = useTaskTemplates()
+const templateItems = computed(() => templates.value.map(template => ({ label: template.name, value: template.id })))
+
+/** Fills the form from a template, replacing what the previous one filled. */
+function pickTemplate(templateId: string | null) {
+  const previous = templates.value.find(template => template.id === state.templateId)
+  const template = templates.value.find(template => template.id === templateId)
+  const { description, priority, labelIds } = initial()
+  const title = previous && state.title.startsWith(previous.titlePrefix) ? state.title.slice(previous.titlePrefix.length) : state.title
+  const fields = { title, description, priority, labelIds }
+  Object.assign(state, template ? applyTaskTemplate(template, fields) : fields, { templateId: template?.id })
+}
 watch([() => props.project.id, () => props.defaults], () => Object.assign(state, initial()))
 
 async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
@@ -46,6 +60,17 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
         class="space-y-4"
         @submit="onSubmit"
       >
+        <UFormField v-if="!state.parentId && templateItems.length" :label="t('tasks.template.label')" name="templateId">
+          <USelectMenu
+            :model-value="state.templateId"
+            :items="templateItems"
+            value-key="value"
+            :placeholder="t('tasks.template.none')"
+            clear
+            class="w-full"
+            @update:model-value="pickTemplate"
+          />
+        </UFormField>
         <UFormField :label="t('tasks.fields.title')" name="title">
           <UInput v-model="state.title" class="w-full" autofocus />
         </UFormField>

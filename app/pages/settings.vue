@@ -25,6 +25,10 @@ const links = computed(() => [{
   icon: 'i-lucide-tag',
   to: '/settings/labels'
 }, {
+  label: t('settings.nav.templates'),
+  icon: 'i-lucide-layout-template',
+  to: '/settings/templates'
+}, {
   label: t('settings.nav.calendar'),
   icon: 'i-lucide-calendar-sync',
   to: '/settings/calendar'

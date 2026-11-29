@@ -284,6 +284,16 @@
       "deleted": "{actor} deleted webhook {name}",
       "secret_renewed": "{actor} renewed the secret of webhook {name}",
       "disabled": "Webhook {name} was disabled after repeated failures"
+    },
+    "task_template": {
+      "created": "{actor} created task template {name}",
+      "updated": "{actor} updated task template {name}",
+      "deleted": "{actor} deleted task template {name}"
+    },
+    "project_template": {
+      "created": "{actor} created project template {name}",
+      "updated": "{actor} updated project template {name}",
+      "deleted": "{actor} deleted project template {name}"
     }
   },
   "projects": {
@@ -330,6 +340,11 @@
       "all": "All projects",
       "allKinds": "All types",
       "empty": "No project matches these filters"
+    },
+    "template": {
+      "label": "Template",
+      "none": "Empty project",
+      "help": "The project starts with the milestones and tasks of the template."
     }
   },
   "filters": {
@@ -496,6 +511,10 @@
       "moveUp": "Move {column} left",
       "moveDown": "Move {column} right",
       "reset": "Reset columns"
+    },
+    "template": {
+      "label": "Template",
+      "none": "No template"
     }
   },
   "gitlab": {
@@ -955,7 +974,8 @@
       "tokens": "API tokens",
       "calendar": "Calendar",
       "agents": "Agents",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "templates": "Templates"
     },
     "general": {
       "title": "Workspace",
@@ -1132,6 +1152,32 @@
         "pending": "Pending",
         "failed": "Failed"
       }
+    },
+    "templates": {
+      "actions": "Template actions",
+      "task": {
+        "title": "Task templates",
+        "description": "Bugs, spikes or releases: a template fills a new task with its title prefix, description, priority and labels, and creates its subtasks.",
+        "create": "New task template",
+        "edit": "Edit task template",
+        "addDefaults": "Add default templates",
+        "empty": "No task template yet.",
+        "titlePrefix": "Title prefix",
+        "titlePrefixHelp": "Put before the title of the task, e.g. [Bug] followed by a space.",
+        "descriptionHelp": "Markdown, filled in the description of the task.",
+        "subtasksHelp": "One subtask per line, created with the task.",
+        "summary": "Prefix {prefix} · subtasks: {count}"
+      },
+      "project": {
+        "title": "Project templates",
+        "description": "Made from a project, in its settings: milestones with their dates relative to the creation day, tasks and subtasks, without assignees or due dates.",
+        "empty": "No project template yet. An admin makes one from the settings of a project.",
+        "edit": "Edit project template",
+        "fromProject": "Create a template from this project",
+        "fromProjectDescription": "The template copies the milestones, tasks, subtasks and labels of the project as they are today. Canceled tasks are left out.",
+        "created": "Template created",
+        "summary": "Milestones: {milestones} · tasks: {tasks}"
+      }
     }
   },
   "roadmap": {
@@ -1208,6 +1254,11 @@
       "title": "Project lead",
       "description": "The person in charge, shown on the Projects page.",
       "none": "No lead"
+    },
+    "template": {
+      "title": "Template",
+      "description": "Reuse this project as a starting point for the next ones.",
+      "create": "Create a template"
     }
   },
   "epics": {

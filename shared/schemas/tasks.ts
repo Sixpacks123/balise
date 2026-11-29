@@ -48,7 +48,8 @@ export const createTaskSchema = z.object({
   milestoneId: z.uuid().nullable().default(null),
   cycleId: z.uuid().nullable().default(null),
   epicId: z.uuid().nullable().optional(),
-  releaseIds: z.array(z.uuid()).max(20).default([])
+  releaseIds: z.array(z.uuid()).max(20).default([]),
+  templateId: z.uuid().optional().describe('Task template whose subtasks are created with the task; the other fields of the template are filled by the caller')
 })
 
 export const updateTaskSchema = z.object({

@@ -32,7 +32,8 @@ export const v1CreateTaskSchema = z.object({
   milestone: z.string().trim().min(1).nullable().default(null).describe('Milestone name in the project'),
   cycle: z.string().trim().min(1).nullable().default(null).describe('Cycle name in the project'),
   epic: z.string().trim().min(1).max(200).nullable().default(null).describe('Epic id or title, in the same project'),
-  releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project')
+  releases: z.array(z.string().trim().min(1)).max(20).default([]).describe('Release names in the project'),
+  template: z.string().trim().min(1).max(100).nullable().default(null).describe('Task template name: prefixes the title, fills an empty description and a priority left at none, adds its labels and creates its subtasks')
 })
 
 export const v1UpdateTaskSchema = z.object({
@@ -76,7 +77,8 @@ export const v1CreateProjectSchema = z.object({
   key: projectKeySchema.describe('2 to 10 letters or digits, used in task references'),
   name: z.string().trim().min(1).max(100),
   description: z.string().max(5000).default(''),
-  kind: z.enum(projectKinds).default('development').describe('general turns off cycles, GitLab and releases, for work outside software development')
+  kind: z.enum(projectKinds).default('development').describe('general turns off cycles, GitLab and releases, for work outside software development'),
+  template: z.string().trim().min(1).max(100).nullable().default(null).describe('Project template name: the project starts with its milestones, dated from today, and its tasks')
 })
 
 export const v1CreateLabelSchema = z.object({
@@ -134,6 +136,23 @@ export const v1Member = z.object({
 export const v1Label = z.object({
   name: z.string(),
   color: z.enum(labelColors)
+})
+
+export const v1Templates = z.object({
+  tasks: z.array(z.object({
+    name: z.string(),
+    prefix: z.string().describe('Put before the title'),
+    description: z.string().describe('Markdown filled in an empty description'),
+    priority,
+    labels: z.array(z.string()),
+    subtasks: z.array(z.string()).describe('Titles of the subtasks created with the task')
+  })).describe('Use with create_task template'),
+  projects: z.array(z.object({
+    name: z.string(),
+    description: z.string(),
+    milestones: z.number().int(),
+    tasks: z.number().int().describe('Tasks and subtasks')
+  })).describe('Use with create project template')
 })
 
 export const v1Task = z.object({

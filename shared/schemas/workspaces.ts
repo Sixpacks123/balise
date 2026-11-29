@@ -1,14 +1,17 @@
 import * as z from 'zod'
+import { templateLocales } from './templates'
 
 export const roles = ['owner', 'admin', 'member', 'guest', 'viewer'] as const
 export type Role = typeof roles[number]
 export const tokenScopes = ['read', 'write'] as const
 
-export const createWorkspaceSchema = z.object({
+export const renameWorkspaceSchema = z.object({
   name: z.string().trim().min(1).max(100)
 })
 
-export const renameWorkspaceSchema = createWorkspaceSchema
+export const createWorkspaceSchema = renameWorkspaceSchema.extend({
+  locale: z.enum(templateLocales).default('en').describe('Language of the default task templates')
+})
 
 export const transferOwnershipSchema = z.object({
   userId: z.uuid()
@@ -53,6 +56,7 @@ export const tokenParamsSchema = workspaceParamsSchema.extend({
 })
 
 export type CreateWorkspaceInput = z.output<typeof createWorkspaceSchema>
+export type RenameWorkspaceInput = z.output<typeof renameWorkspaceSchema>
 export type AddMemberInput = z.output<typeof addMemberSchema>
 export const tokenListQuerySchema = z.object({
   all: z.stringbool().optional()

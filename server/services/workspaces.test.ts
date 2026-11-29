@@ -9,8 +9,8 @@ describe('workspaces', () => {
   it('makes the creator owner and lists only the user\'s workspaces', async () => {
     const user = await createTestUser(db)
     const other = await createTestUser(db)
-    const workspace = await createWorkspace(db, user.id, { name: 'Équipe Produit' })
-    await createWorkspace(db, other.id, { name: 'Other' })
+    const workspace = await createWorkspace(db, user.id, { name: 'Équipe Produit', locale: 'en' })
+    await createWorkspace(db, other.id, { name: 'Other', locale: 'en' })
 
     expect(workspace.slug).toMatch(/^equipe-produit-[0-9a-f]{6}$/)
     expect(await getMemberRole(db, workspace.id, user.id)).toBe('owner')
@@ -21,7 +21,7 @@ describe('workspaces', () => {
 describe('workspace settings', () => {
   it('lets admins rename, and only owners transfer or delete', async () => {
     const owner = await createTestUser(db)
-    const workspace = await createWorkspace(db, owner.id, { name: 'Old' })
+    const workspace = await createWorkspace(db, owner.id, { name: 'Old', locale: 'en' })
     const admin = await addTestMember(db, workspace.id, 'admin')
     const member = await addTestMember(db, workspace.id, 'member')
 
@@ -34,7 +34,7 @@ describe('workspace settings', () => {
 
   it('transfers ownership to a member and keeps the old owner as admin', async () => {
     const owner = await createTestUser(db)
-    const workspace = await createWorkspace(db, owner.id, { name: 'Team' })
+    const workspace = await createWorkspace(db, owner.id, { name: 'Team', locale: 'en' })
     const member = await addTestMember(db, workspace.id, 'member')
     const outsider = await createTestUser(db)
 
@@ -47,7 +47,7 @@ describe('workspace settings', () => {
 
   it('deletes the workspace and everything in it', async () => {
     const owner = await createTestUser(db)
-    const workspace = await createWorkspace(db, owner.id, { name: 'Gone' })
+    const workspace = await createWorkspace(db, owner.id, { name: 'Gone', locale: 'en' })
 
     await deleteWorkspace(db, owner.id, workspace.id)
 

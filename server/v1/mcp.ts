@@ -17,7 +17,7 @@ To work on a task, call start_task. When it returns a branch, run git fetch and 
 Then call submit_task with what you did. Never merge: a person reviews the merge request.
 Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
 Results leave out empty fields: a missing field is null or empty.
-Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
+Split a task into subtasks with create_task and parent (one level only). For a recurring kind of task (bug, spike, release), pass a template from list_templates to create_task. Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
@@ -62,6 +62,12 @@ const tools: Record<string, Tool> = {
     input: none,
     access: 'read',
     run: (db, a) => ops.listLabels(db, a)
+  },
+  list_templates: {
+    description: 'Task templates (title prefix, description, priority, labels, subtasks) and project templates of the workspace.',
+    input: none,
+    access: 'read',
+    run: (db, a) => ops.listTemplates(db, a)
   },
   search_tasks: {
     description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
@@ -205,7 +211,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateDecisionFields> & { key: string, id: string }) => ops.updateDecision(db, a, key, id, args)
   },
   create_task: {
-    description: 'Create a task in a project. Labels must already exist.',
+    description: 'Create a task in a project. Labels must already exist. With template, the task takes the prefix, description, priority and labels of that task template, and its subtasks are created.',
     input: v1CreateTaskSchema,
     access: 'contribute',
     run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => brief(ops.createTask(db, a, args))

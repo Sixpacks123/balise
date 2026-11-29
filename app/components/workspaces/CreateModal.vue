@@ -4,12 +4,12 @@ import { createWorkspaceSchema, type CreateWorkspaceInput } from '#shared/schema
 
 const open = defineModel<boolean>('open', { default: false })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { create } = useWorkspaces()
 const state = reactive({ name: '' })
 
 async function onSubmit(event: FormSubmitEvent<CreateWorkspaceInput>) {
-  await create(event.data)
+  await create({ ...event.data, locale: locale.value })
   state.name = ''
   open.value = false
 }
