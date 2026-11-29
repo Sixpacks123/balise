@@ -16,7 +16,8 @@ const icons: Record<NotificationItem['kind'], string> = {
   pipeline_failed: 'i-lucide-circle-x',
   agent_submitted: 'i-lucide-bot',
   approval_requested: 'i-lucide-stamp',
-  approval_decided: 'i-lucide-badge-check'
+  approval_decided: 'i-lucide-badge-check',
+  webhook_disabled: 'i-lucide-webhook-off'
 }
 
 function describe(notification: NotificationItem) {
@@ -24,12 +25,18 @@ function describe(notification: NotificationItem) {
 }
 
 function heading(notification: NotificationItem) {
+  if (notification.webhook) {
+    return notification.webhook
+  }
   return notification.mergeRequest
     ? `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
     : `${notification.ref} ${notification.title}`
 }
 
 function target(notification: NotificationItem) {
+  if (notification.webhook) {
+    return '/settings/webhooks'
+  }
   return notification.mergeRequest ? notification.mergeRequest.url : taskPath(notification.ref!)
 }
 </script>
