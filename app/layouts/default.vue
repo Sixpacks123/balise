@@ -125,6 +125,11 @@ const groups = computed(() => [...!term.value && recents.value.length
         to: taskPath(task.ref)
       }))
     }, {
+      id: 'comments',
+      label: t('search.comments'),
+      ignoreFilter: true,
+      items: results.value.comments.map(comment => ({ label: comment.excerpt, description: comment.title, suffix: comment.taskRef, icon: 'i-lucide-message-square', to: taskPath(comment.taskRef) }))
+    }, {
       id: 'projects',
       label: t('search.projects'),
       ignoreFilter: true,
@@ -134,6 +139,16 @@ const groups = computed(() => [...!term.value && recents.value.length
       label: t('search.milestones'),
       ignoreFilter: true,
       items: results.value.milestones.map(milestone => ({ label: milestone.name, suffix: milestone.projectKey, icon: 'i-lucide-milestone', to: `/projects/${milestone.projectKey}/roadmap` }))
+    }, {
+      id: 'decisions',
+      label: t('search.decisions'),
+      ignoreFilter: true,
+      items: results.value.decisions.map(decision => ({ label: decision.title, description: decision.excerpt, suffix: decision.projectKey, icon: 'i-lucide-gavel', to: `/projects/${decision.projectKey}/registers?tab=decisions` }))
+    }, {
+      id: 'notes',
+      label: t('search.notes'),
+      ignoreFilter: true,
+      items: results.value.notes.map(note => ({ label: note.excerpt, suffix: note.projectKey, icon: 'i-lucide-brain', to: `/projects/${note.projectKey}/memory` }))
     }, {
       id: 'members',
       label: t('search.members'),

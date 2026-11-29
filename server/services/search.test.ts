@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { createNoteSchema } from '#shared/schemas/memory'
+import { createDecisionSchema } from '#shared/schemas/registers'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { addComment } from './comments'
 import { setGuestProjects } from './members'
+import { createNote } from './memory'
 import { createMilestone } from './planning'
 import { createProject } from './projects'
+import { createDecision } from './registers'
 import { search } from './search'
 import { createTask } from './tasks'
 
@@ -49,17 +54,40 @@ describe('search', () => {
     expect((await search(db, owner.id, workspace.id, { q: owner.email.slice(0, 8), limit: 8 })).members).toMatchObject([{ userId: owner.id }])
   })
 
+  it('finds comments, decisions and current notes, with an excerpt around the match', async () => {
+    const { owner, workspace, project } = await setup()
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Search' })
+    await addComment(db, owner.id, workspace.id, task.id, 'Long ago, in the first weeks of the project, we tried several things before settling on this. PostgreSQL full text search is enough for now.')
+    await createDecision(db, owner.id, workspace.id, createDecisionSchema.parse({ projectId: project.id, title: 'Search engine', context: 'Elasticsearch is heavy', decision: 'Keep PostgreSQL' }))
+    const old = await createNote(db, owner.id, workspace.id, createNoteSchema.parse({ projectId: project.id, body: 'Tests run on PostgreSQL 15' }))
+    await createNote(db, owner.id, workspace.id, createNoteSchema.parse({ projectId: project.id, kind: 'convention', body: 'Tests run on PostgreSQL 16', replacesId: old.id }))
+
+    const results = await search(db, owner.id, workspace.id, { q: 'postgre', limit: 8 })
+    expect(results.tasks).toHaveLength(0)
+    expect(results.comments).toMatchObject([{ taskRef: 'BAL-1', title: 'Search', excerpt: expect.stringContaining('PostgreSQL full text search') }])
+    expect(results.comments[0]!.excerpt).not.toContain('Long ago')
+    expect(results.decisions).toMatchObject([{ projectKey: 'BAL', title: 'Search engine', status: 'proposed', excerpt: 'Elasticsearch is heavy Keep PostgreSQL' }])
+    expect(results.notes).toMatchObject([{ projectKey: 'BAL', kind: 'convention', excerpt: 'Tests run on PostgreSQL 16' }])
+    expect((await search(db, owner.id, workspace.id, { q: 'search engine', limit: 8 })).decisions).toHaveLength(1)
+  })
+
   it('stays within the workspace and the projects of a guest', async () => {
     const { owner, workspace, project } = await setup()
     const hidden = await createProject(db, owner.id, workspace.id, { key: 'HID', name: 'Hidden', description: '' })
     await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Shared roadmap' })
-    await createTask(db, owner.id, workspace.id, { ...base, projectId: hidden.id, title: 'Secret roadmap' })
+    const secret = await createTask(db, owner.id, workspace.id, { ...base, projectId: hidden.id, title: 'Secret roadmap' })
+    await addComment(db, owner.id, workspace.id, secret.id, 'The roadmap slips')
+    await createDecision(db, owner.id, workspace.id, createDecisionSchema.parse({ projectId: hidden.id, title: 'Roadmap freeze' }))
+    await createNote(db, owner.id, workspace.id, createNoteSchema.parse({ projectId: hidden.id, body: 'The roadmap lives in Balise' }))
     const guest = await addTestMember(db, workspace.id, 'guest')
     await setGuestProjects(db, owner.id, workspace.id, guest.id, [project.id])
 
     const visible = await search(db, guest.id, workspace.id, { q: 'roadmap', limit: 8 })
     expect(visible.tasks.map(task => task.title)).toEqual(['Shared roadmap'])
+    expect([...visible.comments, ...visible.decisions, ...visible.notes]).toHaveLength(0)
     expect((await search(db, guest.id, workspace.id, { q: 'hidden', limit: 8 })).projects).toHaveLength(0)
+    const other = await createTestWorkspace(db, owner.id)
+    expect(await search(db, owner.id, other.id, { q: 'roadmap', limit: 8 })).toMatchObject({ comments: [], decisions: [], notes: [] })
 
     const outsider = await createTestUser(db)
     await expect(search(db, outsider.id, workspace.id, { q: 'roadmap', limit: 8 })).rejects.toMatchObject({ status: 404 })

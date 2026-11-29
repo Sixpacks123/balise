@@ -77,7 +77,8 @@ export const comments = pgTable('comments', {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
-  index().on(t.taskId, t.createdAt)
+  index().on(t.taskId, t.createdAt),
+  index('comments_search_idx').using('gin', sql`to_tsvector('simple', ${t.body})`)
 ])
 
 export const taskDependencies = pgTable('task_dependencies', {

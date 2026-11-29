@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RecallQuerySchema, v1RememberSchema, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RecallQuerySchema, v1RememberSchema, v1SearchQuerySchema, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -15,7 +15,7 @@ update_task to change status, assignee or labels, and comment_task to report pro
 An agent works for the person given by whoami owner, and takes that person's tasks without force.
 To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
 Then call submit_task with what you did. Never merge: a person reviews the merge request.
-Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
+Save tokens: get_task_context reads a task with all it needs in one call; search finds words in tasks, decisions, notes and comments instead of listing them; search_tasks takes fields and returns next for paging; writes answer with the compact task.
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
@@ -72,6 +72,12 @@ const tools: Record<string, Tool> = {
     }),
     access: 'read',
     run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
+  },
+  search: {
+    description: 'Full text search of the workspace: tasks, decisions, current notes of the project memory and comments matching every word, best first within each type. Each result gives its type, ref (task reference, or decision or note id), project and a short excerpt; read more with get_task, list_decisions or recall.',
+    input: v1SearchQuerySchema,
+    access: 'read',
+    run: (db, a, query: z.output<typeof v1SearchQuerySchema>) => ops.search(db, a, query)
   },
   get_task: {
     description: 'A task with its description and latest comments (commentCount tells how many there are).',

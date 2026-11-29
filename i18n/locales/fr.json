@@ -692,10 +692,13 @@
     "fromForm": "Formulaire public {form}"
   },
   "search": {
-    "placeholder": "Rechercher des tâches, projets, jalons, membres...",
+    "placeholder": "Rechercher des tâches, commentaires, décisions, notes, projets...",
     "tasks": "Tâches",
+    "comments": "Commentaires",
     "projects": "Projets",
     "milestones": "Jalons",
+    "decisions": "Décisions",
+    "notes": "Notes",
     "members": "Membres"
   },
   "bulk": {

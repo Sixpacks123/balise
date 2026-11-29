@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { type AnyPgColumn, date, index, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { decisionStatuses, riskLevels, riskStatuses } from '../../../shared/schemas/registers'
 import { milestones, releases } from './planning'
@@ -47,7 +48,8 @@ export const decisions = pgTable('decisions', {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
-  index().on(t.workspaceId, t.projectId)
+  index().on(t.workspaceId, t.projectId),
+  index('decisions_search_idx').using('gin', sql`to_tsvector('simple', ${t.title} || ' ' || ${t.context} || ' ' || ${t.decision})`)
 ])
 
 export const decisionTasks = pgTable('decision_tasks', {

@@ -692,10 +692,13 @@
     "fromForm": "Public form {form}"
   },
   "search": {
-    "placeholder": "Search tasks, projects, milestones, members...",
+    "placeholder": "Search tasks, comments, decisions, notes, projects...",
     "tasks": "Tasks",
+    "comments": "Comments",
     "projects": "Projects",
     "milestones": "Milestones",
+    "decisions": "Decisions",
+    "notes": "Notes",
     "members": "Members"
   },
   "bulk": {

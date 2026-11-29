@@ -1,12 +1,20 @@
-import { and, asc, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, isNull, ne, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import type { SearchQuery } from '#shared/schemas/search'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import { escapeLike, type Db } from '../db'
-import { members, milestones, projects, tasks, users } from '../db/schema'
+import { comments, decisions, members, milestones, notes, projects, tasks, users } from '../db/schema'
 import { requireReader } from './access'
 
-// Same expression as the `tasks_search_idx` index, so that PostgreSQL can use it.
+// Same expressions as the `*_search_idx` indexes, so that PostgreSQL can use them.
 const taskDocument = sql`to_tsvector('simple', ${tasks.title} || ' ' || ${tasks.description})`
+const commentDocument = sql`to_tsvector('simple', ${comments.body})`
+const decisionDocument = sql`to_tsvector('simple', ${decisions.title} || ' ' || ${decisions.context} || ' ' || ${decisions.decision})`
+const noteDocument = sql`to_tsvector('simple', ${notes.body})`
+
+/** A few words of the text, from its best match, without markup. */
+function excerpt(text: AnyColumn | SQL, tsquery: SQL) {
+  return sql<string>`trim(ts_headline('simple', ${text}, ${tsquery}, 'MaxWords=20, MinWords=12, ShortWord=0, StartSel="", StopSel=""'))`
+}
 
 /** Every word of the query, as a prefix: `fix log` finds "Fix login". */
 function prefixQuery(q: string) {
@@ -22,7 +30,7 @@ export async function search(db: Db, actorId: string, workspaceId: string, query
   const tsquery = sql`to_tsquery('simple', ${words ?? ''})`
   const refMatch = ref ? and(eq(projects.key, ref[1]!), eq(tasks.number, Number(ref[2]))) : undefined
 
-  const [taskRows, projectRows, milestoneRows, memberRows] = await Promise.all([
+  const [taskRows, commentRows, decisionRows, noteRows, projectRows, milestoneRows, memberRows] = await Promise.all([
     words || refMatch
       ? db
           .select({ id: tasks.id, projectKey: projects.key, number: tasks.number, title: tasks.title, status: tasks.status })
@@ -39,6 +47,34 @@ export async function search(db: Db, actorId: string, workspaceId: string, query
             ...words ? [desc(sql`ts_rank(${taskDocument}, ${tsquery})`)] : [],
             desc(tasks.updatedAt)
           ])
+          .limit(query.limit)
+      : [],
+    words
+      ? db
+          .select({ id: comments.id, projectKey: projects.key, number: tasks.number, title: tasks.title, excerpt: excerpt(comments.body, tsquery) })
+          .from(comments)
+          .innerJoin(tasks, and(eq(tasks.id, comments.taskId), eq(tasks.workspaceId, workspaceId)))
+          .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
+          .where(and(eq(comments.workspaceId, workspaceId), isNull(projects.archivedAt), visible(tasks.projectId), sql`${commentDocument} @@ ${tsquery}`))
+          .orderBy(desc(sql`ts_rank(${commentDocument}, ${tsquery})`), desc(comments.createdAt))
+          .limit(query.limit)
+      : [],
+    words
+      ? db
+          .select({ id: decisions.id, projectKey: projects.key, title: decisions.title, status: decisions.status, excerpt: excerpt(sql`${decisions.context} || ' ' || ${decisions.decision}`, tsquery) })
+          .from(decisions)
+          .innerJoin(projects, and(eq(projects.id, decisions.projectId), eq(projects.workspaceId, workspaceId)))
+          .where(and(eq(decisions.workspaceId, workspaceId), isNull(projects.archivedAt), visible(decisions.projectId), sql`${decisionDocument} @@ ${tsquery}`))
+          .orderBy(desc(sql`ts_rank(${decisionDocument}, ${tsquery})`), desc(decisions.updatedAt))
+          .limit(query.limit)
+      : [],
+    words
+      ? db
+          .select({ id: notes.id, projectKey: projects.key, kind: notes.kind, excerpt: excerpt(notes.body, tsquery) })
+          .from(notes)
+          .innerJoin(projects, and(eq(projects.id, notes.projectId), eq(projects.workspaceId, workspaceId)))
+          .where(and(eq(notes.workspaceId, workspaceId), isNull(projects.archivedAt), isNull(notes.supersededById), visible(notes.projectId), sql`${noteDocument} @@ ${tsquery}`))
+          .orderBy(desc(sql`ts_rank(${noteDocument}, ${tsquery})`), desc(notes.createdAt))
           .limit(query.limit)
       : [],
     db
@@ -65,6 +101,9 @@ export async function search(db: Db, actorId: string, workspaceId: string, query
 
   return {
     tasks: taskRows.map(({ projectKey, number, ...row }) => ({ ...row, ref: `${projectKey}-${number}`, projectKey })),
+    comments: commentRows.map(({ projectKey, number, ...row }) => ({ ...row, taskRef: `${projectKey}-${number}`, projectKey })),
+    decisions: decisionRows,
+    notes: noteRows,
     projects: projectRows,
     milestones: milestoneRows,
     members: memberRows
