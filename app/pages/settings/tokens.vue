@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
+import { toolProfiles } from '#shared/schemas/agents'
 import { createTokenSchema, tokenExpirations, tokenScopes, type CreateTokenInput } from '#shared/schemas/workspaces'
 
 const { current } = useWorkspaces()
@@ -10,7 +11,8 @@ const { tokens, create, revoke } = useTokens(showAll)
 const toast = useToast()
 const { t, locale } = useI18n()
 
-const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'], expiresInDays: 90 })
+const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'], toolProfile: 'full', expiresInDays: 90 })
+const profileItems = computed(() => toolProfiles.map(profile => ({ label: t(`settings.toolProfile.name.${profile}`), description: t(`settings.toolProfile.hint.${profile}`), value: profile })))
 const expirationItems = computed(() => [...tokenExpirations.map(days => ({ label: t('settings.tokens.days', { count: days }), value: days })), { label: t('settings.tokens.never'), value: null }])
 const STALE_MS = 90 * 24 * 3600 * 1000
 
@@ -77,6 +79,9 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
         <UFormField :label="t('settings.tokens.scopes')" name="scopes">
           <UCheckboxGroup v-model="state.scopes" :items="[...tokenScopes]" orientation="horizontal" />
         </UFormField>
+        <UFormField :label="t('settings.toolProfile.label')" name="toolProfile">
+          <USelect v-model="state.toolProfile" :items="profileItems" class="w-40" />
+        </UFormField>
         <UFormField :label="t('settings.tokens.expiresAfter')" name="expiresInDays">
           <USelect v-model="state.expiresInDays" :items="expirationItems" class="w-32" />
         </UFormField>
@@ -131,7 +136,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
               />
             </p>
             <p class="text-muted">
-              {{ token.scopes.join(', ') }} · {{ token.lastUsedAt ? t('settings.tokens.lastUsed', { date: new Date(token.lastUsedAt).toLocaleString(locale) }) : t('settings.tokens.neverUsed') }} · {{ token.expiresAt ? t('settings.tokens.expires', { date: new Date(token.expiresAt).toLocaleDateString(locale) }) : t('settings.tokens.noExpiry') }}
+              {{ token.scopes.join(', ') }} · {{ t(`settings.toolProfile.name.${token.toolProfile}`) }} · {{ token.lastUsedAt ? t('settings.tokens.lastUsed', { date: new Date(token.lastUsedAt).toLocaleString(locale) }) : t('settings.tokens.neverUsed') }} · {{ token.expiresAt ? t('settings.tokens.expires', { date: new Date(token.expiresAt).toLocaleDateString(locale) }) : t('settings.tokens.noExpiry') }}
             </p>
           </div>
           <UButton

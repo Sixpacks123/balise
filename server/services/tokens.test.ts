@@ -13,7 +13,16 @@ describe('api tokens', () => {
     const { token } = await createApiToken(db, user.id, workspace.id, { name: 'cli', scopes: ['read'] })
 
     expect(token.startsWith('bal_')).toBe(true)
-    expect(await resolveApiToken(db, token)).toMatchObject({ userId: user.id, workspaceId: workspace.id, role: 'member', scopes: ['read'] })
+    expect(await resolveApiToken(db, token)).toMatchObject({ userId: user.id, workspaceId: workspace.id, role: 'member', scopes: ['read'], toolProfile: 'full' })
+  })
+
+  it('keeps the tool profile chosen for a token', async () => {
+    const user = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, user.id)
+    const { token } = await createApiToken(db, user.id, workspace.id, { name: 'cursor', scopes: ['read', 'write'], toolProfile: 'developer' })
+
+    expect(await resolveApiToken(db, token)).toMatchObject({ toolProfile: 'developer' })
+    expect(await listApiTokens(db, user.id, workspace.id)).toMatchObject([{ name: 'cursor', toolProfile: 'developer' }])
   })
 
   it('rejects an unknown token', async () => {

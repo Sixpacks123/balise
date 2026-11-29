@@ -26,7 +26,7 @@ async function setup() {
 
 async function authOf(token: string): Promise<ApiAuth> {
   const row = await resolveApiToken(db, token)
-  return { userId: row!.userId, workspaceId: row!.workspaceId, role: row!.role, scopes: row!.scopes, agent: row!.agent }
+  return { userId: row!.userId, workspaceId: row!.workspaceId, role: row!.role, scopes: row!.scopes, agent: row!.agent, toolProfile: row!.toolProfile }
 }
 
 function createTask(auth: ApiAuth, input: { project: string, title: string, assignee?: string }) {
@@ -138,6 +138,21 @@ describe('agents', () => {
     expect(await resolveApiToken(db, token)).toBeNull()
     expect(await listAgents(db, owner.id, workspace.id)).toEqual([])
     expect((await listMembers(db, owner.id, workspace.id)).some(m => m.userId === agent.id)).toBe(false)
+  })
+
+  it('keeps the tool profile of an agent on its tokens, from creation to a new token', async () => {
+    const { owner, workspace } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Ollama', access: 'contribute', toolProfile: 'developer', projectIds: null })
+    expect(await resolveApiToken(db, agent.token)).toMatchObject({ toolProfile: 'developer' })
+
+    await updateAgent(db, owner.id, workspace.id, agent.id, { toolProfile: 'planning' })
+    expect(await resolveApiToken(db, agent.token)).toMatchObject({ toolProfile: 'planning' })
+    expect(await listAgents(db, owner.id, workspace.id)).toMatchObject([{ toolProfile: 'planning' }])
+
+    const { token } = await regenerateAgentToken(db, owner.id, workspace.id, agent.id)
+    const tools = await handleMcpMessage(db, await authOf(token), { jsonrpc: '2.0', id: 1, method: 'tools/list' }) as { result: { tools: { name: string }[] } }
+    expect(tools.result.tools.map(tool => tool.name)).toContain('get_roadmap')
+    expect(tools.result.tools.map(tool => tool.name)).not.toContain('start_task')
   })
 
   it('needs member role to create an agent, and projects visible to its creator', async () => {

@@ -2,24 +2,24 @@ import { and, desc, eq, gt, isNull, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
-import type { AgentAccess } from '#shared/schemas/agents'
+import type { AgentAccess, ToolProfile } from '#shared/schemas/agents'
 import { agents, apiTokens, members, users } from '../db/schema'
 import { hasRole, requireRole, type Role } from './access'
 import { generateToken, hashToken } from './secrets'
 
 export type TokenScope = typeof apiTokens.$inferSelect.scopes[number]
 
-/** agent is the access of an agent token, null for a person's token. */
-export type ApiAuth = { userId: string, workspaceId: string, role: Role, scopes: TokenScope[], agent: AgentAccess | null }
+/** agent is the access of an agent token, null for a person's token. toolProfile limits the MCP tools, all of them when absent. */
+export type ApiAuth = { userId: string, workspaceId: string, role: Role, scopes: TokenScope[], agent: AgentAccess | null, toolProfile?: ToolProfile }
 
 const PREFIX = 'bal_'
 
 const DAY_MS = 24 * 3600 * 1000
 
-const tokenColumns = { id: apiTokens.id, name: apiTokens.name, scopes: apiTokens.scopes, lastUsedAt: apiTokens.lastUsedAt, expiresAt: apiTokens.expiresAt, createdAt: apiTokens.createdAt }
+const tokenColumns = { id: apiTokens.id, name: apiTokens.name, scopes: apiTokens.scopes, toolProfile: apiTokens.toolProfile, lastUsedAt: apiTokens.lastUsedAt, expiresAt: apiTokens.expiresAt, createdAt: apiTokens.createdAt }
 
 /** Inserts a token for a user; the secret is only returned here. */
-export async function issueApiToken(db: Db | Tx, values: { workspaceId: string, userId: string, name: string, scopes: TokenScope[], expiresAt?: Date | null }) {
+export async function issueApiToken(db: Db | Tx, values: { workspaceId: string, userId: string, name: string, scopes: TokenScope[], toolProfile?: ToolProfile, expiresAt?: Date | null }) {
   const token = generateToken(PREFIX)
   const [row] = await db
     .insert(apiTokens)
@@ -28,10 +28,10 @@ export async function issueApiToken(db: Db | Tx, values: { workspaceId: string, 
   return { ...row!, token }
 }
 
-export async function createApiToken(db: Db, actorId: string, workspaceId: string, input: { name: string, scopes: TokenScope[], expiresInDays?: number | null }) {
+export async function createApiToken(db: Db, actorId: string, workspaceId: string, input: { name: string, scopes: TokenScope[], toolProfile?: ToolProfile, expiresInDays?: number | null }) {
   await requireRole(db, workspaceId, actorId, 'viewer')
   const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * DAY_MS) : null
-  return issueApiToken(db, { workspaceId, userId: actorId, name: input.name, scopes: input.scopes, expiresAt })
+  return issueApiToken(db, { workspaceId, userId: actorId, name: input.name, scopes: input.scopes, toolProfile: input.toolProfile, expiresAt })
 }
 
 export async function listApiTokens(db: Db, actorId: string, workspaceId: string, options: { all?: boolean } = {}) {
@@ -66,7 +66,7 @@ export async function resolveApiToken(db: Db, token: string) {
   const ownerMember = alias(members, 'owner_member')
   const owner = alias(users, 'owner')
   const [row] = await db
-    .select({ id: apiTokens.id, userId: apiTokens.userId, workspaceId: apiTokens.workspaceId, scopes: apiTokens.scopes, role: members.role, agent: agents.access, ownerRole: ownerMember.role, ownerId: owner.id })
+    .select({ id: apiTokens.id, userId: apiTokens.userId, workspaceId: apiTokens.workspaceId, scopes: apiTokens.scopes, role: members.role, agent: agents.access, toolProfile: apiTokens.toolProfile, ownerRole: ownerMember.role, ownerId: owner.id })
     .from(apiTokens)
     .innerJoin(members, and(eq(members.workspaceId, apiTokens.workspaceId), eq(members.userId, apiTokens.userId)))
     .innerJoin(users, eq(users.id, apiTokens.userId))

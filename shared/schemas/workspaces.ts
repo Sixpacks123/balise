@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { toolProfiles } from './agents'
 
 export const roles = ['owner', 'admin', 'member', 'guest', 'viewer'] as const
 export type Role = typeof roles[number]
@@ -33,6 +34,7 @@ export const tokenExpirations = [30, 90, 365] as const
 export const createTokenSchema = z.object({
   name: z.string().trim().min(1).max(100),
   scopes: z.array(z.enum(tokenScopes)).min(1),
+  toolProfile: z.enum(toolProfiles).default('full'),
   expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable().default(90)
 })
 
