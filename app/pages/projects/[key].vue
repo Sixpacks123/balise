@@ -59,6 +59,16 @@ const labelItems = computed(() => labels.value.map(l => ({ label: l.name, chip: 
 const milestoneItems = computed(() => planning.value.milestones.map(m => ({ label: m.name, value: m.id })))
 const cycleItems = computed(() => (planning.value.cycles ?? []).map(c => ({ label: c.name, value: c.id })))
 const releaseItems = computed(() => (planning.value.releases ?? []).map(r => ({ label: r.name, value: r.id })))
+const dependencyItems = computed(() => [
+  { label: t('filters.blocked'), icon: 'i-lucide-lock', value: 'blocked' as const },
+  { label: t('filters.blocking'), icon: 'i-lucide-octagon-alert', value: 'blocking' as const }
+])
+const dependency = computed({
+  get: () => filter.value.blocked ? 'blocked' : filter.value.blocking ? 'blocking' : undefined,
+  set: (value) => {
+    filter.value = { ...filter.value, blocked: value === 'blocked' || undefined, blocking: value === 'blocking' || undefined }
+  }
+})
 
 const { savedFilters, save, remove: deleteFilter } = useSavedFilters(() => project.value?.id)
 const saveOpen = ref(false)
@@ -223,6 +233,13 @@ if (typeof route.query.task === 'string') {
             :items="releaseItems"
             :placeholder="t('tasks.fields.release')"
             class="min-w-24"
+          />
+          <USelect
+            v-model="dependency"
+            icon="i-lucide-lock"
+            :items="dependencyItems"
+            :placeholder="t('filters.dependencies')"
+            class="min-w-32"
           />
           <UButton
             :label="t('approvals.filter')"

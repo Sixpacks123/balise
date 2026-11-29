@@ -162,6 +162,23 @@ describe('dependencies', () => {
     expect(await updateTask(db, owner.id, workspace.id, ui.id, { blockedByIds: [] })).toMatchObject({ blockedBy: [] })
   })
 
+  it('filters blocked and blocking tasks while the blocker is unfinished', async () => {
+    const { owner, workspace, project } = await setup()
+    const blocker = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Blocker' })
+    const blocked = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Blocked' })
+    await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Free' })
+    await updateTask(db, owner.id, workspace.id, blocked.id, { blockedByIds: [blocker.id] })
+    const titles = async (query: { blocked?: boolean, blocking?: boolean }) =>
+      (await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 50, ...query })).map(task => task.title)
+
+    expect(await titles({ blocked: true })).toEqual(['Blocked'])
+    expect(await titles({ blocking: true })).toEqual(['Blocker'])
+
+    await updateTask(db, owner.id, workspace.id, blocker.id, { status: 'done' })
+    expect(await titles({ blocked: true })).toEqual([])
+    expect(await titles({ blocking: true })).toEqual([])
+  })
+
   it('refuses a blocker from another workspace', async () => {
     const { owner, workspace, project } = await setup()
     const outsider = await setup()

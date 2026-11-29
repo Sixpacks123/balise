@@ -146,6 +146,7 @@ async function removeTask() {
         <div class="flex items-center gap-2 text-sm text-muted">
           <TasksStatusBadge :status="task.status" />
           <TasksPriorityBadge v-if="task.priority !== 'none'" :priority="task.priority" />
+          <TasksBlockedBadge :task="task" />
           <span>{{ t('tasks.createdOn', { date: new Date(task.createdAt).toLocaleDateString(locale) }) }}</span>
         </div>
       </div>

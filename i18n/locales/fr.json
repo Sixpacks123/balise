@@ -330,7 +330,10 @@
     "saved": "Filtres sauvegardés",
     "saveCurrent": "Sauvegarder le filtre actuel",
     "save": "Sauvegarder le filtre",
-    "delete": "Supprimer le filtre"
+    "delete": "Supprimer le filtre",
+    "dependencies": "Dépendances",
+    "blocked": "Bloquées",
+    "blocking": "Bloquantes"
   },
   "tasks": {
     "rename": "Renommer",
@@ -384,7 +387,8 @@
     "noEpic": "Aucun epic",
     "noRelease": "Aucune release",
     "noLabel": "Aucun label",
-    "blocked": "Bloquée",
+    "blockedBy": "Bloquée par {refs}",
+    "noDueDate": "Sans échéance",
     "empty": "Aucune tâche",
     "emptyDescription": "Créez une tâche ou modifiez les filtres.",
     "noDescription": "Pas de description.",
@@ -889,6 +893,8 @@
     "closed": "Clôturé",
     "released": "Publiée",
     "late": "En retard",
+    "blockedRisk": "Dépendance bloquante",
+    "blockedRiskHint": "Retard possible à cause de {refs} : échéance plus tardive, ou non planifiée.",
     "chart": "Graphique",
     "reopen": "Rouvrir",
     "close": "Clôturer",

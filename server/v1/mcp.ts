@@ -64,10 +64,12 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    description: 'Search tasks by project, status, assignee, label, dependency or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
-      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')
+      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
+      blocked: z.boolean().optional().describe('true keeps tasks blocked by an unfinished task'),
+      blocking: z.boolean().optional().describe('true keeps unfinished tasks that block another task')
     }),
     access: 'read',
     run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)

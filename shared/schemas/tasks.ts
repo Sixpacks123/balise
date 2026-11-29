@@ -6,6 +6,9 @@ export const taskRecurrences = ['daily', 'weekly', 'monthly'] as const
 export const labelColors = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
 
 export type TaskStatus = typeof taskStatuses[number]
+
+/** A task in one of these no longer blocks the tasks it blocks. */
+export const finishedStatuses = ['done', 'canceled'] as const satisfies TaskStatus[]
 export type TaskPriority = typeof taskPriorities[number]
 export type TaskRecurrence = typeof taskRecurrences[number]
 
@@ -101,6 +104,8 @@ export const taskQuerySchema = z.object({
   dueFrom: z.iso.date().optional(),
   dueTo: z.iso.date().optional(),
   awaitingApproval: z.stringbool().optional().describe('Only tasks with a pending approval'),
+  blocked: z.stringbool().optional().describe('Only tasks blocked by an unfinished task'),
+  blocking: z.stringbool().optional().describe('Only unfinished tasks blocking another task'),
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200),
   offset: z.coerce.number().int().min(0).optional()

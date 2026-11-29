@@ -51,6 +51,7 @@ const columns = computed(() => ([
             </span>
             <span class="flex flex-wrap items-center gap-1.5">
               <RegistersHighRiskBadge v-if="!entry.done && riskyIds?.has(entry.item.id)" size="sm" />
+              <PlanningBlockedRiskBadge v-if="entry.item.lateBlockers.length" :refs="entry.item.lateBlockers" size="sm" />
               <UBadge
                 v-if="!entry.done && entry.date && entry.date < today"
                 :label="t('planning.late')"

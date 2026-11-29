@@ -66,6 +66,32 @@ describe('planning', () => {
     await expect(updateMilestone(db, outsider.id, outsiderWorkspace.id, foreign.id, { name: 'Stolen' })).rejects.toMatchObject({ status: 404 })
   })
 
+  it('flags milestones and releases whose tasks wait on a later or unplanned blocker', async () => {
+    const { owner, workspace, project } = await setup()
+    const milestone = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'MVP', description: '', targetDate: '2026-12-15' })
+    const release = await createRelease(db, owner.id, workspace.id, { projectId: project.id, name: 'v1.0.0', description: '', targetDate: '2026-12-15' })
+    const planned = { milestoneId: milestone.id, releaseIds: [release.id] }
+    const onTime = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'On time', dueDate: '2026-12-10' })
+    const inside = await createTask(db, owner.id, workspace.id, { ...base, ...planned, projectId: project.id, title: 'Inside, undated' })
+    const late = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Late', dueDate: '2026-12-20' })
+    const unplanned = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Unplanned' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, ...planned, projectId: project.id, title: 'Ship' })
+    const risks = async () => [
+      (await listMilestones(db, owner.id, workspace.id, project.id))[0]!.lateBlockers,
+      (await listReleases(db, owner.id, workspace.id, project.id))[0]!.lateBlockers
+    ]
+
+    await updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [onTime.id, inside.id] })
+    expect(await risks()).toEqual([[], []])
+
+    await updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [onTime.id, inside.id, late.id, unplanned.id] })
+    expect((await risks()).map(refs => refs.toSorted())).toEqual([['BAL-3', 'BAL-4'], ['BAL-3', 'BAL-4']])
+
+    await updateTask(db, owner.id, workspace.id, late.id, { status: 'done' })
+    await updateTask(db, owner.id, workspace.id, unplanned.id, { status: 'canceled' })
+    expect(await risks()).toEqual([[], []])
+  })
+
   it('keeps saved filters personal', async () => {
     const { owner, workspace, project } = await setup()
     const viewer = await addTestMember(db, workspace.id, 'viewer')

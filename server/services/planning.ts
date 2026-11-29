@@ -1,10 +1,12 @@
-import { and, asc, count, eq, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, max, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type {
   CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, CreateSavedFilterInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput
 } from '#shared/schemas/planning'
+import { finishedStatuses } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
+import { activityLog, cycles, milestones, projects, releases, savedFilters, taskDependencies, taskReleases, tasks, users } from '../db/schema'
 import { requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { requireModule } from './projects'
@@ -60,6 +62,65 @@ function withProgress<T extends { id: string }>(rows: T[], progress: Map<string,
   return rows.map(row => ({ ...row, progress: progress.get(row.id) ?? { total: 0, done: 0 } }))
 }
 
+const blockers = alias(tasks, 'blockers')
+const blockerProjects = alias(projects, 'blocker_projects')
+const blockerReleases = alias(taskReleases, 'blocker_releases')
+
+const blockerColumns = { blockerRef: sql<string>`${blockerProjects.key} || '-' || ${blockers.number}`, blockerDue: blockers.dueDate }
+
+/** An open task blocked by an unfinished task the actor can see. */
+function openBlockedTask(workspaceId: string, visible: ProjectScope) {
+  return and(eq(tasks.workspaceId, workspaceId), notInArray(tasks.status, finishedStatuses), notInArray(blockers.status, finishedStatuses), visible(blockers.projectId))
+}
+
+type BlockerRow = { id: string | null, blockerEntry: string | null, blockerRef: string, blockerDue: string | null }
+
+/**
+ * Unfinished tasks that may delay a milestone or release, by its id: they block one of its open tasks
+ * and are due after its target date, or have no due date and are not part of it.
+ */
+function lateBlockers(rows: BlockerRow[], items: { id: string, targetDate: string | null }[]) {
+  const targets = new Map(items.map(item => [item.id, item.targetDate]))
+  const late = new Map<string, string[]>()
+  for (const row of rows) {
+    const target = targets.get(row.id!)
+    const refs = late.get(row.id!) ?? []
+    const risky = row.blockerDue ? !!target && row.blockerDue > target : row.blockerEntry !== row.id
+    if (risky && !refs.includes(row.blockerRef)) {
+      late.set(row.id!, [...refs, row.blockerRef])
+    }
+  }
+  return late
+}
+
+async function milestoneLateBlockers(db: Db, workspaceId: string, rows: { id: string, targetDate: string | null }[], visible: ProjectScope) {
+  const blocked = rows.length
+    ? await db
+        .select({ id: tasks.milestoneId, blockerEntry: blockers.milestoneId, ...blockerColumns })
+        .from(tasks)
+        .innerJoin(taskDependencies, and(eq(taskDependencies.workspaceId, workspaceId), eq(taskDependencies.blockedId, tasks.id)))
+        .innerJoin(blockers, and(eq(blockers.id, taskDependencies.blockerId), eq(blockers.workspaceId, workspaceId)))
+        .innerJoin(blockerProjects, eq(blockerProjects.id, blockers.projectId))
+        .where(and(openBlockedTask(workspaceId, visible), inArray(tasks.milestoneId, rows.map(row => row.id))))
+    : []
+  return lateBlockers(blocked, rows)
+}
+
+async function releaseLateBlockers(db: Db, workspaceId: string, rows: { id: string, targetDate: string | null }[], visible: ProjectScope) {
+  const blocked = rows.length
+    ? await db
+        .select({ id: taskReleases.releaseId, blockerEntry: blockerReleases.releaseId, ...blockerColumns })
+        .from(taskReleases)
+        .innerJoin(tasks, eq(tasks.id, taskReleases.taskId))
+        .innerJoin(taskDependencies, and(eq(taskDependencies.workspaceId, workspaceId), eq(taskDependencies.blockedId, tasks.id)))
+        .innerJoin(blockers, and(eq(blockers.id, taskDependencies.blockerId), eq(blockers.workspaceId, workspaceId)))
+        .innerJoin(blockerProjects, eq(blockerProjects.id, blockers.projectId))
+        .leftJoin(blockerReleases, and(eq(blockerReleases.taskId, blockers.id), eq(blockerReleases.releaseId, taskReleases.releaseId)))
+        .where(and(eq(taskReleases.workspaceId, workspaceId), openBlockedTask(workspaceId, visible), inArray(taskReleases.releaseId, rows.map(row => row.id))))
+    : []
+  return lateBlockers(blocked, rows)
+}
+
 export type Health = 'on_track' | 'needs_attention' | 'at_risk'
 
 /**
@@ -109,11 +170,14 @@ const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, n
 export async function listMilestones(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
-  return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible))
-    .map((row) => {
-      const finished = row.closedAt !== null
-      return { ...row, health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
-    })
+  const [progress, late] = await Promise.all([
+    progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible),
+    milestoneLateBlockers(db, workspaceId, rows, visible)
+  ])
+  return withProgress(rows, progress).map((row) => {
+    const finished = row.closedAt !== null
+    return { ...row, health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }), lateBlockers: finished ? [] : late.get(row.id) ?? [] }
+  })
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
@@ -224,10 +288,10 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
         .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.releaseId, ids), ne(tasks.status, 'canceled')))
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
-  const gitlab = await gitlabReleaseLinks(db, workspaceId, rows)
+  const [gitlab, late] = await Promise.all([gitlabReleaseLinks(db, workspaceId, rows), releaseLateBlockers(db, workspaceId, rows, visible)])
   return withProgress(rows, toProgress(counts)).map((row) => {
     const finished = row.releasedAt !== null
-    return { ...row, ...gitlab(row), health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
+    return { ...row, ...gitlab(row), health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }), lateBlockers: finished ? [] : late.get(row.id) ?? [] }
   })
 }
 

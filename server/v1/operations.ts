@@ -234,6 +234,8 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
     cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
     releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
+    blocked: query.blocked,
+    blocking: query.blocking,
     q: query.q,
     limit: query.limit + 1,
     offset: Number(query.cursor ?? 0)
@@ -486,7 +488,7 @@ function findByName<T extends PlanningItem>(items: T[], kind: string, name: stri
   return item
 }
 
-function compactMilestone(m: Omit<Awaited<ReturnType<typeof planning.listMilestones>>[number], 'health' | 'horizon'> & { health?: planning.Health | null }) {
+function compactMilestone(m: Omit<Awaited<ReturnType<typeof planning.listMilestones>>[number], 'health' | 'horizon' | 'lateBlockers'> & { health?: planning.Health | null }) {
   return { name: m.name, description: m.description, target: m.targetDate, closed: m.closedAt !== null, ...m.progress, health: m.health ?? null }
 }
 
@@ -494,7 +496,7 @@ function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]
   return { name: c.name, start: c.startDate, end: c.endDate, shared: c.projectId === null, ...c.progress }
 }
 
-type ReleaseRow = Omit<Awaited<ReturnType<typeof planning.listReleases>>[number], 'gitlabUrl' | 'gitlabPublishable' | 'health' | 'horizon'> & { gitlabUrl?: string | null, health?: planning.Health | null }
+type ReleaseRow = Omit<Awaited<ReturnType<typeof planning.listReleases>>[number], 'gitlabUrl' | 'gitlabPublishable' | 'health' | 'horizon' | 'lateBlockers'> & { gitlabUrl?: string | null, health?: planning.Health | null }
 
 function compactRelease(r: ReleaseRow) {
   return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl ?? null, ...r.progress, health: r.health ?? null }

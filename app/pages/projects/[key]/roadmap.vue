@@ -207,6 +207,7 @@ async function select(entry: Entry) {
                   </p>
                 </div>
                 <RegistersHighRiskBadge v-if="!entry.done && riskyIds.has(entry.item.id)" />
+                <PlanningBlockedRiskBadge v-if="entry.item.lateBlockers.length" :refs="entry.item.lateBlockers" />
                 <UBadge
                   v-if="entry.done"
                   :label="entry.kind === 'milestone' ? t('planning.closed') : t('planning.released')"
@@ -290,6 +291,7 @@ async function select(entry: Entry) {
                   <UIcon :name="statusMeta[task.status].icon" class="size-4 shrink-0" :class="statusMeta[task.status].iconClass" />
                   <span class="text-muted shrink-0">{{ task.ref }}</span>
                   <span class="truncate">{{ task.title }}</span>
+                  <TasksBlockedBadge :task="task" />
                 </button>
               </li>
               <li v-if="!entryTasks(entry).length" class="px-2 py-1 text-sm text-muted">

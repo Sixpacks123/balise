@@ -330,7 +330,10 @@
     "saved": "Saved filters",
     "saveCurrent": "Save current filter",
     "save": "Save filter",
-    "delete": "Delete filter"
+    "delete": "Delete filter",
+    "dependencies": "Dependencies",
+    "blocked": "Blocked",
+    "blocking": "Blocking"
   },
   "tasks": {
     "rename": "Rename",
@@ -384,7 +387,8 @@
     "noEpic": "No epic",
     "noRelease": "No release",
     "noLabel": "No label",
-    "blocked": "Blocked",
+    "blockedBy": "Blocked by {refs}",
+    "noDueDate": "No due date",
     "empty": "No task",
     "emptyDescription": "Create a task or change the filters.",
     "noDescription": "No description.",
@@ -889,6 +893,8 @@
     "closed": "Closed",
     "released": "Released",
     "late": "Late",
+    "blockedRisk": "Blocked dependency",
+    "blockedRiskHint": "May be delayed by {refs}: due later, or not planned.",
     "chart": "Chart",
     "reopen": "Reopen",
     "close": "Close",
