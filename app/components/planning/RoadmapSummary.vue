@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ entries: RoadmapEntry[] }>()
+const props = defineProps<{ entries: RoadmapEntry[], riskyIds?: Set<string | null> }>()
 const emit = defineEmits<{ select: [entry: RoadmapEntry] }>()
 
 const { t, locale } = useI18n()
@@ -50,6 +50,7 @@ const columns = computed(() => ([
               </span>
             </span>
             <span class="flex flex-wrap items-center gap-1.5">
+              <RegistersHighRiskBadge v-if="!entry.done && riskyIds?.has(entry.item.id)" size="sm" />
               <UBadge
                 v-if="!entry.done && entry.date && entry.date < today"
                 :label="t('planning.late')"

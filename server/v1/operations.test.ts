@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
+import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -16,6 +16,24 @@ async function setup() {
 }
 
 describe('api v1', () => {
+  it('keeps the risks and decisions of a project, by email, names and references', async () => {
+    const { owner, auth } = await setup()
+    await createMilestone(db, auth, 'BAL', { name: 'Beta', description: '', target: null })
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Pick a database' }))
+
+    const risk = await createRisk(db, auth, 'BAL', v1CreateRiskSchema.parse({ title: 'Supplier late', probability: 'high', impact: 'medium', owner: 'me', milestone: 'beta', mitigation: 'Order a backup supplier' }))
+    expect(risk).toMatchObject({ criticality: 'high', owner: owner.email, milestone: 'Beta', task: null })
+    expect(await riskToTask(db, auth, 'BAL', risk.id)).toMatchObject({ task: 'BAL-2' })
+    expect(await updateRisk(db, auth, 'BAL', risk.id, { status: 'mitigated', milestone: null })).toMatchObject({ status: 'mitigated', milestone: null, task: 'BAL-2' })
+    expect(await listRisks(db, auth, 'BAL')).toHaveLength(1)
+
+    const decision = await createDecision(db, auth, 'BAL', v1CreateDecisionSchema.parse({ title: 'Use PostgreSQL', status: 'accepted', date: '2026-11-20', decider: owner.email, tasks: ['bal-1'] }))
+    expect(decision).toMatchObject({ decider: owner.email, tasks: ['BAL-1'], supersededBy: null })
+    const next = await createDecision(db, auth, 'BAL', v1CreateDecisionSchema.parse({ title: 'Use PostgreSQL 17' }))
+    expect(await updateDecision(db, auth, 'BAL', decision.id, { supersededBy: next.id })).toMatchObject({ status: 'superseded', supersededBy: next.id })
+    expect((await listDecisions(db, auth, 'BAL')).map(d => d.title)).toEqual(['Use PostgreSQL', 'Use PostgreSQL 17'])
+  })
+
   it('creates and reads tasks with references, emails and label names', async () => {
     const { owner, auth } = await setup()
 
