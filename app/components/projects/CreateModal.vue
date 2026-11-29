@@ -6,18 +6,16 @@ const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const { create } = useProjects()
-const toast = useToast()
+const { run } = useToastAction()
 const state = reactive<CreateProjectInput & { kind: ProjectKind }>({ key: '', name: '', description: '', kind: 'development' })
 
 async function onSubmit(event: FormSubmitEvent<CreateProjectInput>) {
-  try {
+  await run(async () => {
     const project = await create(event.data)
     Object.assign(state, { key: '', name: '', description: '', kind: 'development' })
     open.value = false
     await navigateTo(`/projects/${project.key}`)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  })
 }
 </script>
 
