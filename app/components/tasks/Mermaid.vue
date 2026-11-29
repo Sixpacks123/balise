@@ -5,22 +5,23 @@ const colorMode = useColorMode()
 const id = `mermaid-${useId()}`
 const svg = ref<string>()
 const failed = ref(false)
+let latest = 0
 
 async function render() {
+  if (import.meta.server) return
+  const run = ++latest
   const { default: mermaid } = await import('mermaid')
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
     suppressErrorRendering: true,
+    secure: ['securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'themeCSS'],
     theme: colorMode.value === 'dark' ? 'dark' : 'default'
   })
-  try {
-    svg.value = (await mermaid.render(id, props.code)).svg
-    failed.value = false
-  } catch {
-    svg.value = undefined
-    failed.value = true
-  }
+  const result = await mermaid.render(id, props.code).then(rendered => rendered.svg, () => undefined)
+  if (run !== latest) return
+  svg.value = result
+  failed.value = !result
 }
 
 onMounted(() => watch([() => props.code, () => colorMode.value], render, { immediate: true }))
