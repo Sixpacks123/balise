@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, max, sql, sum } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateFolderInput, UpdateDocumentInput, UpdateFolderInput, UploadDocumentInput } from '#shared/schemas/documents'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { documentFolders, documents, documentVersions, projects, tasks } from '../db/schema'
 import { requireProjectRole, type Role } from './access'
 import { logActivity } from './activity'
@@ -97,6 +97,18 @@ async function conflictOnMissingLink<T>(write: Promise<T>, message: string) {
   }
 }
 
+/** A quota of 0 is unlimited. Checked before the upload is read (size unknown, 0: refused when already full), then under the lock with its size. */
+async function assertQuota(db: Db | Tx, workspaceId: string, size: number, quota: number) {
+  if (!quota) {
+    return
+  }
+  const [used] = await db.select({ total: sum(documentVersions.size).mapWith(Number) }).from(documentVersions).where(eq(documentVersions.workspaceId, workspaceId))
+  const total = (used?.total ?? 0) + size
+  if (size ? total > quota : total >= quota) {
+    throw createError({ status: 413, message: 'The storage quota of the workspace is reached' })
+  }
+}
+
 /** Folders and documents of a project, each document with its versions, latest first. */
 export async function listDocuments(db: Db, actorId: string, workspaceId: string, projectId: string) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'viewer')
@@ -146,18 +158,15 @@ export async function uploadDocument(db: Db, actorId: string, workspaceId: strin
     await assertTask(db, workspaceId, input.projectId, input.taskId)
   }
 
+  await assertQuota(db, workspaceId, 0, files.workspaceQuota)
+
   const versionId = randomUUID()
   const key = storageKey(workspaceId, versionId)
   const size = await files.storage.write(key, body, files.maxFileSize)
   try {
     return await conflictOnMissingLink(db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`documents:${workspaceId}`}, 0))`)
-      if (files.workspaceQuota) {
-        const [used] = await tx.select({ total: sum(documentVersions.size).mapWith(Number) }).from(documentVersions).where(eq(documentVersions.workspaceId, workspaceId))
-        if ((used?.total ?? 0) + size > files.workspaceQuota) {
-          throw createError({ status: 413, message: 'The storage quota of the workspace is reached' })
-        }
-      }
+      await assertQuota(tx, workspaceId, size, files.workspaceQuota)
       const existing = input.documentId && and(eq(documents.workspaceId, workspaceId), eq(documents.projectId, input.projectId), eq(documents.id, input.documentId))
       const [document] = existing
         ? await tx.update(documents).set({ updatedAt: new Date() }).where(existing).returning()

@@ -5,10 +5,10 @@ type DocumentList = InternalApi['/api/workspaces/:workspaceId/documents']['get']
 export type DocumentItem = DocumentList['documents'][number]
 export type FolderItem = DocumentList['folders'][number]
 
-/** Folders and documents of a project; task attachments are documents with a taskId. */
+/** Folders and documents of a project; task attachments are documents with a taskId, removed with their task. */
 export function useDocuments(projectId: MaybeRefOrGetter<string | undefined>) {
   const { workspaceId, base } = useWorkspaceApi()
-  const { data, refresh } = useFetch(() => `${base.value}/documents`, {
+  const { data, refresh } = useWorkspaceFetch(() => `${base.value}/documents`, {
     key: computed(() => `documents-${workspaceId.value}-${toValue(projectId)}`),
     query: computed(() => ({ projectId: toValue(projectId) })),
     default: () => ({ folders: [], documents: [] }),
@@ -17,7 +17,7 @@ export function useDocuments(projectId: MaybeRefOrGetter<string | undefined>) {
   })
 
   useActivityEvents((event) => {
-    if (toValue(projectId) && ['document', 'folder', 'task'].includes(event.entityType)) refresh()
+    if (toValue(projectId) && (['document', 'folder'].includes(event.entityType) || (event.entityType === 'task' && event.action === 'deleted'))) refresh()
   })
 
   /** One request per file; documentId uploads a new version of that document. */

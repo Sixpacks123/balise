@@ -236,6 +236,21 @@ describe('uploads', () => {
     expect(listed!.versions.map(version => version.number)).toEqual([4, 3, 2, 1])
   })
 
+  it('refuses an upload to a full workspace before reading it', async () => {
+    const { owner, workspace, project } = await setup()
+    const files = testFiles({ workspaceQuota: 5 })
+    await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'a.txt'), body('hello'), files)
+    let read = false
+    const watched = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        read = true
+        controller.close()
+      }
+    }, { highWaterMark: 0 })
+    await expect(uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'b.txt'), watched, files)).rejects.toMatchObject({ status: 413 })
+    expect(read).toBe(false)
+  })
+
   it('gives a new version the type of the document name', async () => {
     const { owner, workspace, project, files } = await setup()
     const document = await uploadDocument(db, owner.id, workspace.id, input({ projectId: project.id }, 'spec.pdf'), body(), files)
