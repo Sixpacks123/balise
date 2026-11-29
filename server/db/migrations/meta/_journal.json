@@ -239,6 +239,13 @@
       "when": 1795947785562,
       "tag": "0033_worried_celestials",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795948287310,
+      "tag": "0034_warm_rictor",
+      "breakpoints": true
     }
   ]
 }

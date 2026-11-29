@@ -169,9 +169,15 @@
       "submitted": "Submitted",
       "validated": "Validated",
       "calls": "MCP calls",
-      "size": "KB returned"
+      "tokens": "Tokens returned",
+      "toolList": "Tool list tokens"
     },
-    "statsHint": "Last 7 days. Validated: submitted tasks that are now done. KB returned is the size of the MCP answers, a rough measure of the tokens they cost.",
+    "statsHint": "Last 7 days. Validated: submitted tasks that are now done. Tokens are estimated from the size of the MCP answers, about 4 bytes per token. Tool list: what the agent reads before its first call, given its access.",
+    "cost": {
+      "tools": "Costliest tools",
+      "tasks": "Costliest tasks",
+      "tokens": "{tokens} tokens · {calls} calls"
+    },
     "empty": {
       "title": "No agents yet",
       "description": "Give Claude Code, or another coding agent, its own access to this workspace and follow its work here.",

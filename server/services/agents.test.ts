@@ -4,7 +4,7 @@ import { v1CreateTaskSchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskQueryS
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { client, setupGitlab } from '../../test/gitlab'
 import { members } from '../db/schema'
-import { handleMcpMessage } from '../v1/mcp'
+import { handleMcpMessage, toolListBytes } from '../v1/mcp'
 import * as ops from '../v1/operations'
 import { createAgent, deleteAgent, getAgentsOverview, listAgents, regenerateAgentToken, updateAgent } from './agents'
 import { listActivity } from './activity'
@@ -266,5 +266,28 @@ describe('agents', () => {
     const activity = await listActivity(db, owner.id, workspace.id, { limit: 50, agents: true })
     expect(activity.length).toBeGreaterThan(0)
     expect(activity.every(entry => entry.actorIsAgent)).toBe(true)
+  })
+
+  it('measures the answers of an agent per tool and per task, and the weight of its tool list', async () => {
+    const { owner, workspace } = await setup()
+    const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    const task = await createTask(ownerAuth, { project: 'WEB', title: 'Fix login' })
+
+    await callTool(auth, 'get_task', { ref: task.ref.toLowerCase() })
+    await callTool(auth, 'get_task', { ref: task.ref })
+    await callTool(auth, 'comment_task', { ref: task.ref, body: 'On it' })
+    await callTool(auth, 'list_projects')
+    await callTool(auth, 'no_such_tool')
+
+    const [overview] = await getAgentsOverview(db, owner.id, workspace.id)
+    expect(overview!.week.calls).toBe(5)
+    expect(overview!.week.byTool.map(row => row.tool).sort()).toEqual(['comment_task', 'get_task', 'list_projects'])
+    expect(overview!.week.byTool.find(row => row.tool === 'get_task')!.calls).toBe(2)
+    expect(overview!.week.byTask).toMatchObject([{ ref: task.ref, title: 'Fix login', calls: 3 }])
+    expect(overview!.week.byTask[0]!.bytes).toBeLessThan(overview!.week.bytes)
+    expect(toolListBytes('read')).toBeLessThan(toolListBytes('contribute'))
+    expect(toolListBytes('contribute')).toBeLessThan(toolListBytes('manage'))
   })
 })

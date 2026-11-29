@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
-import { taskStatuses } from '#shared/schemas/tasks'
+import { taskRefSchema, taskStatuses } from '#shared/schemas/tasks'
 import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
@@ -419,7 +419,7 @@ async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>
   if (!auth.scopes.includes(readOnly ? 'read' : 'write')) {
     return toolError(`This token lacks the ${readOnly ? 'read' : 'write'} scope`)
   }
-  if (!allowed(auth, tool)) {
+  if (!allowed(auth.agent, tool)) {
     return toolError(`This agent may not call ${call.name}: its owner can give it ${tool.access} access in Balise`)
   }
   try {
@@ -433,25 +433,35 @@ async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>
 async function callAndCount(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
   const answer = await callTool(db, auth, call)
   if (auth.agent) {
-    await recordAgentCall(db, auth.workspaceId, auth.userId, { bytes: answer.content[0]!.text.length, error: 'isError' in answer })
+    await recordAgentCall(db, auth.workspaceId, auth.userId, {
+      tool: Object.hasOwn(tools, call.name) ? call.name : null,
+      taskRef: taskRefSchema.safeParse(call.arguments.ref).data ?? null,
+      bytes: answer.content[0]!.text.length,
+      error: 'isError' in answer
+    })
   }
   return answer
 }
 
 const accessRank: Record<AgentAccess, number> = { read: 0, contribute: 1, manage: 2 }
 
-function allowed(auth: ApiAuth, tool: Tool) {
-  return !auth.agent || accessRank[auth.agent] >= accessRank[tool.access]
+function allowed(agent: AgentAccess | null, tool: Tool) {
+  return !agent || accessRank[agent] >= accessRank[tool.access]
 }
 
 /** An agent only sees the tools it may call, which also keeps the list short. */
-export function listTools(auth: ApiAuth) {
-  return Object.entries(tools).filter(([, tool]) => allowed(auth, tool)).map(([name, tool]) => ({
+export function listTools(agent: AgentAccess | null) {
+  return Object.entries(tools).filter(([, tool]) => allowed(agent, tool)).map(([name, tool]) => ({
     name,
     description: tool.description,
     inputSchema: z.toJSONSchema(tool.input, { io: 'input', unrepresentable: 'any' }),
     annotations: { readOnlyHint: tool.access === 'read' }
   }))
+}
+
+/** Size of the tools/list answer for an agent access, which the agent reads before any call. */
+export function toolListBytes(access: AgentAccess) {
+  return JSON.stringify({ tools: listTools(access) }).length
 }
 
 export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) {
@@ -490,7 +500,7 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
       return result(id, { description: prompt.description, messages: [{ role: 'user', content: { type: 'text', text: prompt.text(get.data.arguments) } }] })
     }
     case 'tools/list':
-      return result(id, { tools: listTools(auth) })
+      return result(id, { tools: listTools(auth.agent) })
     case 'tools/call': {
       const call = callSchema.safeParse(params)
       return call.success ? result(id, await callAndCount(db, auth, call.data)) : failure(id, -32602, 'Invalid params')
