@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
+import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
@@ -12,6 +13,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
+import { getHandoff } from '../services/handoffs'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
@@ -29,6 +31,7 @@ import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
+import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
 import type { ApiAuth } from '../services/tokens'
@@ -144,6 +147,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
   return {
     members,
     labels,
+    milestones,
     compactTask,
     assigneeId,
     labelIds,
@@ -256,7 +260,7 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
   return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
 }
 
-async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20): Promise<V1TaskDetail> {
+async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, commentsSince?: Date): Promise<V1TaskDetail> {
   const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
@@ -264,12 +268,13 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
     listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
   ])
+  const recent = commentsSince ? comments.filter(comment => comment.createdAt > commentsSince) : comments
   return {
     ...directory.compactTask(task),
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     blocks: task.blocks.map(blocked => blocked.ref),
-    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    comments: (commentLimit ? recent.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     commentCount: comments.length,
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -286,17 +291,27 @@ function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) 
   return issue && { iid: issue.iid, url: issue.url, pending: issue.pending, error: issue.lastError }
 }
 
+/** The task with its latest handoff first, and only the comments written after it: the earlier ones are what it sums up. */
+async function detailWithHandoff(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit?: number) {
+  const handoff = await getHandoff(db, auth.userId, auth.workspaceId, task.id)
+  const result = await detail(db, auth, task, directory, commentLimit, handoff?.updatedAt)
+  return {
+    handoff: handoff && { done: handoff.done, files: handoff.files, remaining: handoff.remaining, risks: handoff.risks, author: handoff.authorName, at: handoff.updatedAt.toISOString() },
+    ...result
+  }
+}
+
 export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.output<typeof v1TaskDetailQuerySchema> = { comments: 20 }) {
   const directory = await loadDirectory(db, auth)
   return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory, query.comments)
 }
 
-/** Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, the labels it may use and the most relevant notes of the project. */
+/** Everything an agent needs to work on a task, in one call: the latest handoff, the task, its parent, blockers, epic, branch and merge request, the labels it may use and the most relevant notes of the project. */
 export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promise<z.output<typeof v1TaskContext>> {
   const directory = await loadDirectory(db, auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const [result, project, parent, epic, notes] = await Promise.all([
-    detail(db, auth, task, directory, 10),
+    detailWithHandoff(db, auth, task, directory, 10),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
     task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
     task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null,
@@ -316,21 +331,48 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
   }
 }
 
+/** The fields read out of quick, checked by Zod, with names resolved in the workspace and the project. */
+/** Members who may be assigned in the project: the others have no access to it. */
+async function assignableMembers(db: Db, auth: ApiAuth, projectId: string, members: Directory['members']) {
+  const roles = await Promise.all(members.map(member => getProjectRole(db, auth.workspaceId, projectId, member.userId)))
+  return members.filter((_, index) => roles[index])
+}
+
+async function quickFields(db: Db, directory: Directory, auth: ApiAuth, projectId: string, input: V1CreateTask & { quick: string }) {
+  const parsed = quickTaskSchema.safeParse(parseQuickTask(input.quick, todayIn(input.timeZone), input.locale))
+  if (!parsed.success) {
+    throw createError({ status: 400, message: parsed.error.issues.map(issue => issue.message).join(', ') })
+  }
+  const quick = parsed.data
+  const { assigneeId, labelIds, milestoneId, unresolved } = resolveQuickTask(quick, {
+    selfId: auth.userId,
+    members: quick.assignee ? await assignableMembers(db, auth, projectId, directory.members) : [],
+    labels: directory.labels,
+    milestones: directory.milestones.filter(milestone => milestone.projectId === projectId || milestone.projectId === null)
+  })
+  if (unresolved.length) {
+    throw createError({ status: 400, message: `Nothing or several match ${unresolved.join(', ')} in quick. Use list_members (with access to the project), list_labels or get_roadmap for the names` })
+  }
+  return { title: quick.title, priority: quick.priority, dueDate: quick.due, assigneeId, labelIds, milestoneId }
+}
+
 export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
   const directory = await loadDirectory(db, auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, input.project)
+  const quick = input.quick ? await quickFields(db, directory, auth, project.id, { ...input, quick: input.quick }) : null
+  const labelIds = directory.labelIds(input.labels) ?? []
   const task = await createWorkspaceTask(db, auth.userId, auth.workspaceId, {
     projectId: project.id,
     parentId: await parentId(db, auth, input.parent) ?? null,
-    title: input.title,
+    title: quick?.title ?? input.title!,
     description: input.description,
     status: input.status,
-    priority: input.priority,
-    assigneeId: directory.assigneeId(input.assignee) ?? null,
-    dueDate: input.due,
+    priority: quick?.priority ?? input.priority,
+    assigneeId: quick?.assigneeId ?? directory.assigneeId(input.assignee) ?? null,
+    dueDate: quick?.dueDate ?? input.due,
     recurrence: input.repeat,
-    labelIds: directory.labelIds(input.labels) ?? [],
-    milestoneId: directory.planningId('milestone', project.id, input.milestone) ?? null,
+    labelIds: [...new Set([...labelIds, ...quick?.labelIds ?? []])],
+    milestoneId: quick?.milestoneId ?? directory.planningId('milestone', project.id, input.milestone) ?? null,
     cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
     epicId: directory.epicId(project.id, input.epic) ?? null,
     releaseIds: input.releases.map(name => directory.planningId('release', project.id, name))
@@ -416,7 +458,7 @@ export async function startTask(db: Db, client: GitlabClient, auth: ApiAuth, ref
   const directory = await loadDirectory(db, auth)
   const found = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const task = await takeTask(db, auth.userId, auth.workspaceId, found.id, input)
-  const result = await detail(db, auth, task, directory)
+  const result = await detailWithHandoff(db, auth, task, directory)
   const open = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   if (open) {
     return { ...result, branch: open.ref, mergeRequest: open.url }
@@ -434,7 +476,7 @@ export async function submitTask(db: Db, auth: ApiAuth, ref: string, input: z.ou
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const items = await listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, kind: 'merge_request', limit: 5 })
   const mergeRequest = items.find(item => item.state === 'opened')?.url ?? null
-  return detail(db, auth, await submitWork(db, auth.userId, auth.workspaceId, task.id, { ...input, mergeRequest }), directory)
+  return detail(db, auth, await submitWork(db, auth.userId, auth.workspaceId, task.id, input, mergeRequest), directory)
 }
 
 export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {

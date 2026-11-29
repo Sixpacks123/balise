@@ -60,6 +60,20 @@ describe('users', () => {
     await expect(updateProfile(db, user.id, { name: 'Grace', email: other.email })).rejects.toMatchObject({ status: 409 })
   })
 
+  it('keeps a changed email within the allowed domains', async () => {
+    const user = await createTestUser(db)
+
+    // Rolled back: the setting is shared by every test file.
+    await expect(db.transaction(async (tx) => {
+      const allowedEmailDomains = ['corp.test']
+      await tx.insert(instanceSettings).values({ id: 1, allowedEmailDomains }).onConflictDoUpdate({ target: instanceSettings.id, set: { allowedEmailDomains } })
+      await expect(updateProfile(tx, user.id, { name: 'Grace', email: newEmail() })).rejects.toMatchObject({ status: 403 })
+      expect(await updateProfile(tx, user.id, { name: 'Grace', email: user.email })).toMatchObject({ name: 'Grace' })
+      expect(await updateProfile(tx, user.id, { name: 'Grace', email: `${randomUUID()}@corp.test` })).toMatchObject({ name: 'Grace' })
+      tx.rollback()
+    })).rejects.toThrow('Rollback')
+  })
+
   it('treats a disabled account as gone', async () => {
     const user = await createTestUser(db)
     await db.update(users).set({ disabledAt: new Date() }).where(eq(users.id, user.id))
