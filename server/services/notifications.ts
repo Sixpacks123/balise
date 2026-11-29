@@ -47,6 +47,8 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
       kind: notifications.kind,
       taskId: tasks.id,
       projectKey: projects.key,
+      projectName: projects.name,
+      statusReportId: notifications.statusReportId,
       number: tasks.number,
       title: tasks.title,
       dueDate: tasks.dueDate,
@@ -60,12 +62,13 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .leftJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, workspaceId)))
     .leftJoin(gitlabItems, and(eq(gitlabItems.id, notifications.gitlabItemId), eq(gitlabItems.workspaceId, workspaceId)))
     .leftJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
-    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId))))
+    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId), eq(projects.id, notifications.projectId))))
     .where(and(eq(notifications.workspaceId, workspaceId), eq(notifications.userId, actorId), visible(projects.id)))
     .orderBy(desc(notifications.createdAt))
     .limit(50)
-  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, ...row }) => ({
+  return rows.map(({ projectKey, projectName, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, ...row }) => ({
     ...row,
+    project: { key: projectKey, name: projectName },
     ref: number === null ? null : `${projectKey}-${number}`,
     mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey }
   }))

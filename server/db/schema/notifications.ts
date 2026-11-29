@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 import { gitlabItems } from './gitlab'
+import { projects } from './projects'
+import { statusReports } from './status-reports'
 import { tasks } from './tasks'
 import { users } from './users'
 import { workspaces } from './workspaces'
@@ -18,7 +20,7 @@ export const reminders = pgTable('reminders', {
   index().on(t.workspaceId, t.taskId, t.userId)
 ])
 
-export const notificationKind = pgEnum('notification_kind', ['reminder', 'due', 'review_requested', 'pipeline_failed', 'agent_submitted'])
+export const notificationKind = pgEnum('notification_kind', ['reminder', 'due', 'review_requested', 'pipeline_failed', 'agent_submitted', 'status_report', 'status_report_due'])
 
 export const notifications = pgTable('notifications', {
   id: uuid().primaryKey().defaultRandom(),
@@ -27,6 +29,9 @@ export const notifications = pgTable('notifications', {
   taskId: uuid().references(() => tasks.id, { onDelete: 'cascade' }),
   /** The merge request of a review_requested or pipeline_failed notification */
   gitlabItemId: uuid().references(() => gitlabItems.id, { onDelete: 'cascade' }),
+  /** The project of a status_report_due notification */
+  projectId: uuid().references(() => projects.id, { onDelete: 'cascade' }),
+  statusReportId: uuid().references(() => statusReports.id, { onDelete: 'cascade' }),
   kind: notificationKind().notNull(),
   key: text().notNull(),
   readAt: timestamp({ withTimezone: true }),

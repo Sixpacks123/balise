@@ -14,7 +14,9 @@ const icons: Record<NotificationItem['kind'], string> = {
   reminder: 'i-lucide-alarm-clock',
   review_requested: 'i-lucide-git-pull-request',
   pipeline_failed: 'i-lucide-circle-x',
-  agent_submitted: 'i-lucide-bot'
+  agent_submitted: 'i-lucide-bot',
+  status_report: 'i-lucide-clipboard-list',
+  status_report_due: 'i-lucide-clipboard-pen'
 }
 
 function describe(notification: NotificationItem) {
@@ -22,13 +24,22 @@ function describe(notification: NotificationItem) {
 }
 
 function heading(notification: NotificationItem) {
+  if (!notification.taskId && !notification.mergeRequest) {
+    return notification.project.name
+  }
   return notification.mergeRequest
     ? `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
     : `${notification.ref} ${notification.title}`
 }
 
 function target(notification: NotificationItem) {
-  return notification.mergeRequest ? notification.mergeRequest.url : taskPath(notification.ref!)
+  if (notification.mergeRequest) {
+    return notification.mergeRequest.url
+  }
+  if (notification.ref) {
+    return taskPath(notification.ref)
+  }
+  return { path: `/projects/${notification.project.key}/reports`, query: notification.statusReportId ? { report: notification.statusReportId } : {} }
 }
 </script>
 

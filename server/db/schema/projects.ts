@@ -16,6 +16,8 @@ export const projects = pgTable('projects', {
   taskCounter: integer().notNull().default(0),
   isPrivate: boolean().notNull().default(false),
   leadId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  /** Reminds the lead on Fridays to write the status report */
+  reportReminder: boolean().notNull().default(false),
   releaseNoteSections: jsonb().$type<ReleaseNoteSection[]>().notNull().default([]),
   archivedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()

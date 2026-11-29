@@ -37,6 +37,7 @@ export const updateProjectSchema = z.object({
   archived: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
   leadId: z.uuid().nullable().optional(),
+  reportReminder: z.boolean().optional(),
   releaseNoteSections: z.array(releaseNoteSectionSchema).max(20).optional()
 })
 

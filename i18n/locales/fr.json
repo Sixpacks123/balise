@@ -190,7 +190,9 @@
     "reminder": "Rappel",
     "review_requested": "On vous demande une relecture",
     "pipeline_failed": "Le pipeline de votre merge request a échoué",
-    "agent_submitted": "Un agent l'a terminée, à vous de relire"
+    "agent_submitted": "Un agent l'a terminée, à vous de relire",
+    "status_report": "Point d'avancement publié",
+    "status_report_due": "C'est l'heure du point d'avancement de la semaine"
   },
   "userMenu": {
     "theme": "Thème",
@@ -270,6 +272,12 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    },
+    "status_report": {
+      "created": "{actor} a commencé un point d'avancement de {key}",
+      "updated": "{actor} a modifié le brouillon du point d'avancement de {key}",
+      "published": "{actor} a publié le point d'avancement de {key}",
+      "deleted": "{actor} a supprimé un point d'avancement de {key}"
     }
   },
   "projects": {
@@ -290,7 +298,8 @@
       "calendar": "Calendrier",
       "roadmap": "Roadmap",
       "cycles": "Cycles",
-      "epics": "Epics"
+      "epics": "Epics",
+      "reports": "Points d'avancement"
     },
     "kinds": {
       "label": "Type",
@@ -1139,6 +1148,11 @@
       "title": "Responsable du projet",
       "description": "La personne en charge, affichée sur la page Projets.",
       "none": "Aucun responsable"
+    },
+    "reportReminder": {
+      "title": "Rappel du point d'avancement",
+      "description": "Chaque vendredi matin, le responsable du projet reçoit un rappel pour rédiger le point d'avancement, sauf si un point est sorti dans la semaine.",
+      "label": "Rappeler au responsable"
     }
   },
   "epics": {
@@ -1348,5 +1362,57 @@
     "sent": "Demande envoyée, merci",
     "sentWithEmail": "Vous recevrez un email quand l’équipe l’aura traitée.",
     "again": "Envoyer une autre demande"
+  },
+  "reports": {
+    "new": "Nouveau point",
+    "empty": "Aucun point d'avancement",
+    "emptyHelp": "Un point rassemble ce qui est terminé, en retard et à venir, à partir des tâches. Ajoutez votre météo et un commentaire, puis publiez-le.",
+    "emptyReader": "Les points d'avancement publiés par les admins du projet s'affichent ici.",
+    "draft": "Brouillon",
+    "publishedOn": "Publié le {date}",
+    "periodStart": "Du",
+    "periodEnd": "Au",
+    "weather": {
+      "title": "Météo",
+      "sunny": "Ça va",
+      "cloudy": "À surveiller",
+      "stormy": "En difficulté",
+      "suggested": "Les jalons suggèrent : {weather}"
+    },
+    "comment": {
+      "title": "Commentaire",
+      "placeholder": "Votre avis sur la période",
+      "save": "Enregistrer le commentaire",
+      "saved": "Commentaire enregistré",
+      "empty": "Pas de commentaire."
+    },
+    "sections": {
+      "done": "Terminé",
+      "overdue": "En retard",
+      "upcoming": "Échéances des deux semaines à venir",
+      "blocked": "Bloqué",
+      "created": "Nouvelles demandes",
+      "plans": "Jalons et releases"
+    },
+    "blockedBy": "Bloquée par {refs}",
+    "fromIntake": "Boîte de tri",
+    "leaveOut": "Retirer du point",
+    "putBack": "Remettre dans le point",
+    "nothing": "Rien à signaler sur cette période.",
+    "draftHelp": "Le brouillon suit les tâches jusqu'à la publication. Ensuite il ne change plus, et les membres du projet sont notifiés.",
+    "publish": "Publier",
+    "published": "Point publié",
+    "deleted": "Point supprimé",
+    "exportMarkdown": "Exporter en Markdown",
+    "print": "Imprimer ou PDF",
+    "send": {
+      "button": "Envoyer par email",
+      "title": "Envoyer le point",
+      "members": "Membres",
+      "emails": "Autres adresses",
+      "emailsHelp": "Appuyez sur Entrée après chaque adresse.",
+      "submit": "Envoyer",
+      "sent": "Aucun email envoyé | Envoyé à {n} personne | Envoyé à {n} personnes"
+    }
   }
 }

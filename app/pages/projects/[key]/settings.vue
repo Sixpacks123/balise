@@ -48,6 +48,10 @@ function setLead(leadId: string | null) {
   return run(() => update(props.project.id, { leadId }))
 }
 
+function setReportReminder(value: boolean) {
+  return run(() => update(props.project.id, { reportReminder: value }))
+}
+
 function setPrivate(value: boolean) {
   return run(() => update(props.project.id, { isPrivate: value }))
 }
@@ -85,6 +89,21 @@ async function add() {
         clear
         class="w-full lg:w-64 lg:ms-auto"
         @update:model-value="setLead"
+      />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('projectSettings.reportReminder.title')"
+      :description="t('projectSettings.reportReminder.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USwitch
+        :model-value="project.reportReminder"
+        :label="t('projectSettings.reportReminder.label')"
+        :disabled="!project.leadId"
+        class="lg:ms-auto"
+        @update:model-value="setReportReminder"
       />
     </UPageCard>
 

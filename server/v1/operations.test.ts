@@ -3,7 +3,8 @@ import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuery
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { createStatusReport, publishStatusReport, updateStatusReport } from '../services/status-reports'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getStatusReport, getTask, listMyMergeRequests, listProjects, listStatusReports, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -17,6 +18,25 @@ async function setup() {
 }
 
 describe('api v1', () => {
+  it('reads the published status reports of a project, not the drafts', async () => {
+    const { owner, workspace, auth } = await setup()
+    const [project] = await listWorkspaceProjects(db, owner.id, workspace.id)
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Late', due: '2026-11-20', assignee: 'me' }))
+    const draft = await createStatusReport(db, owner.id, workspace.id, { projectId: project!.id, periodStart: '2026-11-23', periodEnd: '2026-11-27' })
+    expect(await listStatusReports(db, auth, 'BAL', 4)).toEqual([])
+    await expect(getStatusReport(db, auth, 'BAL', draft.id)).rejects.toMatchObject({ status: 404 })
+
+    await updateStatusReport(db, owner.id, workspace.id, draft.id, { weather: 'cloudy', comment: 'Hiring delayed.' })
+    await publishStatusReport(db, owner.id, workspace.id, draft.id)
+    expect(await listStatusReports(db, auth, 'BAL', 4)).toEqual([{ id: draft.id, from: '2026-11-23', to: '2026-11-27', weather: 'cloudy', published: expect.any(String) }])
+    expect(await getStatusReport(db, auth, 'BAL', draft.id)).toMatchObject({
+      comment: 'Hiring delayed.',
+      overdue: [{ ref: 'BAL-1', title: 'Late', assignee: 'Test', due: '2026-11-20' }],
+      done: [],
+      plans: []
+    })
+  })
+
   it('lists projects with their lead and indicators', async () => {
     const { owner, workspace, auth } = await setup()
     const [project] = await listWorkspaceProjects(db, owner.id, workspace.id)
