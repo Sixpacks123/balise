@@ -481,6 +481,13 @@
       "confirmTitle": "Duplicate of {name}?",
       "confirmDescription": "This task is canceled, gets a comment pointing to the original, and the original lists it.",
       "similar": "Similar tasks, to avoid a duplicate:"
+    },
+    "columns": {
+      "title": "Columns",
+      "resize": "Resize column",
+      "moveUp": "Move {column} left",
+      "moveDown": "Move {column} right",
+      "reset": "Reset columns"
     }
   },
   "gitlab": {
