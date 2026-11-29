@@ -66,6 +66,22 @@ describe('mcp', () => {
     expect(await call(auth, 'remember', { key: 'BAL', note: 'x'.repeat(1001) })).toMatchObject({ result: { isError: true } })
   })
 
+  it('searches tasks, decisions, notes and comments with short excerpts', async () => {
+    const auth = await setup()
+    const text = async (name: string, args: Record<string, unknown>) => JSON.parse((await call(auth, name, args) as { result: { content: { text: string }[] } }).result.content[0]!.text)
+    await call(auth, 'create_task', { project: 'BAL', title: 'Cache the webhooks' })
+    await call(auth, 'comment_task', { ref: 'BAL-1', body: 'The cache must expire after an hour' })
+    const decision = await text('create_decision', { key: 'BAL', title: 'Redis cache', decision: 'Use Redis' })
+    const note = await text('remember', { key: 'BAL', note: 'Clear the cache after a migration' })
+
+    expect(await text('search', { q: 'cache' })).toEqual([
+      { type: 'task', ref: 'BAL-1', project: 'BAL', title: 'Cache the webhooks', status: 'todo' },
+      { type: 'decision', ref: decision.id, project: 'BAL', title: 'Redis cache', status: 'proposed', excerpt: 'Use Redis' },
+      { type: 'note', ref: note.id, project: 'BAL', excerpt: 'Clear the cache after a migration' },
+      { type: 'comment', ref: 'BAL-1', project: 'BAL', title: 'Cache the webhooks', excerpt: 'The cache must expire after an hour' }
+    ])
+  })
+
   it('lists tasks as a table on request, JSON by default', async () => {
     const auth = await setup()
     await call(auth, 'create_label', { name: 'bug' })

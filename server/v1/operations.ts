@@ -7,7 +7,7 @@ import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, V1RecallQuery, V1Remember, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
+  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, V1RecallQuery, V1Remember, V1SearchQuery, V1SearchResult, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -28,6 +28,7 @@ import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
 import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
+import { search as searchWorkspace } from '../services/search'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
@@ -877,6 +878,17 @@ export async function remember(db: Db, auth: ApiAuth, key: string, input: V1Reme
     replacesId: input.replaces
   })
   return compactNote(note)
+}
+
+/** Tasks, decisions, notes and comments matching the words, in that order, best first within each type. */
+export async function search(db: Db, auth: ApiAuth, query: V1SearchQuery): Promise<V1SearchResult[]> {
+  const results = await searchWorkspace(db, auth.userId, auth.workspaceId, query)
+  return [
+    ...results.tasks.map(task => ({ type: 'task' as const, ref: task.ref, project: task.projectKey, title: task.title, status: task.status, excerpt: null })),
+    ...results.decisions.map(decision => ({ type: 'decision' as const, ref: decision.id, project: decision.projectKey, title: decision.title, status: decision.status, excerpt: decision.excerpt })),
+    ...results.notes.map(note => ({ type: 'note' as const, ref: note.id, project: note.projectKey, title: null, status: null, excerpt: note.excerpt })),
+    ...results.comments.map(comment => ({ type: 'comment' as const, ref: comment.taskRef, project: comment.projectKey, title: comment.title, status: null, excerpt: comment.excerpt }))
+  ]
 }
 
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {

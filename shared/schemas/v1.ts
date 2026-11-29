@@ -598,6 +598,20 @@ export const v1RecallQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(20).default(10)
 })
 
+export const v1SearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(200).describe('Words to look for, as prefixes; a task reference also finds that task'),
+  limit: z.coerce.number().int().min(1).max(20).default(5).describe('Most results of each type')
+})
+
+export const v1SearchResult = z.object({
+  type: z.enum(['task', 'decision', 'note', 'comment']),
+  ref: z.string().describe('Task reference for a task or a comment, id for a decision or a note'),
+  project: z.string().describe('Project key'),
+  title: z.string().nullable().describe('Title of the task, of the commented task or of the decision'),
+  status: z.string().nullable().describe('Status of the task or of the decision'),
+  excerpt: z.string().nullable().describe('A few words of the comment, the decision or the note, from the best match')
+})
+
 export const v1RememberSchema = z.object({
   kind: z.enum(noteKinds).default('fact').describe('fact, convention or pitfall; decisions go in the decision log'),
   note: z.string().trim().min(1).max(noteMaxLength).describe('One short fact, convention or pitfall worth knowing on this project'),
@@ -659,6 +673,8 @@ export type V1CreateDecision = z.output<typeof v1CreateDecisionSchema>
 export type V1UpdateDecision = z.output<typeof v1UpdateDecisionFields>
 export type V1RecallQuery = z.output<typeof v1RecallQuerySchema>
 export type V1Remember = z.output<typeof v1RememberSchema>
+export type V1SearchQuery = z.output<typeof v1SearchQuerySchema>
+export type V1SearchResult = z.output<typeof v1SearchResult>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
 export type V1CreateWebhook = z.output<typeof v1CreateWebhookSchema>

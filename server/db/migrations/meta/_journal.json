@@ -260,6 +260,13 @@
       "when": 1795972559618,
       "tag": "0036_spicy_grandmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795972858418,
+      "tag": "0037_search_indexes",
+      "breakpoints": true
     }
   ]
 }

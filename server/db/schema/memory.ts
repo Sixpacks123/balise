@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { type AnyPgColumn, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { noteKinds } from '../../../shared/schemas/memory'
 import { projects } from './projects'
@@ -19,5 +20,6 @@ export const notes = pgTable('notes', {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
-  index().on(t.workspaceId, t.projectId)
+  index().on(t.workspaceId, t.projectId),
+  index('notes_search_idx').using('gin', sql`to_tsvector('simple', ${t.body})`)
 ])
