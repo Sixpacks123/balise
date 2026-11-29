@@ -510,6 +510,11 @@ export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
   return { milestones: milestones.map(compactMilestone), cycles: cycles.map(compactCycle), releases: releases.map(compactRelease) }
 }
 
+export async function getProjectOverview(db: Db, auth: ApiAuth, key: string) {
+  const [project, roadmap] = await Promise.all([getProjectByKey(db, auth.userId, auth.workspaceId, key), getRoadmap(db, auth, key)])
+  return { ...compactProject(project), ...roadmap }
+}
+
 export async function createMilestone(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateMilestoneSchema>) {
   requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)

@@ -1,6 +1,8 @@
+import { createError } from 'nuxt/server'
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
-import { taskStatuses } from '#shared/schemas/tasks'
+import { projectKeySchema } from '#shared/schemas/projects'
+import { taskRefSchema, taskStatuses } from '#shared/schemas/tasks'
 import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
@@ -379,6 +381,16 @@ const callSchema = z.object({
   arguments: z.record(z.string(), z.unknown()).default({})
 })
 
+/** Reads a client attaches without a tool call, such as @balise:balise://task/WEB-12 in Claude Code. */
+const resourceTemplates = [
+  { uriTemplate: 'balise://task/{ref}', name: 'task', description: 'A task with all it needs to work on it, as get_task_context returns it', mimeType: 'application/json' },
+  { uriTemplate: 'balise://project/{key}', name: 'project', description: 'A project with its milestones, cycles and releases', mimeType: 'application/json' }
+]
+
+const readSchema = z.object({
+  uri: z.string()
+})
+
 type JsonRpcId = string | number | null
 
 function result(id: JsonRpcId, value: unknown) {
@@ -438,6 +450,55 @@ async function callAndCount(db: Db, auth: ApiAuth, call: z.output<typeof callSch
   return answer
 }
 
+function requireReadScope(auth: ApiAuth) {
+  if (!auth.scopes.includes('read')) {
+    throw createError({ status: 403, message: 'This token lacks the read scope' })
+  }
+}
+
+/** Projects and the open tasks assigned to the token owner, offered for mention. */
+async function listResources(db: Db, auth: ApiAuth) {
+  requireReadScope(auth)
+  const [projects, { tasks }] = await Promise.all([
+    ops.listProjects(db, auth),
+    ops.listTasks(db, auth, { assignee: 'me', status: ['todo', 'in_progress', 'in_review'], limit: 50, fields: ['title'] })
+  ])
+  return [
+    ...projects.map(project => ({ uri: `balise://project/${project.key}`, name: project.key, title: project.name, mimeType: 'application/json' })),
+    ...tasks.map(task => ({ uri: `balise://task/${task.ref}`, name: task.ref, title: task.title, mimeType: 'application/json' }))
+  ]
+}
+
+async function readResource(db: Db, auth: ApiAuth, uri: string) {
+  requireReadScope(auth)
+  const [, kind, id] = /^balise:\/\/(task|project)\/([^/]+)$/.exec(uri) ?? []
+  if (kind === 'task') {
+    return ops.getTaskContext(db, auth, taskRefSchema.parse(id))
+  }
+  if (kind === 'project') {
+    return ops.getProjectOverview(db, auth, projectKeySchema.parse(id))
+  }
+  throw createError({ status: 404, message: `Unknown resource ${uri}` })
+}
+
+/** Resource errors are JSON-RPC errors; -32002 is the MCP code for a resource not found. */
+function resourceFailure(id: JsonRpcId, error: unknown) {
+  const { status } = error as { status?: number }
+  const code = status === 404 ? -32002 : error instanceof z.ZodError || (status && status < 500) ? -32602 : -32603
+  return failure(id, code, errorMessage(error))
+}
+
+async function readAndCount(db: Db, auth: ApiAuth, id: JsonRpcId, uri: string) {
+  const answer = await readResource(db, auth, uri).then(
+    value => result(id, { contents: [{ uri, mimeType: 'application/json', text: compactJson(value) }] }),
+    error => resourceFailure(id, error)
+  )
+  if (auth.agent) {
+    await recordAgentCall(db, auth.workspaceId, auth.userId, { bytes: JSON.stringify(answer).length, error: 'error' in answer })
+  }
+  return answer
+}
+
 const accessRank: Record<AgentAccess, number> = { read: 0, contribute: 1, manage: 2 }
 
 function allowed(auth: ApiAuth, tool: Tool) {
@@ -468,7 +529,7 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
       const requested = String(params?.protocolVersion ?? '')
       return result(id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0],
-        capabilities: { tools: {}, prompts: {} },
+        capabilities: { tools: {}, prompts: {}, resources: {} },
         serverInfo: { name: 'balise', version: '1.0.0' },
         instructions: INSTRUCTIONS
       })
@@ -488,6 +549,14 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
         return failure(id, -32602, `Missing argument ${missing.name}`)
       }
       return result(id, { description: prompt.description, messages: [{ role: 'user', content: { type: 'text', text: prompt.text(get.data.arguments) } }] })
+    }
+    case 'resources/templates/list':
+      return result(id, { resourceTemplates })
+    case 'resources/list':
+      return listResources(db, auth).then(resources => result(id, { resources }), error => resourceFailure(id, error))
+    case 'resources/read': {
+      const read = readSchema.safeParse(params)
+      return read.success ? readAndCount(db, auth, id, read.data.uri) : failure(id, -32602, 'Invalid params')
     }
     case 'tools/list':
       return result(id, { tools: listTools(auth) })

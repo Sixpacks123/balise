@@ -102,6 +102,10 @@ describe('agents', () => {
     await createTask(auth, { project: 'WEB', title: 'Allowed' })
     await expect(createTask(auth, { project: 'API', title: 'Hidden' })).rejects.toMatchObject({ status: 404 })
     expect(await listAgents(db, owner.id, workspace.id)).toMatchObject([{ projectIds: [web.id] }])
+    const resources = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/list' }) as { result: { resources: { uri: string }[] } }
+    expect(resources.result.resources.map(resource => resource.uri)).toEqual(['balise://project/WEB'])
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'balise://project/API' } }))
+      .toMatchObject({ error: { code: -32002, message: 'Project not found' } })
 
     await updateAgent(db, owner.id, workspace.id, agent.id, { projectIds: null })
     expect((await ops.listProjects(db, auth)).map(p => p.key).sort()).toEqual(['API', 'WEB'])
@@ -254,12 +258,13 @@ describe('agents', () => {
     await callTool(auth, 'delete_task', { ref: second.ref })
     await ops.updateTask(db, ownerAuth, first.ref, { status: 'done' })
     await callTool(auth, 'get_task', { ref: first.ref })
+    await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: `balise://task/${first.ref}` } })
 
     const [overview] = await getAgentsOverview(db, owner.id, workspace.id)
     expect(overview).toMatchObject({
       name: 'Claude Code',
       tasks: [{ ref: second.ref, status: 'in_progress' }],
-      week: { calls: 3, errors: 1, started: 2, submitted: 1, validated: 1 }
+      week: { calls: 4, errors: 1, started: 2, submitted: 1, validated: 1 }
     })
     expect(overview!.week.bytes).toBeGreaterThan(0)
 
