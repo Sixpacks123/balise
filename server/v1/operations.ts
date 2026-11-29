@@ -4,7 +4,7 @@ import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
-  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
+  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1DecideApprovalSchema, v1RequestApprovalSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -24,6 +24,7 @@ import * as planning from '../services/planning'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
 import type { ApiAuth } from '../services/tokens'
 
@@ -647,4 +648,56 @@ export async function createTodo(db: Db, auth: ApiAuth, input: V1CreateTodo) {
 
 export async function updateTodo(db: Db, auth: ApiAuth, id: string, input: V1UpdateTodo) {
   return compactTodo(await todos.updateTodo(db, auth.userId, auth.workspaceId, id, { title: input.title, notes: input.notes, dueDate: input.due, done: input.done }))
+}
+
+/** Approval requests of a task, latest first, approvers and requester by email. */
+export async function listTaskApprovals(db: Db, auth: ApiAuth, ref: string) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const [members, approvals] = await Promise.all([
+    listWorkspaceMembers(db, auth.userId, auth.workspaceId),
+    approvalService.listApprovals(db, auth.userId, auth.workspaceId, task.id)
+  ])
+  const email = (userId: string | null) => members.find(member => member.userId === userId)?.email ?? null
+  return approvals.map(approval => ({
+    id: approval.id,
+    status: approval.status,
+    mode: approval.mode,
+    requester: email(approval.requestedById),
+    message: approval.message,
+    created: approval.createdAt.toISOString(),
+    approvers: approval.reviewers.map(reviewer => ({ email: email(reviewer.userId) ?? '', decision: reviewer.decision, comment: reviewer.comment, decided: reviewer.decidedAt?.toISOString() ?? null }))
+  }))
+}
+
+export async function requestTaskApproval(db: Db, auth: ApiAuth, ref: string, input: z.output<typeof v1RequestApprovalSchema>) {
+  const [task, members] = await Promise.all([
+    getTaskByRef(db, auth.userId, auth.workspaceId, ref),
+    listWorkspaceMembers(db, auth.userId, auth.workspaceId)
+  ])
+  const reviewerIds = input.approvers.map((email) => {
+    const member = members.find(item => item.email === email)
+    if (!member) {
+      throw createError({ status: 400, message: `No member with email ${email}` })
+    }
+    return member.userId
+  })
+  await approvalService.requestApproval(db, auth.userId, auth.workspaceId, task.id, { reviewerIds, message: input.message, mode: input.mode, restartOnChange: input.restartOnChange })
+  return (await listTaskApprovals(db, auth, ref))[0]!
+}
+
+/** Decides on the pending request of the task, as one of its approvers. */
+export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, input: z.output<typeof v1DecideApprovalSchema>) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const approvals = await approvalService.listApprovals(db, auth.userId, auth.workspaceId, task.id)
+  const pending = approvals.find(approval => approval.status === 'pending')
+  if (!pending) {
+    throw createError({ status: 409, message: `${task.ref} has no pending approval` })
+  }
+  await approvalService.decideApproval(db, auth.userId, auth.workspaceId, pending.id, input)
+  return (await listTaskApprovals(db, auth, ref))[0]!
+}
+
+export async function listPendingApprovals(db: Db, auth: ApiAuth) {
+  const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
+  return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
 }
