@@ -4,6 +4,11 @@ import { resolveSession } from '../services/sessions'
 import { subscribe, unsubscribe } from './hub'
 
 export default defineWebSocketHandler({
+  upgrade(request) {
+    if (!isAllowedOrigin(request.headers, appOrigins(request.url, useRuntimeConfig().appUrl))) {
+      throw new Response('Cross-origin WebSocket rejected', { status: 403 })
+    }
+  },
   async message(peer, message) {
     const parsed = subscribeMessageSchema.safeParse(message.json())
     const { user, secure } = await getUserSession(peer)
