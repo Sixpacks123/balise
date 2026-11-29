@@ -8,7 +8,6 @@ const { t, d, locale } = useI18n()
 const toast = useToast()
 const { run } = useToastAction()
 const { members } = useMembers()
-const { projects } = useProjects()
 const { report, update, publish, remove, exportUrl, send } = useStatusReport(() => props.reportId)
 
 const draft = computed(() => !!report.value && !report.value.publishedAt && props.editable)
@@ -48,14 +47,7 @@ async function onRemove() {
 const sendOpen = ref(false)
 const recipients = ref({ userIds: [] as string[], emails: [] as string[] })
 // Sending to someone who cannot see the project is refused, so only readers are offered.
-const project = computed(() => projects.value.find(item => item.id === report.value?.projectId))
-const { members: projectMembers } = useProjectMembers(() => project.value?.isPrivate ? project.value.id : undefined)
-const readers = computed(() => members.value.filter((member) => {
-  if (member.agent) return false
-  if (member.role === 'guest') return !!project.value && member.projectIds.includes(project.value.id)
-  if (member.role === 'admin' || member.role === 'owner' || !project.value?.isPrivate) return true
-  return projectMembers.value.some(item => item.userId === member.userId)
-}))
+const readers = computed(() => members.value.filter(member => report.value?.readerIds.includes(member.userId)))
 const memberItems = computed(() => readers.value.map(member => ({ label: member.name, description: member.email, value: member.userId })))
 
 async function onSend() {

@@ -166,7 +166,7 @@ async function requireOnReport(db: Db, actorId: string, workspaceId: string, rep
   if (!hasRole(role, minimum)) {
     throw createError({ status: 403, message: `Requires role ${minimum} on this project` })
   }
-  return report
+  return { ...report, role }
 }
 
 function published(): never {
@@ -194,10 +194,12 @@ export async function listStatusReports(db: Db, actorId: string, workspaceId: st
 
 /** A published report as it was frozen; a draft computed now, with the tasks left out still listed. */
 export async function getStatusReport(db: Db, actorId: string, workspaceId: string, reportId: string) {
-  const { content, ...report } = await requireOnReport(db, actorId, workspaceId, reportId, 'viewer')
+  const { content, role, ...report } = await requireOnReport(db, actorId, workspaceId, reportId, 'viewer')
   const project = { id: report.projectId, key: report.projectKey }
   const current = content ?? await computeReport(db, actorId, workspaceId, project, report)
-  return { ...report, content: current, suggestedWeather: content ? null : suggestWeather(current.plans) }
+  // The people an admin can send the published report to.
+  const readerIds = report.publishedAt && hasRole(role, 'admin') ? await projectReaders(db, workspaceId, report.projectId) : []
+  return { ...report, content: current, suggestedWeather: content ? null : suggestWeather(current.plans), readerIds }
 }
 
 export async function createStatusReport(db: Db, actorId: string, workspaceId: string, input: CreateStatusReportInput, now = new Date()) {
@@ -420,7 +422,7 @@ export async function sendStatusReport(db: Db, actorId: string, workspaceId: str
   const rows = userIds.length ? await db.select({ email: users.email }).from(users).where(inArray(users.id, userIds)) : []
   const recipients = [...new Set([...rows.map(row => row.email), ...input.emails].map(email => email.toLowerCase()))]
 
-  const frozen = { ...report, content, suggestedWeather: null }
+  const frozen = { ...report, content, suggestedWeather: null, readerIds: [] }
   const url = link(report)
   const mail = {
     subject: outline(frozen, input.locale).title,

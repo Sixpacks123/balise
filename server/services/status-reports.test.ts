@@ -88,6 +88,8 @@ describe('status reports', () => {
     const published = await publishStatusReport(db, owner.id, workspace.id, draft.id)
     expect(published).toMatchObject({ weather: 'cloudy', comment: 'Slower week.', publishedById: owner.id, suggestedWeather: null })
     expect(published.content.overdue.map(line => line.taskId)).toEqual([keep.id])
+    expect(published.readerIds.sort()).toEqual([owner.id, reader.id].sort())
+    expect((await getStatusReport(db, reader.id, workspace.id, draft.id)).readerIds).toEqual([])
 
     await updateTask(db, owner.id, workspace.id, keep.id, { status: 'done' })
     expect((await getStatusReport(db, reader.id, workspace.id, draft.id)).content.overdue.map(line => line.title)).toEqual(['Keep me'])
