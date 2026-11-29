@@ -31,7 +31,7 @@ export const operations: Operation[] = [
   { method: 'get', path: '/projects', summary: 'Active projects, with their lead, progress, overdue tasks, health and next due milestone or release', response: z.array(v1ProjectSummary) },
   { method: 'post', path: '/projects', summary: 'Create a project (admin)', body: v1CreateProjectSchema, response: v1Project, status: 201 },
   { method: 'get', path: '/merge-requests', summary: 'Open GitLab merge requests the user reviews, is assigned or wrote, in the linked projects (needs a GitLab account linked in the profile)', response: z.array(v1MyMergeRequest) },
-  { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
+  { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first; commits only with kind=commit', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
   { method: 'post', path: '/projects/{key}/gitlab-import', summary: 'Create a task from a GitLab issue and keep both in sync (project synced two-way)', body: v1GitlabIssueSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/projects/{key}/roadmap', summary: 'Milestones, cycles and releases of a project, with task progress', response: v1Roadmap },
   { method: 'post', path: '/projects/{key}/milestones', summary: 'Create a milestone', body: v1CreateMilestoneSchema, response: v1Milestone, status: 201 },

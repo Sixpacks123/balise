@@ -1,4 +1,4 @@
-import { aliasedTable, and, asc, eq, gte, inArray, isNotNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { aliasedTable, and, asc, eq, gte, inArray, isNotNull, lt, notExists, notInArray, or, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { journalMergeRequestActions, journalTaskActions, type JournalMergeRequestAction, type JournalQuery, type JournalTaskAction, type TeamJournalQuery } from '#shared/schemas/journal'
 import type { TaskStatus } from '#shared/schemas/tasks'
@@ -107,15 +107,22 @@ async function mergeRequestEntries(db: Db, scope: Scope, period: Period): Promis
   })
 }
 
-/** Commits the member wrote, by email, or pushed, by GitLab account. */
+/** Commits the member wrote, by email, or pushed, by GitLab account, when no member wrote them. */
 async function commitEntries(db: Db, scope: Scope, period: Period): Promise<Entry[]> {
+  const writerMember = aliasedTable(members, 'writer_member')
+  const writer = aliasedTable(users, 'writer')
+  const writtenByMember = db
+    .select({ id: writer.id })
+    .from(writerMember)
+    .innerJoin(writer, eq(writer.id, writerMember.userId))
+    .where(and(eq(writerMember.workspaceId, scope.workspaceId), eq(sql`lower(${writer.email})`, gitlabItems.authorEmail)))
   const rows = await db
     .select({ day: dayOf(period, gitlabItems.updatedAt), id: gitlabItems.id, sha: gitlabItems.externalId, title: gitlabItems.title, url: gitlabItems.url, branch: gitlabItems.ref, userId: users.id, project: projectColumns })
     .from(gitlabItems)
     .innerJoin(gitlabLinks, and(eq(gitlabLinks.workspaceId, scope.workspaceId), eq(gitlabLinks.id, gitlabItems.linkId)))
     .innerJoin(projects, and(eq(projects.workspaceId, scope.workspaceId), eq(projects.id, gitlabLinks.projectId)))
     .innerJoin(members, eq(members.workspaceId, scope.workspaceId))
-    .innerJoin(users, and(eq(users.id, members.userId), or(eq(gitlabItems.authorId, users.gitlabUserId), eq(gitlabItems.authorEmail, sql`lower(${users.email})`))))
+    .innerJoin(users, and(eq(users.id, members.userId), or(eq(gitlabItems.authorEmail, sql`lower(${users.email})`), and(eq(gitlabItems.authorId, users.gitlabUserId), notExists(writtenByMember)))))
     .where(and(gitlabScope(scope, 'commit'), within(period, gitlabItems.updatedAt)))
     .orderBy(asc(gitlabItems.updatedAt))
   return rows.map(row => ({ ...row, kind: 'commit', sha: row.sha.slice(0, 8) }))

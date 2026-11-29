@@ -115,6 +115,29 @@ describe('journal', () => {
     expect(today!.commits).toEqual([{ sha: 'aaaaaaaa', title: 'Pushed by me', url: 'https://gitlab.test/c/a', branch: 'b1' }])
   })
 
+  it('keeps the author and branch of a commit pushed again by another member through a merge', async () => {
+    const { owner, workspace, id } = await setupGitlab(db, 'read')
+    const colleague = await addTestMember(db, workspace.id, 'member')
+    const [ownerGitlab, colleagueGitlab] = [randomInt(1, 2 ** 30), randomInt(2 ** 30, 2 ** 31 - 1)]
+    await db.update(users).set({ gitlabUserId: ownerGitlab }).where(eq(users.id, owner.id))
+    await db.update(users).set({ gitlabUserId: colleagueGitlab }).where(eq(users.id, colleague.id))
+    const push = (userId: number, branch: string, commits: { id: string, title: string, email: string }[]) => handleWebhook(db, client, gitlabWebhookSchema.parse({
+      object_kind: 'push',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      user_id: userId,
+      ref: `refs/heads/${branch}`,
+      commits: commits.map(c => ({ id: c.id, title: c.title, message: c.title, timestamp: '2026-11-28T11:00:00Z', url: `https://gitlab.test/c/${c.id}`, author: { name: c.title, email: c.email } }))
+    }) as GitlabWebhook)
+    const mine = { id: 'd'.repeat(40), title: 'Mine', email: owner.email }
+    const theirs = { id: 'e'.repeat(40), title: 'Theirs', email: colleague.email }
+    await push(ownerGitlab, 'b1', [mine, theirs])
+    await push(colleagueGitlab, 'main', [mine, theirs])
+
+    const commitsOf = async (userId: string) => (await getJournal(db, userId, workspace.id, day('2026-11-28'))).days[0]!.projects.flatMap(p => p.commits)
+    expect(await commitsOf(owner.id)).toEqual([{ sha: 'dddddddd', title: 'Mine', url: `https://gitlab.test/c/${mine.id}`, branch: 'b1' }])
+    expect(await commitsOf(colleague.id)).toEqual([{ sha: 'eeeeeeee', title: 'Theirs', url: `https://gitlab.test/c/${theirs.id}`, branch: 'b1' }])
+  })
+
   it('reads only the projects the member can see', async () => {
     const { owner, workspace, project } = await setup()
     const hidden = await createProject(db, owner.id, workspace.id, { key: 'HID', name: 'Hidden', description: '' })

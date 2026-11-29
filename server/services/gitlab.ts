@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
@@ -363,9 +363,10 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
             author: sql`coalesce(excluded.author, ${gitlabItems.author})`,
             taskId: values.taskId,
             updatedAt: values.updatedAt,
+            // A merge pushes the commits again: they keep the branch and the pusher they were first seen with.
             ...(item.kind === 'commit' && {
-              ref: sql`coalesce(excluded.ref, ${gitlabItems.ref})`,
-              authorId: sql`coalesce(excluded.author_id, ${gitlabItems.authorId})`,
+              ref: sql`coalesce(${gitlabItems.ref}, excluded.ref)`,
+              authorId: sql`coalesce(${gitlabItems.authorId}, excluded.author_id)`,
               authorEmail: values.authorEmail
             }),
             ...(item.kind === 'merge_request' && { draft: values.draft, authorId: values.authorId, reviewers: values.reviewers, assignees: values.assignees, targetBranch: values.targetBranch, mergeStatus: values.mergeStatus, ...(values.openedAt && { openedAt: values.openedAt }) })
@@ -545,7 +546,7 @@ export async function listGitlabItems(db: Db, actorId: string, workspaceId: stri
     visible(gitlabLinks.projectId),
     filter.projectId ? eq(gitlabLinks.projectId, filter.projectId) : undefined,
     filter.taskId ? eq(gitlabItems.taskId, filter.taskId) : undefined,
-    filter.kind ? eq(gitlabItems.kind, filter.kind) : undefined
+    filter.kind ? eq(gitlabItems.kind, filter.kind) : ne(gitlabItems.kind, 'commit')
   ]
   const rows = await db
     .select(itemColumns)

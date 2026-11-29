@@ -214,7 +214,7 @@ export const v1MyMergeRequest = z.object({
 })
 
 export const v1GitlabQuerySchema = z.object({
-  kind: z.enum(gitlabItemKinds).optional(),
+  kind: z.enum(gitlabItemKinds).optional().describe('Without it, every kind but commit'),
   limit: z.coerce.number().int().min(1).max(200).default(30)
 })
 

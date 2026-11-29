@@ -203,6 +203,7 @@ describe('gitlab', () => {
     await syncLink(db, client, link!)
     const [row] = await db.query.gitlabItems.findMany({ where: (item, { and, eq }) => and(eq(item.workspaceId, workspace.id), eq(item.externalId, commit.id)) })
     expect(row).toMatchObject({ kind: 'commit', ref: 'bal-1-fix', authorId: 76, authorEmail: 'aubin@test.local', taskId: task.id })
+    expect(await listGitlabItems(db, owner.id, workspace.id, { projectId: project.id, limit: 50 })).toEqual([])
   })
 
   it('ignores a push that deletes a branch', async () => {
