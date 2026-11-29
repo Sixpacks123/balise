@@ -52,6 +52,14 @@ describe('mcp', () => {
     expect(await call(auth, 'get_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
   })
 
+  it('tells what waits on the user in compact form', async () => {
+    const auth = await setup(['read', 'write'])
+    await call(auth, 'create_task', { project: 'BAL', title: 'Ship it', assignee: 'me', status: 'in_progress' })
+
+    const response = await call(auth, 'whats_next') as { result: { content: { text: string }[] } }
+    expect(JSON.parse(response.result.content[0]!.text)).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Ship it', reason: 'in_progress', status: 'in_progress', priority: 'none' }] })
+  })
+
   it('reports errors as tool results', async () => {
     const auth = await setup(['read'])
 

@@ -150,6 +150,7 @@
   },
   "nav": {
     "home": "Home",
+    "whatsNext": "What's next",
     "myTasks": "My tasks",
     "tasks": "Tasks",
     "projects": "Projects",
@@ -1314,6 +1315,50 @@
       "title": "Waiting for your approval",
       "description": "Tasks someone asked you to approve.",
       "from": "Asked by {name} on {date}"
+    }
+  },
+  "next": {
+    "title": "What's next",
+    "empty": {
+      "title": "Nothing waits on you",
+      "description": "No task blocks a colleague, no merge request to review or fix, nothing late or due today."
+    },
+    "start": "Start",
+    "open": "Open",
+    "started": "{ref} is in progress",
+    "gitlabNotLinked": "Link your GitLab account to see your merge requests and failed pipelines here.",
+    "blocking": {
+      "title": "Blocking others",
+      "description": "Your tasks that a colleague is waiting on.",
+      "blocks": "Blocks {ref} ({name})"
+    },
+    "pipelines": {
+      "title": "Failed pipelines",
+      "description": "On your merge requests, and on branches you pushed this week.",
+      "open": "Pipeline"
+    },
+    "toReview": {
+      "title": "To review",
+      "description": "Merge requests where you are a reviewer, oldest first.",
+      "open": "Review"
+    },
+    "mergeRequests": {
+      "title": "My merge requests",
+      "description": "Threads to resolve, changes requested, conflicts.",
+      "open": "Open"
+    },
+    "tasks": {
+      "title": "Tasks",
+      "description": "Late, due today, then in progress.",
+      "reasons": {
+        "overdue": "Overdue",
+        "today": "Today",
+        "in_progress": "In progress"
+      }
+    },
+    "todos": {
+      "title": "To-dos for today",
+      "description": "Your personal to-dos due today or late."
     }
   },
   "mergeRequests": {

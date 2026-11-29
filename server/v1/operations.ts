@@ -4,7 +4,7 @@ import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
-  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1WhatsNext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
   V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
 } from '#shared/schemas/v1'
@@ -30,6 +30,7 @@ import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, g
 import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
+import { getWhatsNext } from '../services/whats-next'
 import type { ApiAuth } from '../services/tokens'
 
 export type { ApiAuth }
@@ -867,6 +868,19 @@ export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, inp
 export async function listPendingApprovals(db: Db, auth: ApiAuth) {
   const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
   return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
+}
+
+/** What waits on the token owner in the workspace, most urgent first in each section. */
+export async function whatsNext(db: Db, auth: ApiAuth): Promise<z.output<typeof v1WhatsNext>> {
+  const next = await getWhatsNext(db, auth.userId, auth.workspaceId)
+  return {
+    blocking: next.blocking.map(task => ({ ref: task.ref, title: task.title, status: task.status, priority: task.priority, due: task.dueDate, blocks: task.blocks.map(({ ref, assignee }) => ({ ref, assignee })) })),
+    pipelines: next.pipelines.map(p => ({ project: p.projectKey, branch: p.branch, mergeRequest: p.mergeRequest ? String(p.mergeRequest.iid) : null, task: p.task, url: p.url })),
+    toReview: next.toReview.map(m => ({ project: m.projectKey, id: String(m.iid), title: m.title, author: m.author, opened: m.openedAt.toISOString(), task: m.task, url: m.url })),
+    mergeRequests: next.mergeRequests.map(m => ({ project: m.projectKey, id: String(m.iid), title: m.title, mergeStatus: m.mergeStatus, task: m.task, url: m.url })),
+    tasks: next.tasks.map(task => ({ ref: task.ref, title: task.title, reason: task.reason, status: task.status, priority: task.priority, due: task.dueDate })),
+    todos: next.todos.map(todo => ({ id: todo.id, title: todo.title, due: todo.dueDate }))
+  }
 }
 
 /** Subjects of webhook payloads, in the compact form of the API, read with the rights of `auth`. */

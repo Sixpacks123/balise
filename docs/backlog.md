@@ -105,7 +105,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Liens vers le code** (#95) : fichier et lignes rattachés à une tâche, tâches d'un fichier depuis l'IDE via le MCP.
 - **Mode focus** (#96) : la tâche en cours, son timer, sa branche, sa MR et sa checklist sur un écran.
 - **Notes techniques et ADR** (#97) ❓ : Aubin doute de l'utilité d'un wiki, à arbitrer avec #25.
-- **Ce qui m'attend** (#98) : tâches, MR à relire, pipelines cassés, en une liste triée par urgence.
+- **Ce qui m'attend** (#98) : tâches, MR à relire, pipelines cassés, en une liste triée par urgence. Fait : page « À faire » sur tous les workspaces, compteur dans la barre latérale, route `/api/v1/whats-next` et outil MCP `whats_next` ; sans les mentions (boîte de réception pas encore mergée).
 - **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.
 - **Temps réel partout** (#100) : pages encore statiques, présence, conflits d'édition, reconnexion.
 - **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3.

@@ -605,6 +605,50 @@ export const v1PendingApproval = z.object({
   since: z.string()
 })
 
+export const v1WhatsNext = z.object({
+  blocking: z.array(z.object({
+    ref: z.string(),
+    title: z.string(),
+    status,
+    priority,
+    due: z.string().nullable(),
+    blocks: z.array(z.object({ ref: z.string(), assignee: z.string().describe('Member name') })).describe('Unfinished tasks of colleagues waiting on this one')
+  })).describe('The user\'s tasks that block a colleague'),
+  pipelines: z.array(z.object({
+    project: z.string(),
+    branch: z.string().nullable(),
+    mergeRequest: z.string().nullable().describe('Merge request iid, null for a branch without one'),
+    task: z.string().nullable(),
+    url: z.string().describe('Pipeline')
+  })).describe('Failed latest pipelines of the user\'s merge requests, and of branches they pushed this week'),
+  toReview: z.array(z.object({
+    project: z.string(),
+    id: z.string().describe('Merge request iid'),
+    title: z.string(),
+    author: z.string().nullable().describe('GitLab username'),
+    opened: z.string(),
+    task: z.string().nullable(),
+    url: z.string()
+  })).describe('Merge requests ready for review where the user is a reviewer, oldest first'),
+  mergeRequests: z.array(z.object({
+    project: z.string(),
+    id: z.string().describe('Merge request iid'),
+    title: z.string(),
+    mergeStatus: z.string().describe('discussions_not_resolved, requested_changes, conflict or need_rebase'),
+    task: z.string().nullable(),
+    url: z.string()
+  })).describe('The user\'s merge requests waiting on them: open threads, changes asked, conflicts'),
+  tasks: z.array(z.object({
+    ref: z.string(),
+    title: z.string(),
+    reason: z.enum(['overdue', 'today', 'in_progress']),
+    status,
+    priority,
+    due: z.string().nullable()
+  })).describe('The user\'s overdue tasks, then due today, then in progress'),
+  todos: z.array(z.object({ id: z.string(), title: z.string(), due: z.string().nullable() })).describe('Personal to-dos due today or late')
+})
+
 export const v1Error = z.object({
   status: z.number(),
   message: z.string()

@@ -150,6 +150,7 @@
   },
   "nav": {
     "home": "Accueil",
+    "whatsNext": "À faire",
     "myTasks": "Mes tâches",
     "tasks": "Tâches",
     "projects": "Projets",
@@ -1314,6 +1315,50 @@
       "title": "En attente de votre validation",
       "description": "Les tâches qu'on vous demande de valider.",
       "from": "Demandée par {name} le {date}"
+    }
+  },
+  "next": {
+    "title": "À faire",
+    "empty": {
+      "title": "Rien ne vous attend",
+      "description": "Aucune tâche ne bloque un collègue, aucune MR à relire ou à corriger, rien en retard ni pour aujourd'hui."
+    },
+    "start": "Commencer",
+    "open": "Ouvrir",
+    "started": "{ref} est en cours",
+    "gitlabNotLinked": "Liez votre compte GitLab pour voir ici vos MR et vos pipelines en échec.",
+    "blocking": {
+      "title": "Bloquant les autres",
+      "description": "Vos tâches qu'un collègue attend.",
+      "blocks": "Bloque {ref} ({name})"
+    },
+    "pipelines": {
+      "title": "Pipelines en échec",
+      "description": "Sur vos MR, et sur les branches que vous avez poussées cette semaine.",
+      "open": "Pipeline"
+    },
+    "toReview": {
+      "title": "À relire",
+      "description": "Les MR dont vous êtes relecteur, les plus anciennes d'abord.",
+      "open": "Relire"
+    },
+    "mergeRequests": {
+      "title": "Mes MR",
+      "description": "Fils à résoudre, modifications demandées, conflits.",
+      "open": "Ouvrir"
+    },
+    "tasks": {
+      "title": "Tâches",
+      "description": "En retard, pour aujourd'hui, puis en cours.",
+      "reasons": {
+        "overdue": "En retard",
+        "today": "Aujourd'hui",
+        "in_progress": "En cours"
+      }
+    },
+    "todos": {
+      "title": "To-do du jour",
+      "description": "Vos to-do personnelles pour aujourd'hui ou en retard."
     }
   },
   "mergeRequests": {

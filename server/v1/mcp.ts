@@ -84,6 +84,12 @@ const tools: Record<string, Tool> = {
     access: 'read',
     run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
   },
+  whats_next: {
+    description: 'What waits on the user, by section and most urgent first: their tasks blocking a colleague, failed pipelines, merge requests to review, their merge requests with threads or conflicts, late, due and ongoing tasks, to-dos due today. Start the day here.',
+    input: none,
+    access: 'read',
+    run: (db, a) => ops.whatsNext(db, a)
+  },
   list_my_merge_requests: {
     description: 'Open GitLab merge requests waiting on the user: to review, assigned, or written by them, with pipeline and merge status.',
     input: none,
