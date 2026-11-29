@@ -11,7 +11,7 @@ export function useExports() {
   function tasksUrl(projectId: string, filter: TaskFilter) {
     const query = new URLSearchParams({ projectId })
     for (const [key, value] of Object.entries(filter)) {
-      const text = Array.isArray(value) ? value.join(',') : value
+      const text = Array.isArray(value) ? value.join(',') : value === true ? 'true' : value
       if (text) query.set(key, text)
     }
     return `${base.value}/exports/tasks?${query}`

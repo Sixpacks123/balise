@@ -1,5 +1,5 @@
 {
-  "id": "d350d869-4aeb-4f2b-8da5-41f057022e8a",
+  "id": "bf8b9845-6fb5-44e2-af66-19670f7e17a7",
   "prevId": "399504ae-d322-4b3e-ab6f-fc5b0f2f26d8",
   "version": "7",
   "dialect": "postgresql",
@@ -5373,8 +5373,129 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.custom_fields": {
-      "name": "custom_fields",
+    "public.approval_reviewers": {
+      "name": "approval_reviewers",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision": {
+          "name": "decision",
+          "type": "approval_decision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "approval_reviewers_workspace_id_user_id_index": {
+          "name": "approval_reviewers_workspace_id_user_id_index",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "approval_reviewers_workspace_id_workspaces_id_fk": {
+          "name": "approval_reviewers_workspace_id_workspaces_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "approval_reviewers_approval_id_approvals_id_fk": {
+          "name": "approval_reviewers_approval_id_approvals_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "approvals",
+          "columnsFrom": [
+            "approval_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "approval_reviewers_user_id_users_id_fk": {
+          "name": "approval_reviewers_user_id_users_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "approval_reviewers_approval_id_user_id_pk": {
+          "name": "approval_reviewers_approval_id_user_id_pk",
+          "columns": [
+            "approval_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.approvals": {
+      "name": "approvals",
       "schema": "",
       "columns": {
         "id": {
@@ -5390,37 +5511,46 @@
           "primaryKey": false,
           "notNull": true
         },
-        "project_id": {
-          "name": "project_id",
+        "task_id": {
+          "name": "task_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
+        "requested_by_id": {
+          "name": "requested_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message": {
+          "name": "message",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "''"
         },
-        "type": {
-          "name": "type",
-          "type": "custom_field_type",
+        "mode": {
+          "name": "mode",
+          "type": "approval_mode",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
-        "options": {
-          "name": "options",
-          "type": "jsonb",
+        "restart_on_change": {
+          "name": "restart_on_change",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "'[]'::jsonb"
+          "default": false
         },
-        "position": {
-          "name": "position",
-          "type": "double precision",
+        "status": {
+          "name": "status",
+          "type": "approval_status",
+          "typeSchema": "public",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "'pending'"
         },
         "created_at": {
           "name": "created_at",
@@ -5428,11 +5558,17 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "custom_fields_workspace_id_project_id_index": {
-          "name": "custom_fields_workspace_id_project_id_index",
+        "approvals_workspace_id_task_id_created_at_index": {
+          "name": "approvals_workspace_id_task_id_created_at_index",
           "columns": [
             {
               "expression": "workspace_id",
@@ -5441,87 +5577,13 @@
               "nulls": "last"
             },
             {
-              "expression": "project_id",
+              "expression": "task_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "custom_fields_workspace_id_workspaces_id_fk": {
-          "name": "custom_fields_workspace_id_workspaces_id_fk",
-          "tableFrom": "custom_fields",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "custom_fields_project_id_projects_id_fk": {
-          "name": "custom_fields_project_id_projects_id_fk",
-          "tableFrom": "custom_fields",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.task_field_values": {
-      "name": "task_field_values",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "task_field_values_field_id_index": {
-          "name": "task_field_values_field_id_index",
-          "columns": [
+            },
             {
-              "expression": "field_id",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5534,9 +5596,9 @@
         }
       },
       "foreignKeys": {
-        "task_field_values_workspace_id_workspaces_id_fk": {
-          "name": "task_field_values_workspace_id_workspaces_id_fk",
-          "tableFrom": "task_field_values",
+        "approvals_workspace_id_workspaces_id_fk": {
+          "name": "approvals_workspace_id_workspaces_id_fk",
+          "tableFrom": "approvals",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5547,9 +5609,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "task_field_values_task_id_tasks_id_fk": {
-          "name": "task_field_values_task_id_tasks_id_fk",
-          "tableFrom": "task_field_values",
+        "approvals_task_id_tasks_id_fk": {
+          "name": "approvals_task_id_tasks_id_fk",
+          "tableFrom": "approvals",
           "tableTo": "tasks",
           "columnsFrom": [
             "task_id"
@@ -5560,29 +5622,21 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "task_field_values_field_id_custom_fields_id_fk": {
-          "name": "task_field_values_field_id_custom_fields_id_fk",
-          "tableFrom": "task_field_values",
-          "tableTo": "custom_fields",
+        "approvals_requested_by_id_users_id_fk": {
+          "name": "approvals_requested_by_id_users_id_fk",
+          "tableFrom": "approvals",
+          "tableTo": "users",
           "columnsFrom": [
-            "field_id"
+            "requested_by_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "task_field_values_task_id_field_id_pk": {
-          "name": "task_field_values_task_id_field_id_pk",
-          "columns": [
-            "task_id",
-            "field_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -5745,7 +5799,9 @@
         "due",
         "review_requested",
         "pipeline_failed",
-        "agent_submitted"
+        "agent_submitted",
+        "approval_requested",
+        "approval_decided"
       ]
     },
     "public.intake_kind": {
@@ -5792,18 +5848,31 @@
         "manage"
       ]
     },
-    "public.custom_field_type": {
-      "name": "custom_field_type",
+    "public.approval_decision": {
+      "name": "approval_decision",
       "schema": "public",
       "values": [
-        "text",
-        "number",
-        "date",
-        "select",
-        "multi_select",
-        "checkbox",
-        "url",
-        "member"
+        "approved",
+        "rejected"
+      ]
+    },
+    "public.approval_mode": {
+      "name": "approval_mode",
+      "schema": "public",
+      "values": [
+        "all",
+        "any"
+      ]
+    },
+    "public.approval_status": {
+      "name": "approval_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "approved",
+        "rejected",
+        "canceled",
+        "outdated"
       ]
     }
   },
