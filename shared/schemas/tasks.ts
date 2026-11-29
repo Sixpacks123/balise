@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { estimateMinutes } from './time'
 
 export const taskStatuses = ['backlog', 'todo', 'in_progress', 'in_review', 'done', 'canceled'] as const
 export const taskPriorities = ['none', 'low', 'medium', 'high', 'urgent'] as const
@@ -60,6 +61,7 @@ export const updateTaskSchema = z.object({
   assigneeId: z.uuid().nullable().optional(),
   dueDate: dueDate.optional(),
   recurrence: z.enum(taskRecurrences).nullable().optional(),
+  estimateMinutes: estimateMinutes.nullable().optional(),
   labelIds: z.array(z.uuid()).max(20).optional(),
   milestoneId: z.uuid().nullable().optional(),
   cycleId: z.uuid().nullable().optional(),

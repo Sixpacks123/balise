@@ -117,7 +117,9 @@ describe('api v1', () => {
       issue: null,
       related: [],
       duplicateOf: null,
-      duplicates: []
+      duplicates: [],
+      estimate: null,
+      spent: 0
     })
 
     await updateTask(db, auth, 'BAL-1', { status: 'done', assignee: null })

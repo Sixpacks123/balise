@@ -52,6 +52,22 @@ describe('mcp', () => {
     expect(await call(auth, 'get_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
   })
 
+  it('estimates a task, logs time on it and runs a timer', async () => {
+    const auth = await setup()
+    const text = async (name: string, args: Record<string, unknown> = {}) => JSON.parse(((await call(auth, name, args)) as { result: { content: { text: string }[] } }).result.content[0]!.text)
+    await call(auth, 'create_task', { project: 'BAL', title: 'Timesheets' })
+    await call(auth, 'update_task', { ref: 'BAL-1', estimate: '1d' })
+
+    expect(await text('log_time', { ref: 'bal-1', duration: '1h30', date: '2026-11-23', note: 'Schema' })).toMatchObject({ task: 'BAL-1', date: '2026-11-23', minutes: 90, note: 'Schema' })
+    expect(await text('log_time', { ref: 'BAL-1', duration: 0.5 })).toMatchObject({ minutes: 30, date: new Date().toISOString().slice(0, 10) })
+    expect(await call(auth, 'log_time', { ref: 'BAL-1', duration: 'a while' })).toMatchObject({ result: { isError: true } })
+    expect(await text('get_task', { ref: 'BAL-1' })).toMatchObject({ estimate: 480, spent: 120 })
+
+    expect(await text('start_timer', { ref: 'BAL-1' })).toMatchObject({ task: 'BAL-1', title: 'Timesheets' })
+    expect(await text('stop_timer')).toMatchObject({ task: 'BAL-1', minutes: 1 })
+    expect(await text('list_time_entries', { user: 'me', from: '2026-11-23', to: '2026-11-23' })).toMatchObject([{ minutes: 90 }])
+  })
+
   it('reports errors as tool results', async () => {
     const auth = await setup(['read'])
 

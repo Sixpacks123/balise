@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "myTime": "Mes temps"
   },
   "agents": {
     "title": "Agents",
@@ -247,7 +248,10 @@
       "approval_requested": "{actor} a demandé la validation de {ref}",
       "approval_decided": "{actor} a donné sa décision sur la validation de {ref}",
       "approval_canceled": "{actor} a annulé la demande de validation de {ref}",
-      "approval_restarted": "Validation de {ref} redemandée après une modification"
+      "approval_restarted": "Validation de {ref} redemandée après une modification",
+      "time_logged": "{actor} a saisi du temps sur {ref}",
+      "time_updated": "{actor} a modifié une saisie de temps de {ref}",
+      "time_deleted": "{actor} a supprimé une saisie de temps de {ref}"
     },
     "comment": {
       "created": "{actor} a commenté {ref}"
@@ -449,7 +453,8 @@
         "closed": "état",
         "assignee": "assigné",
         "labels": "labels",
-        "milestone": "jalon"
+        "milestone": "jalon",
+        "estimateMinutes": "l'estimation"
       },
       "gitlabLinked": "{actor} a lié l'issue GitLab #{iid}",
       "gitlabUnlinked": "{actor} a délié l'issue GitLab #{iid}",
@@ -462,7 +467,10 @@
       "approval_rejected": "{actor} a refusé",
       "approval_canceled": "{actor} a annulé la demande de validation",
       "approval_restarted": "La description a changé : validation redemandée",
-      "doneWithoutApproval": "{actor} a terminé sans validation"
+      "doneWithoutApproval": "{actor} a terminé sans validation",
+      "time_logged": "{actor} a saisi {duration} le {date}",
+      "time_updated": "{actor} a modifié une saisie en {duration} le {date}",
+      "time_deleted": "{actor} a supprimé une saisie de {duration} du {date}"
     },
     "gitlabIssue": {
       "label": "Issue GitLab",
@@ -1511,5 +1519,45 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "time": {
+    "title": "Temps",
+    "estimate": "Estimé",
+    "estimatePlaceholder": "4h, 1j, 1h30",
+    "spent": "{duration} passé",
+    "remaining": "reste {duration}",
+    "over": "{duration} de dépassement",
+    "start": "Démarrer le timer",
+    "stop": "Arrêter le timer ({duration})",
+    "duration": "Durée",
+    "durationPlaceholder": "1h30",
+    "date": "Date",
+    "note": "Note (facultative)",
+    "log": "Saisir",
+    "delete": "Supprimer la saisie",
+    "minutes": "{minutes} min",
+    "hours": "{hours} h",
+    "hoursMinutes": "{hours} h {minutes}",
+    "week": {
+      "title": "Mes temps",
+      "of": "Semaine du {from} au {to}",
+      "previous": "Semaine précédente",
+      "next": "Semaine suivante",
+      "current": "Cette semaine",
+      "project": "Projet",
+      "task": "Tâche",
+      "total": "Total",
+      "empty": "Aucun temps saisi cette semaine",
+      "emptyHint": "Saisissez du temps ou démarrez un timer depuis la page d'une tâche."
+    },
+    "export": {
+      "title": "Exporter",
+      "person": "Personne",
+      "me": "Moi",
+      "everyone": "Tout le monde",
+      "allProjects": "Tous les projets",
+      "from": "Du",
+      "to": "Au"
+    }
   }
 }

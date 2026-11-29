@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "myTime": "My time"
   },
   "agents": {
     "title": "Agents",
@@ -247,7 +248,10 @@
       "approval_requested": "{actor} asked for approval of {ref}",
       "approval_decided": "{actor} decided on the approval of {ref}",
       "approval_canceled": "{actor} canceled the approval request of {ref}",
-      "approval_restarted": "Approval of {ref} asked again after a change"
+      "approval_restarted": "Approval of {ref} asked again after a change",
+      "time_logged": "{actor} logged time on {ref}",
+      "time_updated": "{actor} changed a time entry of {ref}",
+      "time_deleted": "{actor} deleted a time entry of {ref}"
     },
     "comment": {
       "created": "{actor} commented on {ref}"
@@ -449,7 +453,8 @@
         "closed": "state",
         "assignee": "assignee",
         "labels": "labels",
-        "milestone": "milestone"
+        "milestone": "milestone",
+        "estimateMinutes": "the estimate"
       },
       "gitlabLinked": "{actor} linked GitLab issue #{iid}",
       "gitlabUnlinked": "{actor} unlinked GitLab issue #{iid}",
@@ -462,7 +467,10 @@
       "approval_rejected": "{actor} rejected",
       "approval_canceled": "{actor} canceled the approval request",
       "approval_restarted": "The description changed: approval asked again",
-      "doneWithoutApproval": "{actor} marked done without approval"
+      "doneWithoutApproval": "{actor} marked done without approval",
+      "time_logged": "{actor} logged {duration} on {date}",
+      "time_updated": "{actor} changed a time entry to {duration} on {date}",
+      "time_deleted": "{actor} deleted a time entry of {duration} on {date}"
     },
     "gitlabIssue": {
       "label": "GitLab issue",
@@ -1511,5 +1519,45 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "time": {
+    "title": "Time",
+    "estimate": "Estimate",
+    "estimatePlaceholder": "4h, 1d, 1h30",
+    "spent": "{duration} spent",
+    "remaining": "{duration} left",
+    "over": "{duration} over",
+    "start": "Start timer",
+    "stop": "Stop timer ({duration})",
+    "duration": "Duration",
+    "durationPlaceholder": "1h30",
+    "date": "Date",
+    "note": "Note (optional)",
+    "log": "Log time",
+    "delete": "Delete time entry",
+    "minutes": "{minutes}m",
+    "hours": "{hours}h",
+    "hoursMinutes": "{hours}h{minutes}",
+    "week": {
+      "title": "My time",
+      "of": "Week of {from} to {to}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "current": "This week",
+      "project": "Project",
+      "task": "Task",
+      "total": "Total",
+      "empty": "No time logged this week",
+      "emptyHint": "Log time or start a timer from a task page."
+    },
+    "export": {
+      "title": "Export",
+      "person": "Person",
+      "me": "Me",
+      "everyone": "Everyone",
+      "allProjects": "All projects",
+      "from": "From",
+      "to": "To"
+    }
   }
 }

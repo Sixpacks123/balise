@@ -6,6 +6,7 @@ import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatus
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
+import { durationSchema, entryMinutes, estimateMinutes } from './time'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
@@ -49,7 +50,8 @@ export const v1UpdateTaskSchema = z.object({
   cycle: z.string().trim().min(1).nullable().optional().describe('Cycle name, or null to clear'),
   epic: z.string().trim().min(1).max(200).nullable().optional().describe('Epic id or title in the same project, or null to clear'),
   releases: z.array(z.string().trim().min(1)).max(20).optional().describe('Replaces all releases'),
-  blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]')
+  blockedBy: z.array(taskRefSchema).max(50).optional().describe('References of the tasks blocking this one, replaces all, e.g. ["API-3"]'),
+  estimate: durationSchema.pipe(estimateMinutes).nullable().optional().describe('Estimated time: hours (1.5) or text such as 1h30, 45m, 2d (a day is 8 hours), or null to clear')
 })
 
 export const v1TaskRefParamsSchema = z.object({
@@ -252,7 +254,9 @@ export const v1TaskDetail = v1Task.extend({
   issue: v1GitlabIssue.nullable().describe('GitLab issue kept in sync with the task, in a project synced two-way'),
   related: z.array(z.string()).describe('References of related tasks'),
   duplicateOf: z.string().nullable().describe('Original task, when this one is a duplicate'),
-  duplicates: z.array(z.string()).describe('References of the duplicates of this task')
+  duplicates: z.array(z.string()).describe('References of the duplicates of this task'),
+  estimate: z.number().nullable().describe('Estimated time, in minutes'),
+  spent: z.number().describe('Time logged on the task by everyone, in minutes')
 })
 
 export const v1StartedTask = v1TaskDetail.extend({
@@ -605,6 +609,35 @@ export const v1PendingApproval = z.object({
   since: z.string()
 })
 
+export const v1LogTimeSchema = z.object({
+  duration: durationSchema.pipe(entryMinutes).describe('Time spent: hours (1.5) or text such as 1h30 or 45m, at most a day'),
+  date: z.iso.date().optional().describe('Day of the work, YYYY-MM-DD; today by default'),
+  note: z.string().trim().max(1000).default('')
+})
+
+export const v1TimeEntryQuerySchema = z.object({
+  task: taskRefSchema.optional(),
+  project: projectKeySchema.optional(),
+  user: assignee.optional().describe('Member email, or "me"'),
+  from: z.iso.date().optional().describe('First day, YYYY-MM-DD'),
+  to: z.iso.date().optional().describe('Last day, YYYY-MM-DD')
+})
+
+export const v1TimeEntry = z.object({
+  id: z.string(),
+  task: z.string(),
+  user: z.string().describe('Email of the person who logged it'),
+  date: z.string(),
+  minutes: z.number(),
+  note: z.string()
+})
+
+export const v1Timer = z.object({
+  task: z.string(),
+  title: z.string(),
+  started: z.string()
+})
+
 export const v1Error = z.object({
   status: z.number(),
   message: z.string()
@@ -624,5 +657,7 @@ export type V1CreateDecision = z.output<typeof v1CreateDecisionSchema>
 export type V1UpdateDecision = z.output<typeof v1UpdateDecisionFields>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
+export type V1LogTime = z.output<typeof v1LogTimeSchema>
+export type V1TimeEntryQuery = z.output<typeof v1TimeEntryQuerySchema>
 export type V1CreateWebhook = z.output<typeof v1CreateWebhookSchema>
 export type V1UpdateWebhook = z.output<typeof v1UpdateWebhookSchema>

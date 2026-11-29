@@ -1,4 +1,5 @@
 import { taskPriorityLabels, taskStatusLabels, type TaskQuery, type TaskSelectionExport } from '#shared/schemas/tasks'
+import type { TimeExportQuery } from '#shared/schemas/time'
 import type { Db } from '../db'
 import { escapeXml, zip } from '../utils/zip'
 import { listLabels } from './labels'
@@ -6,6 +7,7 @@ import { listMembers } from './members'
 import { listCycles, listMilestones, listReleases } from './planning'
 import { getProject, listProjects } from './projects'
 import { listTasks, type Task } from './tasks'
+import { listTimeEntries } from './time'
 
 const exportLimit = 10000
 
@@ -119,9 +121,46 @@ export async function exportRoadmapDocx(db: Db, actorId: string, workspaceId: st
   ])
 }
 
-function xlsxCell(column: number, row: number, value: string, header: boolean) {
+function xlsxCell(column: number, row: number, value: string | number, header: boolean) {
   const ref = `${String.fromCharCode(65 + column)}${row}`
-  return `<c r="${ref}" t="inlineStr"${header ? ' s="1"' : ''}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
+  return typeof value === 'number'
+    ? `<c r="${ref}"><v>${value}</v></c>`
+    : `<c r="${ref}" t="inlineStr"${header ? ' s="1"' : ''}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
+}
+
+/** A workbook of one sheet, with a bold and frozen header row and a filter. */
+function xlsx(sheet: string, header: string[], rows: (string | number)[][], widths: number[]) {
+  const sheetRows = [header, ...rows]
+    .map((values, i) => `<row r="${i + 1}">${values.map((value, column) => xlsxCell(column, i + 1, value, i === 0)).join('')}</row>`)
+    .join('')
+  const cols = widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('')
+  const lastCell = `${String.fromCharCode(64 + header.length)}${rows.length + 1}`
+  return zip([
+    {
+      name: '[Content_Types].xml',
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'
+    },
+    {
+      name: '_rels/.rels',
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
+    },
+    {
+      name: 'xl/workbook.xml',
+      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${sheet}" sheetId="1" r:id="rId1"/></sheets></workbook>`
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+    },
+    {
+      name: 'xl/styles.xml',
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="A1:${lastCell}"/></worksheet>`
+    }
+  ])
 }
 
 async function tasksXlsx(db: Db, actorId: string, workspaceId: string, tasks: Task[], projectId?: string) {
@@ -149,44 +188,20 @@ async function tasksXlsx(db: Db, actorId: string, workspaceId: string, tasks: Ta
     task.createdAt.toISOString().slice(0, 10),
     task.updatedAt.toISOString().slice(0, 10)
   ])
-  const sheetRows = [header, ...rows]
-    .map((values, i) => `<row r="${i + 1}">${values.map((value, column) => xlsxCell(column, i + 1, value, i === 0)).join('')}</row>`)
-    .join('')
-  const widths = [12, 60, 14, 14, 20, 24, 20, 16, 20, 12, 12, 12]
-  const cols = widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('')
-  const lastCell = `${String.fromCharCode(64 + header.length)}${rows.length + 1}`
-
-  return zip([
-    {
-      name: '[Content_Types].xml',
-      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'
-    },
-    {
-      name: '_rels/.rels',
-      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
-    },
-    {
-      name: 'xl/workbook.xml',
-      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Tasks" sheetId="1" r:id="rId1"/></sheets></workbook>'
-    },
-    {
-      name: 'xl/_rels/workbook.xml.rels',
-      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
-    },
-    {
-      name: 'xl/styles.xml',
-      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
-    },
-    {
-      name: 'xl/worksheets/sheet1.xml',
-      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="A1:${lastCell}"/></worksheet>`
-    }
-  ])
+  return xlsx('Tasks', header, rows, [12, 60, 14, 14, 20, 24, 20, 16, 20, 12, 12, 12])
 }
 
 export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: string, query: Omit<TaskQuery, 'limit'>) {
   const tasks = await listTasks(db, actorId, workspaceId, { ...query, limit: exportLimit })
   return tasksXlsx(db, actorId, workspaceId, tasks, query.projectId)
+}
+
+/** One row per time entry, hours as numbers to sum in Excel. */
+export async function exportTimeXlsx(db: Db, actorId: string, workspaceId: string, query: TimeExportQuery) {
+  const entries = await listTimeEntries(db, actorId, workspaceId, query)
+  const header = ['Date', 'Person', 'Project', 'Ref', 'Task', 'Hours', 'Note']
+  const rows = entries.map(entry => [entry.date, entry.userName, entry.projectName, entry.ref, entry.taskTitle, Math.round(entry.minutes / 60 * 100) / 100, entry.note])
+  return xlsx('Time', header, rows, [12, 20, 20, 12, 60, 8, 40])
 }
 
 function markdownCell(value: string) {

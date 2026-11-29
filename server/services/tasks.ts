@@ -31,6 +31,7 @@ const columns = {
   epicId: tasks.epicId,
   dueDate: tasks.dueDate,
   recurrence: tasks.recurrence,
+  estimateMinutes: tasks.estimateMinutes,
   position: tasks.position,
   createdAt: tasks.createdAt,
   updatedAt: tasks.updatedAt

@@ -5,11 +5,12 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 const props = defineProps<{ task: TaskItem }>()
 
 const toast = useToast()
-const { t, te, locale } = useI18n()
+const { t, te, d, locale } = useI18n()
 const { user } = useUserSession()
 const { canComment, canManage } = usePermissions()
 const { comments, add, remove } = useTaskComments(() => props.task.id)
 const { entries } = useTaskActivity(() => props.task.id)
+const duration = useDuration()
 
 function describe(entry: typeof entries.value[number]) {
   const actor = entry.data.source === 'gitlab' ? 'GitLab' : entry.actorName ? (entry.actorIsAgent ? `${entry.actorName} (${t('common.agent')})` : entry.actorName) : t('activity.someone')
@@ -24,6 +25,9 @@ function describe(entry: typeof entries.value[number]) {
   }
   if (entry.action === 'related' || entry.action === 'unrelated' || entry.action === 'marked_duplicate') {
     return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
+  }
+  if (entry.action.startsWith('time_')) {
+    return t(`tasks.timeline.${entry.action}`, { actor, duration: duration(Number(entry.data.minutes)), date: d(new Date(`${entry.data.date}T00:00:00`), { day: 'numeric', month: 'short' }) })
   }
   if (entry.action === 'approval_decided') {
     return t(`tasks.timeline.approval_${entry.data.decision === 'approved' ? 'approved' : 'rejected'}`, { actor })
@@ -48,7 +52,7 @@ const items = computed<Item[]>(() => [
     at: new Date(entry.createdAt).getTime(),
     title: describe(entry),
     date: new Date(entry.createdAt).toLocaleString(locale.value),
-    icon: entry.actorIsAgent ? 'i-lucide-bot' : entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.action.startsWith('approval_') ? 'i-lucide-stamp' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
+    icon: entry.actorIsAgent ? 'i-lucide-bot' : entry.action.startsWith('gitlab_') || entry.data.source === 'gitlab' ? 'i-lucide-gitlab' : entry.action.startsWith('approval_') ? 'i-lucide-stamp' : entry.action.startsWith('time_') ? 'i-lucide-timer' : entry.data.status ? statusMeta[entry.data.status as TaskStatus]?.icon : entry.action === 'created' ? 'i-lucide-plus' : 'i-lucide-pencil'
   })),
   ...comments.value.map(comment => ({
     at: new Date(comment.createdAt).getTime(),

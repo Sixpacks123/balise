@@ -1,5 +1,6 @@
 import type { TaskFilter } from '#shared/schemas/planning'
 import type { TaskSelectionExport } from '#shared/schemas/tasks'
+import type { TimeExportQuery } from '#shared/schemas/time'
 
 export function useExports() {
   const { base } = useWorkspaceApi()
@@ -15,6 +16,11 @@ export function useExports() {
       if (text) query.set(key, text)
     }
     return `${base.value}/exports/tasks?${query}`
+  }
+
+  function timeUrl(filter: TimeExportQuery) {
+    const query = Object.entries(filter).filter((entry): entry is [string, string] => !!entry[1])
+    return `${base.value}/exports/time?${new URLSearchParams(query)}`
   }
 
   function exportSelection(input: TaskSelectionExport) {
@@ -35,5 +41,5 @@ export function useExports() {
     await navigator.clipboard.writeText(markdown)
   }
 
-  return { roadmapUrl, tasksUrl, downloadSelection, copySelectionMarkdown }
+  return { roadmapUrl, tasksUrl, timeUrl, downloadSelection, copySelectionMarkdown }
 }
