@@ -1,5 +1,5 @@
 {
-  "id": "297c0c48-c7ed-4077-a661-903266185dd8",
+  "id": "bf8b9845-6fb5-44e2-af66-19670f7e17a7",
   "prevId": "399504ae-d322-4b3e-ab6f-fc5b0f2f26d8",
   "version": "7",
   "dialect": "postgresql",
@@ -3916,12 +3916,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "meeting_id": {
-          "name": "meeting_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kind": {
           "name": "kind",
           "type": "notification_kind",
@@ -4024,19 +4018,6 @@
           "tableTo": "gitlab_items",
           "columnsFrom": [
             "gitlab_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notifications_meeting_id_meetings_id_fk": {
-          "name": "notifications_meeting_id_meetings_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "meetings",
-          "columnsFrom": [
-            "meeting_id"
           ],
           "columnsTo": [
             "id"
@@ -5392,124 +5373,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.meeting_actions": {
-      "name": "meeting_actions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "meeting_id": {
-          "name": "meeting_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "meeting_actions_task_id_index": {
-          "name": "meeting_actions_task_id_index",
-          "columns": [
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "meeting_actions_workspace_id_workspaces_id_fk": {
-          "name": "meeting_actions_workspace_id_workspaces_id_fk",
-          "tableFrom": "meeting_actions",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "meeting_actions_meeting_id_meetings_id_fk": {
-          "name": "meeting_actions_meeting_id_meetings_id_fk",
-          "tableFrom": "meeting_actions",
-          "tableTo": "meetings",
-          "columnsFrom": [
-            "meeting_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "meeting_actions_task_id_tasks_id_fk": {
-          "name": "meeting_actions_task_id_tasks_id_fk",
-          "tableFrom": "meeting_actions",
-          "tableTo": "tasks",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "meeting_actions_meetingId_text_unique": {
-          "name": "meeting_actions_meetingId_text_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "meeting_id",
-            "text"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.meeting_participants": {
-      "name": "meeting_participants",
+    "public.approval_reviewers": {
+      "name": "approval_reviewers",
       "schema": "",
       "columns": {
         "workspace_id": {
@@ -5518,8 +5383,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "meeting_id": {
-          "name": "meeting_id",
+        "approval_id": {
+          "name": "approval_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -5529,11 +5394,31 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "decision": {
+          "name": "decision",
+          "type": "approval_decision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "meeting_participants_workspace_id_user_id_index": {
-          "name": "meeting_participants_workspace_id_user_id_index",
+        "approval_reviewers_workspace_id_user_id_index": {
+          "name": "approval_reviewers_workspace_id_user_id_index",
           "columns": [
             {
               "expression": "workspace_id",
@@ -5555,9 +5440,9 @@
         }
       },
       "foreignKeys": {
-        "meeting_participants_workspace_id_workspaces_id_fk": {
-          "name": "meeting_participants_workspace_id_workspaces_id_fk",
-          "tableFrom": "meeting_participants",
+        "approval_reviewers_workspace_id_workspaces_id_fk": {
+          "name": "approval_reviewers_workspace_id_workspaces_id_fk",
+          "tableFrom": "approval_reviewers",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5568,12 +5453,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "meeting_participants_meeting_id_meetings_id_fk": {
-          "name": "meeting_participants_meeting_id_meetings_id_fk",
-          "tableFrom": "meeting_participants",
-          "tableTo": "meetings",
+        "approval_reviewers_approval_id_approvals_id_fk": {
+          "name": "approval_reviewers_approval_id_approvals_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "approvals",
           "columnsFrom": [
-            "meeting_id"
+            "approval_id"
           ],
           "columnsTo": [
             "id"
@@ -5581,9 +5466,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "meeting_participants_user_id_users_id_fk": {
-          "name": "meeting_participants_user_id_users_id_fk",
-          "tableFrom": "meeting_participants",
+        "approval_reviewers_user_id_users_id_fk": {
+          "name": "approval_reviewers_user_id_users_id_fk",
+          "tableFrom": "approval_reviewers",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -5596,10 +5481,10 @@
         }
       },
       "compositePrimaryKeys": {
-        "meeting_participants_meeting_id_user_id_pk": {
-          "name": "meeting_participants_meeting_id_user_id_pk",
+        "approval_reviewers_approval_id_user_id_pk": {
+          "name": "approval_reviewers_approval_id_user_id_pk",
           "columns": [
-            "meeting_id",
+            "approval_id",
             "user_id"
           ]
         }
@@ -5609,8 +5494,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.meetings": {
-      "name": "meetings",
+    "public.approvals": {
+      "name": "approvals",
       "schema": "",
       "columns": {
         "id": {
@@ -5626,64 +5511,46 @@
           "primaryKey": false,
           "notNull": true
         },
-        "project_id": {
-          "name": "project_id",
+        "task_id": {
+          "name": "task_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "duration_minutes": {
-          "name": "duration_minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 60
-        },
-        "location": {
-          "name": "location",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "agenda": {
-          "name": "agenda",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "guests": {
-          "name": "guests",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_by_id": {
-          "name": "created_by_id",
+        "requested_by_id": {
+          "name": "requested_by_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mode": {
+          "name": "mode",
+          "type": "approval_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "restart_on_change": {
+          "name": "restart_on_change",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "approval_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
         },
         "created_at": {
           "name": "created_at",
@@ -5692,17 +5559,16 @@
           "notNull": true,
           "default": "now()"
         },
-        "updated_at": {
-          "name": "updated_at",
+        "resolved_at": {
+          "name": "resolved_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
       "indexes": {
-        "meetings_workspace_id_project_id_starts_at_index": {
-          "name": "meetings_workspace_id_project_id_starts_at_index",
+        "approvals_workspace_id_task_id_created_at_index": {
+          "name": "approvals_workspace_id_task_id_created_at_index",
           "columns": [
             {
               "expression": "workspace_id",
@@ -5711,28 +5577,13 @@
               "nulls": "last"
             },
             {
-              "expression": "project_id",
+              "expression": "task_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "meetings_starts_at_index": {
-          "name": "meetings_starts_at_index",
-          "columns": [
-            {
-              "expression": "starts_at",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5745,9 +5596,9 @@
         }
       },
       "foreignKeys": {
-        "meetings_workspace_id_workspaces_id_fk": {
-          "name": "meetings_workspace_id_workspaces_id_fk",
-          "tableFrom": "meetings",
+        "approvals_workspace_id_workspaces_id_fk": {
+          "name": "approvals_workspace_id_workspaces_id_fk",
+          "tableFrom": "approvals",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5758,12 +5609,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "meetings_project_id_projects_id_fk": {
-          "name": "meetings_project_id_projects_id_fk",
-          "tableFrom": "meetings",
-          "tableTo": "projects",
+        "approvals_task_id_tasks_id_fk": {
+          "name": "approvals_task_id_tasks_id_fk",
+          "tableFrom": "approvals",
+          "tableTo": "tasks",
           "columnsFrom": [
-            "project_id"
+            "task_id"
           ],
           "columnsTo": [
             "id"
@@ -5771,12 +5622,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "meetings_created_by_id_users_id_fk": {
-          "name": "meetings_created_by_id_users_id_fk",
-          "tableFrom": "meetings",
+        "approvals_requested_by_id_users_id_fk": {
+          "name": "approvals_requested_by_id_users_id_fk",
+          "tableFrom": "approvals",
           "tableTo": "users",
           "columnsFrom": [
-            "created_by_id"
+            "requested_by_id"
           ],
           "columnsTo": [
             "id"
@@ -5949,8 +5800,8 @@
         "review_requested",
         "pipeline_failed",
         "agent_submitted",
-        "meeting_invited",
-        "meeting_soon"
+        "approval_requested",
+        "approval_decided"
       ]
     },
     "public.intake_kind": {
@@ -5995,6 +5846,33 @@
         "read",
         "contribute",
         "manage"
+      ]
+    },
+    "public.approval_decision": {
+      "name": "approval_decision",
+      "schema": "public",
+      "values": [
+        "approved",
+        "rejected"
+      ]
+    },
+    "public.approval_mode": {
+      "name": "approval_mode",
+      "schema": "public",
+      "values": [
+        "all",
+        "any"
+      ]
+    },
+    "public.approval_status": {
+      "name": "approval_status",
+      "schema": "public",
+      "values": [
+        "pending",
+        "approved",
+        "rejected",
+        "canceled",
+        "outdated"
       ]
     }
   },

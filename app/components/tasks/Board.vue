@@ -142,6 +142,7 @@ function assigneeName(task: TaskItem) {
                 />
                 {{ task.ref }}
                 <GitlabMergeRequestBadge v-if="mergeRequests?.[task.id]" :merge-request="mergeRequests[task.id]!" />
+                <TasksApprovalBadge v-if="task.approval" :approval="task.approval" />
               </span>
               <span class="flex items-center gap-2">
                 <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="status === 'done'" />

@@ -66,7 +66,8 @@ export const updateTaskSchema = z.object({
   epicId: z.uuid().nullable().optional(),
   releaseIds: z.array(z.uuid()).max(20).optional(),
   blockedByIds: z.array(z.uuid()).max(50).optional(),
-  position: z.number().finite().optional()
+  position: z.number().finite().optional(),
+  overrideApproval: z.literal(true).optional().describe('Project admins: mark done although the approval is not granted')
 })
 
 const taskIds = z.array(z.uuid()).min(1).max(200)
@@ -99,6 +100,7 @@ export const taskQuerySchema = z.object({
   releaseId: z.uuid().optional(),
   dueFrom: z.iso.date().optional(),
   dueTo: z.iso.date().optional(),
+  awaitingApproval: z.stringbool().optional().describe('Only tasks with a pending approval'),
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200),
   offset: z.coerce.number().int().min(0).optional()

@@ -3,6 +3,7 @@ import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
 import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
+import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { roles, tokenScopes } from './workspaces'
 
@@ -476,6 +477,41 @@ export const v1MeetingDetail = v1Meeting.extend({
     due: z.string().nullable(),
     task: z.string().nullable().describe('Reference of the task it became')
   }))
+})
+
+export const v1RequestApprovalSchema = z.object({
+  approvers: z.array(z.email().trim().toLowerCase()).min(1).max(20).describe('Emails of members or guests who can see the project'),
+  message: z.string().trim().max(2000).default(''),
+  mode: z.enum(approvalModes).default('all').describe('all: every approver must approve; any: one approval is enough'),
+  restartOnChange: z.boolean().default(false).describe('Ask again when the description changes after approval')
+})
+
+export const v1DecideApprovalSchema = z.object({
+  decision: z.enum(approvalDecisions),
+  comment: z.string().trim().max(2000).default('').describe('Required when rejecting')
+}).refine(value => value.decision === 'approved' || value.comment, { message: 'Say why when rejecting', path: ['comment'] })
+
+export const v1Approval = z.object({
+  id: z.string(),
+  status: z.enum(approvalStatuses).describe('outdated: asked again after the description changed'),
+  mode: z.enum(approvalModes),
+  requester: z.string().nullable().describe('Requester email'),
+  message: z.string(),
+  created: z.string(),
+  approvers: z.array(z.object({
+    email: z.string(),
+    decision: z.enum(approvalDecisions).nullable(),
+    comment: z.string(),
+    decided: z.string().nullable()
+  }))
+})
+
+export const v1PendingApproval = z.object({
+  ref: z.string(),
+  title: z.string(),
+  requester: z.string().nullable().describe('Requester name'),
+  message: z.string(),
+  since: z.string()
 })
 
 export const v1Error = z.object({

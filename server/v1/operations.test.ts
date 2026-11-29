@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { v1CreateEpicSchema, v1CreateMeetingSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
+import { v1CreateEpicSchema, v1CreateMeetingSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, createMeeting, getMeeting, listMeetings, meetingToTasks, updateMeeting, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, createMeeting, getMeeting, listMeetings, meetingToTasks, updateMeeting, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -29,6 +29,23 @@ describe('api v1', () => {
 
     expect((await listMeetings(db, auth, 'BAL')).map(m => m.title)).toEqual(['Kickoff'])
     expect((await getMeeting(db, auth, 'BAL', meeting.id)).notes).toContain('write the plan')
+  })
+
+  it('asks for an approval and decides it by email and reference', async () => {
+    const { workspace, auth } = await setup()
+    const reviewer = await addTestMember(db, workspace.id, 'member')
+    const reviewerAuth: ApiAuth = { userId: reviewer.id, workspaceId: workspace.id, role: 'member', scopes: ['read', 'write'], agent: null }
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Spec' }))
+
+    expect(await requestTaskApproval(db, auth, 'bal-1', v1RequestApprovalSchema.parse({ approvers: [reviewer.email], message: 'OK?' }))).toMatchObject({
+      status: 'pending', mode: 'all', message: 'OK?', approvers: [{ email: reviewer.email, decision: null }]
+    })
+    expect(await listPendingApprovals(db, reviewerAuth)).toMatchObject([{ ref: 'BAL-1', title: 'Spec', message: 'OK?' }])
+    await expect(updateTask(db, auth, 'BAL-1', { status: 'done' })).rejects.toMatchObject({ status: 409 })
+    expect(await decideTaskApproval(db, reviewerAuth, 'BAL-1', v1DecideApprovalSchema.parse({ decision: 'approved' }))).toMatchObject({ status: 'approved', approvers: [{ decision: 'approved', decided: expect.any(String) }] })
+    await expect(decideTaskApproval(db, reviewerAuth, 'BAL-1', v1DecideApprovalSchema.parse({ decision: 'approved' }))).rejects.toMatchObject({ status: 409 })
+    expect(await listTaskApprovals(db, auth, 'BAL-1')).toHaveLength(1)
+    expect(await updateTask(db, auth, 'BAL-1', { status: 'done' })).toMatchObject({ status: 'done' })
   })
 
   it('lists projects with their lead and indicators', async () => {

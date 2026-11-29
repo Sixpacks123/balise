@@ -16,7 +16,9 @@ const icons: Record<NotificationItem['kind'], string> = {
   pipeline_failed: 'i-lucide-circle-x',
   agent_submitted: 'i-lucide-bot',
   meeting_invited: 'i-lucide-users-round',
-  meeting_soon: 'i-lucide-alarm-clock'
+  meeting_soon: 'i-lucide-alarm-clock',
+  approval_requested: 'i-lucide-stamp',
+  approval_decided: 'i-lucide-badge-check'
 }
 
 function describe(notification: NotificationItem) {

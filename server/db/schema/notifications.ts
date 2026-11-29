@@ -19,7 +19,7 @@ export const reminders = pgTable('reminders', {
   index().on(t.workspaceId, t.taskId, t.userId)
 ])
 
-export const notificationKind = pgEnum('notification_kind', ['reminder', 'due', 'review_requested', 'pipeline_failed', 'agent_submitted', 'meeting_invited', 'meeting_soon'])
+export const notificationKind = pgEnum('notification_kind', ['reminder', 'due', 'review_requested', 'pipeline_failed', 'agent_submitted', 'approval_requested', 'approval_decided', 'meeting_invited', 'meeting_soon'])
 
 export const notifications = pgTable('notifications', {
   id: uuid().primaryKey().defaultRandom(),
