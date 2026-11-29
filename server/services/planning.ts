@@ -40,7 +40,7 @@ async function progressBy(db: Db, workspaceId: string, column: typeof tasks.mile
   const rows = await db
     .select({ id: column, status: tasks.status, n: count() })
     .from(tasks)
-    .where(and(eq(tasks.workspaceId, workspaceId), inArray(column, ids), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), inArray(column, ids), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
     .groupBy(column, tasks.status)
   return toProgress(rows)
 }
@@ -220,7 +220,7 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
     ? await db
         .select({ id: taskReleases.releaseId, status: tasks.status, n: count() })
         .from(taskReleases)
-        .innerJoin(tasks, and(eq(tasks.id, taskReleases.taskId), eq(tasks.workspaceId, workspaceId)))
+        .innerJoin(tasks, and(eq(tasks.id, taskReleases.taskId), eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt)))
         .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.releaseId, ids), ne(tasks.status, 'canceled')))
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
@@ -297,7 +297,7 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
     .select({ id: tasks.id, status: tasks.status, assigneeId: tasks.assigneeId, assigneeName: users.name, createdAt: tasks.createdAt, updatedAt: tasks.updatedAt })
     .from(tasks)
     .leftJoin(users, eq(users.id, tasks.assigneeId))
-    .where(and(eq(tasks.workspaceId, workspaceId), eq(column, id), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), eq(column, id), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
   const doneIds = rows.filter(row => row.status === 'done').map(row => row.id)
   const doneEvents = doneIds.length
     ? await db

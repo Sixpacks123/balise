@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNotNull, ne } from 'drizzle-orm'
+import { and, asc, count, eq, isNotNull, isNull, ne } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
 import { epicLabels, epics, projects, tasks } from '../db/schema'
@@ -33,7 +33,7 @@ async function epicsWithProgress(db: Db, workspaceId: string, visible: ProjectSc
     db
       .select({ epicId: tasks.epicId, status: tasks.status, n: count() })
       .from(tasks)
-      .where(and(eq(tasks.workspaceId, workspaceId), isNotNull(tasks.epicId), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
+      .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), isNotNull(tasks.epicId), ne(tasks.status, 'canceled'), visible(tasks.projectId)))
       .groupBy(tasks.epicId, tasks.status),
     db.select({ epicId: epicLabels.epicId, labelId: epicLabels.labelId }).from(epicLabels).where(eq(epicLabels.workspaceId, workspaceId))
   ])
@@ -68,7 +68,7 @@ export async function getEpic(db: Db, actorId: string, workspaceId: string, epic
     .select({ id: tasks.id, projectKey: projects.key, number: tasks.number, title: tasks.title, status: tasks.status, assigneeId: tasks.assigneeId })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.epicId, epicId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), eq(tasks.epicId, epicId)))
     .orderBy(asc(projects.key), asc(tasks.number))
   return { ...epic, tasks: epicTasks.map(({ projectKey, number, ...task }) => ({ ...task, projectKey, ref: `${projectKey}-${number}` })) }
 }

@@ -55,7 +55,8 @@
     "edit": "Edit",
     "delete": "Delete",
     "add": "Add",
-    "agent": "Agent"
+    "agent": "Agent",
+    "undo": "Undo"
   },
   "roles": {
     "owner": "owner",
@@ -248,7 +249,9 @@
       "approval_decided": "{actor} decided on the approval of {ref}",
       "approval_canceled": "{actor} canceled the approval request of {ref}",
       "handoff_written": "{actor} wrote the handoff of {ref}",
-      "approval_restarted": "Approval of {ref} asked again after a change"
+      "approval_restarted": "Approval of {ref} asked again after a change",
+      "restored": "{actor} restored {ref} {title}",
+      "purged": "{actor} deleted {ref} {title} for good"
     },
     "comment": {
       "created": "{actor} commented on {ref}"
@@ -517,7 +520,10 @@
       "moveUp": "Move {column} left",
       "moveDown": "Move {column} right",
       "reset": "Reset columns"
-    }
+    },
+    "trashed": "Task moved to the trash | {count} tasks moved to the trash",
+    "statusChanged": "Status changed to {status}",
+    "undoStale": "The status changed in the meantime: nothing to undo"
   },
   "gitlab": {
     "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. An admin can then turn on two-way sync.",
@@ -976,7 +982,8 @@
       "tokens": "API tokens",
       "calendar": "Calendar",
       "agents": "Agents",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "trash": "Trash"
     },
     "general": {
       "title": "Workspace",
@@ -1128,7 +1135,8 @@
         "task_done": "Task done",
         "task_deleted": "Task deleted",
         "comment_created": "Comment added",
-        "release_released": "Release published"
+        "release_released": "Release published",
+        "task_restored": "Task restored"
       },
       "ping": "Test",
       "empty": "No webhook yet.",
@@ -1153,6 +1161,18 @@
         "pending": "Pending",
         "failed": "Failed"
       }
+    },
+    "trash": {
+      "description": "Deleted tasks stay here with their subtasks, comments and labels until they are deleted for good, on the date shown.",
+      "empty": "The trash is empty.",
+      "deleted": "Deleted by {name} on {date}",
+      "purgeOn": "Deleted for good on {date}",
+      "subtasks": "No subtasks | With {count} subtask | With {count} subtasks",
+      "restore": "Restore",
+      "restored": "Task restored",
+      "purge": "Delete for good",
+      "purgeTitle": "Delete {ref} for good?",
+      "purgeDescription": "Its comments and subtasks are deleted too. Its GitLab issue stays in GitLab."
     }
   },
   "roadmap": {

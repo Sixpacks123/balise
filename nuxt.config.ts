@@ -60,6 +60,7 @@ export default defineNuxtConfig({
     trustProxy: false,
     sessionMaxAgeDays: 30,
     auditRetentionDays: 365,
+    trashRetentionDays: 30,
     loginMaxAttempts: 10,
     passwordMinLength: 8,
     ssoOidcLabel: 'SSO',

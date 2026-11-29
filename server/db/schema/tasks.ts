@@ -30,9 +30,13 @@ export const tasks = pgTable('tasks', {
   position: doublePrecision().notNull().default(0),
   createdById: uuid().references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** In the trash since then; null for a live task */
+  deletedAt: timestamp({ withTimezone: true }),
+  deletedById: uuid().references(() => users.id, { onDelete: 'set null' })
 }, t => [
   unique().on(t.projectId, t.number),
+  index().on(t.workspaceId, t.deletedAt),
   index().on(t.workspaceId, t.projectId, t.status),
   index().on(t.workspaceId, t.assigneeId),
   index().on(t.parentId),

@@ -9,7 +9,7 @@ export async function listAdminWorkspaces(db: Db, actorId: string) {
   await requireInstanceAdmin(db, actorId)
   const memberCounts = db.select({ workspaceId: members.workspaceId, value: count().as('member_count') }).from(members).groupBy(members.workspaceId).as('member_counts')
   const projectCounts = db.select({ workspaceId: projects.workspaceId, value: count().as('project_count') }).from(projects).groupBy(projects.workspaceId).as('project_counts')
-  const taskCounts = db.select({ workspaceId: tasks.workspaceId, value: count().as('task_count') }).from(tasks).groupBy(tasks.workspaceId).as('task_counts')
+  const taskCounts = db.select({ workspaceId: tasks.workspaceId, value: count().as('task_count') }).from(tasks).where(isNull(tasks.deletedAt)).groupBy(tasks.workspaceId).as('task_counts')
   const lastActivity = db.select({ workspaceId: activityLog.workspaceId, value: max(activityLog.createdAt).as('last_activity_at') }).from(activityLog).groupBy(activityLog.workspaceId).as('last_activity')
 
   const [rows, owners, adminMemberships] = await Promise.all([

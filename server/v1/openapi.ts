@@ -58,7 +58,7 @@ export const operations: Operation[] = [
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },
   { method: 'get', path: '/tasks/{ref}/context', summary: 'Everything needed to work on a task in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff and the usable labels', response: v1TaskContext },
   { method: 'patch', path: '/tasks/{ref}', summary: 'Update a task. Only the given fields change.', body: v1UpdateTaskSchema, response: v1TaskDetail },
-  { method: 'delete', path: '/tasks/{ref}', summary: 'Delete a task', status: 204 },
+  { method: 'delete', path: '/tasks/{ref}', summary: 'Move a task and its subtasks to the trash, restorable in Balise until purged', status: 204 },
   { method: 'post', path: '/tasks/{ref}/related', summary: 'Relate the task to another one, in any project of the workspace', body: v1TaskLinkSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}/related/{other}', summary: 'Remove the relation, or the duplicate mark, between two tasks', response: v1TaskDetail },
   { method: 'post', path: '/tasks/{ref}/duplicate-of', summary: 'Mark the task as a duplicate of another: it is canceled and commented, and the original lists it', body: v1TaskLinkSchema, response: v1TaskDetail },

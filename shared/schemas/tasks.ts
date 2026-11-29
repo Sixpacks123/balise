@@ -84,6 +84,8 @@ export const bulkUpdateTasksSchema = z.object({
 
 export const bulkDeleteTasksSchema = z.object({ taskIds })
 
+export const restoreTasksSchema = z.object({ taskIds })
+
 const csv = <T extends z.ZodType>(item: T) => z.preprocess(
   value => typeof value === 'string' ? value.split(',').filter(Boolean) : value,
   z.array(item)

@@ -12,7 +12,7 @@ async function findTask(db: Db | Tx, workspaceId: string, taskId: string) {
     .select({ id: tasks.id, projectId: tasks.projectId, key: projects.key, number: tasks.number, title: tasks.title })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId), isNull(tasks.deletedAt)))
   if (!task) {
     throw createError({ status: 404, message: 'Task not found' })
   }
@@ -167,7 +167,7 @@ export async function listPendingApprovals(db: Db, actorId: string, workspaceId:
     .select({ id: approvals.id, taskId: tasks.id, key: projects.key, number: tasks.number, title: tasks.title, message: approvals.message, requesterName: users.name, createdAt: approvals.createdAt })
     .from(approvalReviewers)
     .innerJoin(approvals, eq(approvals.id, approvalReviewers.approvalId))
-    .innerJoin(tasks, eq(tasks.id, approvals.taskId))
+    .innerJoin(tasks, and(eq(tasks.id, approvals.taskId), isNull(tasks.deletedAt)))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .leftJoin(users, eq(users.id, approvals.requestedById))
     .where(and(

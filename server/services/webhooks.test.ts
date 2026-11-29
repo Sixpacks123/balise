@@ -11,6 +11,7 @@ import { listNotifications } from './notifications'
 import { createProject } from './projects'
 import { addComment } from './comments'
 import { createTask, deleteTask, updateTask } from './tasks'
+import { restoreTasks } from './trash'
 import { assertDeliverable, isBlockedAddress, postJson } from './webhook-http'
 import {
   createWebhook, DISABLE_AFTER, listDeliveries, listWebhooks, RETRY_DELAYS_MS, resendDelivery, sendDueDeliveries, testWebhook, updateWebhook, type WebhookConfig
@@ -173,6 +174,20 @@ describe('webhooks', () => {
       { event: 'task.deleted', task: { ref: 'BAL-1', title: 'Talk' } },
       { event: 'comment.created', task: { ref: 'BAL-2' }, comment: { body: 'Still here', author: 'Test' } }
     ])
+  })
+
+  it('sends task.deleted for each task going to the trash, and task.restored when they come back', async () => {
+    const { owner, workspace, project } = await setup()
+    const webhook = await createWebhook(db, owner.id, workspace.id, config, { name: 'Bot', url, events: ['task.deleted', 'task.restored'], projectIds: [project.id] })
+    const parent = await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Parent' })
+    await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Child', parentId: parent.id })
+    await deleteTask(db, owner.id, workspace.id, parent.id)
+    await restoreTasks(db, owner.id, workspace.id, [parent.id])
+    await queueWebhookDeliveries(db, later(60_000))
+
+    const payloads = (await deliveriesOf(webhook.id)).map(d => d.payload as { event: string, task: { ref: string } })
+    expect(payloads.map(p => `${p.event} ${p.task.ref}`).sort()).toEqual(['task.deleted BAL-1', 'task.deleted BAL-2', 'task.restored BAL-1', 'task.restored BAL-2'])
+    expect(payloads.find(p => p.event === 'task.restored')).toMatchObject({ task: { status: 'todo' } })
   })
 
   it('retries with backoff, then disables the webhook and notifies the admins', async () => {

@@ -245,7 +245,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { ref, ...args }: z.output<typeof v1UpdateTaskSchema> & { ref: string }) => brief(ops.updateTask(db, a, ref, args))
   },
   delete_task: {
-    description: 'Delete a task for good, with its comments. Prefer status canceled unless the user asks to delete it.',
+    description: 'Move a task and its subtasks to the trash, where someone can restore them in Balise until they are purged. Prefer status canceled unless the user asks to delete it.',
     input: v1TaskRefParamsSchema,
     access: 'manage',
     run: async (db, a, args: { ref: string }) => {

@@ -58,7 +58,7 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
       createdAt: notifications.createdAt
     })
     .from(notifications)
-    .leftJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, workspaceId)))
+    .leftJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt)))
     .leftJoin(gitlabItems, and(eq(gitlabItems.id, notifications.gitlabItemId), eq(gitlabItems.workspaceId, workspaceId)))
     .leftJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
     .leftJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId))))
@@ -96,6 +96,7 @@ export async function sendReminders(db: Db, now = new Date()) {
   const due = await db
     .select({ id: reminders.id, workspaceId: reminders.workspaceId, taskId: reminders.taskId, userId: reminders.userId })
     .from(reminders)
+    .innerJoin(tasks, and(eq(tasks.id, reminders.taskId), isNull(tasks.deletedAt)))
     .where(and(isNull(reminders.sentAt), lte(reminders.remindAt, now)))
   for (const reminder of due) {
     await db.transaction(async (tx) => {
@@ -118,7 +119,7 @@ export async function sendReminders(db: Db, now = new Date()) {
     .from(tasks)
     .innerJoin(members, and(eq(members.workspaceId, tasks.workspaceId), eq(members.userId, tasks.assigneeId)))
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), isNull(projects.archivedAt)))
-    .where(and(inArray(tasks.dueDate, [isoDate(now), tomorrow]), notInArray(tasks.status, ['done', 'canceled'])))
+    .where(and(isNull(tasks.deletedAt), inArray(tasks.dueDate, [isoDate(now), tomorrow]), notInArray(tasks.status, ['done', 'canceled'])))
   for (const task of dueSoon) {
     await db.transaction(async (tx) => {
       const created = await tx

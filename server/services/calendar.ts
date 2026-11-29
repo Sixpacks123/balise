@@ -1,4 +1,4 @@
-import { and, asc, eq, gte } from 'drizzle-orm'
+import { and, asc, eq, gte, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskStatuses } from '#shared/schemas/tasks'
 import type { CalendarLocale, CreateCalendarFeedInput, UpdateCalendarFeedInput } from '#shared/schemas/calendar'
@@ -119,7 +119,7 @@ export async function renderCalendarFeed(db: Db, token: string, baseUrl: string)
     const rows = await db
       .select({ id: reminders.id, remindAt: reminders.remindAt, key: projects.key, number: tasks.number, title: tasks.title })
       .from(reminders)
-      .innerJoin(tasks, and(eq(tasks.id, reminders.taskId), eq(tasks.workspaceId, workspaceId)))
+      .innerJoin(tasks, and(eq(tasks.id, reminders.taskId), eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt)))
       .innerJoin(projects, eq(projects.id, tasks.projectId))
       .where(and(eq(reminders.workspaceId, workspaceId), eq(reminders.userId, userId), gte(reminders.remindAt, daysAgo(30)), visible(tasks.projectId)))
       .orderBy(asc(reminders.remindAt))

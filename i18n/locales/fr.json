@@ -55,7 +55,8 @@
     "edit": "Modifier",
     "delete": "Supprimer",
     "add": "Ajouter",
-    "agent": "Agent"
+    "agent": "Agent",
+    "undo": "Annuler"
   },
   "roles": {
     "owner": "propriétaire",
@@ -248,7 +249,9 @@
       "approval_decided": "{actor} a donné sa décision sur la validation de {ref}",
       "approval_canceled": "{actor} a annulé la demande de validation de {ref}",
       "handoff_written": "{actor} a écrit la passation de {ref}",
-      "approval_restarted": "Validation de {ref} redemandée après une modification"
+      "approval_restarted": "Validation de {ref} redemandée après une modification",
+      "restored": "{actor} a restauré {ref} {title}",
+      "purged": "{actor} a supprimé définitivement {ref} {title}"
     },
     "comment": {
       "created": "{actor} a commenté {ref}"
@@ -517,7 +520,10 @@
       "moveUp": "Déplacer {column} vers la gauche",
       "moveDown": "Déplacer {column} vers la droite",
       "reset": "Réinitialiser les colonnes"
-    }
+    },
+    "trashed": "Tâche mise à la corbeille | {count} tâches mises à la corbeille",
+    "statusChanged": "Statut passé à {status}",
+    "undoStale": "Le statut a changé entre-temps : rien à annuler"
   },
   "gitlab": {
     "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",
@@ -976,7 +982,8 @@
       "tokens": "Tokens API",
       "calendar": "Agenda",
       "agents": "Agents",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "trash": "Corbeille"
     },
     "general": {
       "title": "Espace de travail",
@@ -1128,7 +1135,8 @@
         "task_done": "Tâche terminée",
         "task_deleted": "Tâche supprimée",
         "comment_created": "Commentaire ajouté",
-        "release_released": "Release publiée"
+        "release_released": "Release publiée",
+        "task_restored": "Tâche restaurée"
       },
       "ping": "Test",
       "empty": "Aucun webhook pour l'instant.",
@@ -1153,6 +1161,18 @@
         "pending": "En attente",
         "failed": "Échec"
       }
+    },
+    "trash": {
+      "description": "Les tâches supprimées restent ici avec leurs sous-tâches, commentaires et labels, jusqu'à leur suppression définitive à la date indiquée.",
+      "empty": "La corbeille est vide.",
+      "deleted": "Supprimée par {name} le {date}",
+      "purgeOn": "Supprimée définitivement le {date}",
+      "subtasks": "Sans sous-tâche | Avec {count} sous-tâche | Avec {count} sous-tâches",
+      "restore": "Restaurer",
+      "restored": "Tâche restaurée",
+      "purge": "Supprimer définitivement",
+      "purgeTitle": "Supprimer définitivement {ref} ?",
+      "purgeDescription": "Ses commentaires et sous-tâches sont supprimés aussi. Son issue GitLab reste dans GitLab."
     }
   },
   "roadmap": {

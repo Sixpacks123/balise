@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNotNull, lte, ne, notExists, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { GitlabImportFilter, GitlabSyncMode } from '#shared/schemas/gitlab'
 import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
@@ -223,6 +224,11 @@ async function applyToTask(tx: Tx, workspaceId: string, read: LocalTask, result:
   }
 }
 
+/** A task in the trash keeps its issue, but nothing syncs either way until it is restored. */
+function notTrashed(db: Db | Tx, taskId: AnyPgColumn) {
+  return notExists(db.select({ one: sql`1` }).from(tasks).where(and(eq(tasks.id, taskId), isNotNull(tasks.deletedAt))))
+}
+
 async function notifyPush(tx: Db | Tx) {
   await tx.execute(sql`select pg_notify(${gitlabPushChannel}, '')`)
 }
@@ -276,7 +282,7 @@ export async function pushPending(db: Db, client: GitlabClient, limit = 50) {
     .select({ issue: gitlabTaskIssues, link: gitlabLinks })
     .from(gitlabTaskIssues)
     .innerJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabTaskIssues.linkId), eq(gitlabLinks.workspaceId, gitlabTaskIssues.workspaceId)))
-    .where(and(isNotNull(gitlabTaskIssues.pendingAt), lte(gitlabTaskIssues.nextAttemptAt, new Date()), eq(gitlabLinks.mode, 'two_way')))
+    .where(and(isNotNull(gitlabTaskIssues.pendingAt), lte(gitlabTaskIssues.nextAttemptAt, new Date()), eq(gitlabLinks.mode, 'two_way'), notTrashed(db, gitlabTaskIssues.taskId)))
     .orderBy(asc(gitlabTaskIssues.nextAttemptAt))
     .limit(limit)
   let pushed = 0
@@ -320,7 +326,10 @@ export async function applyRemoteIssue(db: Db, link: GitlabLink, iid: number, re
   if (link.mode !== 'two_way') {
     return
   }
-  const [issue] = await db.select().from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
+  const [issue] = await db
+    .select()
+    .from(gitlabTaskIssues)
+    .where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid), notTrashed(db, gitlabTaskIssues.taskId)))
   const base = issue && normalize(issue.snapshot)
   if (!issue || !base || updatedAt <= issue.remoteUpdatedAt || Object.keys(changedFields(base, remote)).length === 0) {
     return
@@ -345,7 +354,11 @@ async function findTaskIssue(db: Db, link: GitlabLink, iid: number) {
   if (link.mode !== 'two_way') {
     return undefined
   }
-  const [issue] = await db.select().from(gitlabTaskIssues).where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
+  const [issue] = await db
+    .select({ ...getTableColumns(gitlabTaskIssues), trashed: isNotNull(tasks.deletedAt).mapWith(Boolean) })
+    .from(gitlabTaskIssues)
+    .innerJoin(tasks, eq(tasks.id, gitlabTaskIssues.taskId))
+    .where(and(eq(gitlabTaskIssues.workspaceId, link.workspaceId), eq(gitlabTaskIssues.linkId, link.id), eq(gitlabTaskIssues.issueIid, iid)))
   return issue
 }
 
@@ -359,6 +372,9 @@ export async function refreshRemoteIssue(db: Db, client: GitlabClient, link: Git
     if (fields) {
       await importNewIssue(db, client, link, iid).catch((error: { message?: string }) => console.error(`[gitlab] cannot import ${link.path}#${iid}`, error.message))
     }
+    return
+  }
+  if (linked.trashed) {
     return
   }
   try {
@@ -491,7 +507,7 @@ export async function queueIssueCreation(tx: Tx, workspaceId: string, projectId:
   }
 }
 
-/** Called before tasks are deleted in Balise: their issues stay in GitLab and are not imported again. */
+/** Called when tasks go to the trash in Balise: their issues stay in GitLab and are not imported again, even once purged. */
 export async function skipIssuesOf(tx: Tx, workspaceId: string, taskIds: string[]) {
   if (!taskIds.length) {
     return
@@ -513,7 +529,7 @@ export async function createQueuedIssues(db: Db, client: GitlabClient, limit = 5
     .select({ queued: gitlabIssueQueue, link: gitlabLinks })
     .from(gitlabIssueQueue)
     .innerJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabIssueQueue.linkId), eq(gitlabLinks.workspaceId, gitlabIssueQueue.workspaceId)))
-    .where(and(lte(gitlabIssueQueue.nextAttemptAt, new Date()), eq(gitlabLinks.mode, 'two_way')))
+    .where(and(lte(gitlabIssueQueue.nextAttemptAt, new Date()), eq(gitlabLinks.mode, 'two_way'), notTrashed(db, gitlabIssueQueue.taskId)))
     .orderBy(asc(gitlabIssueQueue.nextAttemptAt))
     .limit(limit)
   let created = 0

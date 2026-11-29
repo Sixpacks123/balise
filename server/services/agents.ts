@@ -252,7 +252,7 @@ export async function getAgentsOverview(db: Db, actorId: string, workspaceId: st
     db
       .select({ agentId: activityLog.actorId, tasks: countDistinct(activityLog.entityId) })
       .from(activityLog)
-      .innerJoin(tasks, and(eq(tasks.id, activityLog.entityId), eq(tasks.status, 'done')))
+      .innerJoin(tasks, and(eq(tasks.id, activityLog.entityId), eq(tasks.status, 'done'), isNull(tasks.deletedAt)))
       .where(and(moved, eq(status, 'in_review')))
       .groupBy(activityLog.actorId)
   ])

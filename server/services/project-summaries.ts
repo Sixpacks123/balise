@@ -1,4 +1,4 @@
-import { and, count, eq, lt, max, notInArray, sql } from 'drizzle-orm'
+import { and, count, eq, isNull, lt, max, notInArray, sql } from 'drizzle-orm'
 import type { Db } from '../db'
 import { projects, tasks } from '../db/schema'
 import { requireReader } from './access'
@@ -15,7 +15,7 @@ export type NextDue = { kind: 'milestone' | 'release', name: string, date: strin
 export async function listProjectSummaries(db: Db, actorId: string, workspaceId: string, now = new Date()) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const today = now.toISOString().slice(0, 10)
-  const scope = and(eq(tasks.workspaceId, workspaceId), visible(tasks.projectId))
+  const scope = and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), visible(tasks.projectId))
 
   const [visibleProjects, progress, overdue, milestones, releases] = await Promise.all([
     db.select({ id: projects.id, createdAt: projects.createdAt }).from(projects).where(and(eq(projects.workspaceId, workspaceId), visible(projects.id))),

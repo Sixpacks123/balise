@@ -55,6 +55,7 @@ Un job rattrape toutes les 15 minutes ce que les webhooks ont manqué. Une issue
 
 - Sessions : chaque connexion est une ligne en base (appareil, IP, dernière activité). Paramètres > Sécurité liste ses sessions et permet de les fermer ; l'admin peut déconnecter un compte partout. Durée maximale : `NUXT_SESSION_MAX_AGE_DAYS`. Derrière un reverse proxy, `NUXT_TRUST_PROXY=true` pour lire l'IP réelle.
 - Journal d'audit (Administration > Audit log) : connexions, échecs, changements de mot de passe, 2FA, actions d'admin, tokens. Purgé après `NUXT_AUDIT_RETENTION_DAYS` jours par le job `maintenance:purge`.
+- Corbeille (Paramètres > Corbeille) : une tâche supprimée y reste `NUXT_TRASH_RETENTION_DAYS` jours (30 par défaut), puis le job `maintenance:purge` la supprime définitivement.
 - Connexion : limitée par IP, compte bloqué 15 minutes après `NUXT_LOGIN_MAX_ATTEMPTS` échecs (l'admin peut le débloquer). Mots de passe d'au moins `NUXT_PASSWORD_MIN_LENGTH` caractères, mots de passe courants refusés.
 - Tokens API : expiration à 30, 90 ou 365 jours (90 par défaut), ou sans expiration.
 - Double authentification (TOTP, avec codes de secours) : facultative, ou exigée pour les admins ou pour tous (Administration > Settings). Le secret est chiffré avec une clé dérivée de `NUXT_APP_SECRET`.

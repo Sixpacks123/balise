@@ -7,7 +7,8 @@ import { users } from '../db/schema'
 import { createGitlabClient, getLink, handleWebhook, linkProject, listGitlabItems, listMyMergeRequests, syncLink, unlinkProject } from './gitlab'
 import { listNotifications } from './notifications'
 import { createProject, updateProject } from './projects'
-import { createTask } from './tasks'
+import { createTask, deleteTask } from './tasks'
+import { restoreTasks } from './trash'
 
 const db = useTestDb()
 const TOKEN = 'glpat-secret-token'
@@ -87,6 +88,22 @@ describe('gitlab', () => {
     })
     expect(await handleWebhook(db, client, payload)).toBe(1)
     expect(await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })).toMatchObject([{ state: 'merged', author: 'aubin' }])
+  })
+
+  it('keeps the merge request of a task in the trash, for its restore', async () => {
+    const { owner, workspace, project, task, id } = await setup()
+    fakeGitlab(id, { merge_requests: [mergeRequest] })
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+    await deleteTask(db, owner.id, workspace.id, task.id)
+
+    await handleWebhook(db, client, gitlabWebhookSchema.parse({
+      object_kind: 'merge_request',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      user: { username: 'aubin' },
+      object_attributes: { ...mergeRequest, url: mergeRequest.web_url, state: 'merged', updated_at: '2026-11-29T10:00:00Z' }
+    }))
+    await restoreTasks(db, owner.id, workspace.id, [task.id])
+    expect(await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, limit: 50 })).toMatchObject([{ externalId: '42', state: 'merged' }])
   })
 
   it('keeps the reviewers, assignees and latest pipeline of a merge request', async () => {
