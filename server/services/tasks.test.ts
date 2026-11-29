@@ -3,7 +3,7 @@ import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { addComment, deleteComment, listComments, updateComment } from './comments'
 import { createLabel } from './labels'
-import { createProject } from './projects'
+import { createProject, updateProject } from './projects'
 import { nextDueDate } from '#shared/schemas/tasks'
 import { createMilestone } from './planning'
 import { createTask, deleteTask, deleteTasks, getTaskByRef, listTasks, updateTask, updateTasks } from './tasks'
@@ -160,6 +160,32 @@ describe('dependencies', () => {
     await expect(updateTask(db, owner.id, workspace.id, api.id, { blockedByIds: [api.id] })).rejects.toMatchObject({ status: 400 })
 
     expect(await updateTask(db, owner.id, workspace.id, ui.id, { blockedByIds: [] })).toMatchObject({ blockedBy: [] })
+  })
+
+  it('filters tasks blocked by, or blocking, an unfinished task', async () => {
+    const { owner, workspace, project } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'API', name: 'API', description: '' })
+    const api = await createTask(db, owner.id, workspace.id, { ...base, projectId: other.id, title: 'Expose endpoint' })
+    const task = (title: string, status: CreateTaskInput['status'] = 'todo') => createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title, status })
+    const ui = await task('Call endpoint')
+    const release = await task('Release')
+    const shipped = await task('Shipped', 'done')
+    const unblocked = await task('Unblocked')
+    const finished = await task('Finished blocker', 'done')
+    await updateTask(db, owner.id, workspace.id, ui.id, { blockedByIds: [api.id] })
+    await updateTask(db, owner.id, workspace.id, release.id, { blockedByIds: [ui.id] })
+    await updateTask(db, owner.id, workspace.id, shipped.id, { blockedByIds: [api.id] })
+    await updateTask(db, owner.id, workspace.id, unblocked.id, { blockedByIds: [finished.id] })
+
+    const refs = async (query: { blocked?: boolean, blocking?: boolean, projectId?: string }) => (await listTasks(db, owner.id, workspace.id, { limit: 50, ...query })).map(t => t.ref).sort()
+    expect(await refs({ blocked: true })).toEqual(['BAL-1', 'BAL-2'])
+    expect(await refs({ blocked: false, projectId: project.id })).toEqual(['BAL-3', 'BAL-4', 'BAL-5'])
+    expect(await refs({ blocking: true })).toEqual(['API-1', 'BAL-1'])
+    expect(await refs({ blocked: true, blocking: true })).toEqual(['BAL-1'])
+
+    const member = await addTestMember(db, workspace.id, 'member')
+    await updateProject(db, owner.id, workspace.id, other.id, { isPrivate: true })
+    expect((await listTasks(db, member.id, workspace.id, { limit: 50, blocked: true })).map(t => t.ref)).toEqual(['BAL-2'])
   })
 
   it('refuses a blocker from another workspace', async () => {

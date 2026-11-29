@@ -107,6 +107,15 @@ function entryTasks(entry: Entry) {
   return props.tasks.filter(task => entry.kind === 'milestone' ? task.milestoneId === entry.item.id : task.releaseIds.includes(entry.item.id))
 }
 
+/** For each open milestone or release, its tasks waiting on a blocker due after the task or the target date, or not planned. */
+const lateBlockersOf = computed(() => new Map(entries.value.filter(entry => !entry.done).map(entry => [
+  entry.item.id,
+  entryTasks(entry).flatMap((task) => {
+    const deadline = [task.dueDate, entry.date].filter(date => date !== null).sort()[0]
+    return lateBlockers(task, deadline).map(blocker => ({ task: task.ref, blocker: blocker.ref }))
+  })
+])))
+
 function addTask(entry: Entry) {
   emit('create', entry.kind === 'milestone' ? { milestoneId: entry.item.id } : { releaseIds: [entry.item.id] })
 }
@@ -165,6 +174,7 @@ async function select(entry: Entry) {
       v-else-if="view === 'summary'"
       :entries="entries"
       :risky-ids="riskyIds"
+      :late-blockers="lateBlockersOf"
       @select="select"
     />
 
@@ -207,6 +217,7 @@ async function select(entry: Entry) {
                   </p>
                 </div>
                 <RegistersHighRiskBadge v-if="!entry.done && riskyIds.has(entry.item.id)" />
+                <PlanningLateBlockersBadge :items="lateBlockersOf.get(entry.item.id) ?? []" />
                 <UBadge
                   v-if="entry.done"
                   :label="entry.kind === 'milestone' ? t('planning.closed') : t('planning.released')"
@@ -285,12 +296,13 @@ async function select(entry: Entry) {
               </div>
             </div>
             <ul v-if="expanded.includes(entry.item.id)" role="list" class="mt-2 ms-9 space-y-1">
-              <li v-for="task in entryTasks(entry)" :key="task.id">
-                <button type="button" class="flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-start hover:bg-elevated" @click="emit('open', task)">
+              <li v-for="task in entryTasks(entry)" :key="task.id" class="flex items-center gap-2">
+                <button type="button" class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1 text-sm text-start hover:bg-elevated" @click="emit('open', task)">
                   <UIcon :name="statusMeta[task.status].icon" class="size-4 shrink-0" :class="statusMeta[task.status].iconClass" />
                   <span class="text-muted shrink-0">{{ task.ref }}</span>
                   <span class="truncate">{{ task.title }}</span>
                 </button>
+                <TasksBlockedBadge :task="task" />
               </li>
               <li v-if="!entryTasks(entry).length" class="px-2 py-1 text-sm text-muted">
                 {{ t('planning.noTasks') }}

@@ -163,6 +163,8 @@ export const v1TaskQuerySchema = z.object({
   cycle: z.string().trim().min(1).optional().describe('Cycle name, requires project'),
   release: z.string().trim().min(1).optional().describe('Release name, requires project'),
   parent: taskRefSchema.optional().describe('Keep subtasks of this task, e.g. BAL-12'),
+  blocked: z.stringbool().optional().describe('true: only open tasks waiting on an unfinished task; false: the other tasks'),
+  blocking: z.stringbool().optional().describe('true: only open tasks holding up an unfinished task; false: the other tasks'),
   q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().regex(/^\d+$/).optional().describe('next of the previous page'),

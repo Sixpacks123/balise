@@ -120,7 +120,6 @@ function assigneeName(task: TaskItem) {
             @click="emit('open', task)"
           >
             <p class="text-sm text-highlighted">
-              <UIcon v-if="openBlockers(task).length" name="i-lucide-lock" class="size-3.5 text-warning align-middle" />
               <ULink
                 :to="taskPath(task.ref)"
                 draggable="false"
@@ -130,6 +129,7 @@ function assigneeName(task: TaskItem) {
                 {{ task.title }}
               </ULink>
             </p>
+            <TasksBlockedBadge :task="task" />
             <TasksLabels :label-ids="task.labelIds" :labels="labels" />
             <div class="flex items-center justify-between gap-2 text-xs text-muted">
               <span class="flex items-center gap-1.5">

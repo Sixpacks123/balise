@@ -70,7 +70,7 @@ describe('planning', () => {
     const { owner, workspace, project } = await setup()
     const viewer = await addTestMember(db, workspace.id, 'viewer')
 
-    const filter = await createSavedFilter(db, viewer.id, workspace.id, { projectId: project.id, name: 'Mine', filter: { status: ['todo'], assigneeId: viewer.id } })
+    const filter = await createSavedFilter(db, viewer.id, workspace.id, { projectId: project.id, name: 'Mine', filter: { status: ['todo'], assigneeId: viewer.id, blocked: true } })
     expect(await listSavedFilters(db, viewer.id, workspace.id, project.id)).toEqual([filter])
     expect(await listSavedFilters(db, owner.id, workspace.id, project.id)).toEqual([])
     await expect(deleteSavedFilter(db, owner.id, workspace.id, filter.id)).rejects.toMatchObject({ status: 404 })

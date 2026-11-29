@@ -72,6 +72,23 @@ export function openBlockers<T extends { status: TaskStatus }>(task: { blockedBy
   return task.blockedBy.filter(blocker => !finished.includes(blocker.status))
 }
 
+/** An open task waiting on an unfinished task, as the `blocked` filter of the API. */
+export function isBlocked(task: TaskItem) {
+  return !finished.includes(task.status) && openBlockers(task).length > 0
+}
+
+/** An open task holding up an unfinished task, as the `blocking` filter of the API. */
+export function isBlocking(task: TaskItem) {
+  return !finished.includes(task.status) && task.blocks.some(blocked => !finished.includes(blocked.status))
+}
+
+/** Open blockers that put the deadline of an open task at risk: due after it, or not planned. */
+export function lateBlockers(task: TaskItem, deadline = task.dueDate) {
+  return deadline && !finished.includes(task.status)
+    ? openBlockers(task).filter(blocker => !blocker.dueDate || blocker.dueDate > deadline)
+    : []
+}
+
 export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter & { projectId?: string }) {
   const q = filter.q?.toLowerCase()
   return tasks.filter(task =>
@@ -84,5 +101,7 @@ export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter &
     && (!filter.cycleId || task.cycleId === filter.cycleId)
     && (!filter.releaseId || task.releaseIds.includes(filter.releaseId))
     && (!filter.awaitingApproval || task.approval === 'pending')
+    && (filter.blocked === undefined || isBlocked(task) === filter.blocked)
+    && (filter.blocking === undefined || isBlocking(task) === filter.blocking)
   )
 }

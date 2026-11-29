@@ -338,7 +338,10 @@
     "saved": "Filtres sauvegardés",
     "saveCurrent": "Sauvegarder le filtre actuel",
     "save": "Sauvegarder le filtre",
-    "delete": "Supprimer le filtre"
+    "delete": "Supprimer le filtre",
+    "dependencies": "Dépendances",
+    "blocked": "Bloquées",
+    "blocking": "Bloquantes"
   },
   "tasks": {
     "rename": "Renommer",
@@ -392,7 +395,11 @@
     "noEpic": "Aucun epic",
     "noRelease": "Aucune release",
     "noLabel": "Aucun label",
-    "blocked": "Bloquée",
+    "blockedBadge": {
+      "one": "Bloquée par {ref}",
+      "many": "Bloquée par {ref} +{count}",
+      "noDueDate": "Sans échéance"
+    },
     "empty": "Aucune tâche",
     "emptyDescription": "Créez une tâche ou modifiez les filtres.",
     "noDescription": "Pas de description.",
@@ -1172,6 +1179,10 @@
         "title": "Terminé",
         "hint": "Jalons clôturés et releases publiées."
       }
+    },
+    "lateBlockers": {
+      "label": "Blocage en retard | {count} blocages en retard",
+      "item": "{task} attend {blocker}"
     }
   },
   "projectSettings": {

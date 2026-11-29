@@ -24,7 +24,7 @@ const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
 const ULink = resolveComponent('ULink')
-const UBadge = resolveComponent('UBadge')
+const TasksBlockedBadge = resolveComponent('TasksBlockedBadge')
 const TasksLabels = resolveComponent('TasksLabels')
 const TasksStatusBadge = resolveComponent('TasksStatusBadge')
 const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
@@ -150,7 +150,7 @@ const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
     header: t('tasks.fields.title'),
     cell: ({ row }) => {
       const badges = () => [
-        openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null,
+        h(TasksBlockedBadge, { task: row.original }),
         props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
       ]
       return cell(row.original, 'title', () => h('span', { class: 'flex items-center gap-2' }, [

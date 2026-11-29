@@ -236,6 +236,8 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
     cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
     releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
+    blocked: query.blocked,
+    blocking: query.blocking,
     q: query.q,
     limit: query.limit + 1,
     offset: Number(query.cursor ?? 0)

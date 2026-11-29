@@ -338,7 +338,10 @@
     "saved": "Saved filters",
     "saveCurrent": "Save current filter",
     "save": "Save filter",
-    "delete": "Delete filter"
+    "delete": "Delete filter",
+    "dependencies": "Dependencies",
+    "blocked": "Blocked",
+    "blocking": "Blocking"
   },
   "tasks": {
     "rename": "Rename",
@@ -392,7 +395,11 @@
     "noEpic": "No epic",
     "noRelease": "No release",
     "noLabel": "No label",
-    "blocked": "Blocked",
+    "blockedBadge": {
+      "one": "Blocked by {ref}",
+      "many": "Blocked by {ref} +{count}",
+      "noDueDate": "No due date"
+    },
     "empty": "No task",
     "emptyDescription": "Create a task or change the filters.",
     "noDescription": "No description.",
@@ -1172,6 +1179,10 @@
         "title": "Done",
         "hint": "Closed milestones and shipped releases."
       }
+    },
+    "lateBlockers": {
+      "label": "Late blocker | {count} late blockers",
+      "item": "{task} waits on {blocker}"
     }
   },
   "projectSettings": {

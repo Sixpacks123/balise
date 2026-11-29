@@ -64,9 +64,11 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    description: 'Search tasks by project, status, assignee, label, dependency or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
+      blocked: z.boolean().optional().describe('true: only open tasks waiting on an unfinished task; false: the other tasks'),
+      blocking: z.boolean().optional().describe('true: only open tasks holding up an unfinished task; false: the other tasks'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')
     }),
     access: 'read',
@@ -364,7 +366,7 @@ const prompts: Record<string, { description: string, arguments: { name: string, 
     description: 'Pick the next Balise task to work on and propose it',
     arguments: [{ name: 'project', description: 'Project key, e.g. WEB (optional)', required: false }],
     text: ({ project }) => `Find my next Balise task${project ? ` in project ${project}` : ''}.
-Call search_tasks with status todo and fields title, priority, due, assignee, blockedBy${project ? ` and project ${project}` : ''}. Prefer tasks assigned to me or to the person I work for (whoami owner), then unassigned ones; skip blocked tasks; order by priority then due date.
+Call search_tasks with status todo, blocked false and fields title, priority, due, assignee${project ? ` and project ${project}` : ''}. Prefer tasks assigned to me or to the person I work for (whoami owner), then unassigned ones; order by priority then due date.
 Propose the best one with one line on why, and wait for my go before starting it with start_task.`
   }
 }

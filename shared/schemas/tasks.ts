@@ -101,6 +101,8 @@ export const taskQuerySchema = z.object({
   dueFrom: z.iso.date().optional(),
   dueTo: z.iso.date().optional(),
   awaitingApproval: z.stringbool().optional().describe('Only tasks with a pending approval'),
+  blocked: z.stringbool().optional().describe('true: only open tasks waiting on an unfinished task; false: the other tasks'),
+  blocking: z.stringbool().optional().describe('true: only open tasks holding up an unfinished task; false: the other tasks'),
   q: z.string().trim().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(200),
   offset: z.coerce.number().int().min(0).optional()
