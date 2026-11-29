@@ -122,7 +122,7 @@ ActivityLog sur toutes les entités
 - Un service prend `(db, actorId, workspaceId, ...)`, commence par `requireRole(...)` et filtre par `workspaceId`.
   Erreurs : `createError({ status, message })`. Un objet d'un autre workspace répond 404, pas 403.
 - Toute écriture passe par une transaction qui appelle `logActivity(tx, ...)` : c'est ce qui déclenche le `NOTIFY`.
-  Exception : les données personnelles (rappels, notifications) ne vont pas dans le journal partagé et notifient avec `publishEvent`.
+  Exception : les données personnelles (rappels, notifications) ne vont pas dans le journal partagé et notifient avec `publishEvent`, comme les votes de rétrospective (trop bruyants pour le journal).
 - Les routes `server/api/` (session) et `server/api/v1/` (token) appellent les mêmes services. La forme compacte
   de l'API publique est dans `server/v1/operations.ts`, partagée avec le serveur MCP (`server/v1/mcp.ts`, route `/mcp`).
 - Les tâches sont désignées par une référence `CLE-123` (clé du projet + numéro), stable et lisible par un LLM.
@@ -137,7 +137,7 @@ Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MC
 - Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
   de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useLabels`, `useMembers`,
   `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`,
-  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useAgents`, `useTableLayout`, `useWebhooks`. Les droits côté UI viennent de `usePermissions`.
+  `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useAgents`, `useTableLayout`, `useWebhooks`, `useRetro`. Les droits côté UI viennent de `usePermissions`.
 - Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent
   les données après succès. Il s'abonne lui-même aux événements temps réel (`useActivityEvents`) de son domaine.
 - Une liste du workspace courant se charge avec `useWorkspaceFetch` (`createUseFetch` : vide par défaut,
