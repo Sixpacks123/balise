@@ -9,7 +9,6 @@ const props = defineProps<{ project: ProjectItem, tasks: TaskItem[], planning: {
 const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem], create: [defaults: Partial<CreateTaskInput>] }>()
 
 const { t, locale } = useI18n()
-const toast = useToast()
 const { canEdit, canManage, isWorkspaceAdmin } = usePermissions()
 const createKind = ref<'milestone' | 'release'>()
 const createOpen = computed({
@@ -63,17 +62,12 @@ const publishOpen = computed({
     if (!open) publishing.value = undefined
   }
 })
-const publishBusy = ref(false)
+const { run: runPublish, busy: publishBusy } = useToastAction()
 
 async function onPublish() {
-  publishBusy.value = true
-  try {
-    await publishRelease(publishing.value!.id)
+  if (await runPublish(() => publishRelease(publishing.value!.id))) {
     publishing.value = undefined
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
-  publishBusy.value = false
 }
 
 function toggle(entry: Entry) {

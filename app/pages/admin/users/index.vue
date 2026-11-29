@@ -19,7 +19,7 @@ const query = computed<AdminUserQuery>(() => ({
   limit: PAGE_SIZE
 }))
 const { users, total, create } = useAdminUsers(query)
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
 const statusItems = computed(() => [{ label: t('admin.users.allAccounts'), value: 'all' }, ...userStatuses.map(value => ({ label: t(`admin.users.status.${value}`), value }))])
@@ -35,13 +35,11 @@ watch(createOpen, (open) => {
 })
 
 async function onCreate(event: FormSubmitEvent<CreateUserInput>) {
-  try {
+  await run(async () => {
     const result = await create(event.data)
     created.value = { url: result.url, emailSent: result.emailSent }
     Object.assign(state, { email: '', name: '' })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  })
 }
 </script>
 
