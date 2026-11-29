@@ -285,6 +285,11 @@
       "deleted": "{actor} deleted webhook {name}",
       "secret_renewed": "{actor} renewed the secret of webhook {name}",
       "disabled": "Webhook {name} was disabled after repeated failures"
+    },
+    "share_link": {
+      "created": "{actor} created a public link to {project}",
+      "renewed": "{actor} renewed a public link to {project}",
+      "revoked": "{actor} revoked a public link to {project}"
     }
   },
   "projects": {
@@ -1532,5 +1537,55 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "sharing": {
+    "share": "Share publicly",
+    "titleRoadmap": "Share the roadmap publicly",
+    "titleRelease": "Share release {name} publicly",
+    "description": "Anyone with the link sees, without an account, the titles of milestones, releases and tasks, their status and progress. Never comments, assignees, descriptions, GitLab links or documents.",
+    "expiry": {
+      "label": "Link expires",
+      "days": "In {count} days",
+      "never": "Never expires"
+    },
+    "password": "Password",
+    "optional": "Optional",
+    "passwordHelp": "At least 8 characters. Asked before the page opens.",
+    "showNotes": "Show the release notes",
+    "create": "Create the link",
+    "created": "Copy this link now: it will not be shown again.",
+    "createdHelp": "Renew it from the workspace settings to get a new one.",
+    "copy": "Copy the link",
+    "copied": "Link copied",
+    "done": "Done",
+    "list": {
+      "title": "Public links",
+      "description": "Read-only links to a roadmap or a release. Renewing gives a new link and the previous one stops working; revoking stops it at once.",
+      "empty": "No active link.",
+      "roadmap": "Roadmap of {project}",
+      "release": "Release {name} of {project}",
+      "expires": "Expires {date}",
+      "password": "Password",
+      "by": "by {name}",
+      "renew": "Renew",
+      "revoke": "Revoke",
+      "revoked": "Link revoked"
+    }
+  },
+  "publicShare": {
+    "title": "Shared page",
+    "roadmap": "Roadmap",
+    "release": "Release",
+    "milestones": "Milestones",
+    "releases": "Releases",
+    "releasedOn": "Released {date}",
+    "empty": "Nothing planned yet.",
+    "password": "Password",
+    "passwordHelp": "This page is protected. Ask the person who shared it for the password.",
+    "wrongPassword": "Wrong password",
+    "open": "Open",
+    "expired": "This link has expired",
+    "unavailable": "This page is not available",
+    "unavailableDescription": "The link may be wrong, or it was revoked. Ask the person who shared it for a new one."
   }
 }

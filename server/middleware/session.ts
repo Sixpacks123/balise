@@ -6,7 +6,7 @@ const allowedWithoutTwoFactor = ['/api/me', '/api/me/two-factor', '/api/instance
 
 export default defineEventHandler(async (event) => {
   const path = event.url.pathname
-  if (!path.startsWith('/api/') || path.startsWith('/api/v1/') || path.startsWith('/api/auth/') || path.startsWith('/api/_auth/')) {
+  if (!path.startsWith('/api/') || path.startsWith('/api/v1/') || path.startsWith('/api/share/') || path.startsWith('/api/auth/') || path.startsWith('/api/_auth/')) {
     return
   }
   const { user, secure } = await getUserSession(event)
