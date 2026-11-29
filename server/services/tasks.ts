@@ -396,11 +396,14 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input, role))
+  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, role))
 }
 
-/** The approval is checked against the status applied, after the fallback of a category the project lacks. */
-async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, role: Role) {
+/**
+ * Writes a change to a task whose rights and references the caller has checked, in the caller's transaction.
+ * The approval is checked against the status applied, after the fallback of a category the project lacks.
+ */
+export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, role: Role = 'member') {
   const taskId = before.id
   const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, status, statusId, ...fields } = input
   const { statusName, ...statusColumns } = await resolveStatus(tx, workspaceId, before.projectId, { status, statusId }, before)
@@ -471,7 +474,7 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
     const updated: Task[] = []
     for (const task of before) {
       const labelIds = changesLabels ? [...new Set([...task.labelIds, ...addLabelIds])].filter(id => !removeLabelIds.includes(id)) : undefined
-      updated.push(await applyUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields, 'member'))
+      updated.push(await applyTaskUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields, 'member'))
     }
     return updated
   })
