@@ -62,14 +62,20 @@ export function readableFieldValue(field: Pick<CustomField, 'type' | 'options'>,
   }
 }
 
-/** Checks values against the fields of the project, and returns them parsed. */
-export async function parseFieldValues(db: Db | Tx, workspaceId: string, projectId: string, input: FieldValues) {
+/** Checks values against the fields of the project, and returns them parsed; with dropInvalid, values that no longer hold are left out. */
+export async function parseFieldValues(db: Db | Tx, workspaceId: string, projectId: string, input: FieldValues, { dropInvalid = false } = {}) {
   const fields = await fieldsOf(db, workspaceId, [projectId])
   const parsed: Record<string, FieldValue | null> = {}
+  const invalid = (message: string) => {
+    if (!dropInvalid) {
+      throw createError({ status: 400, message })
+    }
+  }
   for (const [fieldId, value] of Object.entries(input)) {
     const field = fields.find(item => item.id === fieldId)
     if (!field) {
-      throw createError({ status: 400, message: 'Unknown field for this project' })
+      invalid('Unknown field for this project')
+      continue
     }
     if (value === null || value === '' || (Array.isArray(value) && !value.length)) {
       parsed[fieldId] = null
@@ -77,24 +83,16 @@ export async function parseFieldValues(db: Db | Tx, workspaceId: string, project
     }
     const result = fieldValueSchema(field).safeParse(value)
     if (!result.success) {
-      throw createError({ status: 400, message: `Invalid value for field ${field.name}: ${result.error.issues[0]?.message ?? 'wrong type'}` })
+      invalid(`Invalid value for field ${field.name}: ${result.error.issues[0]?.message ?? 'wrong type'}`)
+      continue
     }
     if (field.type === 'member' && !(await getProjectRole(db, workspaceId, projectId, result.data as string))) {
-      throw createError({ status: 400, message: `Field ${field.name}: this member has no access to the project` })
+      invalid(`Field ${field.name}: this member has no access to the project`)
+      continue
     }
     parsed[fieldId] = result.data
   }
   return parsed
-}
-
-/** The values that still hold, such as a member who kept access to the project; the others are left out. */
-export async function validFieldValues(db: Db | Tx, workspaceId: string, projectId: string, values: FieldValues) {
-  const kept: FieldValues = {}
-  for (const [fieldId, value] of Object.entries(values)) {
-    const parsed = await parseFieldValues(db, workspaceId, projectId, { [fieldId]: value }).catch(() => null)
-    Object.assign(kept, parsed)
-  }
-  return kept
 }
 
 /** Writes parsed values: null deletes the value. */
