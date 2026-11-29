@@ -10,5 +10,7 @@ export default defineEventHandler(async (event) => {
   const user = await registerUser(useDb(), { ...input, passwordHash: await hashPassword(input.password) })
   await startSession(event, user)
   await audit(event, { actorId: user.id, action: 'auth.register' })
+  // Not awaited: the answer does not wait for the mail server.
+  sendEmailVerification(event, user.id)
   return { id: user.id }
 })

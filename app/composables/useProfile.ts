@@ -9,6 +9,12 @@ export function useProfile() {
     await Promise.all([refresh(), refreshSession()])
   }
 
+  /** Resolves to whether an email left: nothing is sent without SMTP, or when too many were asked. */
+  async function sendEmailVerification() {
+    const { sent } = await $fetch('/api/me/email-verification', { method: 'POST' })
+    return sent
+  }
+
   async function linkGitlab(input: GitlabAccountInput) {
     await $fetch('/api/me/gitlab', { method: 'PUT', body: input })
     await refresh()
@@ -27,7 +33,7 @@ export function useProfile() {
     await navigateTo('/login')
   }
 
-  return { profile, refresh, update, linkGitlab, unlinkGitlab, exportUrl, deleteAccount }
+  return { profile, refresh, update, sendEmailVerification, linkGitlab, unlinkGitlab, exportUrl, deleteAccount }
 }
 
 export function useSecurity() {

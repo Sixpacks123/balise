@@ -38,6 +38,10 @@ export async function signInWithSso(db: Db, profile: SsoProfile, options: { pass
   const existing = await db.query.users.findFirst({ where: eq(users.email, email) })
   if (existing) {
     assertEnabled(existing)
+    // Nobody proved they own this address when the account was created or renamed: it is not handed over.
+    if (!existing.emailVerifiedAt) {
+      throw createError({ status: 403, message: 'An account uses this email without having verified it: verify it, reset its password or ask an administrator' })
+    }
     await linkIdentity(db, existing.id, profile, email)
     return { user: existing, outcome: 'linked' as SsoOutcome }
   }
@@ -51,7 +55,7 @@ export async function signInWithSso(db: Db, profile: SsoProfile, options: { pass
   if (hasUsers && !pending.length) {
     await assertEmailDomainAllowed(db, email)
   }
-  const user = await createUser(db, { email, name: profile.name?.trim() || email.split('@')[0]!, passwordHash: options.passwordHash })
+  const user = await createUser(db, { email, name: profile.name?.trim() || email.split('@')[0]!, passwordHash: options.passwordHash, emailVerified: true })
   if (!user) {
     throw createError({ status: 409, message: 'Email already registered' })
   }

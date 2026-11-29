@@ -13,7 +13,7 @@ export function useTestDb() {
 export type TestDb = ReturnType<typeof useTestDb>
 
 export async function createTestUser(db: TestDb) {
-  const [user] = await db.insert(users).values({ email: `${randomUUID()}@test.local`, name: 'Test', passwordHash: 'x' }).returning()
+  const [user] = await db.insert(users).values({ email: `${randomUUID()}@test.local`, name: 'Test', passwordHash: 'x', emailVerifiedAt: new Date() }).returning()
   return user!
 }
 

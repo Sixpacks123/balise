@@ -253,6 +253,20 @@
       "when": 1795958806483,
       "tag": "0035_omniscient_reavers",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795972497448,
+      "tag": "0036_email_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795972498612,
+      "tag": "0037_email_verified_backfill",
+      "breakpoints": true
     }
   ]
 }

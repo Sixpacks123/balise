@@ -53,8 +53,9 @@ export async function addMember(db: Db, actorId: string, workspaceId: string, in
   }
   const projectIds = await assertGuestProjects(db, workspaceId, input.role, input.projectIds ?? [])
   const user = await findUserByEmail(db, input.email)
-  if (!user) {
-    throw createError({ status: 404, message: 'No user with this email' })
+  // An unverified address may belong to someone else: its account only joins through an invitation link.
+  if (!user?.emailVerifiedAt) {
+    throw createError({ status: 404, message: 'No user with a verified email' })
   }
   const member = await db.transaction(async (tx) => {
     const [row] = await tx.insert(members).values({ workspaceId, userId: user.id, role: input.role }).onConflictDoNothing().returning()

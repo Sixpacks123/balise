@@ -2,7 +2,7 @@ import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
 import type { GitlabClient } from './gitlab'
-import { agents, sessions, users } from '../db/schema'
+import { agents, emailVerifications, passwordResets, sessions, users } from '../db/schema'
 import { assertEmailDomainAllowed, getPasswordLoginPolicy, getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
 
@@ -19,10 +19,11 @@ export async function findActiveUser(db: Db, userId: string) {
   return db.query.users.findFirst({ where: and(eq(users.id, userId), isNull(users.disabledAt)) })
 }
 
-export async function createUser(db: Db, input: { email: string, name: string, passwordHash: string }) {
+/** emailVerified: the caller knows the person receives mail there (invitation link, identity provider). */
+export async function createUser(db: Db, { emailVerified, ...input }: { email: string, name: string, passwordHash: string, emailVerified?: boolean }) {
   const [user] = await db
     .insert(users)
-    .values({ ...input, isAdmin: sql`not exists (select 1 from ${users})` })
+    .values({ ...input, emailVerifiedAt: emailVerified ? new Date() : null, isAdmin: sql`not exists (select 1 from ${users})` })
     .onConflictDoNothing({ target: users.email })
     .returning()
   return user ?? null
@@ -47,7 +48,7 @@ export async function registerUser(db: Db, input: { email: string, name: string,
   if (hasUsers && await getPasswordLoginPolicy(db) === 'admins') {
     throw createError({ status: 403, message: 'Sign up with single sign-on' })
   }
-  const user = await createUser(db, { email: input.email, name: input.name, passwordHash: input.passwordHash })
+  const user = await createUser(db, { email: input.email, name: input.name, passwordHash: input.passwordHash, emailVerified: !!invitation })
   if (!user) {
     throw createError({ status: 409, message: 'Email already registered' })
   }
@@ -65,7 +66,7 @@ export async function ensureInstanceAdmin(db: Db) {
 }
 
 export function toProfile(user: typeof users.$inferSelect) {
-  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, twoFactorEnabled: !!user.totpEnabledAt, gitlabUsername: user.gitlabUsername, gitlabLinked: user.gitlabUserId !== null }
+  return { id: user.id, name: user.name, email: user.email, isAdmin: user.isAdmin, emailVerified: !!user.emailVerifiedAt, twoFactorEnabled: !!user.totpEnabledAt, gitlabUsername: user.gitlabUsername, gitlabLinked: user.gitlabUserId !== null }
 }
 
 export async function getProfile(db: Db, userId: string) {
@@ -82,10 +83,21 @@ export async function updateProfile(db: Db | Tx, userId: string, input: { name: 
     throw createError({ status: 409, message: 'Email already registered' })
   }
   const current = await db.query.users.findFirst({ columns: { email: true }, where: eq(users.id, userId) })
-  if (current?.email !== input.email) {
+  const changed = current?.email !== input.email
+  if (changed) {
     await assertEmailDomainAllowed(db, input.email)
   }
-  const [user] = await db.update(users).set(input).where(and(eq(users.id, userId), isNull(users.disabledAt))).returning()
+  const user = await db.transaction(async (tx) => {
+    // A new address has to be verified again.
+    const emailVerifiedAt = sql`case when ${users.email} = ${input.email} then ${users.emailVerifiedAt} end`
+    const [row] = await tx.update(users).set({ ...input, emailVerifiedAt }).where(and(eq(users.id, userId), isNull(users.disabledAt))).returning()
+    if (row && changed) {
+      // A link mailed to the previous address proves nothing about the new one.
+      await tx.delete(passwordResets).where(eq(passwordResets.userId, userId))
+      await tx.delete(emailVerifications).where(eq(emailVerifications.userId, userId))
+    }
+    return row
+  })
   if (!user) {
     throw createError({ status: 401, message: 'Account not found or disabled' })
   }

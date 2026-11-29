@@ -38,7 +38,11 @@ export function useAuth() {
     return { signIn }
   }
 
-  return { login, verifySecondFactor, register, logout, requestPasswordReset, resetPassword }
+  function verifyEmail(token: string) {
+    return $fetch('/api/auth/verify-email', { method: 'POST', body: { token } })
+  }
+
+  return { login, verifySecondFactor, register, logout, requestPasswordReset, resetPassword, verifyEmail }
 }
 
 export function useAuthMethods() {

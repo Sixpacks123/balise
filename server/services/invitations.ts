@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { invitations, members, projects, users, workspaces } from '../db/schema'
@@ -17,8 +17,8 @@ export async function inviteMember(db: Db, actorId: string, workspaceId: string,
     throw createError({ status: 403, message: 'Only an owner can add an owner' })
   }
   const projectIds = await assertGuestProjects(db, workspaceId, input.role, input.projectIds ?? [])
-  const existing = await db.query.users.findFirst({ columns: { id: true }, where: eq(users.email, input.email) })
-  if (existing) {
+  const verified = await db.query.users.findFirst({ columns: { id: true }, where: and(eq(users.email, input.email), isNotNull(users.emailVerifiedAt)) })
+  if (verified) {
     return { invited: false as const, member: await addMember(db, actorId, workspaceId, input) }
   }
   const token = generateToken()
@@ -100,5 +100,7 @@ export async function acceptInvitation(db: Db, userId: string, token: string) {
   if (user?.email !== invitation.email) {
     throw createError({ status: 403, message: 'This invitation is for another email' })
   }
+  // The link was sent to this address: opening it verifies the email.
+  await db.update(users).set({ emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(eq(users.id, userId))
   return joinFromInvitation(db, userId, invitation)
 }

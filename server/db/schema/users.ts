@@ -6,6 +6,8 @@ export const users = pgTable('users', {
   email: text().notNull().unique(),
   name: text().notNull(),
   passwordHash: text().notNull(),
+  /** Null until the person proved they receive mail at this address. */
+  emailVerifiedAt: timestamp({ withTimezone: true }),
   isAdmin: boolean().notNull().default(false),
   disabledAt: timestamp({ withTimezone: true }),
   lastLoginAt: timestamp({ withTimezone: true }),
@@ -27,6 +29,14 @@ export const passwordResets = pgTable('password_resets', {
 }, t => [
   index().on(t.userId)
 ])
+
+/** One pending link per user, void once the account's email is no longer the one it was sent to. */
+export const emailVerifications = pgTable('email_verifications', {
+  userId: uuid().primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  email: text().notNull(),
+  tokenHash: text().notNull().unique(),
+  expiresAt: timestamp({ withTimezone: true }).notNull()
+})
 
 export const registrationMode = pgEnum('registration_mode', ['open', 'invite', 'closed'])
 
