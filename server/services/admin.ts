@@ -1,6 +1,6 @@
 import { and, asc, count, eq, ilike, isNotNull, isNull, max, ne, or, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { apiTokens, gitlabLinks, instanceSettings, members, sessions, userIdentities, users, workspaces } from '../db/schema'
 import { clearRateLimit, isLocked, lockKey } from './limits'
 import { createPasswordResetForUser } from './passwords'
@@ -28,6 +28,11 @@ export async function getPasswordLoginPolicy(db: Db): Promise<PasswordLoginPolic
   return settings?.passwordLogin ?? 'all'
 }
 
+/** Password sign-in can be reserved to instance admins: everyone else then goes through single sign-on. */
+export async function canSignInWithPassword(db: Db, user: { isAdmin: boolean }) {
+  return user.isAdmin || await getPasswordLoginPolicy(db) !== 'admins'
+}
+
 const settingsColumns = {
   registration: instanceSettings.registration,
   twoFactor: instanceSettings.twoFactor,
@@ -42,11 +47,11 @@ export function isEmailDomainAllowed(domains: string[], email: string) {
   return !domains.length || domains.includes(email.split('@').pop()!.toLowerCase())
 }
 
-/** Self sign-up (password or SSO) without invitation is limited to the allowed domains, when there are any. */
-export async function assertEmailDomainAllowed(db: Db, email: string) {
+/** Self sign-up (password or SSO) without invitation and email changes are limited to the allowed domains, when there are any. */
+export async function assertEmailDomainAllowed(db: Db | Tx, email: string) {
   const settings = await db.query.instanceSettings.findFirst({ columns: { allowedEmailDomains: true } })
   if (!isEmailDomainAllowed(settings?.allowedEmailDomains ?? [], email)) {
-    throw createError({ status: 403, message: 'Sign-up is limited to some email domains' })
+    throw createError({ status: 403, message: 'This email domain is not allowed' })
   }
 }
 
