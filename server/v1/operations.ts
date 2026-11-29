@@ -13,6 +13,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
+import { getHandoff } from '../services/handoffs'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
@@ -258,7 +259,7 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
   return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
 }
 
-async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20): Promise<V1TaskDetail> {
+async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, commentsSince?: Date): Promise<V1TaskDetail> {
   const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
@@ -266,12 +267,13 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
     listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
   ])
+  const recent = commentsSince ? comments.filter(comment => comment.createdAt > commentsSince) : comments
   return {
     ...directory.compactTask(task),
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     blocks: task.blocks.map(blocked => blocked.ref),
-    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    comments: (commentLimit ? recent.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     commentCount: comments.length,
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -288,17 +290,27 @@ function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) 
   return issue && { iid: issue.iid, url: issue.url, pending: issue.pending, error: issue.lastError }
 }
 
+/** The task with its latest handoff first, and only the comments written after it: the earlier ones are what it sums up. */
+async function detailWithHandoff(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit?: number) {
+  const handoff = await getHandoff(db, auth.userId, auth.workspaceId, task.id)
+  const result = await detail(db, auth, task, directory, commentLimit, handoff?.updatedAt)
+  return {
+    handoff: handoff && { done: handoff.done, files: handoff.files, remaining: handoff.remaining, risks: handoff.risks, author: handoff.authorName, at: handoff.updatedAt.toISOString() },
+    ...result
+  }
+}
+
 export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.output<typeof v1TaskDetailQuerySchema> = { comments: 20 }) {
   const directory = await loadDirectory(db, auth)
   return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory, query.comments)
 }
 
-/** Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, and the labels it may use. */
+/** Everything an agent needs to work on a task, in one call: the latest handoff, the task, its parent, blockers, epic, branch and merge request, and the labels it may use. */
 export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promise<z.output<typeof v1TaskContext>> {
   const directory = await loadDirectory(db, auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const [result, project, parent, epic] = await Promise.all([
-    detail(db, auth, task, directory, 10),
+    detailWithHandoff(db, auth, task, directory, 10),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
     task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
     task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null
@@ -443,7 +455,7 @@ export async function startTask(db: Db, client: GitlabClient, auth: ApiAuth, ref
   const directory = await loadDirectory(db, auth)
   const found = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const task = await takeTask(db, auth.userId, auth.workspaceId, found.id, input)
-  const result = await detail(db, auth, task, directory)
+  const result = await detailWithHandoff(db, auth, task, directory)
   const open = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   if (open) {
     return { ...result, branch: open.ref, mergeRequest: open.url }
@@ -461,7 +473,7 @@ export async function submitTask(db: Db, auth: ApiAuth, ref: string, input: z.ou
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const items = await listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, kind: 'merge_request', limit: 5 })
   const mergeRequest = items.find(item => item.state === 'opened')?.url ?? null
-  return detail(db, auth, await submitWork(db, auth.userId, auth.workspaceId, task.id, { ...input, mergeRequest }), directory)
+  return detail(db, auth, await submitWork(db, auth.userId, auth.workspaceId, task.id, input, mergeRequest), directory)
 }
 
 export async function unlinkGitlabIssue(db: Db, auth: ApiAuth, ref: string) {

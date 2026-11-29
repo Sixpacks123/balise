@@ -184,6 +184,8 @@ async function removeTask() {
         </p>
       </section>
 
+      <TasksHandoff :task="task" />
+
       <TasksGitlab v-if="gitlabItems.length" :items="gitlabItems" />
 
       <TasksSubtasks

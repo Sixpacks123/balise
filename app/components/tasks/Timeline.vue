@@ -19,8 +19,8 @@ function describe(entry: typeof entries.value[number]) {
   if (entry.action === 'gitlab_conflict') {
     return t('tasks.timeline.gitlabConflict', { fields: (entry.data.conflicts as { field: string }[] | undefined ?? []).map(conflict => t(`tasks.timeline.fields.${conflict.field}`)).join(', ') })
   }
-  if (entry.action === 'created') {
-    return t('tasks.timeline.created', { actor })
+  if (entry.action === 'created' || entry.action === 'handoff_written') {
+    return t(`tasks.timeline.${entry.action}`, { actor })
   }
   if (entry.action === 'related' || entry.action === 'unrelated' || entry.action === 'marked_duplicate') {
     return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
