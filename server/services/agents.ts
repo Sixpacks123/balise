@@ -3,11 +3,13 @@ import { and, asc, countDistinct, eq, gte, inArray, isNull, max, sql, sum } from
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { AgentAccess } from '#shared/schemas/agents'
+import type { HandoffInput } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
 import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
 import { hasRole, projectScope, requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { addComment } from './comments'
+import { saveHandoff } from './handoffs'
 import { notifyUser } from './notifications'
 import { getTask, listTasks, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
@@ -173,28 +175,28 @@ export async function takeTask(db: Db, actorId: string, workspaceId: string, tas
   return updateTask(db, actorId, workspaceId, taskId, { assigneeId: actorId, status: 'in_progress' })
 }
 
-export type WorkReport = { done: string[], remaining: string[], risks: string[], mergeRequest?: string | null }
-
-function reportBody(report: WorkReport) {
+function reportBody(report: HandoffInput, mergeRequest: string | null) {
   const section = (title: string, items: string[]) => items.length ? [`**${title}**`, ...items.map(item => `- ${item}`), ''] : []
   return [
     '**Ready for review**',
     '',
     ...section('Done', report.done),
+    ...section('Files', report.files),
     ...section('Left to do', report.remaining),
     ...section('Watch out', report.risks),
-    ...(report.mergeRequest ? [`Merge request: ${report.mergeRequest}`] : [])
+    ...(mergeRequest ? [`Merge request: ${mergeRequest}`] : [])
   ].join('\n').trim()
 }
 
-/** Hands a task back for review with a structured report, and notifies the owner of the agent that did it. */
-export async function submitTask(db: Db, actorId: string, workspaceId: string, taskId: string, report: WorkReport) {
+/** Hands a task back for review: the report becomes the handoff of the task and a comment, and the owner of the agent that did it is notified. */
+export async function submitTask(db: Db, actorId: string, workspaceId: string, taskId: string, report: HandoffInput, mergeRequest: string | null) {
   const task = await getTask(db, actorId, workspaceId, taskId)
   if (task.assigneeId !== actorId) {
     throw createError({ status: 409, message: `${task.ref} is not assigned to you: take it first` })
   }
   const updated = await updateTask(db, actorId, workspaceId, taskId, { status: 'in_review' })
-  const comment = await addComment(db, actorId, workspaceId, taskId, reportBody(report))
+  const comment = await addComment(db, actorId, workspaceId, taskId, reportBody(report, mergeRequest))
+  await saveHandoff(db, actorId, workspaceId, taskId, report)
   const ownerId = await agentOwnerId(db, workspaceId, actorId)
   if (ownerId) {
     await db.transaction(async (tx) => {

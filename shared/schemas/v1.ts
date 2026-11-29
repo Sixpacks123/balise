@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
 import { projectKeySchema, projectKinds } from './projects'
-import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
+import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
@@ -229,12 +229,8 @@ export const v1StartTaskSchema = z.object({
   force: z.boolean().default(false).describe('Take the task even if someone else is assigned. Only when the user asks.')
 })
 
-const reportItems = z.array(z.string().trim().min(1).max(500)).max(30)
-
-export const v1SubmitTaskSchema = z.object({
-  done: reportItems.min(1).describe('What was done, one short line each'),
-  remaining: reportItems.default([]).describe('What is left to do'),
-  risks: reportItems.default([]).describe('Points the reviewer should check')
+export const v1SubmitTaskSchema = handoffSchema.extend({
+  done: handoffSchema.shape.done.unwrap().min(1).describe('What was done, one short line each')
 })
 
 export const v1GitlabIssueSchema = z.object({
@@ -254,7 +250,17 @@ export const v1TaskDetail = v1Task.extend({
   duplicates: z.array(z.string()).describe('References of the duplicates of this task')
 })
 
+export const v1Handoff = z.object({
+  done: z.array(z.string()),
+  files: z.array(z.string()),
+  remaining: z.array(z.string()),
+  risks: z.array(z.string()),
+  author: z.string().nullable().describe('Who wrote it, the agent that worked or a person'),
+  at: z.string()
+}).describe('Latest handoff, left by whoever worked on the task last: start from it; comments are those written after it')
+
 export const v1StartedTask = v1TaskDetail.extend({
+  handoff: v1Handoff.nullable(),
   branch: z.string().nullable().describe('Git branch to work on, when the project is linked to GitLab'),
   mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
 })

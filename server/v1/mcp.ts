@@ -14,7 +14,7 @@ Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks 
 update_task to change status, assignee or labels, and comment_task to report progress.
 An agent works for the person given by whoami owner, and takes that person's tasks without force.
 To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
-Then call submit_task with what you did. Never merge: a person reviews the merge request.
+Then call submit_task with what you did, the files you touched, what is left and the pitfalls: it becomes the handoff the next session starts from. Never merge: a person reviews the merge request.
 Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
@@ -79,7 +79,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { ref, ...query }: z.output<typeof v1TaskDetailQuerySchema> & { ref: string }) => ops.getTask(db, a, ref, query)
   },
   get_task_context: {
-    description: 'Everything needed to work on a task, in one call: the task, its parent, blockers, epic, branch, merge request, latest comments and the label names you may use. Prefer it to several reads.',
+    description: 'Everything needed to work on a task, in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff and the label names you may use. Prefer it to several reads.',
     input: v1TaskRefParamsSchema,
     access: 'read',
     run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
@@ -244,13 +244,13 @@ const tools: Record<string, Tool> = {
     run: (db, a, { ref, task }: { ref: string, task: string }) => brief(ops.markDuplicate(db, a, ref, task))
   },
   start_task: {
-    description: 'Start working on a task: assigns it to you, moves it to in progress and, in a project synced two-way with GitLab, opens a branch and a draft merge request (or returns the open one). Returns the task with its description, comments and the branch to use.',
+    description: 'Start working on a task: assigns it to you, moves it to in progress and, in a project synced two-way with GitLab, opens a branch and a draft merge request (or returns the open one). Returns the latest handoff, the task with its description, the comments since the handoff and the branch to use.',
     input: v1StartTaskSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { ref, ...input }: z.output<typeof v1StartTaskSchema> & { ref: string }) => ops.startTask(db, useGitlabClient(), a, ref, input)
   },
   submit_task: {
-    description: 'Hand a task you worked on back for review: moves it to in review, posts your report as a comment with the merge request, and notifies the person responsible for you. Never merge: a person reviews and merges.',
+    description: 'Hand a task you worked on back for review: moves it to in review, saves your report as the handoff of the task, posts it as a comment with the merge request, and notifies the person responsible for you. Short lines only. Never merge: a person reviews and merges.',
     input: v1SubmitTaskSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { ref, ...input }: z.output<typeof v1SubmitTaskSchema> & { ref: string }) => brief(ops.submitTask(db, a, ref, input))
@@ -355,10 +355,10 @@ const prompts: Record<string, { description: string, arguments: { name: string, 
     arguments: [{ name: 'ref', description: 'Task reference, e.g. WEB-12', required: true }],
     text: ({ ref }) => `Work on the Balise task ${ref}.
 1. Call start_task with ref ${ref}. If it says someone else holds the task, stop and ask me before using force.
-2. Read the description, comments, subtasks and blockers it returns. Ask me if the goal is unclear.
+2. Start from the handoff it returns, if any, then read the description, comments, subtasks and blockers. Ask me if the goal is unclear.
 3. If it returns a branch, run git fetch and switch to that branch. Otherwise create a local branch named after ${ref}.
 4. Implement the task, run the tests, commit and push. Post a short comment_task if you hit something worth knowing.
-5. Call submit_task with what you did (done), what is left (remaining) and what to check (risks). Never merge the merge request.`
+5. Call submit_task with what you did (done), the files you touched (files), what is left (remaining) and the pitfalls met (risks). Never merge the merge request.`
   },
   next_task: {
     description: 'Pick the next Balise task to work on and propose it',
