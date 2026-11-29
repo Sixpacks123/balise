@@ -1,6 +1,6 @@
 CREATE TYPE "public"."report_weather" AS ENUM('sunny', 'cloudy', 'stormy');--> statement-breakpoint
-ALTER TYPE "public"."notification_kind" ADD VALUE 'status_report' BEFORE 'approval_requested';--> statement-breakpoint
-ALTER TYPE "public"."notification_kind" ADD VALUE 'status_report_due' BEFORE 'approval_requested';--> statement-breakpoint
+ALTER TYPE "public"."notification_kind" ADD VALUE 'status_report';--> statement-breakpoint
+ALTER TYPE "public"."notification_kind" ADD VALUE 'status_report_due';--> statement-breakpoint
 CREATE TABLE "status_reports" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,

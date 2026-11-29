@@ -18,7 +18,8 @@ const icons: Record<NotificationItem['kind'], string> = {
   status_report: 'i-lucide-clipboard-list',
   status_report_due: 'i-lucide-clipboard-pen',
   approval_requested: 'i-lucide-stamp',
-  approval_decided: 'i-lucide-badge-check'
+  approval_decided: 'i-lucide-badge-check',
+  webhook_disabled: 'i-lucide-webhook-off'
 }
 
 function describe(notification: NotificationItem) {
@@ -26,6 +27,9 @@ function describe(notification: NotificationItem) {
 }
 
 function heading(notification: NotificationItem) {
+  if (notification.webhook) {
+    return notification.webhook
+  }
   if (!notification.taskId && !notification.mergeRequest) {
     return notification.project.name
   }
@@ -35,6 +39,9 @@ function heading(notification: NotificationItem) {
 }
 
 function target(notification: NotificationItem) {
+  if (notification.webhook) {
+    return '/settings/webhooks'
+  }
   if (notification.mergeRequest) {
     return notification.mergeRequest.url
   }

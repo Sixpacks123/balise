@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray, isNull, lte, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
-import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks } from '../db/schema'
-import { requireReader, requireRole } from './access'
+import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks, webhooks } from '../db/schema'
+import { hasRole, requireReader, requireRole } from './access'
 import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
 
@@ -40,7 +40,7 @@ export async function deleteReminder(db: Db, actorId: string, workspaceId: strin
 }
 
 export async function listNotifications(db: Db, actorId: string, workspaceId: string) {
-  const { visible } = await requireReader(db, workspaceId, actorId)
+  const { role, visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db
     .select({
       id: notifications.id,
@@ -55,6 +55,7 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
       mergeRequestIid: gitlabItems.externalId,
       mergeRequestTitle: gitlabItems.title,
       mergeRequestUrl: gitlabItems.url,
+      webhookName: webhooks.name,
       readAt: notifications.readAt,
       createdAt: notifications.createdAt
     })
@@ -62,13 +63,19 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .leftJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, workspaceId)))
     .leftJoin(gitlabItems, and(eq(gitlabItems.id, notifications.gitlabItemId), eq(gitlabItems.workspaceId, workspaceId)))
     .leftJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
-    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId), eq(projects.id, notifications.projectId))))
-    .where(and(eq(notifications.workspaceId, workspaceId), eq(notifications.userId, actorId), visible(projects.id)))
+    .leftJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId), eq(projects.id, notifications.projectId))))
+    .leftJoin(webhooks, and(eq(webhooks.id, notifications.webhookId), eq(webhooks.workspaceId, workspaceId)))
+    .where(and(
+      eq(notifications.workspaceId, workspaceId),
+      eq(notifications.userId, actorId),
+      or(hasRole(role, 'admin') ? isNotNull(webhooks.id) : undefined, and(isNotNull(projects.id), visible(projects.id)))
+    ))
     .orderBy(desc(notifications.createdAt))
     .limit(50)
-  return rows.map(({ projectKey, projectName, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, ...row }) => ({
+  return rows.map(({ projectKey, projectName, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, webhookName, ...row }) => ({
     ...row,
     project: { key: projectKey, name: projectName },
+    webhook: webhookName,
     ref: number === null ? null : `${projectKey}-${number}`,
     mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey }
   }))
