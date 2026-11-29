@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { activityLog, shareLinks } from '../db/schema'
+import { activityLog, projects, shareLinks } from '../db/schema'
+import { listActivity } from './activity'
 import { addComment } from './comments'
 import { createMilestone, createRelease, updateRelease } from './planning'
 import { createProject } from './projects'
@@ -86,6 +87,16 @@ describe('share links', () => {
 
     await expect(getSharedView(db, parse(token), undefined, checkPassword)).rejects.toMatchObject({ status: 410 })
     expect(await listShareLinks(db, owner.id, workspace.id)).toEqual([])
+    await expect(renewShareLink(db, owner.id, workspace.id, link.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('hides the links of a private project from the activity of non-members', async () => {
+    const { owner, workspace, project, member, create } = await setup()
+    await db.update(projects).set({ isPrivate: true }).where(eq(projects.id, project.id))
+    const { link } = await create()
+    const kinds = async (userId: string) => (await listActivity(db, userId, workspace.id, { limit: 50 })).filter(entry => entry.entityId === link.id)
+    expect(await kinds(owner.id)).toHaveLength(1)
+    expect(await kinds(member.id)).toEqual([])
   })
 
   it('stops working at once when revoked or renewed, and logs both', async () => {
@@ -100,7 +111,7 @@ describe('share links', () => {
 
     const actions = await db.select({ action: activityLog.action, data: activityLog.data }).from(activityLog).where(eq(activityLog.entityId, first.link.id))
     expect(actions.map(entry => entry.action).sort()).toEqual(['created', 'renewed', 'revoked'])
-    expect(actions[0]!.data).toEqual({ project: 'PUB', release: null })
+    expect(actions[0]!.data).toEqual({ projectId: expect.any(String), project: 'PUB', release: null })
   })
 
   it('refuses a forged secret', async () => {

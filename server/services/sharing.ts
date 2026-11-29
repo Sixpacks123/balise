@@ -41,8 +41,9 @@ function toLink({ passwordHash, ...row }: LinkRow) {
   return { ...row, hasPassword: passwordHash !== null }
 }
 
-function subject(link: { projectKey: string, releaseName: string | null }) {
-  return { project: link.projectKey, release: link.releaseName }
+/** `projectId` lets the activity feed hide the entry from those who cannot see the project. */
+function subject(link: { projectId: string, projectKey: string, releaseName: string | null }) {
+  return { projectId: link.projectId, project: link.projectKey, release: link.releaseName }
 }
 
 /** The public links still working, for the admins. */
@@ -93,16 +94,19 @@ export async function createShareLink(db: Db, actorId: string, workspaceId: stri
       expiresAt: input.expiresInDays ? new Date(Date.now() + input.expiresInDays * DAY) : null,
       createdById: actorId
     }).returning({ id: shareLinks.id })
-    await logActivity(tx, { workspaceId, actorId, entityType: 'share_link', entityId: row!.id, action: 'created', data: subject({ projectKey: project.key, releaseName: release.name }) })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'share_link', entityId: row!.id, action: 'created', data: subject({ projectId: input.projectId, projectKey: project.key, releaseName: release.name }) })
     return row!.id
   })
   return { link: await findLink(db, workspaceId, id), token: `${id}.${secret}` }
 }
 
-/** A new secret: the previous URL stops working at once, the options stay. */
+/** A new secret: the previous URL stops working at once, the options stay. An expired link is gone for the admins too. */
 export async function renewShareLink(db: Db, actorId: string, workspaceId: string, linkId: string) {
   await requireRole(db, workspaceId, actorId, 'admin')
   const link = await findLink(db, workspaceId, linkId)
+  if (link.expiresAt && link.expiresAt.getTime() <= Date.now()) {
+    throw createError({ status: 404, message: 'Link not found' })
+  }
   const { secret, secretHash } = newSecret()
   await db.transaction(async (tx) => {
     await tx.update(shareLinks).set({ secretHash }).where(and(eq(shareLinks.workspaceId, workspaceId), eq(shareLinks.id, linkId)))

@@ -2,7 +2,7 @@
 definePageMeta({ layout: false })
 
 const route = useRoute()
-const { t, locale } = useI18n()
+const { t, d, locale } = useI18n()
 const { share, error, status, wrongPassword, unlock } = usePublicShare(String(route.params.token))
 
 useSeoMeta({ title: () => share.value?.projectName ?? t('publicShare.title'), robots: 'noindex, nofollow' })
@@ -103,7 +103,7 @@ function dateLabel(date: string | null) {
                 {{ release.name }}
               </p>
               <p class="text-sm text-muted">
-                {{ release.releasedAt ? t('publicShare.releasedOn', { date: shortDate(release.releasedAt.slice(0, 10), locale) }) : dateLabel(release.targetDate) }}
+                {{ release.releasedAt ? t('publicShare.releasedOn', { date: d(new Date(release.releasedAt), { day: 'numeric', month: 'short', year: 'numeric' }) }) : dateLabel(release.targetDate) }}
               </p>
             </div>
             <UBadge
