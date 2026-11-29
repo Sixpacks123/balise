@@ -111,6 +111,7 @@ function openTask(task: TaskItem) {
       :labels="labels"
       layout-of="all"
       :bulk="canEdit ? { update: updateMany, remove: removeMany } : undefined"
+      :update="update"
       @open="openTask"
     />
     <TasksBoard

@@ -1,7 +1,8 @@
 import * as z from 'zod'
 import {
+  v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
+  v1Project, v1ProjectSummary, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -26,7 +27,7 @@ const pathParameters = {
 export const operations: Operation[] = [
   { method: 'get', path: '/me', summary: 'Workspace, user, role and scopes of the token', response: v1Me },
   { method: 'get', path: '/members', summary: 'Members of the workspace', response: z.array(v1Member) },
-  { method: 'get', path: '/projects', summary: 'Active projects', response: z.array(v1Project) },
+  { method: 'get', path: '/projects', summary: 'Active projects, with their lead, progress, overdue tasks, health and next due milestone or release', response: z.array(v1ProjectSummary) },
   { method: 'post', path: '/projects', summary: 'Create a project (admin)', body: v1CreateProjectSchema, response: v1Project, status: 201 },
   { method: 'get', path: '/merge-requests', summary: 'Open GitLab merge requests the user reviews, is assigned or wrote, in the linked projects (needs a GitLab account linked in the profile)', response: z.array(v1MyMergeRequest) },
   { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
@@ -45,14 +46,17 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/projects/{key}/epics/{epic}', summary: 'Update an epic. Only the given fields change.', body: v1UpdateEpicSchema, response: v1EpicDetail },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
-  { method: 'get', path: '/tasks', summary: 'Search tasks', query: v1TaskQuerySchema, response: z.array(v1Task) },
+  { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },
   { method: 'post', path: '/tasks', summary: 'Create a task', body: v1CreateTaskSchema, response: v1TaskDetail, status: 201 },
-  { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and comments', response: v1TaskDetail },
+  { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },
+  { method: 'get', path: '/tasks/{ref}/context', summary: 'Everything needed to work on a task in one call: the task, its parent, blockers, epic, branch, merge request and the usable labels', response: v1TaskContext },
   { method: 'patch', path: '/tasks/{ref}', summary: 'Update a task. Only the given fields change.', body: v1UpdateTaskSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}', summary: 'Delete a task', status: 204 },
   { method: 'post', path: '/tasks/{ref}/related', summary: 'Relate the task to another one, in any project of the workspace', body: v1TaskLinkSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}/related/{other}', summary: 'Remove the relation, or the duplicate mark, between two tasks', response: v1TaskDetail },
   { method: 'post', path: '/tasks/{ref}/duplicate-of', summary: 'Mark the task as a duplicate of another: it is canceled and commented, and the original lists it', body: v1TaskLinkSchema, response: v1TaskDetail },
+  { method: 'post', path: '/tasks/{ref}/start', summary: 'Start working on the task: assigns it to the token owner, moves it to in progress and, in a project synced two-way, opens a branch and a draft merge request. Refused if someone else holds it, unless force.', body: v1StartTaskSchema, response: v1StartedTask },
+  { method: 'post', path: '/tasks/{ref}/submit', summary: 'Hand the task back for review: in review, report posted as a comment with the merge request, owner of the agent notified', body: v1SubmitTaskSchema, response: v1TaskDetail },
   { method: 'post', path: '/tasks/{ref}/comments', summary: 'Comment on a task', body: v1CommentSchema, response: v1Comment, status: 201 },
   { method: 'post', path: '/tasks/{ref}/gitlab-issue', summary: 'Create a GitLab issue from the task and keep both in sync (project synced two-way)', response: v1GitlabIssue, status: 201 },
   { method: 'put', path: '/tasks/{ref}/gitlab-issue', summary: 'Link the task to an existing GitLab issue; the task takes the issue fields', body: v1GitlabIssueSchema, response: v1GitlabIssue },

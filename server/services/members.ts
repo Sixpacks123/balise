@@ -1,7 +1,7 @@
-import { and, asc, count, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNotNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
-import { guestProjects, members, projectMembers, projects, users } from '../db/schema'
+import { agents, guestProjects, members, projectMembers, projects, users } from '../db/schema'
 import { requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { findUserByEmail } from './users'
@@ -10,9 +10,10 @@ export async function listMembers(db: Db, actorId: string, workspaceId: string) 
   await requireRole(db, workspaceId, actorId, 'viewer')
   const [rows, grants] = await Promise.all([
     db
-      .select({ userId: users.id, name: users.name, email: users.email, role: members.role })
+      .select({ userId: users.id, name: users.name, email: users.email, role: members.role, agent: isNotNull(agents.userId).mapWith(Boolean) })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
+      .leftJoin(agents, eq(agents.userId, users.id))
       .where(eq(members.workspaceId, workspaceId))
       .orderBy(asc(users.name)),
     db.select({ userId: guestProjects.userId, projectId: guestProjects.projectId }).from(guestProjects).where(eq(guestProjects.workspaceId, workspaceId))

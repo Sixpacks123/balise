@@ -15,7 +15,7 @@ watch(() => current.value?.name, (name) => {
 }, { immediate: true })
 
 const transferTo = ref<string>()
-const transferItems = computed(() => members.value.filter(m => m.role !== 'owner').map(m => ({ label: `${m.name} (${m.email})`, value: m.userId })))
+const transferItems = computed(() => members.value.filter(m => m.role !== 'owner' && !m.agent).map(m => ({ label: `${m.name} (${m.email})`, value: m.userId })))
 const deleteOpen = ref(false)
 const confirmName = ref('')
 

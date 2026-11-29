@@ -7,12 +7,10 @@ export type TodoItem = InternalApi['/api/workspaces/:workspaceId/todos']['get'][
 export function useTodos(done: MaybeRefOrGetter<boolean> = false) {
   const { workspaceId, base } = useWorkspaceApi()
   const { user } = useUserSession()
-  const { data: todos, refresh, status } = useFetch(() => `${base.value}/todos`, {
+  const { data: todos, refresh, status } = useWorkspaceFetch(() => `${base.value}/todos`, {
     key: computed(() => `todos-${workspaceId.value}-${toValue(done) ? 'done' : 'open'}`),
     query: computed(() => ({ done: toValue(done) })),
-    default: () => [],
-    immediate: !!workspaceId.value,
-    watch: [workspaceId, () => toValue(done)]
+    watch: [() => toValue(done)]
   })
 
   useActivityEvents((event) => {

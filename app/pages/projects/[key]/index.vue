@@ -10,6 +10,7 @@ const props = defineProps<{
   labels: LabelItem[]
   planning: { milestones: MilestoneItem[] }
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
+  update: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 const mergeRequests = useTaskMergeRequests(() => props.project.id)
@@ -24,6 +25,7 @@ const mergeRequests = useTaskMergeRequests(() => props.project.id)
     :milestones="planning.milestones"
     :layout-of="project.id"
     :merge-requests="mergeRequests"
+    :update="update"
     @open="task => emit('open', task)"
   />
 </template>

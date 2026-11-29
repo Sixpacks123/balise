@@ -52,6 +52,11 @@ const links = computed(() => [{
   badge: toReview.value ? String(toReview.value) : undefined,
   onSelect: close
 }, {
+  label: t('nav.agents'),
+  icon: 'i-lucide-bot',
+  to: '/agents',
+  onSelect: close
+}, {
   label: t('nav.projects'),
   icon: 'i-lucide-folder-kanban',
   to: '/projects',

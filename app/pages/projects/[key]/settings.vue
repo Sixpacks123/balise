@@ -30,7 +30,7 @@ function saveSections() {
 
 const roleItems = computed(() => projectRoles.map(value => ({ label: t(`roles.${value}`), value })))
 const candidates = computed(() => workspaceMembers.value
-  .filter(member => (member.role === 'member' || member.role === 'viewer') && !members.value.some(row => row.userId === member.userId))
+  .filter(member => !member.agent && (member.role === 'member' || member.role === 'viewer') && !members.value.some(row => row.userId === member.userId))
   .map(member => ({ label: member.name, description: t(`roles.${member.role}`), value: member.userId })))
 
 const newMember = ref<string>()
@@ -38,6 +38,14 @@ const newRole = ref<typeof projectRoles[number]>('member')
 
 function setKind(kind: ProjectKind) {
   return run(() => update(props.project.id, { kind }))
+}
+
+const leadItems = computed(() => workspaceMembers.value
+  .filter(member => !member.agent && member.role !== 'guest')
+  .map(member => ({ label: member.name, description: member.email, value: member.userId })))
+
+function setLead(leadId: string | null) {
+  return run(() => update(props.project.id, { leadId }))
 }
 
 function setPrivate(value: boolean) {
@@ -61,6 +69,23 @@ async function add() {
       variant="subtle"
     >
       <ProjectsKindField :model-value="project.kind" label="" @update:model-value="setKind" />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('projectSettings.lead.title')"
+      :description="t('projectSettings.lead.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelectMenu
+        :model-value="project.leadId"
+        :items="leadItems"
+        value-key="value"
+        :placeholder="t('projectSettings.lead.none')"
+        clear
+        class="w-full lg:w-64 lg:ms-auto"
+        @update:model-value="setLead"
+      />
     </UPageCard>
 
     <UPageCard

@@ -8,7 +8,7 @@ export async function authenticateToken(event: RequestEvent): Promise<ApiAuth> {
   if (!auth) {
     throw createError({ status: 401, message: 'Invalid API token' })
   }
-  return { userId: auth.userId, workspaceId: auth.workspaceId, role: auth.role, scopes: auth.scopes }
+  return { userId: auth.userId, workspaceId: auth.workspaceId, role: auth.role, scopes: auth.scopes, agent: auth.agent }
 }
 
 export function requireApiAuth(event: RequestEvent): ApiAuth {
