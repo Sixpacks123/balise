@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createNoteSchema } from '#shared/schemas/memory'
+import { createNoteSchema, updateNoteSchema } from '#shared/schemas/memory'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { createEpic } from './epics'
 import { createLabel } from './labels'
@@ -55,6 +55,11 @@ describe('project memory', () => {
 
     await updateNote(db, owner.id, workspace.id, second.id, { supersededById: third.id })
     expect(await updateNote(db, owner.id, workspace.id, first.id, { body: 'First, edited', supersededById: second.id })).toMatchObject({ supersededById: second.id })
+  })
+
+  it('refuses an update without any field', () => {
+    expect(updateNoteSchema.safeParse({}).success).toBe(false)
+    expect(updateNoteSchema.safeParse({ taskId: null }).success).toBe(true)
   })
 
   it('finds nothing for a search without any usable word', async () => {
