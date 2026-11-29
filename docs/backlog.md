@@ -123,6 +123,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
 - **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF. Fait (PR #165) : paramètres du workspace, API v1, historique des 50 derniers envois, désactivation après 5 échecs avec notification aux admins.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
+- **Application desktop** (#189) ❓ : Tauri (Rust) autour du front existant, connexion à une instance self-hosted, notifications natives, raccourci global, deep links `balise://`, mises à jour automatiques. Demandé par Aubin le 2026-11-29, pour plus tard.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).
 - **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches.
@@ -148,6 +149,7 @@ Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.
 Demandé par Aubin le 2026-11-28, ❓ à discuter : Aubin n'est pas sûr de garder cette direction.
 
 - **Piloter les agents de code** (#150) ❓ : tokens d'agent avec nom et badge, garde-fous par token (outils, projets, jamais de merge), `start_task` et `submit_task` avec validation humaine, vue Agents, et MCP économe en tokens (contexte de tâche en un appel, champs choisis, pagination, commentaires bornés, métriques).
+- **Brancher d'autres agents que Claude** (#173) ❓ : clients MCP testés et documentés (Codex, modèles locaux via Ollama ou équivalent), bonne config affichée dans Settings > Agents, pont stdio, outils lisibles par un petit modèle. Demandé par Aubin le 2026-11-29, pour plus tard.
 
 ### Agents économes en tokens
 
