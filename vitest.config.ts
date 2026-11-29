@@ -10,7 +10,7 @@ export default defineConfig({
     }
   },
   test: {
-    include: ['server/**/*.test.ts', 'app/utils/**/*.test.ts'],
+    include: ['server/**/*.test.ts', 'shared/**/*.test.ts', 'app/utils/**/*.test.ts'],
     globalSetup: ['./test/setup-db.ts'],
     coverage: {
       include: ['server/**/*.ts', 'shared/**/*.ts'],

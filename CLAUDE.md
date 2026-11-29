@@ -135,7 +135,7 @@ ActivityLog sur toutes les entités
 Suivre le guide Data fetching de Nuxt (MCP `nuxt`) et les composants Nuxt UI (MCP `nuxt-ui`).
 
 - Aucun `useFetch` ni `$fetch` dans les pages et les composants. Tout appel API passe par un composable
-  de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useLabels`, `useMembers`,
+  de domaine dans `app/composables/` : `useProjects`, `useTasks`, `useTaskComments`, `useTaskHandoff`, `useLabels`, `useMembers`,
   `usePlanning`, `useSavedFilters`, `useProjectGitlab`, `useTaskGitlab`, `useTokens`, `useActivity`, `useAuth`, `useWorkspaces`,
   `useProfile`, `useInvitations`, `useInstanceAdmin`, `useWorkspaceSettings`, `useTodos`, `useIntake`, `useSearch`, `useAgents`, `useTableLayout`, `useWebhooks`. Les droits côté UI viennent de `usePermissions`.
 - Un composable expose les données (`useFetch`, rendu côté serveur) et les mutations (`$fetch`), qui rafraîchissent

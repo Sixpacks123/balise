@@ -9,7 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 const { canEdit, canManage } = usePermissions()
 const { projects } = useProjects()
@@ -52,6 +52,7 @@ const viewOff = computed(() => {
 
 const taskViews = ['', '/board', '/calendar']
 const showFilters = computed(() => taskViews.some(view => route.path === `/projects/${route.params.key}${view}`))
+const showQuickAdd = computed(() => canEdit.value && !project.value?.archivedAt && ['', '/board'].some(view => route.path === `/projects/${route.params.key}${view}`))
 
 const statusItems = computed(() => taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), value: status })))
 const memberItems = computed(() => members.value.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId })))
@@ -69,12 +70,9 @@ const saveOpen = ref(false)
 const filterName = ref('')
 
 async function saveFilter() {
-  try {
-    await save(filterName.value, filter.value)
+  if (await run(() => save(filterName.value, filter.value))) {
     filterName.value = ''
     saveOpen.value = false
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
@@ -274,6 +272,14 @@ if (typeof route.query.task === 'string') {
           </UDropdownMenu>
         </div>
       </div>
+      <TasksQuickAdd
+        v-if="project && !viewOff && showQuickAdd"
+        :project="project"
+        :members="members"
+        :labels="labels"
+        :milestones="planning.milestones"
+        @expand="createTask"
+      />
       <NuxtPage
         v-if="project && !viewOff"
         :project="project"

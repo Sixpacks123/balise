@@ -247,6 +247,7 @@
       "approval_requested": "{actor} a demandé la validation de {ref}",
       "approval_decided": "{actor} a donné sa décision sur la validation de {ref}",
       "approval_canceled": "{actor} a annulé la demande de validation de {ref}",
+      "handoff_written": "{actor} a écrit la passation de {ref}",
       "approval_restarted": "Validation de {ref} redemandée après une modification"
     },
     "comment": {
@@ -346,6 +347,13 @@
   "tasks": {
     "rename": "Renommer",
     "new": "Nouvelle tâche",
+    "quick": {
+      "label": "Ajout rapide",
+      "placeholder": "Ajouter une tâche : Corriger le login demain {'@'}paul #bug !p1 ^beta",
+      "hint": "Entrée crée la tâche, Maj+Entrée ouvre le formulaire complet",
+      "unresolved": "Rien ou plusieurs éléments correspondent à {names}",
+      "noTitle": "Écrivez un titre pour la tâche"
+    },
     "fields": {
       "status": "Statut",
       "assignee": "Assigné",
@@ -409,6 +417,18 @@
     "parent": "Tâche parente",
     "detach": "Détacher du parent",
     "delete": "Supprimer la tâche",
+    "handoff": {
+      "title": "Passation",
+      "write": "Écrire la passation",
+      "none": "Pas encore de passation. Qui travaille sur la tâche en laisse une à la personne ou à l'agent suivant.",
+      "by": "Par {name}, le {date}",
+      "done": "Fait",
+      "files": "Fichiers touchés",
+      "remaining": "Reste à faire",
+      "risks": "Pièges",
+      "onePerLine": "Un point par ligne",
+      "saved": "Passation enregistrée"
+    },
     "dependencies": {
       "title": "Dépendances",
       "late": "{ref} a une échéance au {date}, après cette tâche.",
@@ -466,6 +486,7 @@
       "approval_approved": "{actor} a validé",
       "approval_rejected": "{actor} a refusé",
       "approval_canceled": "{actor} a annulé la demande de validation",
+      "handoff_written": "{actor} a écrit la passation",
       "approval_restarted": "La description a changé : validation redemandée",
       "doneWithoutApproval": "{actor} a terminé sans validation"
     },
