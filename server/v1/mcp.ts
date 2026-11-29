@@ -16,7 +16,7 @@ An agent works for the person given by whoami owner, and takes that person's tas
 To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
 Then call submit_task with what you did. Never merge: a person reviews the merge request.
 Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
-Reads return at: pass it back as since to get only what changed after it, or unchanged when nothing did.
+Reads return at, a minute before the read: pass it back as since to get only what changed after it (some changes come back twice), or unchanged when nothing did. When paging, keep the at of the first page.
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
@@ -80,7 +80,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { ref, ...query }: z.output<typeof v1TaskDetailQuerySchema> & { ref: string }) => ops.getTask(db, a, ref, query)
   },
   get_task_context: {
-    description: 'Everything needed to work on a task, in one call: the task, its parent, blockers, epic, branch, merge request, latest comments and the label names you may use. Prefer it to several reads. Coming back to a task, pass the at of your last read as since: you get only the new comments, or unchanged.',
+    description: 'Everything needed to work on a task, in one call: the task, its parent, blockers, epic, branch, merge request, latest comments and the label names you may use. Prefer it to several reads. Coming back to a task, pass the at of your last read as since: you get only the new or edited comments, or unchanged when the task, its comments and its GitLab items did not change (its parent, blockers and epic are not watched).',
     input: v1TaskContextQuerySchema.extend(v1TaskRefParamsSchema.shape),
     access: 'read',
     run: (db, a, { ref, ...query }: z.output<typeof v1TaskContextQuerySchema> & { ref: string }) => ops.getTaskContext(db, a, ref, query)

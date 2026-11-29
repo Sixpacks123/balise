@@ -4,7 +4,7 @@ import { createError } from 'nuxt/server'
 import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
-import { activityLog, approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { activityLog, approvals, cycles, epics, gitlabItems, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { latestApprovals, restartApproval } from './approvals'
@@ -92,14 +92,24 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
 
 export type Task = Awaited<ReturnType<typeof withLabels>>[number]
 
-/** Tasks edited, commented or otherwise logged in the activity after a time. */
+/** Tasks edited, commented, logged in the activity or touched in GitLab (issue, merge request, pipeline) after a time. */
 function changedSince(db: Db, workspaceId: string, since: Date) {
   const recent = and(eq(activityLog.workspaceId, workspaceId), gt(activityLog.createdAt, since))
   return or(
     gt(tasks.updatedAt, since),
     inArray(tasks.id, db.select({ id: activityLog.entityId }).from(activityLog).where(and(recent, eq(activityLog.entityType, 'task')))),
-    inArray(tasks.id, db.select({ id: sql<string>`(${activityLog.data}->>'taskId')::uuid` }).from(activityLog).where(and(recent, eq(activityLog.entityType, 'comment'))))
+    inArray(tasks.id, db.select({ id: sql<string>`(${activityLog.data}->>'taskId')::uuid` }).from(activityLog).where(and(recent, eq(activityLog.entityType, 'comment')))),
+    inArray(tasks.id, db.select({ id: gitlabItems.taskId }).from(gitlabItems).where(and(eq(gitlabItems.workspaceId, workspaceId), gt(gitlabItems.updatedAt, since))))
   )
+}
+
+/**
+ * Time to pass back as since, a minute before now: change times are those of the start of their transaction,
+ * so a write committed during the read is seen again by the next one rather than lost.
+ */
+export async function changeMark(db: Db) {
+  const [row] = await db.execute<{ at: string }>(sql`select to_char((now() - interval '1 minute') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at`)
+  return row!.at
 }
 
 export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery & { ids?: string[], changedSince?: Date }) {
@@ -151,10 +161,13 @@ async function findTasks(db: Db, workspaceId: string, taskIds: string[]) {
   return withLabels(db, workspaceId, rows)
 }
 
-export async function isTaskChangedSince(db: Db, actorId: string, workspaceId: string, taskId: string, since: Date) {
-  const { visible } = await requireReader(db, workspaceId, actorId)
-  const rows = await selectTasks(db, workspaceId, and(eq(tasks.id, taskId), changedSince(db, workspaceId, since)), visible).limit(1)
-  return rows.length > 0
+/** The task, and whether it, its comments or its GitLab items changed after since. */
+export async function getTaskChanges(db: Db, actorId: string, workspaceId: string, ref: string, since: Date) {
+  const task = await getTaskByRef(db, actorId, workspaceId, ref)
+  const [changed] = await db.select({ id: tasks.id }).from(tasks)
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, task.id), changedSince(db, workspaceId, since)))
+    .limit(1)
+  return { task, changed: Boolean(changed) }
 }
 
 export async function getTask(db: Db, actorId: string, workspaceId: string, taskId: string) {

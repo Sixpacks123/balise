@@ -18,7 +18,7 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
 )
 
 const since = z.iso.datetime({ offset: true }).describe('at of a previous read: keep only what changed after it')
-const readAt = z.string().describe('Time of this read, to pass as since on the next one')
+const readAt = z.string().describe('To pass as since on the next read: a minute before this read, so a change may come back twice but is never lost')
 
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),

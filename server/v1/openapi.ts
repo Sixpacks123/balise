@@ -12,6 +12,7 @@ type Operation = {
   query?: z.ZodObject
   body?: z.ZodType
   response?: z.ZodType
+  headers?: Record<string, string>
   status?: number
 }
 
@@ -53,10 +54,13 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/projects/{key}/decisions/{id}', summary: 'Update a decision, or mark it replaced with supersededBy', body: v1UpdateDecisionSchema, response: v1Decision },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
-  { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page. The X-Read-At header gives the time of the read, to pass as since next time.', query: v1TaskQuerySchema, response: z.array(v1Task) },
+  { method: 'get', path: '/tasks', summary: 'Search tasks. With since, only the tasks changed after it.', query: v1TaskQuerySchema, response: z.array(v1Task), headers: {
+    'X-Next-Cursor': 'Cursor of the next page, when more tasks match',
+    'X-Read-At': 'To pass as since on the next search: a minute before this read, so a change may come back twice but is never lost. When paging, keep the one of the first page.'
+  } },
   { method: 'post', path: '/tasks', summary: 'Create a task', body: v1CreateTaskSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },
-  { method: 'get', path: '/tasks/{ref}/context', summary: 'Everything needed to work on a task in one call: the task, its parent, blockers, epic, branch, merge request and the usable labels. With since, only the comments posted after it, or unchanged when nothing changed.', query: v1TaskContextQuerySchema, response: z.union([v1TaskContext, v1Unchanged]) },
+  { method: 'get', path: '/tasks/{ref}/context', summary: 'Everything needed to work on a task in one call: the task, its parent, blockers, epic, branch, merge request and the usable labels. With since, only the comments posted or edited after it, or unchanged when the task, its comments and its GitLab items did not change (its parent, blockers and epic are not watched).', query: v1TaskContextQuerySchema, response: z.union([v1TaskContext, v1Unchanged]) },
   { method: 'patch', path: '/tasks/{ref}', summary: 'Update a task. Only the given fields change.', body: v1UpdateTaskSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}', summary: 'Delete a task', status: 204 },
   { method: 'post', path: '/tasks/{ref}/related', summary: 'Relate the task to another one, in any project of the workspace', body: v1TaskLinkSchema, response: v1TaskDetail },
@@ -109,7 +113,11 @@ export function buildOpenApi() {
       ...(op.body && { requestBody: { required: true, content: { 'application/json': { schema: jsonSchema(op.body, 'input') } } } }),
       responses: {
         [status]: op.response
-          ? { description: 'OK', content: { 'application/json': { schema: jsonSchema(op.response, 'output') } } }
+          ? {
+              description: 'OK',
+              ...(op.headers && { headers: Object.fromEntries(Object.entries(op.headers).map(([name, description]) => [name, { description, schema: { type: 'string' } }])) }),
+              content: { 'application/json': { schema: jsonSchema(op.response, 'output') } }
+            }
           : { description: 'No content' },
         default: { description: 'Error', content: { 'application/json': { schema: jsonSchema(v1Error, 'output') } } }
       }

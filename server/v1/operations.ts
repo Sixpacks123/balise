@@ -25,7 +25,7 @@ import * as planning from '../services/planning'
 import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
-import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, isTaskChangedSince, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, changeMark, getTaskByRef, getTaskChanges, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
 import type { ApiAuth } from '../services/tokens'
@@ -222,7 +222,7 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
 
 /** A page of tasks; next is the cursor of the following page, null on the last one. With since, only the tasks changed after it. */
 export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null, at: string, unchanged?: true }> {
-  const at = new Date().toISOString()
+  const at = await changeMark(db)
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
@@ -246,7 +246,7 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     tasks: fields ? page.map(task => Object.fromEntries(Object.entries(task).filter(([key]) => fields.has(key)))) : page,
     next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null,
     at,
-    unchanged: query.since && !tasks.length ? true : undefined
+    unchanged: query.since && !query.cursor && !tasks.length ? true : undefined
   }
 }
 
@@ -257,7 +257,8 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
   return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
 }
 
-async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20): Promise<V1TaskDetail> {
+/** With since, only the comments posted or edited after it. */
+async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, since?: Date): Promise<V1TaskDetail> {
   const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
@@ -270,7 +271,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     blocks: task.blocks.map(blocked => blocked.ref),
-    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    comments: (commentLimit ? comments.filter(c => !since || c.updatedAt > since).slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     commentCount: comments.length,
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -294,18 +295,19 @@ export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.outpu
 
 /**
  * Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, and the labels it may use.
- * With since, only the comments posted after it, or unchanged when nothing changed.
+ * With since, only the comments posted or edited after it, or unchanged when neither the task, its comments nor its GitLab items changed
+ * (its parent, blockers and epic are not watched).
  */
 export async function getTaskContext(db: Db, auth: ApiAuth, ref: string, query: z.output<typeof v1TaskContextQuerySchema> = {}): Promise<z.output<typeof v1TaskContext> | z.output<typeof v1Unchanged>> {
-  const at = new Date().toISOString()
+  const at = await changeMark(db)
   const since = query.since ? new Date(query.since) : undefined
-  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
-  if (since && !(await isTaskChangedSince(db, auth.userId, auth.workspaceId, task.id, since))) {
+  const { task, changed } = since ? await getTaskChanges(db, auth.userId, auth.workspaceId, ref, since) : { task: await getTaskByRef(db, auth.userId, auth.workspaceId, ref), changed: true }
+  if (!changed) {
     return { ref: task.ref, at, unchanged: true }
   }
   const directory = await loadDirectory(db, auth)
   const [result, project, parent, epic] = await Promise.all([
-    detail(db, auth, task, directory, 10),
+    detail(db, auth, task, directory, 10, since),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
     task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
     task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null
@@ -313,7 +315,6 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string, query: 
   const mergeRequest = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   return {
     ...result,
-    comments: since ? result.comments.filter(comment => new Date(comment.at) > since) : result.comments,
     at,
     branch: mergeRequest?.ref ?? null,
     mergeRequest: mergeRequest?.url ?? null,
