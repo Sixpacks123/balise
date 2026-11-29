@@ -14,9 +14,7 @@ export function useRisks(projectId: MaybeRefOrGetter<string | undefined>) {
     watch: [() => toValue(projectId)]
   })
 
-  useActivityEvents((event) => {
-    if (toValue(projectId) && ['risk', 'task'].includes(event.entityType)) refresh()
-  })
+  useActivityEvents(event => toValue(projectId) && ['risk', 'task'].includes(event.entityType), refresh)
 
   async function create(input: Omit<CreateRiskInput, 'projectId'>) {
     await $fetch(`${base.value}/risks`, { method: 'POST', body: { ...input, projectId: toValue(projectId) } })
@@ -52,9 +50,7 @@ export function useDecisions(projectId: MaybeRefOrGetter<string | undefined>) {
     watch: [() => toValue(projectId)]
   })
 
-  useActivityEvents((event) => {
-    if (toValue(projectId) && ['decision', 'task'].includes(event.entityType)) refresh()
-  })
+  useActivityEvents(event => toValue(projectId) && ['decision', 'task'].includes(event.entityType), refresh)
 
   async function create(input: Omit<CreateDecisionInput, 'projectId'>) {
     await $fetch(`${base.value}/decisions`, { method: 'POST', body: { ...input, projectId: toValue(projectId) } })

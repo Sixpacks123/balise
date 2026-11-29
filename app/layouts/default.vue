@@ -15,11 +15,7 @@ watchEffect(() => {
   }
 })
 
-useActivityEvents((event) => {
-  if (event.entityType === 'workspace') {
-    refreshWorkspaces()
-  }
-})
+useActivityEvents(event => event.entityType === 'workspace', refreshWorkspaces)
 
 const open = ref(false)
 

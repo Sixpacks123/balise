@@ -13,9 +13,7 @@ export function useEpics(projectId: MaybeRefOrGetter<string | undefined>) {
     watch: [() => toValue(projectId)]
   })
 
-  useActivityEvents((event) => {
-    if (toValue(projectId) && ['epic', 'task', 'label'].includes(event.entityType)) refresh()
-  })
+  useActivityEvents(event => toValue(projectId) && ['epic', 'task', 'label'].includes(event.entityType), refresh)
 
   async function create(input: CreateEpicInput) {
     const epic = await $fetch(`${base.value}/epics`, { method: 'POST', body: input })
@@ -44,9 +42,7 @@ export function useEpic(epicId: MaybeRefOrGetter<string | undefined>) {
   })
   watch(() => toValue(epicId), id => id ? refresh() : clear())
 
-  useActivityEvents((event) => {
-    if (toValue(epicId) && (event.entityType === 'epic' || event.entityType === 'task')) refresh()
-  })
+  useActivityEvents(event => toValue(epicId) && (event.entityType === 'epic' || event.entityType === 'task'), refresh)
 
   return { epic, refresh }
 }

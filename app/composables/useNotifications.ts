@@ -10,9 +10,7 @@ export function useNotifications() {
   })
   const unread = computed(() => notifications.value.filter(notification => !notification.readAt).length)
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'notification' && event.entityId === user.value?.id) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'notification' && event.entityId === user.value?.id, refresh)
 
   async function markRead() {
     await $fetch(`${base.value}/notifications/read`, { method: 'POST' })

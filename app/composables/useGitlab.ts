@@ -17,9 +17,7 @@ export function useProjectGitlab(projectId: MaybeRefOrGetter<string>, kind: Ref<
     return Promise.all([refreshLink(), refreshItems()])
   }
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'gitlab' && event.entityId === toValue(projectId)) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'gitlab' && event.entityId === toValue(projectId), refresh)
 
   async function connect(input: LinkGitlabInput) {
     await $fetch(`${url.value}/gitlab`, { method: 'PUT', body: input })
@@ -79,10 +77,7 @@ export function useTaskGitlab(taskId: MaybeRefOrGetter<string | undefined>) {
   }
   watch(() => toValue(taskId), id => id && refresh())
 
-  useActivityEvents((event) => {
-    if (!toValue(taskId)) return
-    if (event.entityType === 'gitlab' || (event.entityType === 'task' && event.entityId === toValue(taskId))) refresh()
-  })
+  useActivityEvents(event => toValue(taskId) && (event.entityType === 'gitlab' || (event.entityType === 'task' && event.entityId === toValue(taskId))), refresh)
 
   async function createIssue() {
     await $fetch(`${url.value}/gitlab-issue`, { method: 'POST' })
@@ -121,9 +116,7 @@ export function useMyMergeRequests() {
   const linked = computed(() => data.value?.linked ?? true)
   const mergeRequests = computed(() => data.value?.mergeRequests ?? [])
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'gitlab') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'gitlab', refresh)
 
   return { linked, mergeRequests, status }
 }
@@ -139,9 +132,7 @@ export function useTaskMergeRequests(projectId: MaybeRefOrGetter<string>) {
     default: () => []
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'gitlab' && event.entityId === toValue(projectId)) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'gitlab' && event.entityId === toValue(projectId), refresh)
 
   return computed(() => {
     const byTask: Record<string, TaskMergeRequest> = {}

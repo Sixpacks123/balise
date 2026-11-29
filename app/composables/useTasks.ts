@@ -19,9 +19,7 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
     watch: [() => toValue(projectId), workspaceId]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'task') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'task', refresh)
 
   async function create(input: CreateTaskInput) {
     const task = await $fetch(`${base.value}/tasks`, { method: 'POST', body: input })
@@ -70,9 +68,7 @@ export function useTaskComments(taskId: MaybeRefOrGetter<string | undefined>) {
   })
   watch(() => toValue(taskId), id => id && refresh())
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'comment' && toValue(taskId)) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'comment' && toValue(taskId), refresh)
 
   async function add(body: string) {
     await $fetch(url.value, { method: 'POST', body: { body } })

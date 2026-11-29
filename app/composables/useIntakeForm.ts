@@ -11,9 +11,7 @@ export function useIntakeForm(projectId: MaybeRefOrGetter<string | null>) {
   })
   const form = computed(() => data.value?.form ?? null)
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'intake_form') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'intake_form', refresh)
 
   async function create() {
     await $fetch(`${base.value}/intake-forms`, { method: 'POST', body: { projectId: toValue(projectId) } })

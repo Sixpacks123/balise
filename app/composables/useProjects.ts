@@ -10,9 +10,7 @@ export function useProjects() {
     key: computed(() => `projects-${workspaceId.value}`)
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'project') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'project', refresh)
 
   async function create(input: CreateProjectInput) {
     const project = await $fetch(`${base.value}/projects`, { method: 'POST', body: input })
@@ -35,9 +33,7 @@ export function useProjectSummaries() {
     key: computed(() => `project-summaries-${workspaceId.value}`)
   })
 
-  useActivityEvents((event) => {
-    if (['task', 'milestone', 'release', 'project'].includes(event.entityType)) refresh()
-  })
+  useActivityEvents(event => ['task', 'milestone', 'release', 'project'].includes(event.entityType), refresh)
 
   return { summaries }
 }
@@ -52,9 +48,7 @@ export function useProjectMembers(projectId: () => string | undefined) {
     watch: [() => projectId()]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'project' && event.entityId === projectId()) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'project' && event.entityId === projectId(), refresh)
 
   async function set(userId: string, input: SetProjectMemberInput) {
     await $fetch(`${url.value}/${userId}`, { method: 'PUT', body: input })

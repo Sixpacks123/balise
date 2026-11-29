@@ -12,11 +12,7 @@ export function useAgents() {
     watch: [workspaceId]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'agent') {
-      refresh()
-    }
-  })
+  useActivityEvents(event => event.entityType === 'agent', refresh)
 
   async function create(input: CreateAgentInput) {
     const agent = await $fetch(`${base.value}/agents`, { method: 'POST', body: input })
@@ -53,11 +49,7 @@ export function useAgentsOverview() {
     watch: [workspaceId]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'agent' || event.entityType === 'task' || event.entityType === 'comment') {
-      refresh()
-    }
-  })
+  useActivityEvents(event => event.entityType === 'agent' || event.entityType === 'task' || event.entityType === 'comment', refresh)
 
   return { agents }
 }

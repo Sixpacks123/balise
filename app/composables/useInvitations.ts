@@ -14,11 +14,7 @@ export function useInvitations() {
     watch: [canManage]
   })
 
-  useActivityEvents((event) => {
-    if (canManage.value && (event.entityType === 'invitation' || event.entityType === 'member')) {
-      refresh()
-    }
-  })
+  useActivityEvents(event => canManage.value && (event.entityType === 'invitation' || event.entityType === 'member'), refresh)
 
   async function invite(input: AddMemberInput) {
     const result = await $fetch(`${base.value}/invitations`, { method: 'POST', body: input })

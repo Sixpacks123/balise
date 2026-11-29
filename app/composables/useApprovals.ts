@@ -14,9 +14,7 @@ export function useApprovals(taskId: MaybeRefOrGetter<string | undefined>) {
   })
   watch(() => toValue(taskId), id => id && refresh())
 
-  useActivityEvents((event) => {
-    if (toValue(taskId) && event.entityType === 'task') refresh()
-  })
+  useActivityEvents(event => toValue(taskId) && event.entityType === 'task', refresh)
 
   async function request(input: RequestApprovalInput) {
     approvals.value = await $fetch(url.value, { method: 'POST', body: input })

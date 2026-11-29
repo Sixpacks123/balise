@@ -28,11 +28,9 @@ export function usePlanning(projectId: MaybeRefOrGetter<string | undefined>) {
   const { data: releases, refresh: refreshReleases } = useFetch(() => `${base.value}/releases`, options('release'))
   const refreshers = { milestone: refreshMilestones, cycle: refreshCycles, release: refreshReleases }
 
-  useActivityEvents((event) => {
-    if (['task', 'milestone'].includes(event.entityType)) refreshMilestones()
-    if (['task', 'cycle'].includes(event.entityType)) refreshCycles()
-    if (['task', 'release', 'gitlab'].includes(event.entityType)) refreshReleases()
-  })
+  useActivityEvents(event => ['task', 'milestone'].includes(event.entityType), refreshMilestones)
+  useActivityEvents(event => ['task', 'cycle'].includes(event.entityType), refreshCycles)
+  useActivityEvents(event => ['task', 'release', 'gitlab'].includes(event.entityType), refreshReleases)
 
   async function create(kind: PlanningKind, input: PlanningInput[PlanningKind]['create']) {
     const url: string = `${base.value}/${paths[kind]}`
@@ -67,9 +65,7 @@ export function usePlanningReport(kind: 'cycle' | 'milestone', id: string) {
     key: computed(() => `report-${workspaceId.value}-${id}`)
   })
 
-  useActivityEvents((event) => {
-    if (['task', kind].includes(event.entityType)) refresh()
-  })
+  useActivityEvents(event => ['task', kind].includes(event.entityType), refresh)
 
   return { report }
 }

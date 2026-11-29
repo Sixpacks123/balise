@@ -10,9 +10,7 @@ export function useTaskRelations(taskId: MaybeRefOrGetter<string | undefined>) {
   })
   watch(() => toValue(taskId), id => id && refresh())
 
-  useActivityEvents((event) => {
-    if (toValue(taskId) && event.entityType === 'task') refresh()
-  })
+  useActivityEvents(event => toValue(taskId) && event.entityType === 'task', refresh)
 
   async function relate(otherId: string) {
     relations.value = await $fetch(`${url.value}/related`, { method: 'POST', body: { taskId: otherId } })
