@@ -149,6 +149,22 @@ Demandé par Aubin le 2026-11-28, ❓ à discuter : Aubin n'est pas sûr de gard
 
 - **Piloter les agents de code** (#150) ❓ : tokens d'agent avec nom et badge, garde-fous par token (outils, projets, jamais de merge), `start_task` et `submit_task` avec validation humaine, vue Agents, et MCP économe en tokens (contexte de tâche en un appel, champs choisis, pagination, commentaires bornés, métriques).
 
+### Agents économes en tokens
+
+Proposé le 2026-11-29, validé par Aubin. Dans l'ordre : mesurer d'abord, puis éviter que chaque agent redécouvre ce que le précédent savait. Aucun résumé généré par IA : la mémoire et les passations sont écrites par des humains ou par les agents eux-mêmes.
+
+- **Mesurer les tokens** (#176) : outil et tâche dans `agent_usage`, estimation en tokens par outil, par tâche et pour la liste d'outils, dans la vue Agents.
+- **Profils d'outils** (#177) : développeur, planification, complet, par token ou par agent ; descriptions raccourcies.
+- **Passation structurée** (#178) : fait, fichiers touchés, reste à faire, pièges, rendue en tête de `get_task_context`.
+- **Réponses « depuis »** (#179) : `since` ou jeton d'état sur `get_task_context`, `search_tasks` et l'activité.
+- **Mémoire de projet** (#180) : notes courtes par projet (fait, convention, décision, piège), outils `remember` et `recall`, éditables dans Balise. Rejoint #97.
+- **Sorties stables pour le cache du client** (#181) : liste d'outils et ordre des clés stables, pas de valeurs relatives.
+- **Format tabulaire optionnel** (#182) : `format: table` pour les listes longues, à garder seulement si la mesure le justifie.
+- **Ressources MCP** (#183) : `balise://task/WEB-12`, mentionnables avec `@`.
+- **Export Markdown compatible Obsidian** (#184) : mémoire et décisions d'un projet en fichiers Markdown avec en-tête YAML.
+- **Recherche étendue** (#185) : commentaires, décisions et mémoire dans la recherche plein texte et le MCP ; sémantique reportée.
+- **RTK dans la doc** (#186) : conseiller RTK pour les sorties shell, rien à coder.
+
 ## Phase 4 — seulement si le besoin est réel
 
 - Pages collaboratives, Gantt, analytics (#25).
