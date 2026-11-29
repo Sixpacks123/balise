@@ -56,7 +56,8 @@ export const operations: Operation[] = [
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks. With since, only the tasks changed after it.', query: v1TaskQuerySchema, response: z.array(v1Task), headers: {
     'X-Next-Cursor': 'Cursor of the next page, when more tasks match',
-    'X-Read-At': 'To pass as since on the next search: a minute before this read, so a change may come back twice but is never lost. When paging, keep the one of the first page.'
+    'X-Read-At': 'To pass as since on the next search: a minute before this read, so a change may come back twice but is never lost. When paging, keep the one of the first page.',
+    'X-Deleted-Tasks': 'With since, on the first page: references of the tasks deleted since, comma separated, whatever the filters but the project'
   } },
   { method: 'post', path: '/tasks', summary: 'Create a task', body: v1CreateTaskSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },

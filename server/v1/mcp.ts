@@ -65,7 +65,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, next: pass it as cursor for the following page, and at: pass it as since next time to get only the tasks changed meanwhile. Ask only the fields you need.',
+    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, next: pass it as cursor for the following page, and at: pass it as since next time to get only the tasks changed meanwhile, with deleted listing the references of the tasks deleted since. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')

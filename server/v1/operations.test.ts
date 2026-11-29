@@ -8,7 +8,7 @@ import { setGuestProjects } from '../services/members'
 import * as planning from '../services/planning'
 import { getProjectByKey, listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
 import { getTaskByRef } from '../services/tasks'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, getTaskContext, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, deleteTask, getRoadmap, getTask, getTaskContext, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -138,7 +138,8 @@ describe('api v1', () => {
     const { owner, workspace, auth } = await setup()
     await createProject(db, auth, { key: 'HID', name: 'Hidden', description: '', kind: 'development' })
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'HID', title: 'Secret' }))
-    for (const title of ['Commented', 'Edited', 'Related', 'Untouched', 'Comment edited', 'Merge request']) {
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'HID', title: 'Secret, deleted' }))
+    for (const title of ['Commented', 'Edited', 'Related', 'Untouched', 'Comment edited', 'Merge request', 'Deleted']) {
       await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title }))
     }
     await addComment(db, auth, 'BAL-1', 'Seen')
@@ -156,8 +157,9 @@ describe('api v1', () => {
     const since = new Date(Date.now() - 1_800_000).toISOString()
 
     const { at } = await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL' }))
+    expect(at).toMatch(/:\d{2}Z$/)
     expect(Date.now() - Date.parse(at)).toBeGreaterThanOrEqual(60_000)
-    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ since }))).toEqual({ tasks: [], next: null, at: expect.any(String), unchanged: true })
+    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ since }))).toEqual({ tasks: [], next: null, deleted: [], at: expect.any(String), unchanged: true })
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ since, cursor: '50' }))).unchanged).toBeUndefined()
     expect(await getTaskContext(db, auth, 'BAL-1', { since })).toEqual({ ref: 'BAL-1', at: expect.any(String), unchanged: true })
 
@@ -171,17 +173,23 @@ describe('api v1', () => {
     const merged = await getTaskByRef(db, owner.id, workspace.id, 'BAL-6')
     await db.insert(gitlabItems).values({ workspaceId: workspace.id, linkId: link!.id, kind: 'merge_request', externalId: '7', title: 'MR', state: 'opened', url: 'https://gitlab.example.com/g/p/-/merge_requests/7', taskId: merged.id, updatedAt: new Date() })
     await updateTask(db, auth, 'HID-1', { status: 'done' })
+    await deleteTask(db, auth, 'BAL-7')
+    await deleteTask(db, auth, 'HID-2')
 
     const changed = await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', since, fields: 'status' }))
     expect(changed.tasks).toEqual([{ ref: 'BAL-1', status: 'todo' }, { ref: 'BAL-2', status: 'in_progress' }, { ref: 'BAL-3', status: 'todo' }, { ref: 'BAL-5', status: 'todo' }, { ref: 'BAL-6', status: 'todo' }])
-    expect(changed.unchanged).toBeUndefined()
+    expect(changed).toMatchObject({ deleted: ['BAL-7'], unchanged: undefined })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ since, status: 'done' })))).toMatchObject({ tasks: [{ ref: 'HID-1' }], deleted: ['BAL-7', 'HID-2'] })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ since, cursor: '50' }))).deleted).toEqual([])
     expect(await getTaskContext(db, auth, 'BAL-1', { since })).toMatchObject({ comments: [{ body: 'New' }], commentCount: 2 })
     expect(await getTaskContext(db, auth, 'BAL-5', { since })).toMatchObject({ comments: [{ body: 'Comment 0, fixed' }], commentCount: 11 })
     expect(await getTaskContext(db, auth, 'BAL-6', { since })).toMatchObject({ gitlab: [{ id: '7' }] })
     expect(await getTaskContext(db, auth, 'BAL-4', { since })).toMatchObject({ unchanged: true })
     expect(await getTaskContext(db, auth, 'BAL-4')).toMatchObject({ ref: 'BAL-4', title: 'Untouched', at: expect.any(String) })
 
-    expect((await listTasks(db, guestAuth, v1TaskQuerySchema.parse({ since }))).tasks.map(task => task.ref)).toEqual(['BAL-1', 'BAL-2', 'BAL-3', 'BAL-5', 'BAL-6'])
+    const seen = await listTasks(db, guestAuth, v1TaskQuerySchema.parse({ since }))
+    expect(seen.tasks.map(task => task.ref)).toEqual(['BAL-1', 'BAL-2', 'BAL-3', 'BAL-5', 'BAL-6'])
+    expect(seen.deleted).toEqual(['BAL-7'])
     await expect(getTaskContext(db, guestAuth, 'HID-1', { since })).rejects.toMatchObject({ status: 404 })
     expect(v1TaskQuerySchema.safeParse({ since: 'yesterday' }).success).toBe(false)
   })

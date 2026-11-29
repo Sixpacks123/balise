@@ -108,7 +108,7 @@ function changedSince(db: Db, workspaceId: string, since: Date) {
  * so a write committed during the read is seen again by the next one rather than lost.
  */
 export async function changeMark(db: Db) {
-  const [row] = await db.execute<{ at: string }>(sql`select to_char((now() - interval '1 minute') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at`)
+  const [row] = await db.execute<{ at: string }>(sql`select to_char((now() - interval '1 minute') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at`)
   return row!.at
 }
 
@@ -159,6 +159,24 @@ async function findTasks(db: Db, workspaceId: string, taskIds: string[]) {
     throw createError({ status: 404, message: 'Task not found' })
   }
   return withLabels(db, workspaceId, rows)
+}
+
+/** References of the tasks deleted after since, in the projects the reader may see. */
+export async function listDeletedTaskRefs(db: Db, actorId: string, workspaceId: string, since: Date, projectId?: string) {
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const ref = sql<string>`${activityLog.data}->>'ref'`
+  const rows = await db.select({ ref }).from(activityLog)
+    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), eq(projects.key, sql`split_part(${ref}, '-', 1)`)))
+    .where(and(
+      eq(activityLog.workspaceId, workspaceId),
+      eq(activityLog.entityType, 'task'),
+      eq(activityLog.action, 'deleted'),
+      gt(activityLog.createdAt, since),
+      projectId ? eq(projects.id, projectId) : undefined,
+      visible(projects.id)
+    ))
+    .orderBy(asc(activityLog.createdAt))
+  return rows.map(row => row.ref)
 }
 
 /** The task, and whether it, its comments or its GitLab items changed after since. */

@@ -26,7 +26,7 @@ import * as planning from '../services/planning'
 import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
-import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, changeMark, getTaskByRef, getTaskChanges, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, changeMark, getTaskByRef, getTaskChanges, listDeletedTaskRefs, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
@@ -222,9 +222,13 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
   return { name: label.name, color: label.color }
 }
 
-/** A page of tasks; next is the cursor of the following page, null on the last one. With since, only the tasks changed after it. */
-export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null, at: string, unchanged?: true }> {
+/**
+ * A page of tasks; next is the cursor of the following page, null on the last one.
+ * With since, only the tasks changed after it, and on the first page the references of the tasks deleted since, whatever the filters but the project.
+ */
+export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null, deleted: string[], at: string, unchanged?: true }> {
   const at = await changeMark(db)
+  const since = query.since ? new Date(query.since) : undefined
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
@@ -238,17 +242,19 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
     releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
     q: query.q,
-    changedSince: query.since ? new Date(query.since) : undefined,
+    changedSince: since,
     limit: query.limit + 1,
     offset: Number(query.cursor ?? 0)
   })
+  const deleted = since && !query.cursor ? await listDeletedTaskRefs(db, auth.userId, auth.workspaceId, since, project?.id) : []
   const fields = query.fields && new Set(['ref', ...query.fields])
   const page = tasks.slice(0, query.limit).map(directory.compactTask)
   return {
     tasks: fields ? page.map(task => Object.fromEntries(Object.entries(task).filter(([key]) => fields.has(key)))) : page,
     next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null,
+    deleted,
     at,
-    unchanged: query.since && !query.cursor && !tasks.length ? true : undefined
+    unchanged: since && !query.cursor && !tasks.length && !deleted.length ? true : undefined
   }
 }
 
