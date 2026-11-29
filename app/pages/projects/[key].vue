@@ -31,6 +31,21 @@ const { tasksUrl } = useExports()
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
+const noTasks = computed(() => showFilters.value && !tasks.value.length)
+
+const { docsAction } = useDocs()
+const emptyActions = computed(() => [
+  ...(canEdit.value && !project.value?.archivedAt ? [{ label: t('tasks.new'), icon: 'i-lucide-plus', onClick: () => createTask() }] : []),
+  docsAction('/utilisation/vues')
+])
+
+const example = useExampleProject()
+const { run: runAction } = useToastAction()
+async function deleteExample() {
+  if (await runAction(() => example.remove(project.value!.id), t('onboarding.example.deleted'))) {
+    await navigateTo('/projects')
+  }
+}
 
 const links = computed<NavigationMenuItem[]>(() => [
   { label: t('projects.views.list'), icon: 'i-lucide-list', to: `/projects/${key.value}`, exact: true },
@@ -136,7 +151,24 @@ if (typeof route.query.task === 'string') {
           <UDashboardSidebarCollapse />
           <PageIcon icon="i-lucide-folder" color="warning" />
         </template>
+        <template v-if="project?.isExample" #trailing>
+          <UBadge
+            :label="t('onboarding.example.badge')"
+            icon="i-lucide-sparkles"
+            color="secondary"
+            variant="soft"
+            class="rounded-full"
+          />
+        </template>
         <template #right>
+          <UButton
+            v-if="project?.isExample && canManage"
+            :label="t('onboarding.example.delete')"
+            icon="i-lucide-trash-2"
+            color="error"
+            variant="ghost"
+            @click="deleteExample"
+          />
           <FavoritesButton v-if="project" kind="project" :item-id="project.id" />
           <NotificationsButton />
           <UButton
@@ -160,6 +192,13 @@ if (typeof route.query.task === 'string') {
         icon="i-lucide-puzzle"
         :title="t('projects.kinds.viewOff')"
         :description="t('projects.kinds.viewOffDescription')"
+      />
+      <UEmpty
+        v-else-if="noTasks"
+        icon="i-lucide-list-todo"
+        :title="t('tasks.emptyProject.title')"
+        :description="t(canEdit ? 'tasks.emptyProject.create' : 'tasks.emptyProject.ask')"
+        :actions="emptyActions"
       />
       <div v-else-if="showFilters" class="flex flex-wrap items-center justify-between gap-1.5">
         <UInput
@@ -263,7 +302,7 @@ if (typeof route.query.task === 'string') {
         </div>
       </div>
       <NuxtPage
-        v-if="project && !viewOff"
+        v-if="project && !viewOff && !noTasks"
         :project="project"
         :tasks="showFilters ? visibleTasks : tasks"
         :members="members"

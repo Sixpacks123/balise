@@ -17,6 +17,11 @@ const reportOpen = computed({
   }
 })
 const today = localDay()
+const { docsAction } = useDocs()
+const emptyActions = computed(() => [
+  ...(canEdit.value ? [{ label: t('planning.newCycle'), icon: 'i-lucide-plus', onClick: () => { createOpen.value = true } }] : []),
+  docsAction('/utilisation/planification')
+])
 
 function state(cycle: CycleItem) {
   if (cycle.endDate < today) return { label: t('planning.past'), color: 'neutral' as const, icon: 'i-lucide-history' }
@@ -27,7 +32,7 @@ function state(cycle: CycleItem) {
 
 <template>
   <div class="space-y-4">
-    <div v-if="canEdit" class="flex justify-end">
+    <div v-if="canEdit && planning.cycles.length" class="flex justify-end">
       <UButton
         :label="t('planning.newCycle')"
         icon="i-lucide-plus"
@@ -41,7 +46,8 @@ function state(cycle: CycleItem) {
       v-if="!planning.cycles.length"
       icon="i-lucide-refresh-cw"
       :title="t('tasks.noCycle')"
-      :description="t('planning.cyclesEmptyDescription')"
+      :description="t(canEdit ? 'planning.cyclesEmptyDescription' : 'planning.cyclesEmptyAsk')"
+      :actions="emptyActions"
     />
     <UPageCard v-else variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
       <ul role="list" class="divide-y divide-default">

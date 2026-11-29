@@ -15,6 +15,8 @@ export const projects = pgTable('projects', {
   kind: projectKind().notNull().default('development'),
   taskCounter: integer().notNull().default(0),
   isPrivate: boolean().notNull().default(false),
+  /** Filled with sample data to show each view; deleted in one click. */
+  isExample: boolean().notNull().default(false),
   leadId: uuid().references(() => users.id, { onDelete: 'set null' }),
   releaseNoteSections: jsonb().$type<ReleaseNoteSection[]>().notNull().default([]),
   archivedAt: timestamp({ withTimezone: true }),

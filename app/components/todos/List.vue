@@ -7,6 +7,7 @@ const toast = useToast()
 const { t, d } = useI18n()
 const { canEdit } = usePermissions()
 
+const { docsAction } = useDocs()
 const view = ref<'open' | 'done'>('open')
 const viewItems = computed(() => [
   { label: t('todos.tabs.open'), icon: 'i-lucide-circle', value: 'open' },
@@ -101,6 +102,7 @@ function formatDate(value: string) {
         icon="i-lucide-list-todo"
         :title="t('todos.empty.title')"
         :description="t('todos.empty.description')"
+        :actions="[docsAction('/utilisation/to-do-perso')]"
       />
 
       <section v-for="section in sections" :key="section.id">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { current, select } = useWorkspaces()
-const { canSeeActivity } = usePermissions()
+const { canSeeActivity, canManage } = usePermissions()
 const { overview } = useOverview()
 const { t } = useI18n()
 const createOpen = ref(false)
@@ -35,6 +35,7 @@ async function open(workspaceId: string, path: string) {
       />
       <div v-else-if="overview" class="space-y-4 sm:space-y-6">
         <HomeSummary :overview="overview" />
+        <HomeOnboarding v-if="canManage" :key="current.id" />
 
         <div class="grid gap-4 sm:gap-6 lg:grid-cols-3">
           <HomeCompletedChart :weeks="overview.completedPerWeek" class="lg:col-span-2" />

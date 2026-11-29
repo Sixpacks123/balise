@@ -55,7 +55,8 @@
     "edit": "Edit",
     "delete": "Delete",
     "add": "Add",
-    "agent": "Agent"
+    "agent": "Agent",
+    "learnMore": "Learn more"
   },
   "roles": {
     "owner": "owner",
@@ -287,8 +288,8 @@
     "active": "Active",
     "archived": "Archived",
     "empty": "No project yet",
-    "emptyCreate": "Create a project to start adding tasks.",
-    "emptyAsk": "An admin can create the first project.",
+    "emptyCreate": "A project holds the tasks, plans and views of one goal. Create one, or try the example project to see every view filled in.",
+    "emptyAsk": "A project holds the tasks, plans and views of one goal. Ask an admin of the workspace to create the first one.",
     "notFound": "Project not found",
     "views": {
       "list": "List",
@@ -480,6 +481,11 @@
       "confirmTitle": "Duplicate of {name}?",
       "confirmDescription": "This task is canceled, gets a comment pointing to the original, and the original lists it.",
       "similar": "Similar tasks, to avoid a duplicate:"
+    },
+    "emptyProject": {
+      "title": "No task in this project yet",
+      "create": "Tasks show up here as a list, on the board and in the calendar. Create the first one.",
+      "ask": "Tasks show up here as a list, on the board and in the calendar. Ask a member of the project to add some."
     }
   },
   "gitlab": {
@@ -927,7 +933,9 @@
       "behind": "{n} task behind | {n} tasks behind",
       "ahead": "{n} task ahead | {n} tasks ahead",
       "finished": "All done"
-    }
+    },
+    "roadmapEmptyAsk": "Milestones and releases of the project show up here. Ask a member of the project to plan them.",
+    "cyclesEmptyAsk": "Cycles are time boxes, for example two-week sprints. Ask a member of the project to create one."
   },
   "settings": {
     "nav": {
@@ -1401,5 +1409,26 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "onboarding": {
+    "title": "Get started",
+    "description": "Steps done: {done} of {total}. Each one is checked once it is done.",
+    "hide": "Hide the checklist",
+    "steps": {
+      "project": "Create a project",
+      "member": "Invite a member",
+      "task": "Create a task",
+      "milestone": "Plan a milestone",
+      "gitlab": "Connect GitLab",
+      "token": "Create an API token for Claude"
+    },
+    "example": {
+      "badge": "Example",
+      "create": "Create an example project",
+      "help": "Tasks in every status, labels, a milestone and a cycle, to see each view filled in.",
+      "open": "Open the example ({key})",
+      "delete": "Delete the example",
+      "deleted": "Example project deleted"
+    }
   }
 }
