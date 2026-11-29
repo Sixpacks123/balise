@@ -61,15 +61,16 @@ function guardedLookup(allowedHosts: string[]): LookupFunction {
   }
 }
 
-export function signPayload(secret: string, body: string) {
-  return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+/** Signs `timestamp.body`, so that a captured request cannot be replayed later. */
+export function signPayload(secret: string, timestamp: number, body: string) {
+  return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`
 }
 
 export type PostResult = { status: number | null, durationMs: number, error: string | null }
 
-const TIMEOUT_MS = 10_000
+export const TIMEOUT_MS = 10_000
 
-/** POSTs without following redirects. Never throws: the failure is in `error`. */
+/** POSTs without following redirects, within TIMEOUT_MS in all. Only the status is read. Never throws: the failure is in `error`. */
 export function postJson(url: string, body: string, headers: Record<string, string>, allowedHosts: string[]): Promise<PostResult> {
   const started = Date.now()
   const done = (status: number | null, error: string | null) => ({ status, durationMs: Date.now() - started, error })
@@ -82,17 +83,13 @@ export function postJson(url: string, body: string, headers: Record<string, stri
       method: 'POST',
       headers: { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)), 'user-agent': 'Balise-Webhook', ...headers },
       lookup: guardedLookup(allowedHosts),
-      timeout: TIMEOUT_MS
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     }, (response) => {
-      response.on('error', error => resolve(done(response.statusCode ?? null, error.message)))
-      response.resume()
-      response.on('end', () => {
-        const status = response.statusCode ?? null
-        resolve(done(status, status !== null && status >= 200 && status < 300 ? null : `HTTP ${status}`))
-      })
+      const status = response.statusCode ?? null
+      response.destroy()
+      resolve(done(status, status !== null && status >= 200 && status < 300 ? null : `HTTP ${status}`))
     })
-    request.on('timeout', () => request.destroy(new Error(`No response after ${TIMEOUT_MS / 1000}s`)))
-    request.on('error', error => resolve(done(null, error.message)))
+    request.on('error', error => resolve(done(null, error.name === 'TimeoutError' || error.name === 'AbortError' ? `No response after ${TIMEOUT_MS / 1000}s` : error.message)))
     request.end(body)
   })
 }

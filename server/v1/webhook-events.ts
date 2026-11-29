@@ -23,15 +23,16 @@ function eventsOf(entry: Pick<Entry, 'entityType' | 'action' | 'data'>): Webhook
   }
 }
 
-/** The owner's view of the workspace: webhooks are managed by admins, who see every project. */
+/** The view of an active owner, or else an admin: webhooks are managed by admins, who see every project. */
 async function ownerSubjects(db: Db, workspaceId: string) {
-  const [owner] = await db
-    .select({ userId: members.userId })
+  const [admin] = await db
+    .select({ userId: members.userId, role: members.role })
     .from(members)
     .innerJoin(users, eq(users.id, members.userId))
-    .where(and(eq(members.workspaceId, workspaceId), eq(members.role, 'owner'), isNull(users.disabledAt)))
+    .where(and(eq(members.workspaceId, workspaceId), inArray(members.role, ['owner', 'admin']), isNull(users.disabledAt)))
+    .orderBy(asc(members.role))
     .limit(1)
-  return owner ? webhookSubjects(db, { userId: owner.userId, workspaceId, role: 'owner', scopes: ['read'], agent: null }) : null
+  return admin ? webhookSubjects(db, { userId: admin.userId, workspaceId, role: admin.role, scopes: ['read'], agent: null }) : null
 }
 
 async function describeEntries(subjects: Subjects, entries: Entry[]) {

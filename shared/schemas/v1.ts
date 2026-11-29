@@ -6,7 +6,7 @@ import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatus
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
-import { webhookEvents } from './webhooks'
+import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
 const status = z.enum(taskStatuses)
@@ -429,19 +429,14 @@ export const v1WebhookParamsSchema = z.object({
   id: z.uuid()
 })
 
-export const v1CreateWebhookSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  url: z.url({ protocol: /^https?$/ }).max(2000).describe('Receives a POST for each event. Private addresses are refused.'),
-  events: z.array(z.enum(webhookEvents)).min(1),
+export const v1CreateWebhookSchema = createWebhookSchema.omit({ projectIds: true }).extend({
+  url: createWebhookSchema.shape.url.describe('Receives a POST for each event. Private addresses are refused.'),
   projects: z.array(projectKeySchema).max(500).default([]).describe('Project keys; empty for every project')
 })
 
-export const v1UpdateWebhookSchema = z.object({
-  name: z.string().trim().min(1).max(100).optional(),
-  url: z.url({ protocol: /^https?$/ }).max(2000).optional(),
-  events: z.array(z.enum(webhookEvents)).min(1).optional(),
+export const v1UpdateWebhookSchema = updateWebhookSchema.omit({ projectIds: true }).extend({
   projects: z.array(projectKeySchema).max(500).optional().describe('Replaces the projects; empty for every project'),
-  enabled: z.boolean().optional().describe('true turns back on a webhook disabled after failures')
+  enabled: updateWebhookSchema.shape.enabled.describe('true turns back on a webhook disabled after failures')
 })
 
 export const v1Webhook = z.object({

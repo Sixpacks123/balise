@@ -71,7 +71,42 @@ describe('webhooks', () => {
     expect(JSON.parse(request!.body)).toMatchObject({ event: 'ping', webhook: 'n8n' })
     expect(request!.headers['x-balise-event']).toBe('ping')
     expect(request!.headers['x-balise-delivery']).toBe(delivery.id)
-    expect(request!.headers['x-balise-signature']).toBe(`sha256=${createHmac('sha256', webhook.secret).update(request!.body).digest('hex')}`)
+    const timestamp = request!.headers['x-balise-timestamp'] as string
+    expect(Math.abs(Number(timestamp) - Date.now() / 1000)).toBeLessThan(60)
+    expect(request!.headers['x-balise-signature']).toBe(`sha256=${createHmac('sha256', webhook.secret).update(`${timestamp}.${request!.body}`).digest('hex')}`)
+  })
+
+  it('records an unreadable secret as a failed attempt', async () => {
+    const { owner, workspace } = await setup()
+    const webhook = await createWebhook(db, owner.id, workspace.id, config, { name: 'Rotated key', url, events: ['task.created'] })
+    const delivery = await testWebhook(db, owner.id, workspace.id, { ...config, key: 'b'.repeat(64) }, webhook.id)
+    expect(delivery).toMatchObject({ status: 'failed', responseStatus: null, error: 'Cannot read the webhook secret' })
+  })
+
+  it('answers 404 for a webhook or a delivery of another workspace', async () => {
+    const { owner, workspace } = await setup()
+    const webhook = await createWebhook(db, owner.id, workspace.id, config, { name: 'Mine', url, events: ['task.created'] })
+    const delivery = await testWebhook(db, owner.id, workspace.id, config, webhook.id)
+    const other = await setup()
+    await expect(updateWebhook(db, other.owner.id, other.workspace.id, config, webhook.id, { name: 'Theirs' })).rejects.toMatchObject({ status: 404 })
+    await expect(listDeliveries(db, other.owner.id, other.workspace.id, webhook.id)).rejects.toMatchObject({ status: 404 })
+    await expect(resendDelivery(db, other.owner.id, other.workspace.id, config, webhook.id, delivery.id)).rejects.toMatchObject({ status: 404 })
+    const second = await createWebhook(db, other.owner.id, other.workspace.id, config, { name: 'Theirs', url, events: ['task.created'] })
+    await expect(resendDelivery(db, other.owner.id, other.workspace.id, config, second.id, delivery.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('sends a delivery once when two runs overlap', async () => {
+    const { owner, workspace, project } = await setup()
+    const webhook = await createWebhook(db, owner.id, workspace.id, config, { name: 'Once', url, events: ['task.created'] })
+    await createTask(db, owner.id, workspace.id, { ...taskInput, projectId: project.id, title: 'Single' })
+    await queueWebhookDeliveries(db, later(60_000))
+    const [queued] = await deliveriesOf(webhook.id)
+
+    received.length = 0
+    responseStatus = 200
+    const now = later(60_000)
+    await Promise.all([sendDueDeliveries(db, config, now), sendDueDeliveries(db, config, now)])
+    expect(received.filter(r => r.headers['x-balise-delivery'] === queued!.id)).toHaveLength(1)
   })
 
   it('is managed by admins only', async () => {

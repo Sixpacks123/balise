@@ -85,7 +85,7 @@ export const operations: Operation[] = [
   { method: 'post', path: '/webhooks/{id}/test', summary: 'Send a ping event now and return the delivery (admin)', response: v1WebhookDelivery }
 ]
 
-const webhookDescription = 'POSTed to the webhook URL. Headers: X-Balise-Event (the event), X-Balise-Delivery (delivery id, the same across retries), X-Balise-Signature (sha256= followed by the HMAC-SHA256 hex of the raw body, keyed with the secret). Answer with a 2xx within 10 seconds; otherwise the delivery is retried after 1 min, 5 min, 30 min, 2 h and 6 h, and the webhook is disabled after 5 deliveries failed in a row.'
+const webhookDescription = 'POSTed to the webhook URL. Headers: X-Balise-Event (the event), X-Balise-Delivery (delivery id, the same across retries), X-Balise-Timestamp (Unix time of the attempt, in seconds), X-Balise-Signature (sha256= followed by the HMAC-SHA256 hex of `<timestamp>.<raw body>`, keyed with the secret; reject a timestamp older than 5 minutes). Answer with a 2xx within 10 seconds; otherwise the delivery is retried after 1 min, 5 min, 30 min, 2 h and 6 h, and the webhook is disabled after 5 deliveries failed in a row.'
 
 function webhookSpecs() {
   return Object.fromEntries(Object.entries(v1WebhookPayloads).map(([event, schema]) => [event, {

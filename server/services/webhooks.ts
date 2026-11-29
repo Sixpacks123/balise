@@ -8,7 +8,7 @@ import { requireRole } from './access'
 import { logActivity } from './activity'
 import { notifyUser } from './notifications'
 import { decryptSecret, encryptSecret } from './two-factor'
-import { assertDeliverable, postJson, signPayload } from './webhook-http'
+import { assertDeliverable, postJson, signPayload, TIMEOUT_MS, type PostResult } from './webhook-http'
 
 export type WebhookConfig = {
   /** Encryption key of the secrets, hex */
@@ -156,12 +156,20 @@ export async function listDeliveries(db: Db, actorId: string, workspaceId: strin
     .limit(KEPT_DELIVERIES)
 }
 
-function send(config: WebhookConfig, webhook: Webhook, delivery: Pick<Delivery, 'id' | 'event' | 'payload'>) {
+async function send(config: WebhookConfig, webhook: Webhook, delivery: Pick<Delivery, 'id' | 'event' | 'payload'>): Promise<PostResult> {
+  let secret: string
+  try {
+    secret = decryptSecret(config.key, webhook.secretEncrypted)
+  } catch {
+    return { status: null, durationMs: 0, error: 'Cannot read the webhook secret' }
+  }
   const body = JSON.stringify(delivery.payload)
+  const timestamp = Math.floor(Date.now() / 1000)
   return postJson(webhook.url, body, {
     'x-balise-event': delivery.event,
     'x-balise-delivery': delivery.id,
-    'x-balise-signature': signPayload(decryptSecret(config.key, webhook.secretEncrypted), body)
+    'x-balise-timestamp': String(timestamp),
+    'x-balise-signature': signPayload(secret, timestamp, body)
   }, config.allowedHosts)
 }
 
@@ -225,7 +233,7 @@ async function disableWebhook(db: Db, webhook: Webhook, reason: string) {
   await pruneDeliveries(db, webhook.id)
 }
 
-async function recordAttempt(db: Db, webhook: Webhook, delivery: Delivery, result: Awaited<ReturnType<typeof postJson>>, now: Date) {
+async function recordAttempt(db: Db, webhook: Webhook, delivery: Delivery, result: PostResult, now: Date) {
   const attempts = delivery.attempts + 1
   const outcome = { attempts, responseStatus: result.status, durationMs: result.durationMs, error: result.error }
   if (!result.error) {
@@ -248,8 +256,12 @@ async function recordAttempt(db: Db, webhook: Webhook, delivery: Delivery, resul
   return 'failed'
 }
 
-/** Sends the due deliveries of enabled webhooks: in order within a webhook, webhooks in parallel. */
+/**
+ * Sends the due deliveries of enabled webhooks: in order within a webhook, webhooks in parallel.
+ * Stops before the lease ends, so that another run never sends a delivery that is still being sent here.
+ */
 export async function sendDueDeliveries(db: Db, config: WebhookConfig, now = new Date()) {
+  const deadline = Date.now() + LEASE_MS - 2 * TIMEOUT_MS
   const claimable = db
     .select({ id: webhookDeliveries.id })
     .from(webhookDeliveries)
@@ -265,9 +277,15 @@ export async function sendDueDeliveries(db: Db, config: WebhookConfig, now = new
     .returning()
   const hooks = claimed.length ? await db.select().from(webhooks).where(inArray(webhooks.id, [...new Set(claimed.map(d => d.webhookId))])) : []
   const counts = { success: 0, retry: 0, failed: 0 }
+  const unsent: string[] = []
   await Promise.all(hooks.map(async (webhook) => {
-    for (const delivery of claimed.filter(d => d.webhookId === webhook.id).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
+    const queue = claimed.filter(d => d.webhookId === webhook.id).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    for (const [index, delivery] of queue.entries()) {
       if (!webhook.enabled) {
+        break
+      }
+      if (Date.now() > deadline) {
+        unsent.push(...queue.slice(index).map(d => d.id))
         break
       }
       const outcome = await recordAttempt(db, webhook, delivery, await send(config, webhook, delivery), now)
@@ -278,5 +296,8 @@ export async function sendDueDeliveries(db: Db, config: WebhookConfig, now = new
     }
     await pruneDeliveries(db, webhook.id)
   }))
+  if (unsent.length) {
+    await db.update(webhookDeliveries).set({ nextAttemptAt: now }).where(and(inArray(webhookDeliveries.id, unsent), eq(webhookDeliveries.status, 'pending')))
+  }
   return counts
 }
