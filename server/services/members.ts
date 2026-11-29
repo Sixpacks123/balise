@@ -1,7 +1,7 @@
 import { and, asc, count, eq, inArray, isNotNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
-import { agents, guestProjects, members, projectMembers, projects, users } from '../db/schema'
+import { absences, agents, guestProjects, members, projectMembers, projects, users } from '../db/schema'
 import { requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { findUserByEmail } from './users'
@@ -123,6 +123,7 @@ export async function removeMember(db: Db, actorId: string, workspaceId: string,
     await tx.delete(members).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
     await writeGuestProjects(tx, workspaceId, userId, [])
     await tx.delete(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, userId)))
+    await tx.delete(absences).where(and(eq(absences.workspaceId, workspaceId), eq(absences.userId, userId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'member', entityId: userId, action: 'removed' })
   })
 }

@@ -6,7 +6,8 @@ CREATE TABLE "absences" (
 	"end_date" date NOT NULL,
 	"note" text DEFAULT '' NOT NULL,
 	"created_by_id" uuid,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "absences_dates" CHECK ("absences"."end_date" >= "absences"."start_date")
 );
 --> statement-breakpoint
 ALTER TABLE "absences" ADD CONSTRAINT "absences_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

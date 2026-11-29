@@ -9,6 +9,7 @@ import { requireProjectRole, requireReader, requireRole, type ProjectScope, type
 import { logActivity } from './activity'
 import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
+import { isoDate } from '../utils/dates'
 
 type Progress = { total: number, done: number }
 
@@ -92,7 +93,7 @@ export function horizonOf(item: { targetDate: string | null, finished: boolean, 
   if (!item.targetDate) {
     return item.progress.done ? 'now' : 'later'
   }
-  const days = (new Date(`${item.targetDate}T00:00:00Z`).getTime() - new Date(`${isoDay(now)}T00:00:00Z`).getTime()) / DAY
+  const days = (new Date(`${item.targetDate}T00:00:00Z`).getTime() - new Date(`${isoDate(now)}T00:00:00Z`).getTime()) / DAY
   return days <= 31 ? 'now' : days <= 92 ? 'next' : 'later'
 }
 
@@ -272,14 +273,10 @@ export async function deleteRelease(db: Db, actorId: string, workspaceId: string
 const DAY = 86400000
 const maxReportDays = 366
 
-function isoDay(date: Date) {
-  return date.toISOString().slice(0, 10)
-}
-
 /** Burnup data of a cycle or milestone: scope and done tasks per day (canceled excluded), and load per assignee. */
 export async function getPlanningReport(db: Db, actorId: string, workspaceId: string, kind: 'cycle' | 'milestone', id: string, now = new Date()) {
   const { visible } = await requireReader(db, workspaceId, actorId)
-  const today = isoDay(now)
+  const today = isoDate(now)
   const [target] = kind === 'cycle'
     ? await db.select({ name: cycles.name, start: cycles.startDate, end: cycles.endDate }).from(cycles).where(and(eq(cycles.workspaceId, workspaceId), eq(cycles.id, id), cycleScope(visible)))
     : await db
@@ -313,13 +310,13 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
         .groupBy(activityLog.entityId)
     : []
   const doneAt = new Map(doneEvents.map(event => [event.taskId, event.at]))
-  const created = rows.map(row => isoDay(row.createdAt))
-  const completed = rows.filter(row => row.status === 'done').map(row => isoDay(doneAt.get(row.id) ?? row.updatedAt))
+  const created = rows.map(row => isoDate(row.createdAt))
+  const completed = rows.filter(row => row.status === 'done').map(row => isoDate(doneAt.get(row.id) ?? row.updatedAt))
 
   const days: { date: string, scope: number | null, done: number | null }[] = []
   const first = new Date(`${startDate}T00:00:00Z`).getTime()
   for (let i = 0; i < maxReportDays; i++) {
-    const date = isoDay(new Date(first + i * DAY))
+    const date = isoDate(new Date(first + i * DAY))
     if (date > endDate) {
       break
     }

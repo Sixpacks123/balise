@@ -1,9 +1,8 @@
 <script setup lang="ts">
-const { t, d } = useI18n()
+const { t, locale } = useI18n()
 const { user } = useUserSession()
 const { canEdit, canManage, canSeeActivity } = usePermissions()
-const { workload, status, reassign } = useWorkload()
-const { remove } = useAbsences()
+const { workload, status, reassign, removeAbsence } = useWorkload()
 const { run } = useToastAction()
 
 useSeoMeta({ title: () => t('workload.title') })
@@ -15,12 +14,12 @@ const memberItems = computed(() => [
 ])
 
 function period(absence: { startDate: string, endDate: string }) {
-  const format = (value: string) => d(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short' })
-  return absence.startDate === absence.endDate ? format(absence.startDate) : t('workload.period', { from: format(absence.startDate), to: format(absence.endDate) })
+  const from = shortDate(absence.startDate, locale.value)
+  return absence.startDate === absence.endDate ? from : t('workload.period', { from, to: shortDate(absence.endDate, locale.value) })
 }
 
 function canRemove(member: WorkloadRow) {
-  return canManage.value || member.userId === user.value?.id
+  return canManage.value || (canEdit.value && member.userId === user.value?.id)
 }
 </script>
 
@@ -66,8 +65,8 @@ function canRemove(member: WorkloadRow) {
               <UAvatar :alt="member.name" :color="avatarColor(member.name)" size="sm" />
               <span class="me-auto font-medium text-highlighted">{{ member.name }}</span>
               <UBadge
-                v-if="member.tasks.some(task => task.duringAbsence)"
-                :label="t('workload.dueWhileAway', member.tasks.filter(task => task.duringAbsence).length)"
+                v-if="member.dueWhileAway"
+                :label="t('workload.dueWhileAway', member.dueWhileAway)"
                 icon="i-lucide-triangle-alert"
                 color="warning"
                 variant="subtle"
@@ -106,7 +105,7 @@ function canRemove(member: WorkloadRow) {
                     color="neutral"
                     variant="link"
                     :aria-label="t('workload.absence.remove')"
-                    @click="run(() => remove(absence.id), t('workload.absence.removed'))"
+                    @click="run(() => removeAbsence(absence.id), t('workload.absence.removed'))"
                   />
                 </UBadge>
               </div>

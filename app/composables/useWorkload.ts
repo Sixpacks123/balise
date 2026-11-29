@@ -1,48 +1,55 @@
 import type { InternalApi } from 'nitropack/types'
+import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { CreateAbsenceInput } from '#shared/schemas/workload'
 
 export type WorkloadRow = InternalApi['/api/workspaces/:workspaceId/workload']['get'][number]
-export type AbsenceItem = InternalApi['/api/workspaces/:workspaceId/absences']['get'][number]
 
-/** Open tasks assigned to each member of the current workspace, with their absences. */
+/** Open tasks assigned to each member of the current workspace, with their absences. Guests have none. */
 export function useWorkload() {
   const { workspaceId, base } = useWorkspaceApi()
+  const { canSeeActivity } = usePermissions()
   const { data: workload, refresh, status } = useWorkspaceFetch(() => `${base.value}/workload`, {
-    key: computed(() => `workload-${workspaceId.value}`)
+    key: computed(() => `workload-${workspaceId.value}`),
+    query: { today: localDay() },
+    immediate: !!workspaceId.value && canSeeActivity.value
   })
 
   useActivityEvents((event) => {
-    if (['task', 'absence', 'member'].includes(event.entityType)) refresh()
+    if (canSeeActivity.value && ['task', 'absence', 'member'].includes(event.entityType)) refresh()
   })
 
   async function reassign(taskId: string, assigneeId: string | null) {
-    await $fetch<unknown>(`${base.value}/tasks/${taskId}`, { method: 'PATCH', body: { assigneeId } })
+    const changes: UpdateTaskInput = { assigneeId }
+    await $fetch<unknown>(`${base.value}/tasks/${taskId}`, { method: 'PATCH', body: changes })
     await refresh()
   }
 
-  return { workload, refresh, status, reassign }
-}
-
-/** Current and upcoming absences of the members of the current workspace. */
-export function useAbsences() {
-  const { workspaceId, base } = useWorkspaceApi()
-  const { data: absences, refresh } = useWorkspaceFetch(() => `${base.value}/absences`, {
-    key: computed(() => `absences-${workspaceId.value}`)
-  })
-
-  useActivityEvents((event) => {
-    if (event.entityType === 'absence' || event.entityType === 'member') refresh()
-  })
-
-  async function create(input: CreateAbsenceInput) {
+  async function addAbsence(input: CreateAbsenceInput) {
     await $fetch(`${base.value}/absences`, { method: 'POST', body: input })
     await refresh()
   }
 
-  async function remove(id: string) {
+  async function removeAbsence(id: string) {
     await $fetch(`${base.value}/absences/${id}`, { method: 'DELETE' })
     await refresh()
   }
 
-  return { absences, refresh, create, remove }
+  return { workload, refresh, status, reassign, addAbsence, removeAbsence }
+}
+
+/** Current and upcoming absences of the members of the current workspace, to warn when assigning. */
+export function useAbsences() {
+  const { workspaceId, base } = useWorkspaceApi()
+  const { canSeeActivity } = usePermissions()
+  const { data: absences, refresh } = useWorkspaceFetch(() => `${base.value}/absences`, {
+    key: computed(() => `absences-${workspaceId.value}`),
+    query: { today: localDay() },
+    immediate: !!workspaceId.value && canSeeActivity.value
+  })
+
+  useActivityEvents((event) => {
+    if (canSeeActivity.value && (event.entityType === 'absence' || event.entityType === 'member')) refresh()
+  })
+
+  return { absences }
 }

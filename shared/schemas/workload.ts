@@ -13,6 +13,11 @@ export const absenceParamsSchema = z.object({
   absenceId: z.uuid()
 })
 
+export const workloadQuerySchema = z.object({
+  /** The local day of the reader; the day of the server by default. */
+  today: z.iso.date().optional()
+})
+
 export type CreateAbsenceInput = z.output<typeof createAbsenceSchema>
 
 /** The absence of a member that covers a date, if any. */

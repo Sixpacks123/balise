@@ -6,6 +6,9 @@ export const taskRecurrences = ['daily', 'weekly', 'monthly'] as const
 export const labelColors = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
 
 export type TaskStatus = typeof taskStatuses[number]
+
+/** Statuses of a task that is no longer open. */
+export const closedTaskStatuses: TaskStatus[] = ['done', 'canceled']
 export type TaskPriority = typeof taskPriorities[number]
 export type TaskRecurrence = typeof taskRecurrences[number]
 

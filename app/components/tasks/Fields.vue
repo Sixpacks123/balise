@@ -10,7 +10,7 @@ const props = defineProps<{
   epics?: EpicItem[]
 }>()
 
-const { t, d } = useI18n()
+const { t, locale } = useI18n()
 const { absences } = useAbsences()
 
 const status = defineModel<TaskStatus>('status', { required: true })
@@ -52,12 +52,8 @@ const memberItems = computed(() => [
 const assignee = computed(() => props.members.find(m => m.userId === assigneeId.value))
 const awayAtDue = computed(() => {
   const absence = assigneeId.value && dueDate.value ? absenceOn(absences.value, assigneeId.value, dueDate.value) : undefined
-  return absence && t('workload.awayAtDue', { from: shortDate(absence.startDate), to: shortDate(absence.endDate) })
+  return absence && t('workload.awayAtDue', { from: shortDate(absence.startDate, locale.value), to: shortDate(absence.endDate, locale.value) })
 })
-
-function shortDate(value: string) {
-  return d(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short' })
-}
 const labelItems = computed(() => props.labels.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => [{ label: t('tasks.noMilestone'), value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
 const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...(props.planning.cycles ?? []).map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])

@@ -8,7 +8,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const { user } = useUserSession()
 const { canManage } = usePermissions()
-const { create } = useAbsences()
+const { addAbsence } = useWorkload()
 const { run, busy } = useToastAction()
 
 const state = reactive<CreateAbsenceInput>({ userId: undefined, startDate: '', endDate: '', note: '' })
@@ -21,7 +21,7 @@ watch(open, (value) => {
 })
 
 async function onSubmit(event: FormSubmitEvent<CreateAbsenceInput>) {
-  if (await run(() => create(event.data), t('workload.absence.created'))) {
+  if (await run(() => addAbsence(event.data), t('workload.absence.created'))) {
     open.value = false
   }
 }
