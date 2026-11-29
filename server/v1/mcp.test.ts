@@ -68,6 +68,30 @@ describe('mcp', () => {
     expect(await text('list_time_entries', { user: 'me', from: '2026-11-23', to: '2026-11-23' })).toMatchObject([{ minutes: 90 }])
   })
 
+  it('lists tasks as a table on request, JSON by default', async () => {
+    const auth = await setup()
+    await call(auth, 'create_label', { name: 'bug' })
+    await call(auth, 'create_label', { name: 'ui' })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Fix the export, then ship', labels: ['bug', 'ui'] })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Say "hello"', priority: 'high' })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Later' })
+    const text = async (args: Record<string, unknown>) => (await call(auth, 'search_tasks', args) as { result: { content: { text: string }[] } }).result.content[0]!.text
+
+    const [header, first, ...rest] = (await text({ format: 'table', fields: ['labels', 'title', 'priority'], limit: 2 })).split('\n')
+    expect(header).toBe('ref,title,priority,labels')
+    expect(['bug;ui', 'ui;bug'].map(labels => `BAL-1,"Fix the export, then ship",none,${labels}`)).toContain(first)
+    expect(rest).toEqual(['BAL-2,"Say \\"hello\\"",high,', 'next: 2'])
+    expect((await text({ format: 'table', cursor: '2' })).split('\n')).toEqual([
+      'ref,parent,title,status,priority,assignee,due,repeat,labels,milestone,cycle,epic,releases,blockedBy,updated',
+      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-/)
+    ])
+    expect(JSON.parse(await text({ fields: ['title'], limit: 1 }))).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Fix the export, then ship' }], next: '1' })
+
+    await call(auth, 'create_label', { name: 'needs,review' })
+    await call(auth, 'update_task', { ref: 'BAL-3', labels: ['needs,review'] })
+    expect(JSON.parse(await text({ format: 'table', fields: ['labels'] }))).toMatchObject({ tasks: [{ ref: 'BAL-1' }, { ref: 'BAL-2' }, { ref: 'BAL-3', labels: ['needs,review'] }] })
+  })
+
   it('reports errors as tool results', async () => {
     const auth = await setup(['read'])
 
@@ -75,6 +99,8 @@ describe('mcp', () => {
     expect(await call(auth, 'get_task', { ref: 'BAL-404' })).toMatchObject({ result: { isError: true, content: [{ text: 'Task not found' }] } })
     expect(await call(auth, 'get_task', { ref: 'nope' })).toMatchObject({ result: { isError: true, content: [{ text: expect.stringContaining('Invalid arguments') }] } })
     expect(await call(auth, 'drop_database')).toMatchObject({ result: { isError: true, content: [{ text: 'Unknown tool drop_database' }] } })
+    expect(await call(auth, 'constructor')).toMatchObject({ result: { isError: true, content: [{ text: 'Unknown tool constructor' }] } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 7, method: 'prompts/get', params: { name: 'constructor' } })).toMatchObject({ error: { code: -32602 } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 3, method: 'resources/list' })).toMatchObject({ error: { code: -32601 } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { arguments: {} } })).toMatchObject({ id: 4, error: { code: -32602 } })
     expect(await handleMcpMessage(db, auth, { id: 5, method: 'ping' })).toMatchObject({ id: null, error: { code: -32600 } })

@@ -97,6 +97,19 @@ describe('time tracking', () => {
     await expect(listTimeEntries(db, outsider.id, workspace.id, {})).rejects.toMatchObject({ status: 404 })
   })
 
+  it('refuses more than 24 hours for a person on a day', async () => {
+    const { owner, workspace, add } = await setup()
+    const task = await add('Login')
+    const member = await addTestMember(db, workspace.id, 'member')
+    const entry = await logTime(db, owner.id, workspace.id, task.id, { date: '2026-11-23', minutes: 20 * 60, note: '' })
+
+    await expect(logTime(db, owner.id, workspace.id, task.id, { date: '2026-11-23', minutes: 5 * 60, note: '' })).rejects.toMatchObject({ status: 400 })
+    await logTime(db, owner.id, workspace.id, task.id, { date: '2026-11-23', minutes: 4 * 60, note: '' })
+    await logTime(db, member.id, workspace.id, task.id, { date: '2026-11-23', minutes: 5 * 60, note: '' })
+    await expect(updateTimeEntry(db, owner.id, workspace.id, entry.id, { minutes: 21 * 60 })).rejects.toMatchObject({ status: 400 })
+    expect(await updateTimeEntry(db, owner.id, workspace.id, entry.id, { minutes: 19 * 60 })).toMatchObject({ minutes: 19 * 60 })
+  })
+
   it('refuses the entries of another workspace', async () => {
     const { owner, workspace, add } = await setup()
     const task = await add('Login')

@@ -4,7 +4,7 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{ task: TaskItem }>()
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t, te, locale } = useI18n()
 const { user } = useUserSession()
 const { canComment, canManage } = usePermissions()
@@ -20,8 +20,8 @@ function describe(entry: typeof entries.value[number]) {
   if (entry.action === 'gitlab_conflict') {
     return t('tasks.timeline.gitlabConflict', { fields: (entry.data.conflicts as { field: string }[] | undefined ?? []).map(conflict => t(`tasks.timeline.fields.${conflict.field}`)).join(', ') })
   }
-  if (entry.action === 'created') {
-    return t('tasks.timeline.created', { actor })
+  if (entry.action === 'created' || entry.action === 'handoff_written') {
+    return t(`tasks.timeline.${entry.action}`, { actor })
   }
   if (entry.action === 'related' || entry.action === 'unrelated' || entry.action === 'marked_duplicate') {
     return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
@@ -69,20 +69,13 @@ const items = computed<Item[]>(() => [
 const newComment = ref('')
 
 async function onComment() {
-  try {
-    await add(newComment.value)
+  if (await run(() => add(newComment.value))) {
     newComment.value = ''
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
-async function onRemove(id: string) {
-  try {
-    await remove(id)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function onRemove(id: string) {
+  return run(() => remove(id))
 }
 </script>
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, lte, ne, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { LogTimeInput, TimeEntryQuery, UpdateTimeEntryInput } from '#shared/schemas/time'
 import type { Db, Tx } from '../db'
@@ -63,7 +63,20 @@ async function findEntry(db: Db, actorId: string, workspaceId: string, entryId: 
   return entry
 }
 
+/** A person logs at most a day of time on a given day. The lock keeps two writes of the same person from passing together. */
+async function assertDayTotal(tx: Tx, workspaceId: string, userId: string, date: string, minutes: number, exceptId?: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`time:${workspaceId}:${userId}`}))`)
+  const [row] = await tx
+    .select({ minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)`.mapWith(Number) })
+    .from(timeEntries)
+    .where(and(eq(timeEntries.workspaceId, workspaceId), eq(timeEntries.userId, userId), eq(timeEntries.date, date), exceptId ? ne(timeEntries.id, exceptId) : undefined))
+  if (row!.minutes + minutes > maxEntryMinutes) {
+    throw createError({ status: 400, message: `More than 24 hours would be logged on ${date}` })
+  }
+}
+
 async function insertEntry(tx: Tx, actorId: string, workspaceId: string, task: { id: string, ref: string }, input: LogTimeInput) {
+  await assertDayTotal(tx, workspaceId, actorId, input.date, input.minutes)
   const [row] = await tx.insert(timeEntries).values({ ...input, workspaceId, taskId: task.id, userId: actorId }).returning({ id: timeEntries.id })
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'time_logged', data: { ref: task.ref, minutes: input.minutes, date: input.date } })
   return row!.id
@@ -83,6 +96,7 @@ export async function updateTimeEntry(db: Db, actorId: string, workspaceId: stri
     throw createError({ status: 403, message: 'Only its author can change a time entry' })
   }
   await db.transaction(async (tx) => {
+    await assertDayTotal(tx, workspaceId, actorId, input.date ?? entry.date, input.minutes ?? entry.minutes, entryId)
     await tx.update(timeEntries).set({ ...input, updatedAt: new Date() }).where(and(eq(timeEntries.workspaceId, workspaceId), eq(timeEntries.id, entryId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: entry.taskId, action: 'time_updated', data: { ref: entry.ref, minutes: input.minutes ?? entry.minutes, date: input.date ?? entry.date } })
   })
