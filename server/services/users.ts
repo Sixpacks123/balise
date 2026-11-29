@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import type { GitlabClient } from './gitlab'
 import { agents, sessions, users } from '../db/schema'
 import { assertEmailDomainAllowed, getPasswordLoginPolicy, getRegistrationMode } from './admin'
@@ -76,10 +76,14 @@ export async function getProfile(db: Db, userId: string) {
   return toProfile(user)
 }
 
-export async function updateProfile(db: Db, userId: string, input: { name: string, email: string }) {
+export async function updateProfile(db: Db | Tx, userId: string, input: { name: string, email: string }) {
   const taken = await db.query.users.findFirst({ columns: { id: true }, where: and(eq(users.email, input.email), ne(users.id, userId)) })
   if (taken) {
     throw createError({ status: 409, message: 'Email already registered' })
+  }
+  const current = await db.query.users.findFirst({ columns: { email: true }, where: eq(users.id, userId) })
+  if (current?.email !== input.email) {
+    await assertEmailDomainAllowed(db, input.email)
   }
   const [user] = await db.update(users).set(input).where(and(eq(users.id, userId), isNull(users.disabledAt))).returning()
   if (!user) {

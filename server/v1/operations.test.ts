@@ -88,6 +88,30 @@ describe('api v1', () => {
     }])
   })
 
+  it('creates a task from a quick line, with names checked in the workspace', async () => {
+    const { workspace, auth } = await setup()
+    const paul = await addTestMember(db, workspace.id, 'member')
+    await createMilestone(db, auth, 'BAL', { name: 'Beta 1', description: '', target: null })
+    await createLabel(db, auth, { name: 'Needs review', color: 'info' })
+
+    const created = await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', quick: `Fix the login 2026-12-24 @${paul.email} #bug !p2 ^beta-1`, labels: ['Needs review'] }))
+    expect(created).toMatchObject({ title: 'Fix the login', assignee: paul.email, due: '2026-12-24', priority: 'high', milestone: 'Beta 1', labels: expect.arrayContaining(['bug', 'Needs review']) })
+
+    const today = new Date().toISOString().slice(0, 10)
+    expect(await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', quick: 'Ship today @me', timeZone: 'UTC' }))).toMatchObject({ title: 'Ship', due: today })
+
+    await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', quick: 'Fix #nope @nobody' }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('@nobody, #nope') })
+    await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', quick: '#bug demain' }))).rejects.toMatchObject({ statusCode: 400, message: 'The quick text leaves no title' })
+    await createProject(db, auth, { key: 'SEC', name: 'Secret', description: '', kind: 'general' })
+    const secret = (await listWorkspaceProjects(db, auth.userId, workspace.id)).find(project => project.key === 'SEC')!
+    await updateWorkspaceProject(db, auth.userId, workspace.id, secret.id, { isPrivate: true })
+    await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'SEC', quick: `Plan @${paul.email}` }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining(`@${paul.email} in quick`) })
+    expect(await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'SEC', quick: 'Plan @me' }))).toMatchObject({ title: 'Plan', assignee: expect.any(String) })
+
+    expect(v1CreateTaskSchema.safeParse({ project: 'BAL' }).success).toBe(false)
+    expect(v1CreateTaskSchema.safeParse({ project: 'BAL', quick: 'Task', timeZone: 'Mars/Olympus' }).success).toBe(false)
+  })
+
   it('creates and reads tasks with references, emails and label names', async () => {
     const { owner, auth } = await setup()
 
