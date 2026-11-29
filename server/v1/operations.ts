@@ -894,7 +894,7 @@ export async function webhookSubjects(db: Db, auth: ApiAuth) {
     },
     async comment(taskId: string, commentId: string) {
       const comment = (await listComments(db, auth.userId, auth.workspaceId, taskId)).find(c => c.id === commentId)
-      return comment && { author: comment.authorName, body: comment.body, at: comment.createdAt.toISOString() }
+      return comment && { author: comment.authorName, body: comment.body, at: timestamp(comment.createdAt) }
     },
     release(releaseId: string) {
       const release = releases.find(r => r.id === releaseId)
@@ -925,7 +925,7 @@ function compactWebhook(webhook: WebhookRow, keys: (ids: string[]) => string[]) 
 }
 
 function compactDelivery(delivery: DeliveryRow) {
-  return { id: delivery.id, event: delivery.event, status: delivery.status, attempts: delivery.attempts, http: delivery.responseStatus, ms: delivery.durationMs, error: delivery.error, at: delivery.createdAt.toISOString(), next: delivery.status === 'pending' ? delivery.nextAttemptAt?.toISOString() ?? null : null }
+  return { id: delivery.id, event: delivery.event, status: delivery.status, attempts: delivery.attempts, http: delivery.responseStatus, ms: delivery.durationMs, error: delivery.error, at: timestamp(delivery.createdAt), next: delivery.status === 'pending' && delivery.nextAttemptAt ? timestamp(delivery.nextAttemptAt) : null }
 }
 
 export async function listWebhooks(db: Db, auth: ApiAuth) {
