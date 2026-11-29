@@ -1,8 +1,6 @@
-import { inArray } from 'drizzle-orm'
 import type { NoteKind } from '#shared/schemas/memory'
 import { taskPriorityLabels, taskStatusLabels, type TaskQuery, type TaskSelectionExport } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { users } from '../db/schema'
 import { escapeXml, zip } from '../utils/zip'
 import { listLabels } from './labels'
 import { listMembers } from './members'
@@ -254,8 +252,8 @@ function noteList(notes: Note[]) {
     .join('\n')
 }
 
-function decisionSection(decision: Decision, deciders: { id: string, name: string }[]) {
-  const details = [decision.status, decision.decidedOn, deciders.find(user => user.id === decision.deciderId)?.name, decision.tasks.map(task => task.ref).join(', ')]
+function decisionSection(decision: Decision, members: { userId: string, name: string }[]) {
+  const details = [decision.status, decision.decidedOn, members.find(member => member.userId === decision.deciderId)?.name, decision.tasks.map(task => task.ref).join(', ')]
   return [
     `## ${oneLine(decision.title)}`,
     details.filter(Boolean).join(' · '),
@@ -266,21 +264,20 @@ function decisionSection(decision: Decision, deciders: { id: string, name: strin
 
 /** The current memory of a project: its conventions, its facts and pitfalls, and its decisions not superseded. */
 export async function exportMemory(db: Db, actorId: string, workspaceId: string, projectId: string): Promise<{ key: string, files: MemoryFile[] }> {
-  const [project, notes, decisions] = await Promise.all([
+  const [project, notes, decisions, members] = await Promise.all([
     getProject(db, actorId, workspaceId, projectId),
     listNotes(db, actorId, workspaceId, projectId),
-    listDecisions(db, actorId, workspaceId, projectId)
+    listDecisions(db, actorId, workspaceId, projectId),
+    listMembers(db, actorId, workspaceId)
   ])
   const ofKind = (kind: NoteKind) => noteList(notes.filter(note => note.kind === kind && !note.supersededById))
   const current = decisions.filter(decision => decision.status !== 'superseded')
-  const deciderIds = [...new Set(current.flatMap(decision => decision.deciderId ?? []))]
-  const deciders = deciderIds.length ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, deciderIds)) : []
   return {
     key: project.key,
     files: [
       memoryFile(project, 'conventions', [ofKind('convention')]),
       memoryFile(project, 'notes', ['## Facts', ofKind('fact'), '## Pitfalls', ofKind('pitfall')]),
-      memoryFile(project, 'decisions', current.length ? current.map(decision => decisionSection(decision, deciders)) : ['None yet.'])
+      memoryFile(project, 'decisions', current.length ? current.map(decision => decisionSection(decision, members)) : ['None yet.'])
     ]
   }
 }
