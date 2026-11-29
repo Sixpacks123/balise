@@ -32,6 +32,35 @@ describe('mcp', () => {
     expect(tools.find(t => t.name === 'update_task')!.inputSchema.properties).toHaveProperty('ref')
   })
 
+  it('answers tools/list with the same bytes for the same access, for the client prompt cache', async () => {
+    const first = await setup()
+    const second = await setup()
+    const reader: ApiAuth = { ...first, agent: 'read' }
+    const list = async (auth: ApiAuth) => JSON.stringify(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'tools/list' }))
+
+    expect(await list(first)).toBe(await list(first))
+    expect(await list(second)).toBe(await list(first))
+    expect(await list({ ...second, agent: 'read' })).toBe(await list(reader))
+    expect(await list(reader)).not.toBe(await list(first))
+  })
+
+  it('answers the same read with the same bytes, timestamps to the second', async () => {
+    const auth = await setup()
+    await call(auth, 'create_task', { project: 'BAL', title: 'Stable output', assignee: 'me' })
+    await call(auth, 'comment_task', { ref: 'BAL-1', body: 'First' })
+    const read = async () => (await call(auth, 'get_task', { ref: 'BAL-1' }) as { result: { content: { text: string }[] } }).result.content[0]!.text
+
+    const text = await read()
+    expect(await read()).toBe(text)
+    expect(JSON.parse(text)).toMatchObject({ updated: expect.stringMatching(/T\d\d:\d\d:\d\dZ$/), comments: [{ at: expect.stringMatching(/T\d\d:\d\d:\d\dZ$/) }] })
+
+    await call(auth, 'submit_task', { ref: 'BAL-1', done: ['Stable output'] })
+    const context = async () => (await call(auth, 'get_task_context', { ref: 'BAL-1' }) as { result: { content: { text: string }[] } }).result.content[0]!.text
+    const withHandoff = await context()
+    expect(await context()).toBe(withHandoff)
+    expect(JSON.parse(withHandoff)).toMatchObject({ handoff: { at: expect.stringMatching(/T\d\d:\d\d:\d\dZ$/) } })
+  })
+
   it('creates, updates and reads a task as compact JSON', async () => {
     const auth = await setup()
 
@@ -54,20 +83,20 @@ describe('mcp', () => {
 
   it('lists tasks as a table on request, JSON by default', async () => {
     const auth = await setup()
-    await call(auth, 'create_label', { name: 'bug' })
     await call(auth, 'create_label', { name: 'ui' })
-    await call(auth, 'create_task', { project: 'BAL', title: 'Fix the export, then ship', labels: ['bug', 'ui'] })
+    await call(auth, 'create_label', { name: 'bug' })
+    await call(auth, 'create_task', { project: 'BAL', title: 'Fix the export, then ship', labels: ['ui', 'bug'] })
     await call(auth, 'create_task', { project: 'BAL', title: 'Say "hello"', priority: 'high' })
     await call(auth, 'create_task', { project: 'BAL', title: 'Later' })
     const text = async (args: Record<string, unknown>) => (await call(auth, 'search_tasks', args) as { result: { content: { text: string }[] } }).result.content[0]!.text
 
     const [header, first, ...rest] = (await text({ format: 'table', fields: ['labels', 'title', 'priority'], limit: 2 })).split('\n')
     expect(header).toBe('ref,title,priority,labels')
-    expect(['bug;ui', 'ui;bug'].map(labels => `BAL-1,"Fix the export, then ship",none,${labels}`)).toContain(first)
+    expect(first).toBe('BAL-1,"Fix the export, then ship",none,bug;ui')
     expect(rest).toEqual(['BAL-2,"Say \\"hello\\"",high,', 'next: 2'])
     expect((await text({ format: 'table', cursor: '2' })).split('\n')).toEqual([
       'ref,parent,title,status,priority,assignee,due,repeat,labels,milestone,cycle,epic,releases,blockedBy,updated',
-      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-/)
+      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
     ])
     expect(JSON.parse(await text({ fields: ['title'], limit: 1 }))).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Fix the export, then ship' }], next: '1' })
 

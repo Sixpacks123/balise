@@ -171,6 +171,24 @@ describe('dependencies', () => {
   })
 })
 
+describe('stable order', () => {
+  it('orders labels by name, blockers by reference, and pages tied tasks without gap or duplicate', async () => {
+    const { owner, workspace, project } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'API', name: 'API', description: '' })
+    const ui = await createLabel(db, owner.id, workspace.id, { name: 'ui', color: 'neutral' })
+    const bug = await createLabel(db, owner.id, workspace.id, { name: 'bug', color: 'error' })
+    const api = await createTask(db, owner.id, workspace.id, { ...base, projectId: other.id, title: 'Expose endpoint' })
+    const call = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Call endpoint', labelIds: [ui.id, bug.id] })
+    const release = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Release' })
+
+    expect(await updateTask(db, owner.id, workspace.id, release.id, { blockedByIds: [call.id, api.id] })).toMatchObject({ blockedBy: [{ ref: 'API-1' }, { ref: 'BAL-1' }] })
+    expect((await getTaskByRef(db, owner.id, workspace.id, 'BAL-1')).labelIds).toEqual([bug.id, ui.id])
+
+    const pages = await Promise.all([0, 1, 2].map(offset => listTasks(db, owner.id, workspace.id, { limit: 1, offset })))
+    expect(pages.flat().map(task => task.id).sort()).toEqual([api.id, call.id, release.id].sort())
+  })
+})
+
 describe('bulk edit', () => {
   it('changes several tasks and adds or removes labels without replacing them', async () => {
     const { owner, workspace, project } = await setup()

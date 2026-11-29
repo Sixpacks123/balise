@@ -18,6 +18,13 @@ async function setup() {
 }
 
 describe('members', () => {
+  it('orders members of the same name by email', async () => {
+    const { owner, workspace } = await setup()
+
+    const emails = (await listMembers(db, owner.id, workspace.id)).map(member => member.email)
+    expect(emails).toEqual([...emails].sort())
+  })
+
   it('lets an admin add an existing user by email', async () => {
     const { admin, workspace } = await setup()
     const newcomer = await createTestUser(db)

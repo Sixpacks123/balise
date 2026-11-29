@@ -58,6 +58,7 @@ function selectDependencies(db: Db | Tx, workspaceId: string, side: 'blockedBy' 
     .innerJoin(linked, and(eq(linked.id, other), eq(linked.workspaceId, workspaceId)))
     .innerJoin(linkedProjects, eq(linkedProjects.id, linked.projectId))
     .where(and(eq(taskDependencies.workspaceId, workspaceId), inArray(own, ids), visible?.(linked.projectId)))
+    .orderBy(asc(linkedProjects.key), asc(linked.number))
 }
 
 type DependencyRow = Awaited<ReturnType<typeof selectDependencies>>[number]
@@ -70,8 +71,14 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
   const ids = rows.map(row => row.id)
   const [labelLinks, releaseLinks, blockedBy, blocks, approval] = ids.length
     ? await Promise.all([
-        db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids))),
-        db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids))),
+        db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels)
+          .innerJoin(labels, and(eq(labels.id, taskLabels.labelId), eq(labels.workspaceId, workspaceId)))
+          .where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids)))
+          .orderBy(asc(labels.name), asc(labels.id)),
+        db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases)
+          .innerJoin(releases, and(eq(releases.id, taskReleases.releaseId), eq(releases.workspaceId, workspaceId)))
+          .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids)))
+          .orderBy(asc(releases.name), asc(releases.id)),
         selectDependencies(db, workspaceId, 'blockedBy', ids, visible),
         selectDependencies(db, workspaceId, 'blocks', ids, visible),
         latestApprovals(db, workspaceId, ids)
@@ -116,7 +123,7 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
       : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ), visible)
-    .orderBy(asc(tasks.position), asc(tasks.number))
+    .orderBy(asc(tasks.position), asc(tasks.number), asc(tasks.id))
     .limit(query.limit)
     .offset(query.offset ?? 0)
   return withLabels(db, workspaceId, rows, visible)

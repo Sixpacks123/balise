@@ -155,7 +155,7 @@ export async function listApprovals(db: Db, actorId: string, workspaceId: string
         .from(approvalReviewers)
         .innerJoin(users, eq(users.id, approvalReviewers.userId))
         .where(and(eq(approvalReviewers.workspaceId, workspaceId), inArray(approvalReviewers.approvalId, rows.map(row => row.id))))
-        .orderBy(users.name)
+        .orderBy(users.name, users.email)
     : []
   return rows.map(row => ({ ...row, reviewers: reviewers.filter(reviewer => reviewer.approvalId === row.id).map(({ approvalId: _approvalId, ...reviewer }) => reviewer) }))
 }
