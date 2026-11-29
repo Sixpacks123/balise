@@ -1,17 +1,14 @@
 <script setup lang="ts">
 const props = defineProps<{ taskId: string }>()
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 const { reminders, add, remove } = useTaskReminders(() => props.taskId)
 const remindAt = ref('')
 
 async function onRemind() {
-  try {
-    await add(new Date(remindAt.value))
+  if (await run(() => add(new Date(remindAt.value)))) {
     remindAt.value = ''
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 </script>

@@ -21,6 +21,7 @@ const emit = defineEmits<{ open: [task: TaskItem] }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const { run } = useToastAction()
 const UCheckbox = resolveComponent('UCheckbox')
 
 const ULink = resolveComponent('ULink')
@@ -36,12 +37,8 @@ const TasksTableCell = resolveComponent('TasksTableCell')
 const { canEdit } = usePermissions()
 const editable = computed(() => !!props.update && canEdit.value)
 
-async function save(task: TaskItem, changes: TaskChanges) {
-  try {
-    await props.update!(task, changes)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function save(task: TaskItem, changes: TaskChanges) {
+  return run(() => props.update!(task, changes))
 }
 
 /** The editable cell when the table is editable, else the given read-only content. */
@@ -67,11 +64,8 @@ const selection = ref<Record<string, boolean>>({})
 const selectedIds = computed(() => props.tasks.filter(task => selection.value[task.id]).map(task => task.id))
 
 async function runBulk(action: (taskIds: string[]) => Promise<void>) {
-  try {
-    await action(selectedIds.value)
+  if (await run(() => action(selectedIds.value))) {
     selection.value = {}
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 

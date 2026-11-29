@@ -2,7 +2,7 @@
 import { AnimatePresence, motion } from 'motion-v'
 import type { IntakeStatus } from '#shared/schemas/intake'
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t, d } = useI18n()
 const { canEdit, canComment } = usePermissions()
 
@@ -18,12 +18,8 @@ const { requests, decline } = useIntake(status)
 const createOpen = ref(false)
 const accepting = ref<IntakeRequestItem>()
 
-async function onDecline(request: IntakeRequestItem) {
-  try {
-    await decline(request.id)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function onDecline(request: IntakeRequestItem) {
+  return run(() => decline(request.id))
 }
 
 const emptyDescription = computed(() => t(canEdit.value ? 'triage.empty.member' : 'triage.empty.guest'))
