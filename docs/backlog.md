@@ -147,6 +147,7 @@ Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.
 Demandé par Aubin le 2026-11-28, ❓ à discuter : Aubin n'est pas sûr de garder cette direction.
 
 - **Piloter les agents de code** (#150) ❓ : tokens d'agent avec nom et badge, garde-fous par token (outils, projets, jamais de merge), `start_task` et `submit_task` avec validation humaine, vue Agents, et MCP économe en tokens (contexte de tâche en un appel, champs choisis, pagination, commentaires bornés, métriques).
+- **Brancher d'autres agents que Claude** (#173) ❓ : clients MCP testés et documentés (Codex, modèles locaux via Ollama ou équivalent), bonne config affichée dans Settings > Agents, pont stdio, outils lisibles par un petit modèle. Demandé par Aubin le 2026-11-29, pour plus tard.
 
 ## Phase 4 — seulement si le besoin est réel
 
