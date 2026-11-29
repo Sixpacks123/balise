@@ -97,6 +97,7 @@ export const v1CommentSchema = z.object({
 export const v1Me = z.object({
   workspace: z.string(),
   user: z.string().describe('Email of the token owner, or name of the agent'),
+  owner: z.string().nullable().describe('For an agent token: email of the person it works for'),
   role: z.enum(roles),
   scopes: z.array(z.enum(tokenScopes)),
   agent: z.enum(agentAccesses).nullable().describe('Access of an agent token: read, contribute (work on tasks) or manage (also plan, label, delete, publish). Null for a person\'s token')
@@ -108,6 +109,16 @@ export const v1Project = z.object({
   description: z.string(),
   kind: z.enum(projectKinds).describe('general: no cycles, GitLab or releases'),
   archived: z.boolean()
+})
+
+export const v1ProjectSummary = v1Project.extend({
+  lead: z.string().nullable().describe('Email of the project lead'),
+  done: z.number().describe('Tasks done, canceled ones left out'),
+  total: z.number().describe('Tasks, canceled ones left out'),
+  overdue: z.number().describe('Open tasks past their due date'),
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Worst health of the open milestones and releases'),
+  next: z.object({ kind: z.enum(['milestone', 'release']), name: z.string(), date: z.string() }).nullable().describe('Nearest dated open milestone or release, possibly late'),
+  lastActivity: z.string().describe('Last change of a task, or creation of the project')
 })
 
 export const v1Member = z.object({
