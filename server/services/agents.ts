@@ -3,7 +3,7 @@ import { and, asc, countDistinct, eq, gte, inArray, isNull, max, sql, sum } from
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { AgentAccess } from '#shared/schemas/agents'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
 import { hasRole, projectScope, requireRole, type Role } from './access'
 import { logActivity } from './activity'
@@ -11,8 +11,6 @@ import { addComment } from './comments'
 import { notifyUser } from './notifications'
 import { getTask, listTasks, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const roleFor = (access: AgentAccess) => access === 'read' ? 'viewer' as const : 'member' as const
 

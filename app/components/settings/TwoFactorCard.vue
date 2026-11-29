@@ -1,21 +1,13 @@
 <script setup lang="ts">
 const { profile } = useProfile()
 const { status, startSetup, confirmSetup, regenerateRecoveryCodes, disable } = useTwoFactor()
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 const setup = ref<{ secret: string, qrCode: string }>()
 const code = ref('')
 const recoveryCodes = ref<string[]>([])
 const action = ref<'disable' | 'regenerate'>()
-
-async function run(task: () => Promise<unknown>) {
-  try {
-    await task()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function onStart() {
   return run(async () => {

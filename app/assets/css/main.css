@@ -14,6 +14,14 @@
   --font-sans: 'Public Sans', sans-serif;
   --font-display: 'Fredoka', sans-serif;
 
+  --animate-wiggle: wiggle 0.8s ease-in-out infinite;
+
+  @keyframes wiggle {
+    0%, 100% { rotate: 0deg; }
+    25% { rotate: 14deg; }
+    75% { rotate: -8deg; }
+  }
+
   --color-green-50: #EFFDF5;
   --color-green-100: #D9FBE8;
   --color-green-200: #B3F5D1;

@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { agents, apiTokens, members, users } from '../db/schema'
 import { hasRole, requireRole, type Role } from './access'
@@ -17,8 +17,6 @@ const PREFIX = 'bal_'
 const DAY_MS = 24 * 3600 * 1000
 
 const tokenColumns = { id: apiTokens.id, name: apiTokens.name, scopes: apiTokens.scopes, lastUsedAt: apiTokens.lastUsedAt, expiresAt: apiTokens.expiresAt, createdAt: apiTokens.createdAt }
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /** Inserts a token for a user; the secret is only returned here. */
 export async function issueApiToken(db: Db | Tx, values: { workspaceId: string, userId: string, name: string, scopes: TokenScope[], expiresAt?: Date | null }) {

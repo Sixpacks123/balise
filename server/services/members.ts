@@ -1,12 +1,10 @@
 import { and, asc, count, eq, inArray, isNotNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { agents, guestProjects, members, projectMembers, projects, users } from '../db/schema'
 import { requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { findUserByEmail } from './users'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export async function listMembers(db: Db, actorId: string, workspaceId: string) {
   await requireRole(db, workspaceId, actorId, 'viewer')

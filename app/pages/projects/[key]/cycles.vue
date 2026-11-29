@@ -16,7 +16,7 @@ const reportOpen = computed({
     if (!open) reportId.value = undefined
   }
 })
-const today = new Date().toISOString().slice(0, 10)
+const today = localDay()
 
 function state(cycle: CycleItem) {
   if (cycle.endDate < today) return { label: t('planning.past'), color: 'neutral' as const, icon: 'i-lucide-history' }

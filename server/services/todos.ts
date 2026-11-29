@@ -1,19 +1,11 @@
-import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { ConvertTodoInput, CreateTodoInput, UpdateTodoInput } from '#shared/schemas/todos'
 import type { Db } from '../db'
 import { todos } from '../db/schema'
 import { requireRole } from './access'
-import { publishEvent } from './activity'
+import { publishPersonalEvent } from './activity'
 import { assertNewTask, getTask, insertTask } from './tasks'
-
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
-
-// Personal data: no activity log, the event only tells the owner's other tabs to refresh.
-function notifyOwner(tx: Db | Tx, workspaceId: string, userId: string, action: string) {
-  return publishEvent(tx, workspaceId, { id: randomUUID(), entityType: 'todo', entityId: userId, action, actorId: userId, createdAt: new Date() })
-}
 
 const columns = {
   id: todos.id,
@@ -41,7 +33,7 @@ export async function createTodo(db: Db, actorId: string, workspaceId: string, i
   await requireRole(db, workspaceId, actorId, 'viewer')
   return db.transaction(async (tx) => {
     const [todo] = await tx.insert(todos).values({ ...input, workspaceId, userId: actorId }).returning(columns)
-    await notifyOwner(tx, workspaceId, actorId, 'created')
+    await publishPersonalEvent(tx, workspaceId, 'todo', actorId, 'created')
     return todo!
   })
 }
@@ -58,7 +50,7 @@ export async function updateTodo(db: Db, actorId: string, workspaceId: string, t
     if (!todo) {
       throw createError({ status: 404, message: 'To-do not found' })
     }
-    await notifyOwner(tx, workspaceId, actorId, 'updated')
+    await publishPersonalEvent(tx, workspaceId, 'todo', actorId, 'updated')
     return todo
   })
 }
@@ -70,7 +62,7 @@ export async function deleteTodo(db: Db, actorId: string, workspaceId: string, t
     if (!deleted) {
       throw createError({ status: 404, message: 'To-do not found' })
     }
-    await notifyOwner(tx, workspaceId, actorId, 'deleted')
+    await publishPersonalEvent(tx, workspaceId, 'todo', actorId, 'deleted')
   })
 }
 
@@ -102,7 +94,7 @@ export async function convertTodo(db: Db, actorId: string, workspaceId: string, 
     if (!deleted) {
       throw createError({ status: 404, message: 'To-do not found' })
     }
-    await notifyOwner(tx, workspaceId, actorId, 'deleted')
+    await publishPersonalEvent(tx, workspaceId, 'todo', actorId, 'deleted')
     return insertTask(tx, actorId, workspaceId, task)
   })
   return getTask(db, actorId, workspaceId, taskId)

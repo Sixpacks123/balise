@@ -6,8 +6,8 @@ const emit = defineEmits<{ open: [workspaceId: string, path: string] }>()
 
 const { t, locale } = useI18n()
 
-const today = new Date().toISOString().slice(0, 10)
-const inAWeek = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+const today = localDay()
+const inAWeek = localDay(7)
 
 const groups = computed(() => [
   { id: 'overdue', label: t('home.tasks.overdue'), tasks: props.tasks.filter(task => task.dueDate && task.dueDate < today) },

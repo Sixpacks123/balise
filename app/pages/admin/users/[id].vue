@@ -3,23 +3,12 @@ const route = useRoute()
 const userId = String(route.params.id)
 const { profile } = useProfile()
 const { user, error, update, createResetLink, revokeSessions, revokeToken, resetTwoFactor, removeIdentity, unlock, remove } = useAdminUser(userId)
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
 const isSelf = computed(() => profile.value?.id === userId)
 const resetLink = ref('')
 const deleteOpen = ref(false)
-
-async function run(action: () => Promise<unknown>, success?: string) {
-  try {
-    await action()
-    if (success) {
-      toast.add({ title: success, color: 'success' })
-    }
-  } catch (cause) {
-    toast.add({ title: errorMessage(cause), color: 'error' })
-  }
-}
 
 function onResetLink() {
   return run(async () => {

@@ -6,7 +6,7 @@ const { current } = useWorkspaces()
 const { members } = useMembers()
 const { canManage, isOwner } = usePermissions()
 const { rename, transfer, remove } = useWorkspaceSettings()
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 const state = reactive<CreateWorkspaceInput>({ name: '' })
@@ -18,15 +18,6 @@ const transferTo = ref<string>()
 const transferItems = computed(() => members.value.filter(m => m.role !== 'owner' && !m.agent).map(m => ({ label: `${m.name} (${m.email})`, value: m.userId })))
 const deleteOpen = ref(false)
 const confirmName = ref('')
-
-async function run(action: () => Promise<unknown>, success: string) {
-  try {
-    await action()
-    toast.add({ title: success, color: 'success' })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
 
 function onRename(event: FormSubmitEvent<CreateWorkspaceInput>) {
   return run(() => rename(event.data.name), t('settings.general.renamed'))

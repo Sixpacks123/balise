@@ -1,10 +1,10 @@
-import { taskPriorityLabels, taskStatusLabels, type TaskQuery } from '#shared/schemas/tasks'
+import { taskPriorityLabels, taskStatusLabels, type TaskQuery, type TaskSelectionExport } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { escapeXml, zip } from '../utils/zip'
 import { listLabels } from './labels'
 import { listMembers } from './members'
 import { listCycles, listMilestones, listReleases } from './planning'
-import { getProject } from './projects'
+import { getProject, listProjects } from './projects'
 import { listTasks, type Task } from './tasks'
 
 const exportLimit = 10000
@@ -124,14 +124,13 @@ function xlsxCell(column: number, row: number, value: string, header: boolean) {
   return `<c r="${ref}" t="inlineStr"${header ? ' s="1"' : ''}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
 }
 
-export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: string, query: Omit<TaskQuery, 'limit'>) {
-  const [tasks, members, labels, milestones, cycles, releases] = await Promise.all([
-    listTasks(db, actorId, workspaceId, { ...query, limit: exportLimit }),
+async function tasksXlsx(db: Db, actorId: string, workspaceId: string, tasks: Task[], projectId?: string) {
+  const [members, labels, milestones, cycles, releases] = await Promise.all([
     listMembers(db, actorId, workspaceId),
     listLabels(db, actorId, workspaceId),
-    listMilestones(db, actorId, workspaceId, query.projectId),
-    listCycles(db, actorId, workspaceId, query.projectId),
-    listReleases(db, actorId, workspaceId, query.projectId)
+    listMilestones(db, actorId, workspaceId, projectId),
+    listCycles(db, actorId, workspaceId, projectId),
+    listReleases(db, actorId, workspaceId, projectId)
   ])
   const name = (list: { id: string, name: string }[], id: string | null) => list.find(item => item.id === id)?.name ?? ''
 
@@ -183,4 +182,44 @@ export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: stri
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><autoFilter ref="A1:${lastCell}"/></worksheet>`
     }
   ])
+}
+
+export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: string, query: Omit<TaskQuery, 'limit'>) {
+  const tasks = await listTasks(db, actorId, workspaceId, { ...query, limit: exportLimit })
+  return tasksXlsx(db, actorId, workspaceId, tasks, query.projectId)
+}
+
+function markdownCell(value: string) {
+  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
+}
+
+async function tasksMarkdown(db: Db, actorId: string, workspaceId: string, tasks: Task[], appUrl: string) {
+  const [members, projects] = await Promise.all([
+    listMembers(db, actorId, workspaceId),
+    listProjects(db, actorId, workspaceId)
+  ])
+  const header = ['Ref', 'Title', 'Status', 'Priority', 'Assignee', 'Due', 'Project']
+  const rows = tasks.map((task) => {
+    const [key, number] = task.ref.split('-')
+    const url = new URL(`/projects/${key}/tasks/${number}`, appUrl).toString()
+    return [
+      `[${task.ref}](${url})`,
+      markdownCell(task.title),
+      taskStatusLabels[task.status],
+      taskPriorityLabels[task.priority],
+      markdownCell(members.find(m => m.userId === task.assigneeId)?.name ?? ''),
+      task.dueDate ?? '',
+      markdownCell(projects.find(p => p.id === task.projectId)?.name ?? '')
+    ]
+  })
+  return [header, header.map(() => '---'), ...rows].map(cells => `| ${cells.join(' | ')} |`).join('\n') + '\n'
+}
+
+/** Exports the given tasks, in the given order. Tasks the actor cannot see are left out. */
+export async function exportSelectedTasks(db: Db, actorId: string, workspaceId: string, input: TaskSelectionExport, appUrl: string) {
+  const found = await listTasks(db, actorId, workspaceId, { ids: input.taskIds, limit: input.taskIds.length })
+  const tasks = input.taskIds.map(id => found.find(task => task.id === id)).filter(task => task !== undefined)
+  return input.format === 'md'
+    ? tasksMarkdown(db, actorId, workspaceId, tasks, appUrl)
+    : tasksXlsx(db, actorId, workspaceId, tasks)
 }

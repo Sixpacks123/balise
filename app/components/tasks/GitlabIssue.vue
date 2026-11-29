@@ -5,19 +5,14 @@ const { t } = useI18n()
 const toast = useToast()
 const { canEdit } = usePermissions()
 const { issue, twoWay, creating, openMergeRequest, createIssue, linkIssue, unlinkIssue, createMergeRequest } = useTaskGitlab(() => props.taskId)
+const { run: runAction, busy } = useToastAction()
 
 const iid = ref<number>()
-const busy = ref(false)
 
-async function run(action: () => Promise<void>) {
-  busy.value = true
-  try {
-    await action()
+async function run(action: () => Promise<unknown>) {
+  if (await runAction(action)) {
     iid.value = undefined
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
-  busy.value = false
 }
 
 async function onMergeRequest() {

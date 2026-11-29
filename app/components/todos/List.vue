@@ -32,7 +32,7 @@ async function add() {
   }
 }
 
-const today = new Date().toLocaleDateString('en-CA')
+const today = localDay()
 
 const sections = computed(() => [
   { id: 'overdue', icon: 'i-lucide-alarm-clock', class: 'text-error', items: todos.value.filter(t => t.dueDate && t.dueDate < today) },
