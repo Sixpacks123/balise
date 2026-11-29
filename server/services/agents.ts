@@ -76,9 +76,9 @@ async function assertProjects(db: Db, workspaceId: string, actorId: string, role
 
 async function writeAccess(tx: Tx, workspaceId: string, agentId: string, access: AgentAccess, projectIds: string[] | null) {
   const role = roleFor(access)
-  await tx.update(agents).set({ access, allProjects: projectIds === null }).where(eq(agents.userId, agentId))
+  await tx.update(agents).set({ access, allProjects: projectIds === null }).where(and(eq(agents.workspaceId, workspaceId), eq(agents.userId, agentId)))
   await tx.update(members).set({ role }).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, agentId)))
-  await tx.update(apiTokens).set({ scopes: scopesFor(access) }).where(eq(apiTokens.userId, agentId))
+  await tx.update(apiTokens).set({ scopes: scopesFor(access) }).where(and(eq(apiTokens.workspaceId, workspaceId), eq(apiTokens.userId, agentId)))
   await tx.delete(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, agentId)))
   if (projectIds?.length) {
     await tx.insert(projectMembers).values(projectIds.map(projectId => ({ workspaceId, projectId, userId: agentId, role })))
@@ -124,8 +124,8 @@ export async function updateAgent(db: Db, actorId: string, workspaceId: string, 
       await tx.update(users).set({ name: input.name }).where(eq(users.id, agentId))
     }
     if (input.toolProfile) {
-      await tx.update(agents).set({ toolProfile: input.toolProfile }).where(eq(agents.userId, agentId))
-      await tx.update(apiTokens).set({ toolProfile: input.toolProfile }).where(eq(apiTokens.userId, agentId))
+      await tx.update(agents).set({ toolProfile: input.toolProfile }).where(and(eq(agents.workspaceId, workspaceId), eq(agents.userId, agentId)))
+      await tx.update(apiTokens).set({ toolProfile: input.toolProfile }).where(and(eq(apiTokens.workspaceId, workspaceId), eq(apiTokens.userId, agentId)))
     }
     if (input.access || input.projectIds !== undefined) {
       const current = input.projectIds === undefined && !agent.allProjects

@@ -10,7 +10,7 @@ import * as ops from './operations'
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 /** Lines about a tool are left out when the token does not get that tool. */
-const INSTRUCTIONS: { text: string, tool?: string }[] = [
+const INSTRUCTIONS: { text: string, tool?: ToolName }[] = [
   { text: 'Balise is the project management tool of this workspace.' },
   { text: `Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.` },
@@ -41,7 +41,7 @@ async function brief(task: Promise<unknown>) {
   return v1Task.parse(await task)
 }
 
-const tools: Record<string, Tool> = {
+const tools = {
   whoami: {
     description: 'Workspace, user, role and scopes of the current token.',
     input: none,
@@ -342,10 +342,16 @@ const tools: Record<string, Tool> = {
     access: 'manage',
     run: (db, a, args: z.output<typeof v1CreateLabelSchema>) => ops.createLabel(db, a, args)
   }
+} satisfies Record<string, Tool>
+
+type ToolName = keyof typeof tools
+
+function toolNamed(name: string): Tool | undefined {
+  return Object.hasOwn(tools, name) ? tools[name as ToolName] : undefined
 }
 
 /** Short lists for clients that load every tool at each session, such as small local models; full gets them all. */
-const profileTools: Record<Exclude<ToolProfile, 'full'>, string[]> = {
+const profileTools: Record<Exclude<ToolProfile, 'full'>, ToolName[]> = {
   developer: [
     'whoami', 'list_projects', 'search_tasks', 'get_task', 'get_task_context', 'create_task', 'update_task',
     'comment_task', 'link_tasks', 'start_task', 'submit_task', 'list_my_merge_requests'
@@ -366,7 +372,7 @@ const requestSchema = z.object({
 })
 
 /** Ready-made requests, offered by Claude Code as /mcp__balise__<name>. */
-const prompts: Record<string, { tool: string, description: string, arguments: { name: string, description: string, required: boolean }[], text: (args: Record<string, string>) => string }> = {
+const prompts: Record<string, { tool: ToolName, description: string, arguments: { name: string, description: string, required: boolean }[], text: (args: Record<string, string>) => string }> = {
   work_on_task: {
     tool: 'start_task',
     description: 'Work on a Balise task from start to review: take it, code on its branch, hand it back',
@@ -430,12 +436,13 @@ function errorMessage(error: unknown) {
 }
 
 async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
-  const tool = tools[call.name]
+  const tool = toolNamed(call.name)
   if (!tool) {
     return toolError(`Unknown tool ${call.name}`)
   }
   if (!inProfile(auth, call.name)) {
-    return toolError(`${call.name} is not in the ${auth.toolProfile} tool profile of this token: it can be changed in Balise`)
+    const change = auth.agent ? 'change the agent\'s tool profile in Balise' : 'create a token with another tool profile'
+    return toolError(`${call.name} is not in the ${auth.toolProfile} tool profile of this token: ${change}`)
   }
   const readOnly = tool.access === 'read'
   if (!auth.scopes.includes(readOnly ? 'read' : 'write')) {
@@ -467,11 +474,11 @@ function allowed(auth: ApiAuth, tool: Tool) {
 }
 
 function inProfile(auth: ApiAuth, name: string) {
-  return !auth.toolProfile || auth.toolProfile === 'full' || profileTools[auth.toolProfile].includes(name)
+  return !auth.toolProfile || auth.toolProfile === 'full' || (profileTools[auth.toolProfile] as string[]).includes(name)
 }
 
 function visible(auth: ApiAuth, name: string) {
-  const tool = tools[name]
+  const tool = toolNamed(name)
   return !!tool && inProfile(auth, name) && allowed(auth, tool)
 }
 

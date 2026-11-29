@@ -73,7 +73,7 @@ describe('mcp', () => {
       'whoami', 'list_projects', 'search_tasks', 'get_task', 'get_task_context', 'list_my_merge_requests', 'create_task', 'update_task',
       'link_tasks', 'start_task', 'submit_task', 'comment_task'
     ])
-    expect(await call(auth, 'get_roadmap', { key: 'BAL' })).toMatchObject({ result: { isError: true, content: [{ text: 'get_roadmap is not in the developer tool profile of this token: it can be changed in Balise' }] } })
+    expect(await call(auth, 'get_roadmap', { key: 'BAL' })).toMatchObject({ result: { isError: true, content: [{ text: 'get_roadmap is not in the developer tool profile of this token: create a token with another tool profile' }] } })
     const init = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) as { result: { instructions: string } }
     expect(init.result.instructions).toContain('start_task')
     expect(init.result.instructions).not.toContain('list_risks')
@@ -82,6 +82,7 @@ describe('mcp', () => {
     expect(listTools(planning)).toHaveLength(27)
     expect(listTools(planning).map(tool => tool.name)).toContain('create_release')
     expect(await call(planning, 'start_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
+    expect(await call(planning, 'constructor')).toMatchObject({ result: { content: [{ text: 'Unknown tool constructor' }] } })
     expect(await handleMcpMessage(db, planning, { jsonrpc: '2.0', id: 2, method: 'prompts/list' })).toEqual({ jsonrpc: '2.0', id: 2, result: { prompts: [expect.objectContaining({ name: 'next_task' })] } })
     expect(await handleMcpMessage(db, planning, { jsonrpc: '2.0', id: 3, method: 'prompts/get', params: { name: 'work_on_task', arguments: { ref: 'BAL-1' } } })).toMatchObject({ error: { code: -32602 } })
 

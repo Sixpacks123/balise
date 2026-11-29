@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
+import { updateAgentSchema } from '#shared/schemas/agents'
 import { v1CreateTaskSchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { client, setupGitlab } from '../../test/gitlab'
@@ -153,6 +154,21 @@ describe('agents', () => {
     const tools = await handleMcpMessage(db, await authOf(token), { jsonrpc: '2.0', id: 1, method: 'tools/list' }) as { result: { tools: { name: string }[] } }
     expect(tools.result.tools.map(tool => tool.name)).toContain('get_roadmap')
     expect(tools.result.tools.map(tool => tool.name)).not.toContain('start_task')
+    expect(await callTool(await authOf(token), 'start_task', { ref: 'WEB-1' }))
+      .toMatchObject({ result: { isError: true, content: [{ text: 'start_task is not in the planning tool profile of this token: change the agent\'s tool profile in Balise' }] } })
+  })
+
+  it('changes only the given fields: the tool profile keeps access and projects, and the reverse', async () => {
+    const { owner, workspace, web } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Reader', access: 'read', toolProfile: 'developer', projectIds: [web.id] })
+
+    await updateAgent(db, owner.id, workspace.id, agent.id, updateAgentSchema.parse({ toolProfile: 'planning' }))
+    expect(await listAgents(db, owner.id, workspace.id)).toMatchObject([{ access: 'read', toolProfile: 'planning', projectIds: [web.id] }])
+    expect(await resolveApiToken(db, agent.token)).toMatchObject({ scopes: ['read'], toolProfile: 'planning' })
+
+    await updateAgent(db, owner.id, workspace.id, agent.id, updateAgentSchema.parse({ access: 'contribute' }))
+    expect(await listAgents(db, owner.id, workspace.id)).toMatchObject([{ access: 'contribute', toolProfile: 'planning', projectIds: [web.id] }])
+    expect(await resolveApiToken(db, agent.token)).toMatchObject({ toolProfile: 'planning' })
   })
 
   it('needs member role to create an agent, and projects visible to its creator', async () => {
