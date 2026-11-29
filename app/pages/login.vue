@@ -56,7 +56,7 @@ const fields = computed<AuthFormField[]>(() => [
   { name: 'email', type: 'email', label: t('common.email'), icon: 'i-lucide-at-sign', size: 'xl', variant: 'subtle', required: true },
   { name: 'password', type: 'password', label: t('common.password'), icon: 'i-lucide-lock-keyhole', size: 'xl', variant: 'subtle', required: true }
 ])
-const formUi = { header: 'text-start', title: 'font-display text-3xl', root: 'gap-6', providers: 'gap-2' }
+const formUi = { header: 'text-start', title: 'font-display text-2xl', root: 'gap-6', providers: 'gap-2' }
 const submit = computed(() => ({ size: 'xl' as const, color: 'secondary' as const, trailingIcon: 'i-lucide-arrow-right', class: 'shadow-lg shadow-secondary/30', ui: { label: 'grow ps-5 text-center' } }))
 
 async function onSubmit(event: FormSubmitEvent<LoginInput>) {
@@ -175,9 +175,9 @@ async function onCode(event: FormSubmitEvent<TwoFactorCodeInput>) {
         :scale="0.95"
         class-name="relative lg:col-span-4 lg:col-start-9"
       >
-        <div class="group relative">
+        <div class="group relative mx-auto w-full max-w-[22rem] lg:me-0">
           <div class="absolute inset-0 translate-x-2 translate-y-3 rotate-3 rounded-[2rem] opacity-90 transition-transform duration-500 group-focus-within:rotate-0 group-hover:rotate-5" :class="look.backdrop" aria-hidden="true" />
-          <div class="relative rounded-[2rem] bg-default/90 p-8 font-sans shadow-2xl ring-1 shadow-secondary/20 ring-default backdrop-blur-xl">
+          <div class="relative rounded-[2rem] bg-default/90 p-7 font-sans shadow-2xl ring-1 shadow-secondary/20 ring-default backdrop-blur-xl">
             <UAuthForm
               v-if="needsCode"
               :ui="formUi"
