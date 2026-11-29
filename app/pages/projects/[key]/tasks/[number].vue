@@ -28,7 +28,6 @@ const { status, remove } = useTasks(() => props.project.id)
 const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
 const { following, setFollowing } = useTaskFollow(() => task.value?.id)
-const { run } = useToastAction()
 
 const { record } = useFavorites()
 watch(() => task.value?.id, (id) => {
