@@ -28,7 +28,7 @@ export async function listProjects(db: Db, actorId: string, workspaceId: string,
     .from(projects)
     .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actorId)))
     .where(and(eq(projects.workspaceId, workspaceId), visible(projects.id), options.includeArchived ? undefined : isNull(projects.archivedAt)))
-    .orderBy(asc(projects.name))
+    .orderBy(asc(projects.name), asc(projects.key))
   return rows.map(({ projectRole, ...project }) => ({ ...project, role: role === 'guest' || hasRole(role, 'admin') ? role : projectRole ?? role }))
 }
 
@@ -109,7 +109,7 @@ export async function listProjectMembers(db: Db, actorId: string, workspaceId: s
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
     .where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.projectId, projectId)))
-    .orderBy(asc(users.name))
+    .orderBy(asc(users.name), asc(users.email))
 }
 
 /** Project role of a workspace member or viewer: it replaces their workspace role on this project. */
