@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import type { ApiAuth } from '../services/tokens'
 import { handleMcpMessage } from './mcp'
-import { createProject } from './operations'
+import { addRetroCard, createCycle, createProject } from './operations'
+import { setRetroHidden } from '../services/retros'
+import { listCycles } from '../services/planning'
 
 const db = useTestDb()
 
@@ -50,6 +52,21 @@ describe('mcp', () => {
     const deleted = await call(auth, 'delete_task', { ref: 'BAL-1' }) as { result: { content: { text: string }[] } }
     expect(JSON.parse(deleted.result.content[0]!.text)).toEqual({ deleted: 'BAL-1' })
     expect(await call(auth, 'get_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
+  })
+
+  it('reads a hidden retrospective without the text of the cards of others', async () => {
+    const auth = await setup()
+    const member = await addTestMember(db, auth.workspaceId, 'member')
+    await createCycle(db, auth, 'BAL', { name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14' })
+    const [cycle] = await listCycles(db, auth.userId, auth.workspaceId)
+    await setRetroHidden(db, auth.userId, auth.workspaceId, cycle!.id, true)
+    await addRetroCard(db, { ...auth, userId: member.id, role: 'member' }, 'BAL', 'Sprint 1', { column: 'good', text: 'Secret praise' })
+    await call(auth, 'add_retro_card', { key: 'BAL', name: 'Sprint 1', column: 'action', text: 'Ship smaller' })
+
+    const response = await call(auth, 'get_retro', { key: 'BAL', name: 'Sprint 1' }) as { result: { content: { text: string }[] } }
+    const text = response.result.content[0]!.text
+    expect(text).not.toContain('Secret praise')
+    expect(JSON.parse(text)).toMatchObject({ hidden: true, good: [{ author: member.email }], action: [{ text: 'Ship smaller' }] })
   })
 
   it('reports errors as tool results', async () => {

@@ -5,7 +5,7 @@ import type {
 } from '#shared/schemas/planning'
 import type { Db } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
-import { requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
+import { notFound, requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
@@ -13,7 +13,7 @@ import { gitlabReleaseLinks } from './gitlab-releases'
 type Progress = { total: number, done: number }
 
 /** Role check on a project, or on the workspace for shared cycles. */
-async function requireOn(db: Db, actorId: string, workspaceId: string, projectId: string | null | undefined, minimum: Role) {
+export async function requireOn(db: Db, actorId: string, workspaceId: string, projectId: string | null | undefined, minimum: Role) {
   return projectId ? requireProjectRole(db, workspaceId, projectId, actorId, minimum) : requireRole(db, workspaceId, actorId, minimum)
 }
 
@@ -98,10 +98,6 @@ export function horizonOf(item: { targetDate: string | null, finished: boolean, 
 
 function projectFilter(table: typeof milestones | typeof releases, workspaceId: string, visible: ProjectScope, projectId?: string): SQL {
   return and(eq(table.workspaceId, workspaceId), visible(table.projectId), projectId ? eq(table.projectId, projectId) : undefined)!
-}
-
-function notFound(name: string): never {
-  throw createError({ status: 404, message: `${name} not found` })
 }
 
 const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, description: milestones.description, targetDate: milestones.targetDate, closedAt: milestones.closedAt, createdAt: milestones.createdAt }

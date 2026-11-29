@@ -7,14 +7,13 @@ const props = defineProps<{ project: ProjectItem }>()
 
 const route = useRoute()
 const cycleId = String(route.params.id)
-const { t } = useI18n()
-const toast = useToast()
+const { t, d } = useI18n()
 const { run } = useToastAction()
-const { canEdit } = usePermissions()
 const { retro, addCard, updateCard, removeCard, vote, setHidden, createTask } = useRetro(cycleId)
 const { report } = usePlanningReport('cycle', cycleId)
 
-const editable = computed(() => canEdit.value && !props.project.archivedAt)
+const editable = computed(() => !!retro.value?.canEdit && !props.project.archivedAt)
+const day = (date: string) => d(new Date(`${date}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })
 const cardsOf = (column: typeof retroColumns[number]) => retro.value?.cards.filter(card => card.column === column) ?? []
 const hidden = computed({
   get: () => retro.value?.hidden ?? false,
@@ -24,12 +23,8 @@ const hidden = computed({
 const taskCard = ref<RetroCardItem>()
 
 async function submitTask(input: RetroTaskInput) {
-  try {
-    const task = await createTask(taskCard.value!.id, input)
+  if (await run(() => createTask(taskCard.value!.id, input))) {
     taskCard.value = undefined
-    toast.add({ title: t('common.taskCreated', { ref: task.taskRef }), color: 'success', actions: [{ label: t('common.open'), to: taskPath(task.taskRef) }] })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 </script>
@@ -50,7 +45,7 @@ async function submitTask(input: RetroTaskInput) {
             {{ t('retro.title', { name: retro.name }) }}
           </h1>
           <p class="text-sm text-muted">
-            {{ retro.startDate }} → {{ retro.endDate }}
+            {{ day(retro.startDate) }} → {{ day(retro.endDate) }}
           </p>
         </div>
       </div>
@@ -87,6 +82,7 @@ async function submitTask(input: RetroTaskInput) {
         :column="column"
         :cards="cardsOf(column)"
         :editable="editable"
+        :can-manage="retro.canManage"
         @add="text => run(() => addCard({ column, text }))"
         @update="(card, text) => run(() => updateCard(card.id, { text }))"
         @remove="card => run(() => removeCard(card.id))"

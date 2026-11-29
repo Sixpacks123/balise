@@ -10,8 +10,10 @@ export function useRetro(cycleId: MaybeRefOrGetter<string>) {
     key: computed(() => `retro-${workspaceId.value}-${toValue(cycleId)}`)
   })
 
+  const linkedTasks = computed(() => new Set([...retro.value?.cards ?? [], ...retro.value?.previous?.actions ?? []].flatMap(card => card.taskId ?? [])))
+
   useActivityEvents((event) => {
-    if ((event.entityType === 'retro' && event.entityId === toValue(cycleId)) || event.entityType === 'task') refresh()
+    if (event.entityType === 'retro' ? event.entityId === toValue(cycleId) : event.entityType === 'task' && linkedTasks.value.has(event.entityId)) refresh()
   })
 
   async function addCard(input: CreateRetroCardInput) {

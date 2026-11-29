@@ -21,6 +21,10 @@ export async function getMemberRole(db: Db, workspaceId: string, userId: string)
   return member?.role ?? null
 }
 
+export function notFound(name: string): never {
+  throw createError({ status: 404, message: `${name} not found` })
+}
+
 export async function requireRole(db: Db, workspaceId: string, userId: string, minimum: Role) {
   const role = await getMemberRole(db, workspaceId, userId)
   if (!role) {

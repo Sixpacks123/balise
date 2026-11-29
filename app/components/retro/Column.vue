@@ -2,7 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { RetroColumn } from '#shared/schemas/retros'
 
-const props = defineProps<{ column: RetroColumn, cards: RetroCardItem[], editable: boolean }>()
+const props = defineProps<{ column: RetroColumn, cards: RetroCardItem[], editable: boolean, canManage: boolean }>()
 const emit = defineEmits<{
   add: [text: string]
   update: [card: RetroCardItem, text: string]
@@ -13,7 +13,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const { user } = useUserSession()
-const { canManage } = usePermissions()
 
 const meta = {
   good: { icon: 'i-lucide-smile', color: 'text-success' },
@@ -45,11 +44,12 @@ function menu(card: RetroCardItem): DropdownMenuItem[] {
           draft.value = card.text ?? ''
         } }]
       : []),
-    ...(mine || canManage.value ? [{ label: t('common.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: () => emit('remove', card) }] : [])
+    ...(mine || props.canManage ? [{ label: t('common.delete'), icon: 'i-lucide-trash', color: 'error' as const, onSelect: () => emit('remove', card) }] : [])
   ]
 }
 
 const sorted = computed(() => [...props.cards].sort((a, b) => b.votes - a.votes))
+const menus = computed(() => new Map(props.cards.map(card => [card.id, menu(card)])))
 </script>
 
 <template>
@@ -106,7 +106,7 @@ const sorted = computed(() => [...props.cards].sort((a, b) => b.votes - a.votes)
               <TasksStatusBadge v-if="card.taskStatus" :status="card.taskStatus" size="sm" />
             </template>
             <UButton
-              v-else-if="column === 'action' && editable && card.text !== null && !card.taskId"
+              v-else-if="column === 'action' && editable && card.text !== null && !card.hasTask"
               :label="t('retro.createTask')"
               icon="i-lucide-list-plus"
               color="neutral"
@@ -120,11 +120,11 @@ const sorted = computed(() => [...props.cards].sort((a, b) => b.votes - a.votes)
               :color="card.voted ? 'primary' : 'neutral'"
               :variant="card.voted ? 'soft' : 'ghost'"
               size="xs"
-              :disabled="!editable"
+              :disabled="!editable || card.text === null"
               :aria-label="t('retro.vote')"
               @click="emit('vote', card)"
             />
-            <UDropdownMenu v-if="editable && menu(card).length" :items="menu(card)">
+            <UDropdownMenu v-if="editable && menus.get(card.id)?.length" :items="menus.get(card.id)">
               <UButton
                 icon="i-lucide-ellipsis"
                 color="neutral"

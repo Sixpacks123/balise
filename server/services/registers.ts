@@ -3,7 +3,7 @@ import { createError } from 'nuxt/server'
 import { riskCriticality, type CreateDecisionInput, type CreateRiskInput, type UpdateDecisionInput, type UpdateRiskInput } from '#shared/schemas/registers'
 import type { Db, Tx } from '../db'
 import { decisions, decisionTasks, milestones, projects, releases, risks, tasks } from '../db/schema'
-import { getMemberRole, requireProjectRole, type Role } from './access'
+import { getMemberRole, notFound, requireProjectRole, type Role } from './access'
 import { logActivity } from './activity'
 import { createTask } from './tasks'
 
@@ -40,10 +40,6 @@ const decisionColumns = {
 }
 
 type RiskRow = { [K in keyof typeof riskColumns]: typeof risks.$inferSelect[K] }
-
-function notFound(name: string): never {
-  throw createError({ status: 404, message: `${name} not found` })
-}
 
 /** Role on the project of a risk or decision, which answers 404 when the actor cannot see it. */
 async function requireOnEntry(db: Db, actorId: string, workspaceId: string, table: typeof risks | typeof decisions, id: string, minimum: Role) {

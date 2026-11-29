@@ -6,7 +6,7 @@ import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatus
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
-import { retroColumns } from './retros'
+import { createRetroCardSchema, retroColumns } from './retros'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
@@ -571,9 +571,14 @@ export const v1Decision = z.object({
   tasks: z.array(z.string()).describe('Task references')
 })
 
-export const v1RetroCardSchema = z.object({
-  column: z.enum(retroColumns).describe('good: went well; improve: to improve; action: what the team will do'),
-  text: z.string().trim().min(1).max(2000)
+export const v1RetroCardSchema = createRetroCardSchema.extend({
+  column: z.enum(retroColumns).describe('good: went well; improve: to improve; action: what the team will do')
+})
+
+export const v1CreatedRetroCard = z.object({
+  id: z.string(),
+  column: z.enum(retroColumns),
+  text: z.string()
 })
 
 const v1RetroCard = z.object({

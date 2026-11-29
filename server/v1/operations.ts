@@ -569,8 +569,7 @@ export async function getRetro(db: Db, auth: ApiAuth, key: string, name: string)
 
 export async function addRetroCard(db: Db, auth: ApiAuth, key: string, name: string, input: V1RetroCard) {
   const cycle = await findCycle(db, auth, key, name)
-  await retros.addRetroCard(db, auth.userId, auth.workspaceId, cycle.id, input)
-  return getRetro(db, auth, key, name)
+  return retros.addRetroCard(db, auth.userId, auth.workspaceId, cycle.id, input)
 }
 
 export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateReleaseSchema>) {
