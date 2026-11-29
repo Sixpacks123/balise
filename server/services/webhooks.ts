@@ -3,10 +3,10 @@ import { and, asc, desc, eq, inArray, lte, ne, notInArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateWebhookInput, UpdateWebhookInput } from '#shared/schemas/webhooks'
 import type { Db, Tx } from '../db'
-import { members, notifications, projects, webhookDeliveries, webhooks } from '../db/schema'
+import { members, projects, webhookDeliveries, webhooks } from '../db/schema'
 import { requireRole } from './access'
 import { logActivity } from './activity'
-import { notifyUser } from './notifications'
+import { notify } from './inbox'
 import { decryptSecret, encryptSecret } from './two-factor'
 import { assertDeliverable, postJson, signPayload, TIMEOUT_MS, type PostResult } from './webhook-http'
 
@@ -221,13 +221,7 @@ async function disableWebhook(db: Db, webhook: Webhook, reason: string) {
       .select({ userId: members.userId })
       .from(members)
       .where(and(eq(members.workspaceId, webhook.workspaceId), inArray(members.role, ['owner', 'admin'])))
-    if (admins.length) {
-      const key = `webhook_disabled:${webhook.id}:${Date.now()}`
-      await tx.insert(notifications).values(admins.map(({ userId }) => ({ workspaceId: webhook.workspaceId, userId, webhookId: webhook.id, kind: 'webhook_disabled' as const, key }))).onConflictDoNothing()
-      for (const { userId } of admins) {
-        await notifyUser(tx, webhook.workspaceId, userId)
-      }
-    }
+    await notify(tx, { workspaceId: webhook.workspaceId, actorId: null, kind: 'webhook_disabled', userIds: admins.map(row => row.userId), webhookId: webhook.id })
     await logActivity(tx, { workspaceId: webhook.workspaceId, actorId: null, entityType: 'webhook', entityId: webhook.id, action: 'disabled', data: { name: webhook.name } })
   })
   await pruneDeliveries(db, webhook.id)

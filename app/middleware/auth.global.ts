@@ -13,4 +13,10 @@ export default defineNuxtRouteMiddleware((to) => {
   if (loggedIn.value && isPublic) {
     return navigateTo('/')
   }
+  // A link from an email names its workspace: switch to it, then drop it from the URL.
+  if (loggedIn.value && typeof to.query.workspace === 'string') {
+    useCurrentWorkspaceId().value = to.query.workspace
+    const { workspace: _, ...query } = to.query
+    return navigateTo({ path: to.path, query, hash: to.hash }, { replace: true })
+  }
 })

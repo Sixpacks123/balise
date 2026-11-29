@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { parseMentions, type TunableNotificationKind } from '#shared/schemas/notifications'
+import { parseMentions, tunableNotificationKinds, type TunableNotificationKind } from '#shared/schemas/notifications'
 import type { Db, Tx } from '../db'
 import { members, notificationSettings, notifications, taskWatchers, users } from '../db/schema'
 import { getProjectRole } from './access'
 import { publishPersonalEvent } from './activity'
+
+type NotificationKind = typeof notifications.$inferSelect['kind']
 
 /** Followers are notified of the comments and status changes of a task. */
 export async function watchTask(tx: Db | Tx, workspaceId: string, taskId: string, userIds: (string | null | undefined)[]) {
@@ -41,21 +43,27 @@ export async function taskWatcherIds(tx: Db | Tx, workspaceId: string, taskId: s
 type Notice = {
   workspaceId: string
   actorId: string | null
-  kind: TunableNotificationKind
+  kind: NotificationKind
   userIds: (string | null | undefined)[]
+  /** Users told of the same event by another notice */
+  except?: string[]
+  /** Same key, same event: a user gets it once. Left out, every call is a new event. */
+  key?: string
   taskId?: string
   /** Recipients must see this project; left out for an intake request, seen by its author */
   projectId?: string
   commentId?: string
   intakeRequestId?: string
+  gitlabItemId?: string
+  webhookId?: string
 }
 
 /**
- * Notifies the members, but never the actor nor whoever turned this kind off.
+ * The one way to notify: never the actor nor whoever turned this kind off, then a personal event per recipient.
  * Returns the users notified, so that a caller can skip them for a weaker notice of the same event.
  */
 export async function notify(tx: Db | Tx, notice: Notice) {
-  let userIds = [...new Set(notice.userIds.filter((id): id is string => !!id && id !== notice.actorId))]
+  let userIds = [...new Set(notice.userIds.filter((id): id is string => !!id && id !== notice.actorId && !notice.except?.includes(id)))]
   if (notice.projectId) {
     userIds = await canSee(tx, notice.workspaceId, notice.projectId, userIds)
   }
@@ -66,24 +74,34 @@ export async function notify(tx: Db | Tx, notice: Notice) {
     .select({ userId: notificationSettings.userId, channels: notificationSettings.channels })
     .from(notificationSettings)
     .where(inArray(notificationSettings.userId, userIds))
-  const muted = new Set(settings.filter(row => row.channels[notice.kind] === 'none').map(row => row.userId))
+  const muted = new Set(settings.filter(row => isTunable(notice.kind) && row.channels[notice.kind] === 'none').map(row => row.userId))
   const recipients = userIds.filter(userId => !muted.has(userId))
   if (!recipients.length) {
     return []
   }
-  const key = `${notice.kind}:${randomUUID()}`
-  await tx.insert(notifications).values(recipients.map(userId => ({
-    workspaceId: notice.workspaceId,
-    userId,
-    kind: notice.kind,
-    key,
-    taskId: notice.taskId,
-    commentId: notice.commentId,
-    intakeRequestId: notice.intakeRequestId,
-    actorId: notice.actorId
-  })))
-  for (const userId of recipients) {
+  const key = notice.key ?? `${notice.kind}:${randomUUID()}`
+  const created = await tx
+    .insert(notifications)
+    .values(recipients.map(userId => ({
+      workspaceId: notice.workspaceId,
+      userId,
+      kind: notice.kind,
+      key,
+      taskId: notice.taskId,
+      commentId: notice.commentId,
+      intakeRequestId: notice.intakeRequestId,
+      gitlabItemId: notice.gitlabItemId,
+      webhookId: notice.webhookId,
+      actorId: notice.actorId
+    })))
+    .onConflictDoNothing()
+    .returning({ userId: notifications.userId })
+  for (const { userId } of created) {
     await publishPersonalEvent(tx, notice.workspaceId, 'notification', userId, 'created', null)
   }
-  return recipients
+  return created.map(row => row.userId)
+}
+
+function isTunable(kind: NotificationKind): kind is TunableNotificationKind {
+  return (tunableNotificationKinds as readonly string[]).includes(kind)
 }

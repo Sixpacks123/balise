@@ -2,10 +2,10 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { ApprovalDecision, ApprovalMode, ApprovalStatus, DecideApprovalInput, RequestApprovalInput } from '#shared/schemas/approvals'
 import type { Db, Tx } from '../db'
-import { agents, approvalReviewers, approvals, notifications, projects, tasks, users } from '../db/schema'
+import { agents, approvalReviewers, approvals, projects, tasks, users } from '../db/schema'
 import { getProjectRole, hasRole, requireProjectRole, requireReader } from './access'
 import { logActivity } from './activity'
-import { notifyUser } from './notifications'
+import { notify } from './inbox'
 
 async function findTask(db: Db | Tx, workspaceId: string, taskId: string) {
   const [task] = await db
@@ -51,11 +51,7 @@ async function insertRequest(tx: Tx, workspaceId: string, taskId: string, reques
     .values({ workspaceId, taskId, requestedById, message: input.message, mode: input.mode, restartOnChange: input.restartOnChange })
     .returning({ id: approvals.id })
   await tx.insert(approvalReviewers).values(input.reviewerIds.map(userId => ({ workspaceId, approvalId: row!.id, userId })))
-  await tx
-    .insert(notifications)
-    .values(input.reviewerIds.map(userId => ({ workspaceId, userId, taskId, kind: 'approval_requested' as const, key: `approval_requested:${row!.id}` })))
-    .onConflictDoNothing()
-  await Promise.all(input.reviewerIds.map(userId => notifyUser(tx, workspaceId, userId)))
+  await notify(tx, { workspaceId, actorId: requestedById, kind: 'approval_requested', userIds: input.reviewerIds, taskId, key: `approval_requested:${row!.id}` })
   return row!.id
 }
 
@@ -112,13 +108,7 @@ export async function decideApproval(db: Db, actorId: string, workspaceId: strin
       await tx.update(approvals).set({ status, resolvedAt: new Date() }).where(and(eq(approvals.id, approvalId), eq(approvals.status, 'pending')))
     }
     await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'approval_decided', data: { ref: task.ref, title: task.title, approvalId, decision: input.decision, outcome: status } })
-    if (approval.requestedById && approval.requestedById !== actorId) {
-      await tx
-        .insert(notifications)
-        .values({ workspaceId, userId: approval.requestedById, taskId: task.id, kind: 'approval_decided', key: `approval_decided:${approvalId}:${actorId}` })
-        .onConflictDoNothing()
-      await notifyUser(tx, workspaceId, approval.requestedById)
-    }
+    await notify(tx, { workspaceId, actorId, kind: 'approval_decided', userIds: [approval.requestedById], taskId: task.id, key: `approval_decided:${approvalId}:${actorId}` })
   })
   return listApprovals(db, actorId, workspaceId, task.id)
 }

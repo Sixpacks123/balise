@@ -1,16 +1,12 @@
-import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm'
+import { aliasedTable, and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or, type SQL } from 'drizzle-orm'
 import type { NotificationFilter } from '#shared/schemas/notifications'
 import { createError } from 'nuxt/server'
-import type { Db, Tx } from '../db'
+import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, intakeRequests, members, notifications, projects, reminders, taskWatchers, tasks, users, webhooks } from '../db/schema'
-import { hasRole, requireReader, requireRole } from './access'
+import { hasRole, projectScope, requireRole, type Role } from './access'
 import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
-import { watchTask } from './inbox'
-
-export function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
-  return publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
-}
+import { notify, watchTask } from './inbox'
 
 export async function listReminders(db: Db, actorId: string, workspaceId: string, taskId: string) {
   await requireRole(db, workspaceId, actorId, 'viewer')
@@ -42,9 +38,31 @@ export async function deleteReminder(db: Db, actorId: string, workspaceId: strin
 }
 
 export async function listNotifications(db: Db, actorId: string, workspaceId: string, filter: NotificationFilter = 'all') {
-  const { role, visible } = await requireReader(db, workspaceId, actorId)
+  const role = await requireRole(db, workspaceId, actorId, 'viewer')
+  const rows = await selectVisibleNotifications(db, workspaceId, actorId, role, undefined, and(
+    filter === 'unread' ? isNull(notifications.readAt) : undefined,
+    filter === 'mentions' ? eq(notifications.kind, 'mentioned') : undefined
+  ))
+    .orderBy(desc(notifications.createdAt))
+    .limit(100)
+  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, intakeTitle, intakeStatus, webhookName, ...row }) => ({
+    ...row,
+    webhook: webhookName,
+    ref: number === null ? null : `${projectKey}-${number}`,
+    mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey },
+    intake: intakeTitle === null ? null : { title: intakeTitle, status: intakeStatus! }
+  }))
+}
+
+/**
+ * The notifications a user may still see: about a project visible to them, about a webhook for admins,
+ * or about an intake request without its task for its author.
+ * Shared by the inbox and the email job, so that nothing reaches someone who lost access.
+ */
+export function selectVisibleNotifications(db: Db, workspaceId: string, userId: string, role: Role, ids?: string[], where?: SQL) {
+  const visible = projectScope(db, workspaceId, userId, role)
   const actor = aliasedTable(users, 'actor')
-  const rows = await db
+  return db
     .select({
       id: notifications.id,
       kind: notifications.kind,
@@ -74,25 +92,15 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .leftJoin(actor, eq(actor.id, notifications.actorId))
     .where(and(
       eq(notifications.workspaceId, workspaceId),
-      eq(notifications.userId, actorId),
-      // An intake request without its task is shown to its author only, a webhook to the admins; anything else needs its project to be visible.
+      eq(notifications.userId, userId),
+      ids ? inArray(notifications.id, ids) : undefined,
       or(
         and(isNotNull(intakeRequests.id), isNull(tasks.id)),
         hasRole(role, 'admin') ? isNotNull(webhooks.id) : undefined,
         and(isNotNull(projects.id), visible(projects.id))
       ),
-      filter === 'unread' ? isNull(notifications.readAt) : undefined,
-      filter === 'mentions' ? eq(notifications.kind, 'mentioned') : undefined
+      where
     ))
-    .orderBy(desc(notifications.createdAt))
-    .limit(100)
-  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, intakeTitle, intakeStatus, webhookName, ...row }) => ({
-    ...row,
-    webhook: webhookName,
-    ref: number === null ? null : `${projectKey}-${number}`,
-    mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey },
-    intake: intakeTitle === null ? null : { title: intakeTitle, status: intakeStatus! }
-  }))
 }
 
 /** Marks the given notifications read, or all of them. */
@@ -119,15 +127,8 @@ export async function sendReminders(db: Db, now = new Date()) {
   for (const reminder of due) {
     await db.transaction(async (tx) => {
       await tx.update(reminders).set({ sentAt: now }).where(and(eq(reminders.workspaceId, reminder.workspaceId), eq(reminders.id, reminder.id)))
-      const created = await tx
-        .insert(notifications)
-        .values({ workspaceId: reminder.workspaceId, userId: reminder.userId, taskId: reminder.taskId, kind: 'reminder', key: `reminder:${reminder.id}` })
-        .onConflictDoNothing()
-        .returning({ id: notifications.id })
-      if (created.length) {
-        sent++
-        await notifyUser(tx, reminder.workspaceId, reminder.userId)
-      }
+      const created = await notify(tx, { workspaceId: reminder.workspaceId, actorId: null, kind: 'reminder', userIds: [reminder.userId], taskId: reminder.taskId, key: `reminder:${reminder.id}` })
+      sent += created.length
     })
   }
 
@@ -140,15 +141,8 @@ export async function sendReminders(db: Db, now = new Date()) {
     .where(and(inArray(tasks.dueDate, [isoDate(now), tomorrow]), notInArray(tasks.status, ['done', 'canceled'])))
   for (const task of dueSoon) {
     await db.transaction(async (tx) => {
-      const created = await tx
-        .insert(notifications)
-        .values({ workspaceId: task.workspaceId, userId: task.assigneeId!, taskId: task.id, kind: 'due', key: `due:${task.id}:${task.dueDate}` })
-        .onConflictDoNothing()
-        .returning({ id: notifications.id })
-      if (created.length) {
-        sent++
-        await notifyUser(tx, task.workspaceId, task.assigneeId!)
-      }
+      const created = await notify(tx, { workspaceId: task.workspaceId, actorId: null, kind: 'due', userIds: [task.assigneeId], taskId: task.id, key: `due:${task.id}:${task.dueDate}` })
+      sent += created.length
     })
   }
   return sent

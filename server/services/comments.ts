@@ -48,10 +48,10 @@ export async function addComment(db: Db, actorId: string, workspaceId: string, t
 }
 
 /** Writes a comment whose rights the caller has checked, in the caller's transaction. */
-export async function insertComment(tx: Tx, actorId: string, workspaceId: string, task: { id: string, ref: string, projectId: string }, body: string) {
+export async function insertComment(tx: Tx, actorId: string, workspaceId: string, task: { id: string, ref: string, projectId: string }, body: string, except: string[] = []) {
   const [row] = await tx.insert(comments).values({ workspaceId, taskId: task.id, authorId: actorId, body }).returning({ id: comments.id })
   await logActivity(tx, { workspaceId, actorId, entityType: 'comment', entityId: row!.id, action: 'created', data: { taskId: task.id, ref: task.ref } })
-  await noticeComment(tx, actorId, workspaceId, task, row!.id, body)
+  await noticeComment(tx, actorId, workspaceId, task, row!.id, body, except)
   await queueTaskPush(tx, workspaceId, task.id)
   return row!.id
 }
@@ -91,8 +91,8 @@ export async function deleteComment(db: Db, actorId: string, workspaceId: string
 }
 
 /** Mentioned members are told and follow the task; the other followers learn of the comment. Also used for comments from GitLab. */
-export async function noticeComment(tx: Tx, actorId: string | null, workspaceId: string, task: { id: string, projectId: string }, commentId: string, body: string) {
-  const base = { workspaceId, actorId, taskId: task.id, projectId: task.projectId, commentId }
+export async function noticeComment(tx: Tx, actorId: string | null, workspaceId: string, task: { id: string, projectId: string }, commentId: string, body: string, except: string[] = []) {
+  const base = { workspaceId, actorId, taskId: task.id, projectId: task.projectId, commentId, except }
   const mentioned = await mentionedMembers(tx, workspaceId, task.projectId, body)
   const watchers = await taskWatcherIds(tx, workspaceId, task.id)
   await watchTask(tx, workspaceId, task.id, mentioned)

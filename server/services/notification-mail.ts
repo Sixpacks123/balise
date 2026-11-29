@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { aliasedTable, and, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { tunableNotificationKinds, type NotificationSettingsInput } from '#shared/schemas/notifications'
 import type { Db } from '../db'
-import { intakeRequests, notifications, notificationSettings, projects, tasks, users } from '../db/schema'
+import { notifications, notificationSettings, users, workspaces } from '../db/schema'
+import { getMemberRole } from './access'
+import { selectVisibleNotifications } from './notifications'
 
 type Locale = 'en' | 'fr'
 type Kind = typeof notifications.$inferSelect['kind']
@@ -104,54 +106,42 @@ export async function saveNotificationSettings(db: Db, userId: string, input: No
   return getNotificationSettings(db, userId)
 }
 
-const actors = aliasedTable(users, 'actors')
+type Item = Awaited<ReturnType<typeof selectVisibleNotifications>>[number]
+type Recipient = { userId: string, email: string, locale: Locale }
+type Group = { userId: string, workspaceId: string, ids: string[] }
 
-function describe(db: Db, ids: string[]) {
-  return db
-    .select({
-      id: notifications.id,
-      userId: notifications.userId,
-      kind: notifications.kind,
-      actorName: actors.name,
-      taskNumber: tasks.number,
-      taskTitle: tasks.title,
-      projectKey: projects.key,
-      intakeTitle: intakeRequests.title
-    })
-    .from(notifications)
-    .leftJoin(tasks, eq(tasks.id, notifications.taskId))
-    .leftJoin(projects, eq(projects.id, tasks.projectId))
-    .leftJoin(intakeRequests, eq(intakeRequests.id, notifications.intakeRequestId))
-    .leftJoin(actors, eq(actors.id, notifications.actorId))
-    .where(inArray(notifications.id, ids))
-    .orderBy(notifications.createdAt)
+/** Links carry the workspace, so that the app switches to it before opening the page. */
+function appLink(config: MailConfig, path: string, workspaceId: string) {
+  const url = new URL(path, config.appUrl)
+  url.searchParams.set('workspace', workspaceId)
+  return url.toString()
 }
 
-type Item = Awaited<ReturnType<typeof describe>>[number]
-type Recipient = { userId: string, email: string, locale: Locale }
-
-function line(locale: Locale, item: Item, appUrl: string) {
+function line(config: MailConfig, locale: Locale, item: Item, workspaceId: string) {
   const t = texts[locale]
   const what = t[item.kind].replace('{actor}', item.actorName ?? t.someone)
-  if (item.projectKey && item.taskNumber !== null) {
-    const ref = `${item.projectKey}-${item.taskNumber}`
-    return `- ${what}: ${ref} ${item.taskTitle}\n  ${new URL(`/projects/${item.projectKey}/tasks/${item.taskNumber}`, appUrl)}`
+  if (item.projectKey && item.number !== null) {
+    return `- ${what}: ${item.projectKey}-${item.number} ${item.title}\n  ${appLink(config, `/projects/${item.projectKey}/tasks/${item.number}`, workspaceId)}`
   }
-  return `- ${what}${item.intakeTitle ? `: ${item.intakeTitle}` : ''}`
+  if (item.mergeRequestIid !== null) {
+    return `- ${what}: !${item.mergeRequestIid} ${item.mergeRequestTitle}\n  ${item.mergeRequestUrl}`
+  }
+  const about = item.intakeTitle ?? item.webhookName
+  return `- ${what}${about ? `: ${about}` : ''}`
 }
 
-function compose(config: MailConfig, recipient: Recipient, items: Item[], heading: 'immediate' | 'digest'): NotificationMail {
+function compose(config: MailConfig, recipient: Recipient, workspace: { id: string, name: string }, items: Item[], heading: 'immediate' | 'digest'): NotificationMail {
   const t = texts[recipient.locale]
   const title = t[heading].replace('{count}', String(items.length))
   return {
     to: recipient.email,
-    subject: `${config.instanceName}: ${title}`,
+    subject: `${config.instanceName} · ${workspace.name}: ${title}`,
     text: [
-      title,
+      `${workspace.name}: ${title}`,
       '',
-      ...items.map(item => line(recipient.locale, item, config.appUrl)),
+      ...items.map(item => line(config, recipient.locale, item, workspace.id)),
       '',
-      `${t.open}: ${new URL('/inbox', config.appUrl)}`,
+      `${t.open}: ${appLink(config, '/inbox', workspace.id)}`,
       `${t.unsubscribe}: ${unsubscribeUrl(config, recipient.userId)}`
     ].join('\n')
   }
@@ -169,17 +159,32 @@ async function recipients(db: Db, userIds: string[]) {
   return new Map(rows.map(row => [row.userId, row]))
 }
 
-function byUser(items: Item[]) {
-  const groups = new Map<string, Item[]>()
-  for (const item of items) {
-    groups.set(item.userId, [...groups.get(item.userId) ?? [], item])
+function byUserAndWorkspace(rows: { id: string, userId: string, workspaceId: string }[]) {
+  const groups = new Map<string, Group>()
+  for (const row of rows) {
+    const key = `${row.userId}:${row.workspaceId}`
+    const group = groups.get(key) ?? { userId: row.userId, workspaceId: row.workspaceId, ids: [] }
+    group.ids.push(row.id)
+    groups.set(key, group)
   }
-  return groups
+  return [...groups.values()]
 }
 
+/** What the inbox of the member would show among the claimed notifications: nothing once they left the workspace or lost the project. */
+async function visibleItems(db: Db, group: Group) {
+  const role = await getMemberRole(db, group.workspaceId, group.userId)
+  if (!role) {
+    return []
+  }
+  return selectVisibleNotifications(db, group.workspaceId, group.userId, role, group.ids).orderBy(notifications.createdAt)
+}
+
+const claimedColumns = { id: notifications.id, userId: notifications.userId, workspaceId: notifications.workspaceId }
+
 /**
- * The emails due now: one per user for the notifications of a kind set to email, then the digests.
- * Each notification and each digest is claimed before it is returned, so that two runs never send it twice.
+ * The emails due now: one per user and workspace for the notifications of a kind set to email, then the digests.
+ * Each notification and each digest is claimed before it is returned, so that two runs never send it twice;
+ * a claimed notification the member can no longer see stays claimed and is never sent.
  */
 export async function collectNotificationEmails(db: Db, config: MailConfig, now = new Date()) {
   const due = db
@@ -195,7 +200,7 @@ export async function collectNotificationEmails(db: Db, config: MailConfig, now 
     ))
     .limit(500)
     .for('update', { of: notifications, skipLocked: true })
-  const claimed = await db.update(notifications).set({ emailedAt: now }).where(inArray(notifications.id, due)).returning({ id: notifications.id })
+  const claimed = await db.update(notifications).set({ emailedAt: now }).where(inArray(notifications.id, due)).returning(claimedColumns)
 
   const digests = await db
     .update(notificationSettings)
@@ -219,21 +224,24 @@ export async function collectNotificationEmails(db: Db, config: MailConfig, now 
           inArray(notifications.userId, digests.map(row => row.userId)),
           gt(notifications.createdAt, new Date(now.getTime() - DIGEST_WINDOW_MS))
         ))
-        .returning({ id: notifications.id })
+        .returning(claimedColumns)
     : []
 
-  const [immediate, summary] = await Promise.all([
-    claimed.length ? describe(db, claimed.map(row => row.id)) : [],
-    digested.length ? describe(db, digested.map(row => row.id)) : []
-  ])
-  const people = await recipients(db, [...new Set([...immediate, ...summary].map(item => item.userId))])
+  const groups = [
+    ...byUserAndWorkspace(claimed).map(group => ({ ...group, heading: 'immediate' as const })),
+    ...byUserAndWorkspace(digested).map(group => ({ ...group, heading: 'digest' as const }))
+  ]
+  const people = await recipients(db, [...new Set(groups.map(group => group.userId))])
+  const workspaceIds = [...new Set(groups.map(group => group.workspaceId))]
+  const names = new Map(workspaceIds.length
+    ? (await db.select({ id: workspaces.id, name: workspaces.name }).from(workspaces).where(inArray(workspaces.id, workspaceIds))).map(row => [row.id, row.name])
+    : [])
   const mails: NotificationMail[] = []
-  for (const [heading, items] of [['immediate', immediate], ['digest', summary]] as const) {
-    for (const [userId, group] of byUser(items)) {
-      const recipient = people.get(userId)
-      if (recipient) {
-        mails.push(compose(config, recipient, group, heading))
-      }
+  for (const group of groups) {
+    const recipient = people.get(group.userId)
+    const items = recipient ? await visibleItems(db, group) : []
+    if (recipient && items.length) {
+      mails.push(compose(config, recipient, { id: group.workspaceId, name: names.get(group.workspaceId)! }, items, group.heading))
     }
   }
   return mails
