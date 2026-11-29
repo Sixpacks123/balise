@@ -522,7 +522,8 @@
       "reset": "Réinitialiser les colonnes"
     },
     "trashed": "Tâche mise à la corbeille | {count} tâches mises à la corbeille",
-    "statusChanged": "Statut passé à {status}"
+    "statusChanged": "Statut passé à {status}",
+    "undoStale": "Le statut a changé entre-temps : rien à annuler"
   },
   "gitlab": {
     "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",

@@ -10,7 +10,8 @@ import { addComment, listComments } from './comments'
 import { exportRoadmapMarkdown, exportSelectedTasks } from './exports'
 import { createLabel } from './labels'
 import { createMilestone } from './planning'
-import { createProject } from './projects'
+import { listActivity } from './activity'
+import { createProject, updateProject } from './projects'
 import { search } from './search'
 import { listTaskRelations, relateTasks } from './task-relations'
 import { createTask, deleteTask, deleteTasks, getTask, getTaskByRef, listTasks, updateTask } from './tasks'
@@ -173,6 +174,20 @@ describe('trash', () => {
     await purgeTask(db, owner.id, workspace.id, task.id)
     expect(await db.select().from(tasks).where(eq(tasks.id, task.id))).toEqual([])
     expect(await actions(workspace.id, task.id)).toEqual(['created', 'deleted', 'restored', 'deleted', 'purged'])
+  })
+
+  it('keeps the history of a purged task of a private project hidden from non-members', async () => {
+    const { owner, workspace, project, create } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const task = await create('Secret plan')
+    await addComment(db, owner.id, workspace.id, task.id, 'Hush')
+    await updateProject(db, owner.id, workspace.id, project.id, { isPrivate: true })
+    await deleteTask(db, owner.id, workspace.id, task.id)
+    await purgeTask(db, owner.id, workspace.id, task.id)
+
+    const visible = await listActivity(db, member.id, workspace.id, { limit: 50 })
+    expect(visible.filter(entry => entry.entityType === 'task' || entry.entityType === 'comment')).toEqual([])
+    expect((await listActivity(db, owner.id, workspace.id, { limit: 50 })).filter(entry => entry.entityId === task.id).map(entry => entry.action)).toContain('purged')
   })
 
   it('purges tasks deleted before the retention period, with their subtasks and comments', async () => {

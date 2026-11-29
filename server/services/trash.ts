@@ -111,7 +111,7 @@ export async function restoreTasks(db: Db, actorId: string, workspaceId: string,
 }
 
 /** Each task goes with the subtasks deleted with it. A subtask deleted on its own before stays in the trash, detached. */
-async function purgeRows(tx: Tx, actorId: string | null, workspaceId: string, rows: Pick<TrashedRow, 'id' | 'projectKey' | 'deletedAt'>[]) {
+async function purgeRows(tx: Tx, actorId: string | null, workspaceId: string, rows: Pick<TrashedRow, 'id' | 'projectId' | 'projectKey' | 'deletedAt'>[]) {
   let purged = 0
   for (const row of rows) {
     const deleted = await tx
@@ -119,7 +119,7 @@ async function purgeRows(tx: Tx, actorId: string | null, workspaceId: string, ro
       .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.deletedAt, row.deletedAt!), or(eq(tasks.id, row.id), eq(tasks.parentId, row.id))))
       .returning({ id: tasks.id, number: tasks.number, title: tasks.title })
     for (const task of deleted) {
-      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'purged', data: { ref: ref({ projectKey: row.projectKey, number: task.number }), title: task.title } })
+      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'purged', data: { ref: ref({ projectKey: row.projectKey, number: task.number }), title: task.title, projectId: row.projectId } })
     }
     purged += deleted.length
   }
@@ -136,7 +136,7 @@ export async function purgeTask(db: Db, actorId: string, workspaceId: string, ta
 // No workspace filter: the purge job acts for no user, on every workspace.
 export async function purgeTrash(db: Db, retentionDays: number) {
   const expired = await db
-    .select({ id: tasks.id, workspaceId: tasks.workspaceId, projectKey: projects.key, deletedAt: tasks.deletedAt })
+    .select({ id: tasks.id, workspaceId: tasks.workspaceId, projectId: tasks.projectId, projectKey: projects.key, deletedAt: tasks.deletedAt })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .where(lt(tasks.deletedAt, new Date(Date.now() - retentionDays * day)))

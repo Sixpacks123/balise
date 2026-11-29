@@ -67,6 +67,7 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
       offerUndo(t('tasks.statusChanged', { status: statusMeta[status].label }), async () => {
         const current = tasks.value.find(item => item.id === task.id)
         if (current?.status !== status) {
+          toast.add({ title: t('tasks.undoStale'), color: 'info' })
           return
         }
         const back: TaskChanges = { status: before.status, ...(changes.position !== undefined && { position: before.position }) }

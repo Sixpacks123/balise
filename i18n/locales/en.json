@@ -522,7 +522,8 @@
       "reset": "Reset columns"
     },
     "trashed": "Task moved to the trash | {count} tasks moved to the trash",
-    "statusChanged": "Status changed to {status}"
+    "statusChanged": "Status changed to {status}",
+    "undoStale": "The status changed in the meantime: nothing to undo"
   },
   "gitlab": {
     "description": "Link this project to a GitLab project to follow its issues, merge requests, pipelines, tags and releases. An admin can then turn on two-way sync.",
