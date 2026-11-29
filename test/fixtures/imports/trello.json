@@ -1,0 +1,21 @@
+{
+  "id": "board1",
+  "name": "Roadmap",
+  "lists": [
+    { "id": "l1", "name": "To Do", "closed": false, "pos": 1 },
+    { "id": "l2", "name": "Doing", "closed": false, "pos": 2 },
+    { "id": "l3", "name": "Old ideas", "closed": true, "pos": 3 }
+  ],
+  "labels": [
+    { "id": "g1", "name": "Feature", "color": "green" },
+    { "id": "r1", "name": "", "color": "red" }
+  ],
+  "cards": [
+    { "id": "c1", "name": "Calendar view", "desc": "Month and week", "idList": "l1", "idLabels": ["g1"], "due": "2026-12-20T17:00:00.000Z", "closed": false, "idMembers": [] },
+    { "id": "c2", "name": "Fix the sync", "desc": "", "idList": "l2", "idLabels": ["r1"], "due": null, "closed": false, "idMembers": [] },
+    { "id": "c3", "name": "Archived card", "desc": "", "idList": "l1", "idLabels": [], "due": null, "closed": true, "idMembers": [] },
+    { "id": "c4", "name": "In an archived list", "desc": "", "idList": "l3", "idLabels": [], "due": null, "closed": false, "idMembers": [] }
+  ],
+  "checklists": [],
+  "actions": []
+}

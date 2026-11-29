@@ -1,0 +1,6 @@
+Summary,Issue key,Issue id,Issue Type,Status,Priority,Assignee,Reporter,Created,Due date,Labels,Labels,Description
+Login fails on Safari,WEB-12,10012,Bug,In Progress,Highest,Jane Doe,John Roe,02/Nov/26 9:14 AM,15/Dec/26 12:00 AM,bug,frontend,"Steps:
+1. Open Safari
+2. Log in"
+Dark mode,WEB-13,10013,Story,To Do,Lowest,,John Roe,03/Nov/26 10:00 AM,,ui,,
+Old spike,WEB-14,10014,Task,Won't Do,Medium,,John Roe,04/Nov/26 10:00 AM,,,,

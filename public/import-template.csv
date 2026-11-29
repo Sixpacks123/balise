@@ -1,0 +1,3 @@
+Title,Description,Status,Priority,Assignee,Due date,Labels
+Set up the staging server,"Docker, then the reverse proxy",In progress,High,,2026-12-15,"infra, ops"
+Write the onboarding guide,,Todo,Medium,,,docs

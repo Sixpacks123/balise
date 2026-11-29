@@ -1210,6 +1210,43 @@
       "none": "Aucun responsable"
     }
   },
+  "taskImport": {
+    "title": "Importer des tâches",
+    "description": "Créer des tâches dans ce projet depuis un fichier CSV, ou un export de Jira, Plane ou Trello. Les labels manquants sont créés, les assignés sont retrouvés par leur email.",
+    "source": "Source",
+    "sources": {
+      "csv": "Fichier CSV",
+      "jira": "Jira (export CSV)",
+      "plane": "Plane (export CSV)",
+      "trello": "Trello (export JSON d'un tableau)"
+    },
+    "template": "Télécharger le modèle CSV",
+    "file": "Déposer le fichier ici",
+    "fileHelp": "Jusqu'à 2 000 tâches. Rien n'est créé avant l'import.",
+    "notImported": "Non importé",
+    "statusOf": "Statut « {value} »",
+    "priorityOf": "Priorité « {value} »",
+    "summary": {
+      "tasks": "Aucune tâche à importer | {count} tâche à importer | {count} tâches à importer",
+      "skipped": "{count} ligne en erreur sera ignorée | {count} lignes en erreur seront ignorées",
+      "ignored": "{count} carte archivée sera ignorée | {count} cartes archivées seront ignorées",
+      "newLabels": "Nouveaux labels : {labels}"
+    },
+    "row": "Ligne",
+    "firstRows": "{count} premières lignes affichées, celles qui posent problème d'abord.",
+    "issues": {
+      "title": "Problèmes",
+      "missingTitle": "Pas de titre",
+      "titleTooLong": "Titre de plus de 300 caractères",
+      "descriptionTooLong": "Description de plus de 20 000 caractères",
+      "unknownAssignee": "Assigné introuvable, laissé non assigné",
+      "invalidDueDate": "Échéance non reconnue, ignorée",
+      "labelTooLong": "Label de plus de 50 caractères, ignoré",
+      "tooManyLabels": "Plus de 20 labels, les 20 premiers sont gardés"
+    },
+    "import": "Importer | Importer {count} tâche | Importer {count} tâches",
+    "done": "Aucune tâche importée | {count} tâche importée | {count} tâches importées"
+  },
   "epics": {
     "new": "Nouvel epic",
     "create": "Créer l’epic",
