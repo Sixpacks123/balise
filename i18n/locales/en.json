@@ -192,7 +192,8 @@
     "pipeline_failed": "The pipeline of your merge request failed",
     "agent_submitted": "An agent finished it, ready for your review",
     "approval_requested": "Your approval is requested",
-    "approval_decided": "An approver decided"
+    "approval_decided": "An approver decided",
+    "webhook_disabled": "Disabled after repeated failures. Check the URL, then turn it back on."
   },
   "userMenu": {
     "theme": "Theme",
@@ -276,6 +277,13 @@
       "created": "{actor} sent the request {title}",
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
+    },
+    "webhook": {
+      "created": "{actor} created webhook {name}",
+      "updated": "{actor} updated webhook {name}",
+      "deleted": "{actor} deleted webhook {name}",
+      "secret_renewed": "{actor} renewed the secret of webhook {name}",
+      "disabled": "Webhook {name} was disabled after repeated failures"
     }
   },
   "projects": {
@@ -946,7 +954,8 @@
       "labels": "Labels",
       "tokens": "API tokens",
       "calendar": "Calendar",
-      "agents": "Agents"
+      "agents": "Agents",
+      "webhooks": "Webhooks"
     },
     "general": {
       "title": "Workspace",
@@ -1083,6 +1092,46 @@
       "pickProject": "Pick a project",
       "lastUsed": "last read {date}",
       "neverUsed": "never read yet"
+    },
+    "webhooks": {
+      "description": "Send Balise events to n8n, Teams or your own script: a signed JSON POST for each event.",
+      "create": "New webhook",
+      "edit": "Edit webhook",
+      "formDescription": "Balise sends a POST to this URL for each chosen event. Private addresses are refused.",
+      "eventsLabel": "Events",
+      "projectsHint": "Leave empty to cover every project.",
+      "allProjects": "All projects",
+      "events": {
+        "task_created": "Task created",
+        "task_updated": "Task updated",
+        "task_done": "Task done",
+        "task_deleted": "Task deleted",
+        "comment_created": "Comment added",
+        "release_released": "Release published"
+      },
+      "ping": "Test",
+      "empty": "No webhook yet.",
+      "adminsOnly": "Only admins manage webhooks.",
+      "copySecret": "Copy the signing secret now: it will not be shown again. Check the X-Balise-Signature header with it.",
+      "disabled": "Disabled after failures",
+      "enabled": "Enabled",
+      "summary": "{count} event | {count} events",
+      "deliveries": "Deliveries",
+      "renewSecret": "New secret",
+      "actions": "Actions",
+      "deliveriesDescription": "The last 50 deliveries. Click one to see what was sent.",
+      "test": "Send a test",
+      "refresh": "Refresh",
+      "resend": "Resend",
+      "noDeliveries": "Nothing sent yet.",
+      "duration": "{ms} ms",
+      "attempts": "{count} attempts",
+      "nextAttempt": "next attempt {date}",
+      "status": {
+        "success": "Sent",
+        "pending": "Pending",
+        "failed": "Failed"
+      }
     },
     "toolProfile": {
       "label": "MCP tools",
