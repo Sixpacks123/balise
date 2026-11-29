@@ -18,7 +18,8 @@ const icons: Record<NotificationItem['kind'], string> = {
   meeting_invited: 'i-lucide-users-round',
   meeting_soon: 'i-lucide-alarm-clock',
   approval_requested: 'i-lucide-stamp',
-  approval_decided: 'i-lucide-badge-check'
+  approval_decided: 'i-lucide-badge-check',
+  webhook_disabled: 'i-lucide-webhook-off'
 }
 
 function describe(notification: NotificationItem) {
@@ -28,12 +29,14 @@ function describe(notification: NotificationItem) {
 }
 
 function heading(notification: NotificationItem) {
+  if (notification.webhook) return notification.webhook
   if (notification.mergeRequest) return `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
   if (notification.meeting) return `${notification.meeting.projectKey} · ${notification.meeting.title}`
   return `${notification.ref} ${notification.title}`
 }
 
 function target(notification: NotificationItem) {
+  if (notification.webhook) return '/settings/webhooks'
   if (notification.mergeRequest) return notification.mergeRequest.url
   if (notification.meeting) return `/projects/${notification.meeting.projectKey}/meetings?meeting=${notification.meeting.id}`
   return taskPath(notification.ref!)
