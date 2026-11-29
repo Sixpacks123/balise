@@ -72,11 +72,11 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
   const [labelLinks, releaseLinks, blockedBy, blocks, approval] = ids.length
     ? await Promise.all([
         db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels)
-          .innerJoin(labels, eq(labels.id, taskLabels.labelId))
+          .innerJoin(labels, and(eq(labels.id, taskLabels.labelId), eq(labels.workspaceId, workspaceId)))
           .where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids)))
           .orderBy(asc(labels.name), asc(labels.id)),
         db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases)
-          .innerJoin(releases, eq(releases.id, taskReleases.releaseId))
+          .innerJoin(releases, and(eq(releases.id, taskReleases.releaseId), eq(releases.workspaceId, workspaceId)))
           .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids)))
           .orderBy(asc(releases.name), asc(releases.id)),
         selectDependencies(db, workspaceId, 'blockedBy', ids, visible),
