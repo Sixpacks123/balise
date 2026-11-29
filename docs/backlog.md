@@ -109,7 +109,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.
 - **Temps réel partout** (#100) : pages encore statiques, présence, conflits d'édition, reconnexion.
 - **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3.
-- **Diagrammes Mermaid et Excalidraw** (#175) : dans les descriptions, les commentaires et les documents. Fait pour Mermaid : un bloc ` ```mermaid ` est rendu en diagramme côté client (mode `strict`), repli en texte si la syntaxe est invalide. Excalidraw attend les documents (#101).
+- **Diagrammes Mermaid et Excalidraw** (#175) : rendus dans les descriptions, les commentaires et les documents ; Mermaid d'abord (texte, compatible GitLab et MCP), Excalidraw avec #101. Demandé par Aubin le 2026-11-29. Fait pour Mermaid (PR #192) : un bloc ` ```mermaid ` est rendu en diagramme côté client (mode `strict`), repli en texte si la syntaxe est invalide.
 
 Liste complémentaire, validée par Aubin le 2026-11-28 :
 
@@ -121,7 +121,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Page publique en lecture** (#109) : roadmap ou release partagée par lien, champs limités.
 - **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus. Fait : formulaire par workspace ou par projet, sans champs supplémentaires ni pièces jointes (pas encore de documents).
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
-- **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF.
+- **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF. Fait (PR #165) : paramètres du workspace, API v1, historique des 50 derniers envois, désactivation après 5 échecs avec notification aux admins.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).
@@ -148,6 +148,22 @@ Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.
 Demandé par Aubin le 2026-11-28, ❓ à discuter : Aubin n'est pas sûr de garder cette direction.
 
 - **Piloter les agents de code** (#150) ❓ : tokens d'agent avec nom et badge, garde-fous par token (outils, projets, jamais de merge), `start_task` et `submit_task` avec validation humaine, vue Agents, et MCP économe en tokens (contexte de tâche en un appel, champs choisis, pagination, commentaires bornés, métriques).
+
+### Agents économes en tokens
+
+Proposé le 2026-11-29, validé par Aubin. Dans l'ordre : mesurer d'abord, puis éviter que chaque agent redécouvre ce que le précédent savait. Aucun résumé généré par IA : la mémoire et les passations sont écrites par des humains ou par les agents eux-mêmes.
+
+- **Mesurer les tokens** (#176) : outil et tâche dans `agent_usage`, estimation en tokens par outil, par tâche et pour la liste d'outils, dans la vue Agents.
+- **Profils d'outils** (#177) : développeur, planification, complet, par token ou par agent ; descriptions raccourcies.
+- **Passation structurée** (#178) : fait, fichiers touchés, reste à faire, pièges, rendue en tête de `get_task_context`.
+- **Réponses « depuis »** (#179) : `since` ou jeton d'état sur `get_task_context`, `search_tasks` et l'activité.
+- **Mémoire de projet** (#180) : notes courtes par projet (fait, convention, décision, piège), outils `remember` et `recall`, éditables dans Balise. Rejoint #97.
+- **Sorties stables pour le cache du client** (#181) : liste d'outils et ordre des clés stables, pas de valeurs relatives.
+- **Format tabulaire optionnel** (#182) : `format: table` pour les listes longues, à garder seulement si la mesure le justifie.
+- **Ressources MCP** (#183) : `balise://task/WEB-12`, mentionnables avec `@`.
+- **Export Markdown compatible Obsidian** (#184) : mémoire et décisions d'un projet en fichiers Markdown avec en-tête YAML.
+- **Recherche étendue** (#185) : commentaires, décisions et mémoire dans la recherche plein texte et le MCP ; sémantique reportée.
+- **RTK dans la doc** (#186) : conseiller RTK pour les sorties shell, rien à coder.
 
 ## Phase 4 — seulement si le besoin est réel
 
