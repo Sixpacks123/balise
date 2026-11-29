@@ -38,6 +38,23 @@ async function brief(task: Promise<unknown>) {
   return v1Task.parse(await task)
 }
 
+const quoted = /[,;"\r\n]|^\s|\s$/
+
+function cell(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value.map(cell).join(';')
+  }
+  const text = value === null || value === undefined ? '' : String(value)
+  return quoted.test(text) ? JSON.stringify(text) : text
+}
+
+/** Long lists as a header and one line per task: the field names are not repeated on every task. */
+function taskTable({ tasks, next }: Awaited<ReturnType<typeof ops.listTasks>>, fields?: string[]) {
+  const columns = v1Task.keyof().options.filter(key => key === 'ref' || !fields || fields.includes(key))
+  const rows = tasks.map(task => columns.map(key => cell(task[key])).join(','))
+  return [columns.join(','), ...rows, ...(next ? [`next: ${next}`] : [])].join('\n')
+}
+
 const tools: Record<string, Tool> = {
   whoami: {
     description: 'Workspace, user, role and scopes of the current token.',
@@ -67,10 +84,14 @@ const tools: Record<string, Tool> = {
     description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
-      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')
+      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
+      format: z.enum(['json', 'table']).default('json').describe('table: a header line of field names, then one comma separated line per task and a last next line; lists are joined by ;, values holding , ; " or a line break are JSON quoted')
     }),
     access: 'read',
-    run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
+    run: async (db, a, { format, ...query }: z.output<typeof v1TaskQuerySchema> & { format: 'json' | 'table' }) => {
+      const page = await ops.listTasks(db, a, query)
+      return format === 'table' ? taskTable(page, query.fields) : page
+    }
   },
   get_task: {
     description: 'A task with its description and latest comments (commentCount tells how many there are).',
@@ -395,7 +416,7 @@ function compactJson(value: unknown) {
 }
 
 function toolText(value: unknown) {
-  return { content: [{ type: 'text', text: value === undefined ? 'OK' : compactJson(value) }] }
+  return { content: [{ type: 'text', text: value === undefined ? 'OK' : typeof value === 'string' ? value : compactJson(value) }] }
 }
 
 function toolError(message: string) {
