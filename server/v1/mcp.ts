@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RecallQuerySchema, v1RememberSchema, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -20,6 +20,7 @@ Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
+Each project has a memory shared by the team and its agents: get_task_context returns the notes relevant to the task, recall searches them, and remember records a short fact, convention or pitfall worth knowing next time (replaces marks an outdated note).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
@@ -107,7 +108,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { ref, ...query }: z.output<typeof v1TaskDetailQuerySchema> & { ref: string }) => ops.getTask(db, a, ref, query)
   },
   get_task_context: {
-    description: 'Everything needed to work on a task, in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff and the label names you may use. Prefer it to several reads.',
+    description: 'Everything needed to work on a task, in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff, the label names you may use and the relevant notes of the project memory. Prefer it to several reads.',
     input: v1TaskRefParamsSchema,
     access: 'read',
     run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
@@ -231,6 +232,18 @@ const tools: Record<string, Tool> = {
     input: v1UpdateDecisionFields.extend(v1RegisterParamsSchema.shape),
     access: 'manage',
     run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateDecisionFields> & { key: string, id: string }) => ops.updateDecision(db, a, key, id, args)
+  },
+  recall: {
+    description: 'Current notes of the project memory: the most relevant to a task or words first, or the latest. Notes are facts, conventions and pitfalls written by people and agents.',
+    input: v1RecallQuerySchema.extend(v1ProjectParamsSchema.shape),
+    access: 'read',
+    run: (db, a, { key, ...query }: z.output<typeof v1RecallQuerySchema> & { key: string }) => ops.recall(db, a, key, query)
+  },
+  remember: {
+    description: 'Record one short fact, convention or pitfall in the project memory, for the team and the next agents. Check recall first to avoid duplicates; replace an outdated note with replaces. Decisions go in create_decision.',
+    input: v1RememberSchema.extend(v1ProjectParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { key, ...input }: z.output<typeof v1RememberSchema> & { key: string }) => ops.remember(db, a, key, input)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist. quick takes one line such as "Fix the login tomorrow @paul #bug !p1" instead of the separate fields.',

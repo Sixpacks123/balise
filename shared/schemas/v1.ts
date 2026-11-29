@@ -6,6 +6,7 @@ import { projectKeySchema, projectKinds } from './projects'
 import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
+import { noteKinds, noteMaxLength } from './memory'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
@@ -270,12 +271,23 @@ export const v1StartedTask = v1TaskDetail.extend({
   mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
 })
 
+export const v1Note = z.object({
+  id: z.string(),
+  kind: z.enum(noteKinds),
+  note: z.string(),
+  task: z.string().nullable().describe('Reference of the task where it was learned'),
+  author: z.string().nullable().describe('Name of the person or agent who wrote it'),
+  agent: z.boolean().describe('Written by an agent'),
+  date: z.string().describe('Day it was written, YYYY-MM-DD')
+})
+
 export const v1TaskContext = v1StartedTask.extend({
   project: z.object({ key: z.string(), name: z.string() }),
   parentTask: v1Task.pick({ ref: true, title: true, status: true }).extend({ description: z.string() }).nullable(),
   blockers: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks blocking this one'),
   epicDetail: z.object({ title: z.string(), description: z.string() }).nullable(),
-  workspaceLabels: z.array(z.string()).describe('Label names usable in update_task labels')
+  workspaceLabels: z.array(z.string()).describe('Label names usable in update_task labels'),
+  memory: z.array(v1Note).describe('Notes of the project most relevant to the task, from recall')
 })
 
 export const v1Milestone = z.object({
@@ -580,6 +592,19 @@ export const v1Decision = z.object({
   tasks: z.array(z.string()).describe('Task references')
 })
 
+export const v1RecallQuerySchema = z.object({
+  task: taskRefSchema.optional().describe('Rank the notes by relevance to this task of the project: same task, epic, labels and words'),
+  q: z.string().trim().max(200).optional().describe('Words to look for in the notes'),
+  limit: z.coerce.number().int().min(1).max(20).default(10)
+})
+
+export const v1RememberSchema = z.object({
+  kind: z.enum(noteKinds).default('fact').describe('fact, convention or pitfall; decisions go in the decision log'),
+  note: z.string().trim().min(1).max(noteMaxLength).describe('One short fact, convention or pitfall worth knowing on this project'),
+  task: taskRefSchema.nullable().default(null).describe('Task of the project where it was learned'),
+  replaces: z.uuid().nullable().default(null).describe('Id of an outdated note this one replaces')
+})
+
 export const v1RequestApprovalSchema = z.object({
   approvers: z.array(z.email().trim().toLowerCase()).min(1).max(20).describe('Emails of members or guests who can see the project'),
   message: z.string().trim().max(2000).default(''),
@@ -632,6 +657,8 @@ export type V1CreateRisk = z.output<typeof v1CreateRiskSchema>
 export type V1UpdateRisk = z.output<typeof v1UpdateRiskFields>
 export type V1CreateDecision = z.output<typeof v1CreateDecisionSchema>
 export type V1UpdateDecision = z.output<typeof v1UpdateDecisionFields>
+export type V1RecallQuery = z.output<typeof v1RecallQuerySchema>
+export type V1Remember = z.output<typeof v1RememberSchema>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
 export type V1CreateWebhook = z.output<typeof v1CreateWebhookSchema>
