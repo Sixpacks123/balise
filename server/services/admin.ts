@@ -28,6 +28,11 @@ export async function getPasswordLoginPolicy(db: Db): Promise<PasswordLoginPolic
   return settings?.passwordLogin ?? 'all'
 }
 
+/** Password sign-in can be reserved to instance admins: everyone else then goes through single sign-on. */
+export async function canSignInWithPassword(db: Db, user: { isAdmin: boolean }) {
+  return user.isAdmin || await getPasswordLoginPolicy(db) !== 'admins'
+}
+
 const settingsColumns = {
   registration: instanceSettings.registration,
   twoFactor: instanceSettings.twoFactor,

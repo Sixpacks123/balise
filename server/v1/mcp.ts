@@ -411,7 +411,7 @@ function errorMessage(error: unknown) {
 }
 
 async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
-  const tool = tools[call.name]
+  const tool = Object.hasOwn(tools, call.name) ? tools[call.name] : undefined
   if (!tool) {
     return toolError(`Unknown tool ${call.name}`)
   }
@@ -479,7 +479,7 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
       return result(id, { prompts: Object.entries(prompts).map(([name, prompt]) => ({ name, description: prompt.description, arguments: prompt.arguments })) })
     case 'prompts/get': {
       const get = promptSchema.safeParse(params)
-      const prompt = get.success ? prompts[get.data.name] : undefined
+      const prompt = get.success && Object.hasOwn(prompts, get.data.name) ? prompts[get.data.name] : undefined
       if (!get.success || !prompt) {
         return failure(id, -32602, 'Unknown prompt')
       }
