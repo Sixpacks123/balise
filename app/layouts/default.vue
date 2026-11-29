@@ -29,6 +29,7 @@ const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing && !m.draft).length)
+const waiting = useWhatsNextCount()
 
 const close = () => {
   open.value = false
@@ -38,6 +39,12 @@ const links = computed(() => [{
   label: t('nav.home'),
   icon: 'i-lucide-house',
   to: '/',
+  onSelect: close
+}, {
+  label: t('nav.whatsNext'),
+  icon: 'i-lucide-zap',
+  to: '/next',
+  badge: waiting.value ? String(waiting.value) : undefined,
   onSelect: close
 }, {
   label: t('nav.myTasks'),
@@ -82,6 +89,7 @@ const links = computed(() => [{
 
 const linkColors: Record<string, string> = {
   '/': 'text-primary',
+  '/next': 'text-accent',
   '/todos': 'text-accent',
   '/triage': 'text-success',
   '/tasks': 'text-info',

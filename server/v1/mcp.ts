@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
+import { whatsNextQuerySchema, type WhatsNextQuery } from '#shared/schemas/whats-next'
 import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
@@ -111,6 +112,12 @@ const tools: Record<string, Tool> = {
     input: v1TaskRefParamsSchema,
     access: 'read',
     run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
+  },
+  whats_next: {
+    description: 'What waits on the user, by section and most urgent first: their tasks blocking a colleague, failed pipelines, merge requests to review, their merge requests with threads or conflicts, late, due and ongoing tasks, to-dos due today. Start the day here.',
+    input: whatsNextQuerySchema,
+    access: 'read',
+    run: (db, a, query: WhatsNextQuery) => ops.whatsNext(db, a, query)
   },
   list_my_merge_requests: {
     description: 'Open GitLab merge requests waiting on the user: to review, assigned, or written by them, with pipeline and merge status.',
