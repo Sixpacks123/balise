@@ -453,7 +453,7 @@ export const v1StatusReportDetail = v1StatusReport.extend({
   comment: z.string().describe('The lead\'s comment, Markdown'),
   done: z.array(v1ReportLine).describe('Tasks done during the period'),
   overdue: z.array(v1ReportLine).describe('Open tasks due before the end of the period'),
-  upcoming: z.array(v1ReportLine).describe('Open tasks due in the two weeks after the period'),
+  upcoming: z.array(v1ReportLine).describe('Open tasks due from the last day of the period to 14 days after it'),
   blocked: z.array(v1ReportLine.extend({ blockedBy: z.array(z.string()).describe('Open blockers, by reference') })),
   created: z.array(v1ReportLine.extend({ intake: z.boolean().describe('Accepted from the intake inbox') })).describe('Tasks created during the period'),
   plans: z.array(z.object({

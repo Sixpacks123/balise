@@ -4,10 +4,11 @@ import { reportSections, reportWeathers, type ReportLine, type ReportWeather } f
 const props = defineProps<{ reportId: string | undefined, editable: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { t, d } = useI18n()
+const { t, d, locale } = useI18n()
 const toast = useToast()
 const { run } = useToastAction()
 const { members } = useMembers()
+const { projects } = useProjects()
 const { report, update, publish, remove, exportUrl, send } = useStatusReport(() => props.reportId)
 
 const draft = computed(() => !!report.value && !report.value.publishedAt && props.editable)
@@ -16,11 +17,7 @@ watch(() => report.value?.comment, (value) => {
   comment.value = value ?? ''
 }, { immediate: true })
 
-function day(value: string) {
-  return d(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-const title = computed(() => report.value ? `${day(report.value.periodStart)} – ${day(report.value.periodEnd)}` : '')
+const title = computed(() => report.value ? reportPeriod(report.value, locale.value) : '')
 const sections = computed(() => {
   const content = report.value?.content
   return content ? reportSections.map(key => ({ key, lines: content[key] as (ReportLine & { blockedBy?: string[], fromIntake?: boolean })[] })).filter(section => section.lines.length) : []
@@ -50,7 +47,16 @@ async function onRemove() {
 
 const sendOpen = ref(false)
 const recipients = ref({ userIds: [] as string[], emails: [] as string[] })
-const memberItems = computed(() => members.value.filter(member => !member.agent).map(member => ({ label: member.name, description: member.email, value: member.userId })))
+// Sending to someone who cannot see the project is refused, so only readers are offered.
+const project = computed(() => projects.value.find(item => item.id === report.value?.projectId))
+const { members: projectMembers } = useProjectMembers(() => project.value?.isPrivate ? project.value.id : undefined)
+const readers = computed(() => members.value.filter((member) => {
+  if (member.agent) return false
+  if (member.role === 'guest') return !!project.value && member.projectIds.includes(project.value.id)
+  if (member.role === 'admin' || member.role === 'owner' || !project.value?.isPrivate) return true
+  return projectMembers.value.some(item => item.userId === member.userId)
+}))
+const memberItems = computed(() => readers.value.map(member => ({ label: member.name, description: member.email, value: member.userId })))
 
 async function onSend() {
   await run(async () => {

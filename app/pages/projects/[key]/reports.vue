@@ -3,7 +3,7 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ project: ProjectItem }>()
 
-const { t, d } = useI18n()
+const { t, d, locale } = useI18n()
 const { run } = useToastAction()
 const route = useRoute()
 const router = useRouter()
@@ -14,14 +14,6 @@ const openId = computed({
   get: () => typeof route.query.report === 'string' ? route.query.report : undefined,
   set: id => router.replace({ query: { ...route.query, report: id } })
 })
-
-function period(report: StatusReportListItem) {
-  return `${day(report.periodStart)} – ${day(report.periodEnd)}`
-}
-
-function day(value: string) {
-  return d(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })
-}
 
 async function onCreate() {
   await run(async () => {
@@ -56,7 +48,7 @@ async function onCreate() {
               <span class="text-2xl leading-none" aria-hidden="true">{{ weatherMeta[report.weather].emoji }}</span>
               <div class="flex-1 min-w-0 text-sm">
                 <p class="text-highlighted font-medium truncate">
-                  {{ period(report) }}
+                  {{ reportPeriod(report, locale) }}
                 </p>
                 <p class="text-muted">
                   {{ report.publishedAt ? t('reports.publishedOn', { date: d(new Date(report.publishedAt), { dateStyle: 'medium' }) }) : t('reports.draft') }}

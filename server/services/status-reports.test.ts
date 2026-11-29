@@ -9,7 +9,7 @@ import { createMilestone } from './planning'
 import { createProject, setProjectMember, updateProject } from './projects'
 import {
   createStatusReport, deleteStatusReport, getStatusReport, listStatusReports, publishStatusReport, remindStatusReports,
-  statusReportHtml, statusReportMarkdown, statusReportRecipients, suggestWeather, updateStatusReport
+  sendStatusReport, statusReportHtml, statusReportMarkdown, suggestWeather, updateStatusReport
 } from './status-reports'
 import { createTask, updateTask } from './tasks'
 
@@ -134,7 +134,14 @@ describe('status reports', () => {
     await task('Fix <the> footer', { dueDate: '2026-11-25' })
     const report = await createStatusReport(db, owner.id, workspace.id, { projectId: project.id, periodStart: '2026-11-23', periodEnd: '2026-11-27' })
     await updateStatusReport(db, owner.id, workspace.id, report.id, { comment: 'Good week.' })
-    await expect(statusReportRecipients(db, owner.id, workspace.id, report.id, { userIds: [], emails: ['a@b.c'] })).rejects.toMatchObject({ status: 409 })
+    const outbox: { to: string, subject: string, text: string, html: string }[] = []
+    const send = async (mail: typeof outbox[number]) => {
+      outbox.push(mail)
+      return !mail.to.startsWith('bounce')
+    }
+    const link = (item: { projectKey: string, id: string }) => `https://balise.test/projects/${item.projectKey}/reports?report=${item.id}`
+    const to = (userIds: string[], emails: string[]) => sendStatusReport(db, owner.id, workspace.id, report.id, { locale: 'en', userIds, emails }, link, send)
+    await expect(to([], ['a@b.c'])).rejects.toMatchObject({ status: 409 })
     await publishStatusReport(db, owner.id, workspace.id, report.id)
 
     const { markdown } = await statusReportMarkdown(db, owner.id, workspace.id, report.id, 'fr')
@@ -156,9 +163,13 @@ describe('status reports', () => {
     expect(html).toContain('<li>WEB-1 Fix &lt;the&gt; footer, due Nov 25, 2026</li>')
 
     const reader = await addTestMember(db, workspace.id, 'member')
-    expect(await statusReportRecipients(db, owner.id, workspace.id, report.id, { userIds: [reader.id], emails: ['Client@Example.com'] })).toEqual([reader.email, 'client@example.com'])
+    await expect(sendStatusReport(db, reader.id, workspace.id, report.id, { locale: 'en', userIds: [], emails: ['a@b.c'] }, link, send)).rejects.toMatchObject({ status: 403 })
+    expect(await to([reader.id], ['Client@Example.com', 'bounce@example.com'])).toEqual({ sent: 2 })
+    expect(outbox.map(mail => mail.to)).toEqual([reader.email, 'client@example.com', 'bounce@example.com'])
+    expect(outbox[0]).toMatchObject({ subject: 'Status report · Web', text: expect.stringContaining(`\n${link({ projectKey: 'WEB', id: report.id })}\n`) })
+    expect(outbox[0]!.html).toContain(`<a href="${link({ projectKey: 'WEB', id: report.id })}">`)
     await updateProject(db, owner.id, workspace.id, project.id, { isPrivate: true })
-    await expect(statusReportRecipients(db, owner.id, workspace.id, report.id, { userIds: [reader.id], emails: [] })).rejects.toMatchObject({ status: 400 })
+    await expect(to([reader.id], [])).rejects.toMatchObject({ status: 400 })
   })
 
   it('reminds the lead on Friday until a report comes out', async () => {
@@ -180,5 +191,36 @@ describe('status reports', () => {
     await db.update(statusReports).set({ publishedAt: new Date('2026-12-02T10:00:00Z') }).where(eq(statusReports.id, report.id))
     await remindStatusReports(db, new Date('2026-12-04T09:00:00Z'))
     expect(await mine()).toHaveLength(1)
+  })
+
+  it('does not remind a lead who cannot write the report', async () => {
+    const { owner, workspace, project } = await setup()
+    const lead = await addTestMember(db, workspace.id, 'member')
+    await updateProject(db, owner.id, workspace.id, project.id, { leadId: lead.id, reportReminder: true })
+    await remindStatusReports(db, new Date('2026-11-27T09:00:00Z'))
+    expect(await db.select().from(notifications).where(eq(notifications.userId, lead.id))).toEqual([])
+    await setProjectMember(db, owner.id, workspace.id, project.id, lead.id, 'admin')
+    expect(await remindStatusReports(db, new Date('2026-11-27T10:00:00Z'))).toBe(1)
+  })
+
+  it('keeps other projects out, and hides a blocker of a private project', async () => {
+    const { owner, workspace, project, task } = await setup()
+    const other = await createProject(db, owner.id, workspace.id, { key: 'OPS', name: 'Ops', description: '' })
+    const secret = await createProject(db, owner.id, workspace.id, { key: 'SEC', name: 'Secret', description: '' })
+    await updateProject(db, owner.id, workspace.id, secret.id, { isPrivate: true })
+    const elsewhere = (projectId: string, title: string, fields: Partial<CreateTaskInput> = {}) => createTask(db, owner.id, workspace.id, { ...blank, status: 'todo', projectId, title, ...fields })
+    const shipped = await elsewhere(other.id, 'Other done')
+    await updateTask(db, owner.id, workspace.id, shipped.id, { status: 'done' })
+    await elsewhere(other.id, 'Other late', { dueDate: day(-2) })
+    const publicBlocker = await elsewhere(other.id, 'Public blocker')
+    const secretBlocker = await elsewhere(secret.id, 'Secret blocker')
+    const waiting = await task('Waiting')
+    await updateTask(db, owner.id, workspace.id, waiting.id, { blockedByIds: [publicBlocker.id, secretBlocker.id] })
+
+    const { content } = await createStatusReport(db, owner.id, workspace.id, { projectId: project.id })
+    expect(content.done).toEqual([])
+    expect(content.overdue).toEqual([])
+    expect(content.created.map(line => line.title)).toEqual(['Waiting'])
+    expect(content.blocked).toEqual([expect.objectContaining({ title: 'Waiting', blockedBy: ['OPS-3'] })])
   })
 })

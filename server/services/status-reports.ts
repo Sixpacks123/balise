@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lt, lte, notExists, notInArray, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lt, lte, not, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import {
@@ -101,7 +101,14 @@ export async function computeReport(db: Db, actorId: string, workspaceId: string
       .innerJoin(tasks, eq(tasks.id, taskDependencies.blockedId))
       .innerJoin(blocker, eq(blocker.id, taskDependencies.blockerId))
       .innerJoin(blockerProject, eq(blockerProject.id, blocker.projectId))
-      .where(and(eq(taskDependencies.workspaceId, workspaceId), eq(tasks.projectId, project.id), open, notInArray(blocker.status, ['done', 'canceled'])))
+      .where(and(
+        eq(taskDependencies.workspaceId, workspaceId),
+        eq(tasks.projectId, project.id),
+        open,
+        notInArray(blocker.status, ['done', 'canceled']),
+        // The report is shown to every reader of the project: a blocker in another, private project stays out.
+        or(eq(blocker.projectId, project.id), not(blockerProject.isPrivate))
+      ))
       .orderBy(asc(blocker.number)),
     openPlans(db, actorId, workspaceId, project.id)
   ])
@@ -348,8 +355,7 @@ function outline(report: Report, locale: ReportLocale) {
   }
 }
 
-export async function statusReportMarkdown(db: Db, actorId: string, workspaceId: string, reportId: string, locale: ReportLocale) {
-  const report = await getStatusReport(db, actorId, workspaceId, reportId)
+function renderMarkdown(report: Report, locale: ReportLocale) {
   const { title, period, weather, comment, sections } = outline(report, locale)
   const markdown = [
     `# ${title}`,
@@ -357,16 +363,20 @@ export async function statusReportMarkdown(db: Db, actorId: string, workspaceId:
     comment && `## ${comment.title}\n\n${comment.text}`,
     ...sections.map(section => `## ${section.title}\n\n${section.items.map(item => `- ${item}`).join('\n')}`)
   ].filter(Boolean).join('\n\n')
-  return { report, markdown: `${markdown}\n` }
+  return `${markdown}\n`
+}
+
+export async function statusReportMarkdown(db: Db, actorId: string, workspaceId: string, reportId: string, locale: ReportLocale) {
+  const report = await getStatusReport(db, actorId, workspaceId, reportId)
+  return { report, markdown: renderMarkdown(report, locale) }
 }
 
 function escapeHtml(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-/** A plain HTML page, printable and fit for an email body. */
-export async function statusReportHtml(db: Db, actorId: string, workspaceId: string, reportId: string, locale: ReportLocale) {
-  const report = await getStatusReport(db, actorId, workspaceId, reportId)
+/** A plain HTML page, printable and fit for an email body. The comment stays as written, Markdown included. */
+function renderHtml(report: Report, locale: ReportLocale, footer = '') {
   const { title, period, weather, comment, sections } = outline(report, locale)
   const body = [
     `<h1>${escapeHtml(title)}</h1>`,
@@ -374,23 +384,32 @@ export async function statusReportHtml(db: Db, actorId: string, workspaceId: str
     comment && `<h2>${escapeHtml(comment.title)}</h2><p style="white-space:pre-wrap">${escapeHtml(comment.text)}</p>`,
     ...sections.map(section => `<h2>${escapeHtml(section.title)}</h2><ul>${section.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`)
   ].filter(Boolean).join('\n')
-  const html = `<!doctype html>
+  return `<!doctype html>
 <html lang="${locale}">
 <head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>body{font-family:system-ui,sans-serif;line-height:1.5;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1f2937}h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.5rem}</style>
 </head>
 <body>
-${body}
+${body}${footer}
 </body>
 </html>
 `
-  return { report, html }
 }
 
-/** Recipients of a published report: members who can see the project, and typed addresses. */
-export async function statusReportRecipients(db: Db, actorId: string, workspaceId: string, reportId: string, input: Pick<SendStatusReportInput, 'userIds' | 'emails'>) {
-  const report = await requireOnReport(db, actorId, workspaceId, reportId, 'admin')
-  if (!report.publishedAt) {
+export async function statusReportHtml(db: Db, actorId: string, workspaceId: string, reportId: string, locale: ReportLocale) {
+  const report = await getStatusReport(db, actorId, workspaceId, reportId)
+  return { report, html: renderHtml(report, locale) }
+}
+
+type Mail = { to: string, subject: string, text: string, html: string }
+
+/**
+ * Emails a published report to members who can see the project and to typed addresses, with a link to the app,
+ * where the recipient's own rights apply. Returns how many emails left.
+ */
+export async function sendStatusReport(db: Db, actorId: string, workspaceId: string, reportId: string, input: SendStatusReportInput, link: (report: { projectKey: string, id: string }) => string, send: (mail: Mail) => Promise<boolean>) {
+  const { content, ...report } = await requireOnReport(db, actorId, workspaceId, reportId, 'admin')
+  if (!content) {
     throw createError({ status: 409, message: 'Publish the report before sending it' })
   }
   const userIds = [...new Set(input.userIds)]
@@ -399,34 +418,60 @@ export async function statusReportRecipients(db: Db, actorId: string, workspaceI
     throw createError({ status: 400, message: 'A recipient has no access to this project' })
   }
   const rows = userIds.length ? await db.select({ email: users.email }).from(users).where(inArray(users.id, userIds)) : []
-  return [...new Set([...rows.map(row => row.email), ...input.emails].map(email => email.toLowerCase()))]
+  const recipients = [...new Set([...rows.map(row => row.email), ...input.emails].map(email => email.toLowerCase()))]
+
+  const frozen = { ...report, content, suggestedWeather: null }
+  const url = link(report)
+  const mail = {
+    subject: outline(frozen, input.locale).title,
+    text: `${renderMarkdown(frozen, input.locale)}\n${url}\n`,
+    html: renderHtml(frozen, input.locale, `\n<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`)
+  }
+  let sent = 0
+  for (const to of recipients) {
+    const ok = await send({ to, ...mail }).catch(() => {
+      console.error('[mail] status report email failed')
+      return false
+    })
+    sent += ok ? 1 : 0
+  }
+  return { sent }
 }
 
 // System job: no actor, runs across workspaces.
-/** On Fridays from 8:00 UTC, reminds the lead of each project that asks for it, unless a report came out in the last six days. */
+/**
+ * On Fridays from 8:00 UTC, reminds the lead of each project that asks for it, unless a report came out in the last six days
+ * or the lead was already reminded today. Only a lead who can write the report (admin of the project) is reminded.
+ */
 export async function remindStatusReports(db: Db, now = new Date()) {
   if (now.getUTCDay() !== 5 || now.getUTCHours() < 8) {
     return 0
   }
   const since = new Date(now.getTime() - 6 * DAY)
+  const key = sql<string>`'status_report_due:' || ${projects.id} || ':' || ${isoDay(now)}`
   const recent = db
     .select({ id: statusReports.id })
     .from(statusReports)
     .where(and(eq(statusReports.projectId, projects.id), gte(statusReports.publishedAt, since)))
+  const reminded = db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(eq(notifications.userId, projects.leadId), eq(notifications.key, key)))
   const due = await db
-    .select({ workspaceId: projects.workspaceId, projectId: projects.id, leadId: projects.leadId })
+    .select({ workspaceId: projects.workspaceId, projectId: projects.id, leadId: projects.leadId, key })
     .from(projects)
     .innerJoin(members, and(eq(members.workspaceId, projects.workspaceId), eq(members.userId, projects.leadId)))
-    .where(and(eq(projects.reportReminder, true), isNull(projects.archivedAt), notExists(recent)))
+    .where(and(eq(projects.reportReminder, true), isNull(projects.archivedAt), notExists(recent), notExists(reminded)))
   let sent = 0
   for (const project of due) {
-    if (!await getProjectRole(db, project.workspaceId, project.projectId, project.leadId!)) {
+    const role = await getProjectRole(db, project.workspaceId, project.projectId, project.leadId!)
+    if (!role || !hasRole(role, 'admin')) {
       continue
     }
     await db.transaction(async (tx) => {
       const created = await tx
         .insert(notifications)
-        .values({ workspaceId: project.workspaceId, userId: project.leadId!, projectId: project.projectId, kind: 'status_report_due', key: `status_report_due:${project.projectId}:${isoDay(now)}` })
+        .values({ workspaceId: project.workspaceId, userId: project.leadId!, projectId: project.projectId, kind: 'status_report_due', key: project.key })
         .onConflictDoNothing()
         .returning({ id: notifications.id })
       if (created.length) {
