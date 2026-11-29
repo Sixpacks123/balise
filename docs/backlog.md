@@ -95,7 +95,7 @@ Non proposés : epics, itérations et liens « blocks » (GitLab Premium), pipel
 Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suivi du temps et les champs personnalisés sortent du hors-périmètre de CLAUDE.md (à mettre à jour avec ces issues). ❓ indique ce qui reste à discuter.
 
 - **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps.
-- **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes. Fait (PR à venir) : badge « Bloquée par » avec ses bloqueurs au survol (liste, kanban, roadmap, page de tâche), badge « Dépendance bloquante » sur les jalons et releases, filtre bloquées / bloquantes (filtres sauvegardés, export, API v1 et MCP `dependency`), tâches à risque dans `blockedBy` de la roadmap v1.
+- **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes. Fait (PR #206) : badge « Bloquée par » avec ses bloqueurs au survol (liste, kanban, roadmap, page de tâche), badge « Dépendance bloquante » sur les jalons et releases, filtre bloquées / bloquantes (filtres sauvegardés, export, API v1 et MCP `dependency`), tâches à risque dans `blockedBy` de la roadmap v1.
 - **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle.
 - **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
 - **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
