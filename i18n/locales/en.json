@@ -609,7 +609,13 @@
       "assignee": "Assignee",
       "unassigned": "Unassigned",
       "submit": "Create task"
-    }
+    },
+    "kinds": {
+      "bug": "Bug",
+      "request": "Request",
+      "question": "Question"
+    },
+    "fromForm": "Public form {form}"
   },
   "search": {
     "placeholder": "Search tasks, projects, milestones, members...",
@@ -1238,5 +1244,40 @@
     "labels": "Change the labels",
     "dueDate": "Change the due date",
     "comment": "Comment"
+  },
+  "intakeForm": {
+    "title": "Public form",
+    "descriptionWorkspace": "A link anyone can open, without an account, to report a bug or ask for something. Requests arrive in the triage inbox.",
+    "descriptionProject": "A link anyone can open, without an account, to report a bug or ask for something about this project. Requests arrive in the triage inbox.",
+    "create": "Create the link",
+    "enabled": "Form open",
+    "enabledHelp": "Turn it off to stop accepting requests at once.",
+    "link": "Link to share",
+    "copy": "Copy",
+    "copied": "Link copied",
+    "formTitle": "Title shown on the form",
+    "intro": "Introduction",
+    "introHelp": "Plain text shown above the form, for instance when you answer.",
+    "saved": "Form saved",
+    "renew": "New link",
+    "renewed": "New link created: the previous one no longer works",
+    "delete": "Delete the form"
+  },
+  "publicForm": {
+    "title": "Send a request",
+    "unavailable": "This form is not available",
+    "unavailableDescription": "The link may be wrong, or the form was closed.",
+    "kind": "Type",
+    "fields": {
+      "title": "Title",
+      "description": "Details",
+      "email": "Your email"
+    },
+    "optional": "Optional",
+    "emailHelp": "To hear back when the request is handled. Only the team sees it.",
+    "send": "Send",
+    "sent": "Request sent, thank you",
+    "sentWithEmail": "You will get an email when the team handles it.",
+    "again": "Send another request"
   }
 }
