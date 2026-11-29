@@ -1,5 +1,5 @@
 {
-  "id": "948a1eb3-427a-49b1-937e-47565fe322fc",
+  "id": "ed8474ff-cb9a-42a2-bbd3-cddd6234fd0a",
   "prevId": "899d955f-3d2f-4e50-b160-f5cd7a38f4cd",
   "version": "7",
   "dialect": "postgresql",
@@ -4441,6 +4441,133 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.intake_forms": {
+      "name": "intake_forms",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intro": {
+          "name": "intro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "intake_forms_workspace_id_workspaces_id_fk": {
+          "name": "intake_forms_workspace_id_workspaces_id_fk",
+          "tableFrom": "intake_forms",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "intake_forms_project_id_projects_id_fk": {
+          "name": "intake_forms_project_id_projects_id_fk",
+          "tableFrom": "intake_forms",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "intake_forms_created_by_id_users_id_fk": {
+          "name": "intake_forms_created_by_id_users_id_fk",
+          "tableFrom": "intake_forms",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "intake_forms_token_unique": {
+          "name": "intake_forms_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        },
+        "intake_forms_workspaceId_projectId_unique": {
+          "name": "intake_forms_workspaceId_projectId_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "workspace_id",
+            "project_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.intake_requests": {
       "name": "intake_requests",
       "schema": "",
@@ -4482,6 +4609,25 @@
         "created_by_id": {
           "name": "created_by_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "form_id": {
+          "name": "form_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "intake_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_email": {
+          "name": "contact_email",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -4560,6 +4706,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "created_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "intake_requests_form_id_intake_forms_id_fk": {
+          "name": "intake_requests_form_id_intake_forms_id_fk",
+          "tableFrom": "intake_requests",
+          "tableTo": "intake_forms",
+          "columnsFrom": [
+            "form_id"
           ],
           "columnsTo": [
             "id"
@@ -4976,221 +5135,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.custom_fields": {
-      "name": "custom_fields",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "custom_field_type",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "options": {
-          "name": "options",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "position": {
-          "name": "position",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "custom_fields_workspace_id_project_id_index": {
-          "name": "custom_fields_workspace_id_project_id_index",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "custom_fields_workspace_id_workspaces_id_fk": {
-          "name": "custom_fields_workspace_id_workspaces_id_fk",
-          "tableFrom": "custom_fields",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "custom_fields_project_id_projects_id_fk": {
-          "name": "custom_fields_project_id_projects_id_fk",
-          "tableFrom": "custom_fields",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.task_field_values": {
-      "name": "task_field_values",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "field_id": {
-          "name": "field_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "task_field_values_field_id_index": {
-          "name": "task_field_values_field_id_index",
-          "columns": [
-            {
-              "expression": "field_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_field_values_workspace_id_workspaces_id_fk": {
-          "name": "task_field_values_workspace_id_workspaces_id_fk",
-          "tableFrom": "task_field_values",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "task_field_values_task_id_tasks_id_fk": {
-          "name": "task_field_values_task_id_tasks_id_fk",
-          "tableFrom": "task_field_values",
-          "tableTo": "tasks",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "task_field_values_field_id_custom_fields_id_fk": {
-          "name": "task_field_values_field_id_custom_fields_id_fk",
-          "tableFrom": "task_field_values",
-          "tableTo": "custom_fields",
-          "columnsFrom": [
-            "field_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "task_field_values_task_id_field_id_pk": {
-          "name": "task_field_values_task_id_field_id_pk",
-          "columns": [
-            "task_id",
-            "field_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -5351,6 +5295,15 @@
         "pipeline_failed"
       ]
     },
+    "public.intake_kind": {
+      "name": "intake_kind",
+      "schema": "public",
+      "values": [
+        "bug",
+        "request",
+        "question"
+      ]
+    },
     "public.intake_status": {
       "name": "intake_status",
       "schema": "public",
@@ -5375,20 +5328,6 @@
       "values": [
         "project",
         "task"
-      ]
-    },
-    "public.custom_field_type": {
-      "name": "custom_field_type",
-      "schema": "public",
-      "values": [
-        "text",
-        "number",
-        "date",
-        "select",
-        "multi_select",
-        "checkbox",
-        "url",
-        "member"
       ]
     }
   },

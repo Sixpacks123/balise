@@ -1,7 +1,7 @@
 const publicPages = ['/login', '/register', '/forgot-password', '/reset-password']
 
 export default defineNuxtRouteMiddleware((to) => {
-  if (to.path.startsWith('/invite/')) {
+  if (to.path.startsWith('/invite/') || to.path.startsWith('/forms/')) {
     return
   }
   const { loggedIn } = useUserSession()

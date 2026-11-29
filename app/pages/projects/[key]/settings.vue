@@ -79,6 +79,8 @@ async function add() {
 
     <ProjectsFieldSettings :project="project" />
 
+    <IntakeFormSettings :project-id="project.id" />
+
     <UPageCard
       v-if="hasModule(project, 'releases')"
       :title="t('projectSettings.sections.title')"

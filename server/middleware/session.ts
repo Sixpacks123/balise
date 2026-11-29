@@ -2,7 +2,7 @@ import { createError, defineEventHandler } from 'nuxt/server'
 import { resolveSession } from '../services/sessions'
 import { getTwoFactorPolicy, isTwoFactorRequired } from '../services/two-factor'
 
-const allowedWithoutTwoFactor = ['/api/me', '/api/me/two-factor', '/api/instance']
+const allowedWithoutTwoFactor = ['/api/me', '/api/me/two-factor', '/api/instance', '/api/forms']
 
 export default defineEventHandler(async (event) => {
   const path = event.url.pathname

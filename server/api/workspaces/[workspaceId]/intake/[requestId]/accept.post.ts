@@ -6,5 +6,9 @@ export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
   const { workspaceId, requestId } = readValidatedParams(event, intakeParamsSchema)
   const input = await readValidatedBody(event, acceptIntakeRequestSchema)
-  return acceptIntakeRequest(useDb(), user.id, workspaceId, requestId, input)
+  const request = await acceptIntakeRequest(useDb(), user.id, workspaceId, requestId, input)
+  if (request.formId) {
+    await mailRequester(request, 'accepted')
+  }
+  return request
 })
