@@ -38,6 +38,8 @@ export default defineNuxtConfig({
     loginMaxAttempts: 10,
     passwordMinLength: 8,
     ssoOidcLabel: 'SSO',
+    /** Comma-separated hosts webhooks may reach even on a private address, e.g. n8n.internal */
+    webhookAllowedHosts: '',
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'
@@ -66,7 +68,7 @@ export default defineNuxtConfig({
     scheduledTasks: {
       '*/15 * * * *': ['gitlab:sync'],
       '0 3 * * *': ['maintenance:purge'],
-      '* * * * *': ['reminders:send', 'gitlab:push']
+      '* * * * *': ['reminders:send', 'gitlab:push', 'webhooks:deliver']
     },
     publicAssets: [
       { dir: fileURLToPath(new URL('./node_modules/swagger-ui-dist', import.meta.url)), baseURL: '/swagger-ui', maxAge: 60 * 60 * 24 }

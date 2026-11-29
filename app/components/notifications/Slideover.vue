@@ -13,7 +13,8 @@ const icons: Record<NotificationItem['kind'], string> = {
   due: 'i-lucide-calendar-clock',
   reminder: 'i-lucide-alarm-clock',
   review_requested: 'i-lucide-git-pull-request',
-  pipeline_failed: 'i-lucide-circle-x'
+  pipeline_failed: 'i-lucide-circle-x',
+  webhook_disabled: 'i-lucide-webhook-off'
 }
 
 function describe(notification: NotificationItem) {
@@ -21,12 +22,18 @@ function describe(notification: NotificationItem) {
 }
 
 function heading(notification: NotificationItem) {
+  if (notification.webhook) {
+    return notification.webhook
+  }
   return notification.mergeRequest
     ? `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
     : `${notification.ref} ${notification.title}`
 }
 
 function target(notification: NotificationItem) {
+  if (notification.webhook) {
+    return '/settings/webhooks'
+  }
   return notification.mergeRequest ? notification.mergeRequest.url : taskPath(notification.ref!)
 }
 </script>

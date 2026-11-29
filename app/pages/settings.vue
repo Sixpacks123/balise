@@ -2,6 +2,7 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 
 const { t } = useI18n()
+const { canManage } = usePermissions()
 
 const links = computed(() => [{
   label: t('settings.nav.general'),
@@ -31,7 +32,13 @@ const links = computed(() => [{
   label: t('settings.nav.tokens'),
   icon: 'i-lucide-key-round',
   to: '/settings/tokens'
-}] satisfies NavigationMenuItem[])
+}, ...(canManage.value
+  ? [{
+      label: t('settings.nav.webhooks'),
+      icon: 'i-lucide-webhook',
+      to: '/settings/webhooks'
+    }]
+  : [])] satisfies NavigationMenuItem[])
 </script>
 
 <template>
