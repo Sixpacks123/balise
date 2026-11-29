@@ -6,7 +6,7 @@ const props = defineProps<{ todo?: TodoItem }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { update } = useTodos()
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 const state = reactive<UpdateTodoInput>({})
@@ -25,11 +25,8 @@ const open = computed({
 })
 
 async function onSubmit(event: FormSubmitEvent<UpdateTodoInput>) {
-  try {
-    await update(props.todo!.id, event.data)
+  if (await run(() => update(props.todo!.id, event.data))) {
     emit('close')
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 </script>

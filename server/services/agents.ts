@@ -3,13 +3,15 @@ import { and, asc, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, max
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { AgentAccess } from '#shared/schemas/agents'
+import type { HandoffInput } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
 import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
-import { hasRole, projectScope, requireRole, type Role } from './access'
+import { hasRole, projectScope, requireProjectRole, requireRole, type Role } from './access'
 import { logActivity } from './activity'
-import { addComment } from './comments'
+import { insertComment } from './comments'
+import { writeHandoff } from './handoffs'
 import { notifyUser } from './notifications'
-import { getTask, listTasks, parseTaskRef, updateTask } from './tasks'
+import { applyTaskUpdate, getTask, listTasks, parseTaskRef, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
 
 const roleFor = (access: AgentAccess) => access === 'read' ? 'viewer' as const : 'member' as const
@@ -173,36 +175,37 @@ export async function takeTask(db: Db, actorId: string, workspaceId: string, tas
   return updateTask(db, actorId, workspaceId, taskId, { assigneeId: actorId, status: 'in_progress' })
 }
 
-export type WorkReport = { done: string[], remaining: string[], risks: string[], mergeRequest?: string | null }
-
-function reportBody(report: WorkReport) {
+function reportBody(report: HandoffInput, mergeRequest: string | null) {
   const section = (title: string, items: string[]) => items.length ? [`**${title}**`, ...items.map(item => `- ${item}`), ''] : []
   return [
     '**Ready for review**',
     '',
     ...section('Done', report.done),
+    ...section('Files', report.files),
     ...section('Left to do', report.remaining),
     ...section('Watch out', report.risks),
-    ...(report.mergeRequest ? [`Merge request: ${report.mergeRequest}`] : [])
+    ...(mergeRequest ? [`Merge request: ${mergeRequest}`] : [])
   ].join('\n').trim()
 }
 
-/** Hands a task back for review with a structured report, and notifies the owner of the agent that did it. */
-export async function submitTask(db: Db, actorId: string, workspaceId: string, taskId: string, report: WorkReport) {
+/** Hands a task back for review, in one transaction: the report becomes the handoff of the task and a comment, and the owner of the agent that did it is notified. */
+export async function submitTask(db: Db, actorId: string, workspaceId: string, taskId: string, report: HandoffInput, mergeRequest: string | null) {
   const task = await getTask(db, actorId, workspaceId, taskId)
   if (task.assigneeId !== actorId) {
     throw createError({ status: 409, message: `${task.ref} is not assigned to you: take it first` })
   }
-  const updated = await updateTask(db, actorId, workspaceId, taskId, { status: 'in_review' })
-  const comment = await addComment(db, actorId, workspaceId, taskId, reportBody(report))
+  await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const ownerId = await agentOwnerId(db, workspaceId, actorId)
-  if (ownerId) {
-    await db.transaction(async (tx) => {
-      await tx.insert(notifications).values({ workspaceId, userId: ownerId, taskId, kind: 'agent_submitted', key: `agent:${comment.id}` })
+  return db.transaction(async (tx) => {
+    const updated = await applyTaskUpdate(tx, actorId, workspaceId, task, { status: 'in_review' })
+    const commentId = await insertComment(tx, actorId, workspaceId, task, reportBody(report, mergeRequest))
+    await writeHandoff(tx, actorId, workspaceId, task, report)
+    if (ownerId) {
+      await tx.insert(notifications).values({ workspaceId, userId: ownerId, taskId, kind: 'agent_submitted', key: `agent:${commentId}` })
       await notifyUser(tx, workspaceId, ownerId)
-    })
-  }
-  return updated
+    }
+    return updated
+  })
 }
 
 async function taskIdOf(db: Db, workspaceId: string, ref: string) {

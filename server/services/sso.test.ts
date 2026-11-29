@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { instanceSettings, members, userIdentities, users } from '../db/schema'
-import { getUserDetail, removeUserIdentity, updateInstanceSettings } from './admin'
+import { canSignInWithPassword, getUserDetail, removeUserIdentity, updateInstanceSettings } from './admin'
 import { inviteMember } from './invitations'
 import { signInWithSso, type SsoProfile } from './sso'
 import { registerUser } from './users'
@@ -73,7 +73,10 @@ describe('single sign-on', () => {
     await db.update(users).set({ isAdmin: true }).where(eq(users.id, admin.id))
 
     await expect(updateInstanceSettings(db, admin.id, { passwordLogin: 'admins' }, { ssoEnabled: false })).rejects.toMatchObject({ status: 400 })
+    expect(await canSignInWithPassword(db, { isAdmin: false })).toBe(true)
     expect(await updateInstanceSettings(db, admin.id, { passwordLogin: 'admins' }, { ssoEnabled: true })).toMatchObject({ passwordLogin: 'admins' })
+    expect(await canSignInWithPassword(db, { isAdmin: false })).toBe(false)
+    expect(await canSignInWithPassword(db, { isAdmin: true })).toBe(true)
     await expect(registerUser(db, { email: `${randomUUID()}@test.local`, name: 'A', passwordHash: 'x' })).rejects.toMatchObject({ status: 403 })
   })
 
