@@ -250,15 +250,22 @@
     {
       "idx": 35,
       "version": "7",
-      "when": 1795958740793,
-      "tag": "0035_project_memory",
+      "when": 1795958806483,
+      "tag": "0035_omniscient_reavers",
       "breakpoints": true
     },
     {
       "idx": 36,
       "version": "7",
-      "when": 1795958935831,
-      "tag": "0036_search_indexes",
+      "when": 1795972559618,
+      "tag": "0036_spicy_grandmaster",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795972858418,
+      "tag": "0037_search_indexes",
       "breakpoints": true
     }
   ]

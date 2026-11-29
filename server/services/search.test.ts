@@ -3,11 +3,12 @@ import { createNoteSchema } from '#shared/schemas/memory'
 import { createDecisionSchema } from '#shared/schemas/registers'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { createAgent } from './agents'
 import { addComment } from './comments'
 import { setGuestProjects } from './members'
 import { createNote } from './memory'
 import { createMilestone } from './planning'
-import { createProject } from './projects'
+import { createProject, updateProject } from './projects'
 import { createDecision } from './registers'
 import { search } from './search'
 import { createTask } from './tasks'
@@ -73,9 +74,10 @@ describe('search', () => {
     expect((await search(db, owner.id, workspace.id, { q: 'monorepo', limit: 8 })).decisions).toMatchObject([{ title: 'Monorepo', excerpt: null }])
   })
 
-  it('stays within the workspace and the projects of a guest', async () => {
+  it('stays within the workspace and the projects a guest, a member or a restricted agent can see', async () => {
     const { owner, workspace, project } = await setup()
     const hidden = await createProject(db, owner.id, workspace.id, { key: 'HID', name: 'Hidden', description: '' })
+    await updateProject(db, owner.id, workspace.id, hidden.id, { isPrivate: true })
     await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Shared roadmap' })
     const secret = await createTask(db, owner.id, workspace.id, { ...base, projectId: hidden.id, title: 'Secret roadmap' })
     await addComment(db, owner.id, workspace.id, secret.id, 'The roadmap slips')
@@ -83,11 +85,16 @@ describe('search', () => {
     await createNote(db, owner.id, workspace.id, createNoteSchema.parse({ projectId: hidden.id, body: 'The roadmap lives in Balise' }))
     const guest = await addTestMember(db, workspace.id, 'guest')
     await setGuestProjects(db, owner.id, workspace.id, guest.id, [project.id])
+    const member = await addTestMember(db, workspace.id, 'member')
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'read', projectIds: [project.id] })
 
-    const visible = await search(db, guest.id, workspace.id, { q: 'roadmap', limit: 8 })
-    expect(visible.tasks.map(task => task.title)).toEqual(['Shared roadmap'])
-    expect([...visible.comments, ...visible.decisions, ...visible.notes]).toHaveLength(0)
-    expect((await search(db, guest.id, workspace.id, { q: 'hidden', limit: 8 })).projects).toHaveLength(0)
+    for (const reader of [guest.id, member.id, agent.id]) {
+      const visible = await search(db, reader, workspace.id, { q: 'roadmap', limit: 8 })
+      expect(visible.tasks.map(task => task.title)).toEqual(['Shared roadmap'])
+      expect([...visible.comments, ...visible.decisions, ...visible.notes]).toHaveLength(0)
+      expect((await search(db, reader, workspace.id, { q: 'hidden', limit: 8 })).projects).toHaveLength(0)
+    }
+    expect((await search(db, owner.id, workspace.id, { q: 'roadmap', limit: 8 })).notes).toHaveLength(1)
     const other = await createTestWorkspace(db, owner.id)
     expect(await search(db, owner.id, other.id, { q: 'roadmap', limit: 8 })).toMatchObject({ comments: [], decisions: [], notes: [] })
 
