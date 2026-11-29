@@ -1558,6 +1558,8 @@
       "allProjects": "All projects",
       "from": "From",
       "to": "To"
-    }
+    },
+    "cancel": "Cancel",
+    "invalidDuration": "Unreadable duration: write 1.5, 1h30, 45m or 2d"
   }
 }

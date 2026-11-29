@@ -1558,6 +1558,8 @@
       "allProjects": "Tous les projets",
       "from": "Du",
       "to": "Au"
-    }
+    },
+    "cancel": "Annuler",
+    "invalidDuration": "Durée illisible : écrivez 1,5, 1h30, 45m ou 2j"
   }
 }

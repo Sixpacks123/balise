@@ -3,7 +3,7 @@ import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema,
-  v1LogTimeSchema, v1TimeEntry, v1TimeEntryQuerySchema, v1Timer
+  v1LogTimeSchema, v1StartTimerSchema, v1TimeEntry, v1TimeEntryQuerySchema, v1Timer
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -75,10 +75,11 @@ export const operations: Operation[] = [
   { method: 'delete', path: '/tasks/{ref}/gitlab-issue', summary: 'Unlink the GitLab issue. The issue is left as it is.', status: 204 },
   { method: 'post', path: '/tasks/{ref}/gitlab-merge-request', summary: 'Create a branch and a draft merge request for the task, closing its GitLab issue when merged (project synced two-way)', response: v1GitlabMergeRequest, status: 201 },
   { method: 'post', path: '/tasks/{ref}/reminders', summary: 'Remind the token owner about a task', body: v1ReminderSchema, response: v1Reminder, status: 201 },
-  { method: 'post', path: '/tasks/{ref}/time', summary: 'Log time spent on a task by the token owner', body: v1LogTimeSchema, response: v1TimeEntry, status: 201 },
-  { method: 'post', path: '/tasks/{ref}/timer', summary: 'Start the timer of the token owner on a task. A running timer is stopped into a time entry first.', response: v1Timer },
+  { method: 'post', path: '/tasks/{ref}/time-entries', summary: 'Log time spent on a task by the token owner', body: v1LogTimeSchema, response: v1TimeEntry, status: 201 },
+  { method: 'post', path: '/tasks/{ref}/timer', summary: 'Start the timer of the token owner on a task. A running timer is stopped into a time entry first.', body: v1StartTimerSchema, response: v1Timer },
   { method: 'get', path: '/timer', summary: 'Running timer of the token owner, or null', response: v1Timer.nullable() },
-  { method: 'delete', path: '/timer', summary: 'Stop the running timer into a time entry', response: v1TimeEntry },
+  { method: 'delete', path: '/timer', summary: 'Stop the running timer into a time entry, dated the day given at start. Null when the task is no longer accessible. Refused (409) after more than a day: cancel it and log the time by hand.', response: v1TimeEntry.nullable() },
+  { method: 'post', path: '/timer/cancel', summary: 'Cancel the running timer, without a time entry', status: 204 },
   { method: 'get', path: '/time-entries', summary: 'Time entries of the visible projects, latest day first, by task, project, person and period', query: v1TimeEntryQuerySchema, response: z.array(v1TimeEntry) },
   { method: 'get', path: '/todos', summary: 'Personal to-dos of the token owner, outside projects', query: v1TodoQuerySchema, response: z.array(v1Todo) },
   { method: 'post', path: '/todos', summary: 'Add a personal to-do', body: v1CreateTodoSchema, response: v1Todo, status: 201 },

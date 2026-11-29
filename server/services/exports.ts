@@ -124,7 +124,7 @@ export async function exportRoadmapDocx(db: Db, actorId: string, workspaceId: st
 function xlsxCell(column: number, row: number, value: string | number, header: boolean) {
   const ref = `${String.fromCharCode(65 + column)}${row}`
   return typeof value === 'number'
-    ? `<c r="${ref}"><v>${value}</v></c>`
+    ? `<c r="${ref}" s="2"><v>${value}</v></c>`
     : `<c r="${ref}" t="inlineStr"${header ? ' s="1"' : ''}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`
 }
 
@@ -154,7 +154,7 @@ function xlsx(sheet: string, header: string[], rows: (string | number)[][], widt
     },
     {
       name: 'xl/styles.xml',
-      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
+      content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
     },
     {
       name: 'xl/worksheets/sheet1.xml',
@@ -196,11 +196,11 @@ export async function exportTasksXlsx(db: Db, actorId: string, workspaceId: stri
   return tasksXlsx(db, actorId, workspaceId, tasks, query.projectId)
 }
 
-/** One row per time entry, hours as numbers to sum in Excel. */
+/** One row per time entry, hours as exact numbers shown with two decimals, to sum in Excel. */
 export async function exportTimeXlsx(db: Db, actorId: string, workspaceId: string, query: TimeExportQuery) {
   const entries = await listTimeEntries(db, actorId, workspaceId, query)
   const header = ['Date', 'Person', 'Project', 'Ref', 'Task', 'Hours', 'Note']
-  const rows = entries.map(entry => [entry.date, entry.userName, entry.projectName, entry.ref, entry.taskTitle, Math.round(entry.minutes / 60 * 100) / 100, entry.note])
+  const rows = entries.map(entry => [entry.date, entry.userName, entry.projectName, entry.ref, entry.taskTitle, entry.minutes / 60, entry.note])
   return xlsx('Time', header, rows, [12, 20, 20, 12, 60, 8, 40])
 }
 

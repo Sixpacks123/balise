@@ -5,7 +5,7 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 const props = defineProps<{ task: TaskItem }>()
 
 const toast = useToast()
-const { t, te, d, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const { user } = useUserSession()
 const { canComment, canManage } = usePermissions()
 const { comments, add, remove } = useTaskComments(() => props.task.id)
@@ -27,7 +27,7 @@ function describe(entry: typeof entries.value[number]) {
     return t(`tasks.timeline.${entry.action}`, { actor, other: entry.data.other ?? entry.data.original })
   }
   if (entry.action.startsWith('time_')) {
-    return t(`tasks.timeline.${entry.action}`, { actor, duration: duration(Number(entry.data.minutes)), date: d(new Date(`${entry.data.date}T00:00:00`), { day: 'numeric', month: 'short' }) })
+    return t(`tasks.timeline.${entry.action}`, { actor, duration: duration(Number(entry.data.minutes)), date: shortDate(String(entry.data.date), locale.value) })
   }
   if (entry.action === 'approval_decided') {
     return t(`tasks.timeline.approval_${entry.data.decision === 'approved' ? 'approved' : 'rejected'}`, { actor })

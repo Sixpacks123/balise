@@ -49,7 +49,8 @@ export const createTaskSchema = z.object({
   milestoneId: z.uuid().nullable().default(null),
   cycleId: z.uuid().nullable().default(null),
   epicId: z.uuid().nullable().optional(),
-  releaseIds: z.array(z.uuid()).max(20).default([])
+  releaseIds: z.array(z.uuid()).max(20).default([]),
+  estimateMinutes: estimateMinutes.nullable().optional()
 })
 
 export const updateTaskSchema = z.object({

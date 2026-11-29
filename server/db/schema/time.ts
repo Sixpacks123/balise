@@ -23,6 +23,8 @@ export const timers = pgTable('timers', {
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
   userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
   taskId: uuid().notNull().references(() => tasks.id, { onDelete: 'cascade' }),
+  /** Local day of the person when the timer started: the day of its time entry. */
+  day: date().notNull(),
   startedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   primaryKey({ columns: [t.workspaceId, t.userId] })

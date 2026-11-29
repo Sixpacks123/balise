@@ -78,15 +78,16 @@ describe('exports', () => {
     const { owner, workspace } = await setup()
     const [login, kanban] = await listTasks(db, owner.id, workspace.id, { limit: 10 })
     await logTime(db, owner.id, workspace.id, login!.id, { date: '2026-11-23', minutes: 90, note: 'Form' })
-    await logTime(db, owner.id, workspace.id, kanban!.id, { date: '2026-11-24', minutes: 45, note: '' })
+    await logTime(db, owner.id, workspace.id, kanban!.id, { date: '2026-11-24', minutes: 20, note: '' })
     await logTime(db, owner.id, workspace.id, kanban!.id, { date: '2026-12-01', minutes: 60, note: 'Next week' })
 
     const files = unzip(await exportTimeXlsx(db, owner.id, workspace.id, { userId: owner.id, from: '2026-11-23', to: '2026-11-29' }))
     const sheet = files['xl/worksheets/sheet1.xml']!
 
     expect(files['xl/workbook.xml']).toContain('<sheet name="Time"')
-    expect(sheet).toContain('<c r="F2"><v>0.75</v></c>')
-    expect(sheet).toContain('<c r="F3"><v>1.5</v></c>')
+    expect(sheet).toContain(`<c r="F2" s="2"><v>${20 / 60}</v></c>`)
+    expect(sheet).toContain('<c r="F3" s="2"><v>1.5</v></c>')
+    expect(files['xl/styles.xml']).toContain('<xf numFmtId="2"')
     expect(sheet).toContain('<t xml:space="preserve">Form</t>')
     expect(sheet).not.toContain('Next week')
     expect(sheet).toContain('<autoFilter ref="A1:G3"/>')

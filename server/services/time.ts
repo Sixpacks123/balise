@@ -3,7 +3,7 @@ import { createError } from 'nuxt/server'
 import type { LogTimeInput, TimeEntryQuery, UpdateTimeEntryInput } from '#shared/schemas/time'
 import type { Db, Tx } from '../db'
 import { projects, tasks, timeEntries, timers, users } from '../db/schema'
-import { hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
+import { getProjectRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity, publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
 
@@ -105,31 +105,45 @@ const own = (workspaceId: string, userId: string) => and(eq(timers.workspaceId, 
 
 /** The running timer of the actor, or null. */
 export async function getTimer(db: Db, actorId: string, workspaceId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  const { visible } = await requireReader(db, workspaceId, actorId)
   const [timer] = await db
     .select({ taskId: timers.taskId, ref, title: tasks.title, startedAt: timers.startedAt })
     .from(timers)
-    .innerJoin(tasks, eq(tasks.id, timers.taskId))
+    .innerJoin(tasks, and(eq(tasks.id, timers.taskId), eq(tasks.workspaceId, workspaceId)))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(own(workspaceId, actorId))
+    .where(and(own(workspaceId, actorId), visible(tasks.projectId)))
   return timer ?? null
 }
 
-/** Stops the running timer into a time entry on the day it started, of one minute to a day. */
+/**
+ * Stops the running timer into a time entry on the day it started, of at least a minute.
+ * A timer of more than a day is refused: cancel it and log the time by hand.
+ * Without member access to the task any more, the timer is dropped without an entry.
+ */
 async function stopRunning(tx: Tx, actorId: string, workspaceId: string) {
   const [timer] = await tx.delete(timers).where(own(workspaceId, actorId)).returning()
   if (!timer) {
     return null
   }
-  const [task] = await tx.select({ id: tasks.id, ref }).from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId)).where(eq(tasks.id, timer.taskId))
-  const minutes = Math.min(maxEntryMinutes, Math.max(1, Math.round((Date.now() - timer.startedAt.getTime()) / 60000)))
-  const id = await insertEntry(tx, actorId, workspaceId, task!, { date: timer.startedAt.toISOString().slice(0, 10), minutes, note: '' })
+  const minutes = Math.max(1, Math.round((Date.now() - timer.startedAt.getTime()) / 60000))
+  if (minutes > maxEntryMinutes) {
+    throw createError({ status: 409, message: 'The timer ran for more than a day: cancel it and log the time by hand' })
+  }
   await publishPersonalEvent(tx, workspaceId, 'timer', actorId, 'stopped')
-  return id
+  const [task] = await tx
+    .select({ id: tasks.id, projectId: tasks.projectId, ref })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, timer.taskId)))
+  const role = task && await getProjectRole(tx, workspaceId, task.projectId, actorId)
+  if (!task || !role || !hasRole(role, 'member')) {
+    return { entryId: null }
+  }
+  return { entryId: await insertEntry(tx, actorId, workspaceId, task, { date: timer.day, minutes, note: '' }) }
 }
 
-/** Starting a timer stops the running one, which becomes a time entry. */
-export async function startTimer(db: Db, actorId: string, workspaceId: string, taskId: string) {
+/** Starting a timer stops the running one, which becomes a time entry. `day` is the person's local day. */
+export async function startTimer(db: Db, actorId: string, workspaceId: string, taskId: string, day: string) {
   const task = await getTask(db, actorId, workspaceId, taskId)
   await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
   const running = await getTimer(db, actorId, workspaceId)
@@ -138,18 +152,43 @@ export async function startTimer(db: Db, actorId: string, workspaceId: string, t
   }
   await db.transaction(async (tx) => {
     await stopRunning(tx, actorId, workspaceId)
-    await tx.insert(timers).values({ workspaceId, userId: actorId, taskId })
+    const [started] = await tx.insert(timers).values({ workspaceId, userId: actorId, taskId, day }).onConflictDoNothing().returning({ taskId: timers.taskId })
+    if (!started) {
+      throw createError({ status: 409, message: 'Another timer was started at the same time' })
+    }
     await publishPersonalEvent(tx, workspaceId, 'timer', actorId, 'started')
   })
   return (await getTimer(db, actorId, workspaceId))!
 }
 
-/** Stops the running timer and returns the time entry it made. */
+/** Stops the running timer and returns the time entry it made, or null when the task is no longer accessible. */
 export async function stopTimer(db: Db, actorId: string, workspaceId: string) {
   await requireRole(db, workspaceId, actorId, 'viewer')
-  const id = await db.transaction(tx => stopRunning(tx, actorId, workspaceId))
-  if (!id) {
+  const stopped = await db.transaction(tx => stopRunning(tx, actorId, workspaceId))
+  if (!stopped) {
     throw createError({ status: 404, message: 'No timer running' })
   }
-  return findEntry(db, actorId, workspaceId, id)
+  return stopped.entryId ? findEntry(db, actorId, workspaceId, stopped.entryId) : null
+}
+
+/** Drops the running timer without a time entry. */
+export async function cancelTimer(db: Db, actorId: string, workspaceId: string) {
+  await requireRole(db, workspaceId, actorId, 'viewer')
+  await db.transaction(async (tx) => {
+    const [timer] = await tx.delete(timers).where(own(workspaceId, actorId)).returning({ taskId: timers.taskId })
+    if (!timer) {
+      throw createError({ status: 404, message: 'No timer running' })
+    }
+    await publishPersonalEvent(tx, workspaceId, 'timer', actorId, 'canceled')
+  })
+}
+
+/** Time logged on a task by everyone, in minutes. */
+export async function getTaskSpent(db: Db, actorId: string, workspaceId: string, taskId: string) {
+  await getTask(db, actorId, workspaceId, taskId)
+  const [row] = await db
+    .select({ minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)`.mapWith(Number) })
+    .from(timeEntries)
+    .where(and(eq(timeEntries.workspaceId, workspaceId), eq(timeEntries.taskId, taskId)))
+  return row!.minutes
 }

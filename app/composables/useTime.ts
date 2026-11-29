@@ -8,8 +8,7 @@ export function useTimeEntries(query: MaybeRefOrGetter<TimeEntryQuery>) {
   const { workspaceId, base } = useWorkspaceApi()
   const { data: entries, refresh } = useWorkspaceFetch(() => `${base.value}/time-entries`, {
     key: computed(() => `time-entries-${workspaceId.value}-${JSON.stringify(toValue(query))}`),
-    query: computed(() => toValue(query)),
-    watch: [() => toValue(query)]
+    query: computed(() => toValue(query))
   })
 
   useActivityEvents((event) => {
@@ -49,7 +48,7 @@ export function useTimer() {
   })
 
   async function start(taskId: string) {
-    timer.value = await $fetch(`${base.value}/tasks/${taskId}/timer`, { method: 'POST' })
+    timer.value = await $fetch(`${base.value}/tasks/${taskId}/timer`, { method: 'POST', body: { day: localDay() } })
   }
 
   async function stop() {
@@ -57,7 +56,12 @@ export function useTimer() {
     timer.value = null
   }
 
-  return { timer, start, stop }
+  async function cancel() {
+    await $fetch(`${base.value}/timer/cancel`, { method: 'POST' })
+    timer.value = null
+  }
+
+  return { timer, start, stop, cancel }
 }
 
 /** A duration in minutes as `1 h 30` or `1h 30m`, in the current language. */

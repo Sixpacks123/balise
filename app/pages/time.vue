@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
+import * as z from 'zod'
 
-const { t, d } = useI18n()
+const { t, d, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { user } = useUserSession()
@@ -12,8 +13,10 @@ const duration = useDuration()
 
 useSeoMeta({ title: () => t('time.week.title') })
 
-const start = computed(() => weekStart(typeof route.query.week === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.week) ? route.query.week : localDay()))
-const days = computed(() => Array.from({ length: 7 }, (_, i) => localDay(i, new Date(`${start.value}T00:00:00`))))
+const week = computed(() => z.iso.date().safeParse(route.query.week).data)
+const start = computed(() => weekStart(week.value ?? localDay()))
+const startDate = computed(() => new Date(`${start.value}T00:00:00`))
+const days = computed(() => Array.from({ length: 7 }, (_, i) => localDay(i, startDate.value)))
 const end = computed(() => days.value[6]!)
 
 function goTo(week: string) {
@@ -97,15 +100,15 @@ const exportLink = computed(() => timeUrl({
             color="neutral"
             variant="ghost"
             :aria-label="t('time.week.previous')"
-            @click="goTo(localDay(-7, new Date(`${start}T00:00:00`)))"
+            @click="goTo(localDay(-7, startDate))"
           />
-          <span class="text-sm font-medium">{{ t('time.week.of', { from: d(new Date(`${start}T00:00:00`), { day: 'numeric', month: 'short' }), to: d(new Date(`${end}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' }) }) }}</span>
+          <span class="text-sm font-medium">{{ t('time.week.of', { from: shortDate(start, locale), to: shortDate(end, locale) }) }}</span>
           <UButton
             icon="i-lucide-chevron-right"
             color="neutral"
             variant="ghost"
             :aria-label="t('time.week.next')"
-            @click="goTo(localDay(7, new Date(`${start}T00:00:00`)))"
+            @click="goTo(localDay(7, startDate))"
           />
           <UButton
             :label="t('time.week.current')"
@@ -141,7 +144,7 @@ const exportLink = computed(() => timeUrl({
                   </UFormField>
                 </div>
                 <UButton
-                  label="Excel"
+                  :label="t('bulk.exportExcel')"
                   icon="i-lucide-file-spreadsheet"
                   :to="exportLink"
                   external

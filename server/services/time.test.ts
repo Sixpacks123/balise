@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { parseDuration } from '#shared/schemas/time'
+import { describe, expect, it, vi } from 'vitest'
+import { durationSchema, parseDuration, updateTimeEntrySchema } from '#shared/schemas/time'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { timers } from '../db/schema'
 import { listActivity } from './activity'
 import { createProject, updateProject } from './projects'
-import { createTask, updateTask } from './tasks'
-import { deleteTimeEntry, getTimer, listTimeEntries, logTime, startTimer, stopTimer, updateTimeEntry } from './time'
+import { createTask, listTasks, updateTask } from './tasks'
+import { cancelTimer, deleteTimeEntry, getTaskSpent, getTimer, listTimeEntries, logTime, startTimer, stopTimer, updateTimeEntry } from './time'
 
 const db = useTestDb()
 
@@ -33,6 +33,9 @@ describe('time tracking', () => {
     expect(parseDuration('')).toBeNull()
     expect(parseDuration('0')).toBeNull()
     expect(parseDuration('soon')).toBeNull()
+    expect(parseDuration('0.001')).toBeNull()
+    expect(durationSchema.safeParse('1'.repeat(51)).success).toBe(false)
+    expect(updateTimeEntrySchema.safeParse({}).success).toBe(false)
   })
 
   it('keeps the estimate on the task and the entries in its activity', async () => {
@@ -46,8 +49,13 @@ describe('time tracking', () => {
     await deleteTimeEntry(db, owner.id, workspace.id, entry.id)
 
     const activity = await listActivity(db, owner.id, workspace.id, { taskId: task.id, limit: 10 })
-    expect(activity.map(a => a.action)).toEqual(['time_deleted', 'time_updated', 'time_logged', 'updated', 'created'])
+    expect(activity.slice(0, 5).map(a => a.action)).toEqual(['time_deleted', 'time_updated', 'time_logged', 'updated', 'created'])
     expect(activity[2]!.data).toMatchObject({ ref: 'TIM-1', minutes: 90, date: '2026-11-23' })
+
+    await updateTask(db, owner.id, workspace.id, task.id, { recurrence: 'daily' })
+    await updateTask(db, owner.id, workspace.id, task.id, { status: 'done' })
+    const tasks = await listTasks(db, owner.id, workspace.id, { limit: 10 })
+    expect(tasks.find(t => t.ref === 'TIM-2')).toMatchObject({ title: 'Login', estimateMinutes: 240 })
   })
 
   it('lets members log their own time, viewers only read, and admins delete any entry', async () => {
@@ -89,19 +97,95 @@ describe('time tracking', () => {
     await expect(listTimeEntries(db, outsider.id, workspace.id, {})).rejects.toMatchObject({ status: 404 })
   })
 
+  it('refuses the entries of another workspace', async () => {
+    const { owner, workspace, add } = await setup()
+    const task = await add('Login')
+    const entry = await logTime(db, owner.id, workspace.id, task.id, { date: '2026-11-23', minutes: 30, note: '' })
+    const outsider = await createTestUser(db)
+    const elsewhere = await createTestWorkspace(db, outsider.id)
+
+    await expect(logTime(db, outsider.id, elsewhere.id, task.id, { date: '2026-11-23', minutes: 30, note: '' })).rejects.toMatchObject({ status: 404 })
+    await expect(updateTimeEntry(db, outsider.id, elsewhere.id, entry.id, { minutes: 10 })).rejects.toMatchObject({ status: 404 })
+    await expect(deleteTimeEntry(db, outsider.id, elsewhere.id, entry.id)).rejects.toMatchObject({ status: 404 })
+    await expect(updateTimeEntry(db, owner.id, elsewhere.id, entry.id, { minutes: 10 })).rejects.toMatchObject({ status: 404 })
+  })
+
   it('runs one timer per person: starting another stops the first into an entry', async () => {
     const { owner, workspace, add } = await setup()
     const first = await add('Login')
     const second = await add('Signup')
     await expect(stopTimer(db, owner.id, workspace.id)).rejects.toMatchObject({ status: 404 })
 
-    expect(await startTimer(db, owner.id, workspace.id, first.id)).toMatchObject({ taskId: first.id, ref: 'TIM-1' })
+    expect(await startTimer(db, owner.id, workspace.id, first.id, '2026-11-23')).toMatchObject({ taskId: first.id, ref: 'TIM-1' })
     await db.update(timers).set({ startedAt: new Date(Date.now() - 25 * 60000) }).where(eq(timers.userId, owner.id))
-    expect(await startTimer(db, owner.id, workspace.id, second.id)).toMatchObject({ taskId: second.id, ref: 'TIM-2' })
-    expect(await listTimeEntries(db, owner.id, workspace.id, { taskId: first.id })).toMatchObject([{ minutes: 25 }])
+    expect(await startTimer(db, owner.id, workspace.id, second.id, '2026-11-24')).toMatchObject({ taskId: second.id, ref: 'TIM-2' })
+    expect(await listTimeEntries(db, owner.id, workspace.id, { taskId: first.id })).toMatchObject([{ minutes: 25, date: '2026-11-23' }])
 
-    const entry = await stopTimer(db, owner.id, workspace.id)
-    expect(entry).toMatchObject({ taskId: second.id, minutes: 1 })
+    expect(await stopTimer(db, owner.id, workspace.id)).toMatchObject({ taskId: second.id, minutes: 1, date: '2026-11-24' })
     expect(await getTimer(db, owner.id, workspace.id)).toBeNull()
+  })
+
+  it('dates the entry with the local day the timer started on, not the UTC one', async () => {
+    const { owner, workspace, add } = await setup()
+    const task = await add('Login')
+    await startTimer(db, owner.id, workspace.id, task.id, '2026-11-30')
+    await db.update(timers).set({ startedAt: new Date('2026-11-29T23:30:00Z') }).where(eq(timers.userId, owner.id))
+    vi.useFakeTimers({ now: new Date('2026-11-30T00:15:00Z'), toFake: ['Date'] })
+    try {
+      expect(await stopTimer(db, owner.id, workspace.id)).toMatchObject({ date: '2026-11-30', minutes: 45 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('refuses to stop a timer of more than a day, which can be canceled', async () => {
+    const { owner, workspace, add } = await setup()
+    const task = await add('Login')
+    await startTimer(db, owner.id, workspace.id, task.id, '2026-11-23')
+    await db.update(timers).set({ startedAt: new Date(Date.now() - 25 * 3600000) }).where(eq(timers.userId, owner.id))
+
+    await expect(stopTimer(db, owner.id, workspace.id)).rejects.toMatchObject({ status: 409 })
+    expect(await getTimer(db, owner.id, workspace.id)).toMatchObject({ taskId: task.id })
+    await cancelTimer(db, owner.id, workspace.id)
+    expect(await getTimer(db, owner.id, workspace.id)).toBeNull()
+    expect(await listTimeEntries(db, owner.id, workspace.id, { taskId: task.id })).toEqual([])
+    await expect(cancelTimer(db, owner.id, workspace.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('drops the timer without an entry when its project became private to someone else', async () => {
+    const { owner, workspace, project, add } = await setup()
+    const task = await add('Login')
+    const member = await addTestMember(db, workspace.id, 'member')
+    await startTimer(db, member.id, workspace.id, task.id, '2026-11-23')
+    await updateProject(db, owner.id, workspace.id, project.id, { isPrivate: true })
+
+    expect(await getTimer(db, member.id, workspace.id)).toBeNull()
+    expect(await stopTimer(db, member.id, workspace.id)).toBeNull()
+    expect(await listTimeEntries(db, owner.id, workspace.id, { taskId: task.id })).toEqual([])
+    await expect(stopTimer(db, member.id, workspace.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps one timer when two start at the same time', async () => {
+    const { owner, workspace, add } = await setup()
+    const [first, second] = await Promise.all([add('Login'), add('Signup')])
+
+    const results = await Promise.allSettled([
+      startTimer(db, owner.id, workspace.id, first.id, '2026-11-23'),
+      startTimer(db, owner.id, workspace.id, second.id, '2026-11-23')
+    ])
+    for (const result of results) {
+      if (result.status === 'rejected') expect(result.reason).toMatchObject({ status: 409 })
+    }
+    expect(results.some(result => result.status === 'fulfilled')).toBe(true)
+    expect(await db.select().from(timers).where(eq(timers.userId, owner.id))).toHaveLength(1)
+  })
+
+  it('sums the time spent on a task', async () => {
+    const { owner, workspace, add } = await setup()
+    const task = await add('Login')
+    expect(await getTaskSpent(db, owner.id, workspace.id, task.id)).toBe(0)
+    await logTime(db, owner.id, workspace.id, task.id, { date: '2026-11-23', minutes: 30, note: '' })
+    await logTime(db, owner.id, workspace.id, task.id, { date: '2026-11-24', minutes: 45, note: '' })
+    expect(await getTaskSpent(db, owner.id, workspace.id, task.id)).toBe(75)
   })
 })

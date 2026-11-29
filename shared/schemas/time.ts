@@ -15,12 +15,13 @@ export function parseDuration(text: string) {
   const minutes = hours.test(value)
     ? number(value) * 60
     : match ? number(match[1]) * minutesPerDay + number(match[2]) * 60 + number(match[3]) : 0
-  return minutes > 0 ? Math.round(minutes) : null
+  const rounded = Math.round(minutes)
+  return rounded > 0 ? rounded : null
 }
 
 export const entryMinutes = z.number().int().min(1).max(24 * 60)
 export const estimateMinutes = z.number().int().min(1).max(100000)
-const note = z.string().trim().max(1000)
+export const note = z.string().trim().max(1000)
 
 export const logTimeSchema = z.object({
   date: z.iso.date(),
@@ -32,7 +33,7 @@ export const updateTimeEntrySchema = z.object({
   date: z.iso.date().optional(),
   minutes: entryMinutes.optional(),
   note: note.optional()
-})
+}).refine(input => Object.values(input).some(value => value !== undefined), { message: 'Nothing to change' })
 
 export const timeEntryQuerySchema = z.object({
   taskId: z.uuid().optional(),
@@ -40,6 +41,10 @@ export const timeEntryQuerySchema = z.object({
   projectId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional()
+})
+
+export const startTimerSchema = z.object({
+  day: z.iso.date().describe('Local day of the person, for the time entry the timer makes')
 })
 
 export const timeExportQuerySchema = timeEntryQuerySchema.omit({ taskId: true })
@@ -50,7 +55,7 @@ export const timeEntryParamsSchema = z.object({
 })
 
 /** A duration for the API: minutes as a number of hours, or a text such as `1h30`. */
-export const durationSchema = z.union([z.number().positive(), z.string()]).transform((value, ctx) => {
+export const durationSchema = z.union([z.number().positive(), z.string().max(50)]).transform((value, ctx) => {
   const minutes = typeof value === 'number' ? Math.round(value * 60) : parseDuration(value)
   if (!minutes) {
     ctx.addIssue({ code: 'custom', message: 'Duration looks like 1.5, 1h30, 45m or 2d' })

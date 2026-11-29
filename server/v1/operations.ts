@@ -257,13 +257,13 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20): Promise<V1TaskDetail> {
-  const [subtasks, comments, gitlab, { issue }, relations, entries] = await Promise.all([
+  const [subtasks, comments, gitlab, { issue }, relations, spent] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
     listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 }),
     getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
     listTaskRelations(db, auth.userId, auth.workspaceId, task.id),
-    time.listTimeEntries(db, auth.userId, auth.workspaceId, { taskId: task.id })
+    time.getTaskSpent(db, auth.userId, auth.workspaceId, task.id)
   ])
   return {
     ...directory.compactTask(task),
@@ -281,7 +281,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     duplicateOf: relations.duplicateOf?.ref ?? null,
     duplicates: relations.duplicates.map(t => t.ref),
     estimate: task.estimateMinutes,
-    spent: entries.reduce((total, entry) => total + entry.minutes, 0)
+    spent
   }
 }
 
@@ -611,13 +611,18 @@ export async function getTimer(db: Db, auth: ApiAuth) {
 }
 
 /** Starting a timer stops the running one into a time entry. */
-export async function startTimer(db: Db, auth: ApiAuth, ref: string) {
+export async function startTimer(db: Db, auth: ApiAuth, ref: string, day = new Date().toISOString().slice(0, 10)) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
-  return compactTimer(await time.startTimer(db, auth.userId, auth.workspaceId, task.id))
+  return compactTimer(await time.startTimer(db, auth.userId, auth.workspaceId, task.id, day))
 }
 
 export async function stopTimer(db: Db, auth: ApiAuth) {
-  return compactTimeEntry(await time.stopTimer(db, auth.userId, auth.workspaceId))
+  const entry = await time.stopTimer(db, auth.userId, auth.workspaceId)
+  return entry && compactTimeEntry(entry)
+}
+
+export async function cancelTimer(db: Db, auth: ApiAuth) {
+  await time.cancelTimer(db, auth.userId, auth.workspaceId)
 }
 
 type Label = Awaited<ReturnType<typeof listWorkspaceLabels>>[number]

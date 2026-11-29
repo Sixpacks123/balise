@@ -5,13 +5,14 @@ import { parseDuration } from '#shared/schemas/time'
 const props = defineProps<{ task: TaskItem }>()
 const emit = defineEmits<{ 'update:estimate': [minutes: number | null] }>()
 
-const { t, d } = useI18n()
+const { t, locale } = useI18n()
+const toast = useToast()
 const { run } = useToastAction()
 const { canEdit, canManage } = usePermissions()
 const { user } = useUserSession()
 const duration = useDuration()
 const { entries, log, update, remove } = useTimeEntries(() => ({ taskId: props.task.id }))
-const { timer, start, stop } = useTimer()
+const { timer, start, stop, cancel } = useTimer()
 const now = useNow({ interval: 30000 })
 
 const spent = computed(() => entries.value.reduce((total, entry) => total + entry.minutes, 0))
@@ -26,6 +27,7 @@ watch(() => props.task.estimateMinutes, (minutes) => {
 function saveEstimate() {
   const minutes = estimate.value.trim() ? parseDuration(estimate.value) : null
   if (estimate.value.trim() && !minutes) {
+    toast.add({ title: t('time.invalidDuration'), color: 'error' })
     estimate.value = props.task.estimateMinutes ? duration(props.task.estimateMinutes) : ''
     return
   }
@@ -88,15 +90,23 @@ async function saveEntry() {
       </div>
 
       <template v-if="canEdit">
-        <UButton
-          v-if="running"
-          :label="t('time.stop', { duration: duration(elapsed) })"
-          icon="i-lucide-square"
-          size="sm"
-          color="error"
-          variant="soft"
-          @click="run(stop)"
-        />
+        <div v-if="running" class="flex items-center gap-1">
+          <UButton
+            :label="t('time.stop', { duration: duration(elapsed) })"
+            icon="i-lucide-square"
+            size="sm"
+            color="error"
+            variant="soft"
+            @click="run(stop)"
+          />
+          <UButton
+            :label="t('time.cancel')"
+            size="sm"
+            color="neutral"
+            variant="ghost"
+            @click="run(cancel)"
+          />
+        </div>
         <UButton
           v-else
           :label="t('time.start')"
@@ -143,7 +153,7 @@ async function saveEntry() {
 
       <ul v-if="entries.length" role="list" class="space-y-1 text-sm">
         <li v-for="entry in entries" :key="entry.id" class="flex items-center gap-2">
-          <span class="text-muted shrink-0">{{ d(new Date(`${entry.date}T00:00:00`), { day: 'numeric', month: 'short' }) }}</span>
+          <span class="text-muted shrink-0">{{ shortDate(entry.date, locale) }}</span>
           <span class="truncate" :title="entry.note">{{ entry.userName }}<template v-if="entry.note"> · {{ entry.note }}</template></span>
           <UPopover
             v-if="canEdit && entry.userId === user?.id"

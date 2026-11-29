@@ -14,6 +14,7 @@ CREATE TABLE "timers" (
 	"workspace_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"task_id" uuid NOT NULL,
+	"day" date NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "timers_workspace_id_user_id_pk" PRIMARY KEY("workspace_id","user_id")
 );

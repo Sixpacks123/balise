@@ -6,7 +6,7 @@ import { labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatus
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
-import { durationSchema, entryMinutes, estimateMinutes } from './time'
+import { durationSchema, entryMinutes, estimateMinutes, note } from './time'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
@@ -611,8 +611,8 @@ export const v1PendingApproval = z.object({
 
 export const v1LogTimeSchema = z.object({
   duration: durationSchema.pipe(entryMinutes).describe('Time spent: hours (1.5) or text such as 1h30 or 45m, at most a day'),
-  date: z.iso.date().optional().describe('Day of the work, YYYY-MM-DD; today by default'),
-  note: z.string().trim().max(1000).default('')
+  date: z.iso.date().optional().describe('Day of the work, YYYY-MM-DD; today in UTC by default, so pass the local day'),
+  note: note.default('')
 })
 
 export const v1TimeEntryQuerySchema = z.object({
@@ -630,6 +630,10 @@ export const v1TimeEntry = z.object({
   date: z.string(),
   minutes: z.number(),
   note: z.string()
+})
+
+export const v1StartTimerSchema = z.object({
+  day: z.iso.date().optional().describe('Local day of the token owner, YYYY-MM-DD, for the time entry the timer makes; today in UTC by default')
 })
 
 export const v1Timer = z.object({

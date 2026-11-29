@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema, v1LogTimeSchema, v1TimeEntryQuerySchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema, v1LogTimeSchema, v1StartTimerSchema, v1TimeEntryQuerySchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -22,7 +22,7 @@ Epics (list_epics, get_epic) group tasks of a project under one goal, and can ne
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.
-Time: get_task gives estimate and spent in minutes; set the estimate with update_task estimate. Log time with log_time, or start_timer then stop_timer; list_time_entries reads timesheets.`
+Time: get_task gives estimate and spent in minutes; set the estimate with update_task estimate. Log time with log_time, or start_timer (pass the user's local day) then stop_timer; list_time_entries reads timesheets.`
 
 type Tool = {
   description: string
@@ -330,15 +330,24 @@ const tools: Record<string, Tool> = {
   },
   start_timer: {
     description: 'Start the token owner\'s timer on a task. A running timer is stopped first and becomes a time entry.',
-    input: v1TaskRefParamsSchema,
+    input: v1StartTimerSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
-    run: (db, a, { ref }: { ref: string }) => ops.startTimer(db, a, ref)
+    run: (db, a, { ref, day }: { ref: string, day?: string }) => ops.startTimer(db, a, ref, day)
   },
   stop_timer: {
     description: 'Stop the token owner\'s running timer: the time becomes an entry on its task.',
     input: none,
     access: 'contribute',
     run: (db, a) => ops.stopTimer(db, a)
+  },
+  cancel_timer: {
+    description: 'Cancel the token owner\'s running timer without logging time, e.g. a timer forgotten for more than a day.',
+    input: none,
+    access: 'contribute',
+    run: async (db, a) => {
+      await ops.cancelTimer(db, a)
+      return { canceled: true }
+    }
   },
   list_todos: {
     description: 'Personal to-dos of the token owner, outside projects: open ones by due date, or recently done ones with done: true.',
