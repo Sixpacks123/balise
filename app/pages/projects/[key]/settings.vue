@@ -40,6 +40,14 @@ function setKind(kind: ProjectKind) {
   return run(() => update(props.project.id, { kind }))
 }
 
+const leadItems = computed(() => workspaceMembers.value
+  .filter(member => !member.agent && member.role !== 'guest')
+  .map(member => ({ label: member.name, description: member.email, value: member.userId })))
+
+function setLead(leadId: string | null) {
+  return run(() => update(props.project.id, { leadId }))
+}
+
 function setPrivate(value: boolean) {
   return run(() => update(props.project.id, { isPrivate: value }))
 }
@@ -61,6 +69,23 @@ async function add() {
       variant="subtle"
     >
       <ProjectsKindField :model-value="project.kind" label="" @update:model-value="setKind" />
+    </UPageCard>
+
+    <UPageCard
+      :title="t('projectSettings.lead.title')"
+      :description="t('projectSettings.lead.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <USelectMenu
+        :model-value="project.leadId"
+        :items="leadItems"
+        value-key="value"
+        :placeholder="t('projectSettings.lead.none')"
+        clear
+        class="w-full lg:w-64 lg:ms-auto"
+        @update:model-value="setLead"
+      />
     </UPageCard>
 
     <UPageCard

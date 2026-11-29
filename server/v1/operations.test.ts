@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { v1CreateEpicSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
+import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listMyMergeRequests, listProjects, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -16,6 +17,29 @@ async function setup() {
 }
 
 describe('api v1', () => {
+  it('lists projects with their lead and indicators', async () => {
+    const { owner, workspace, auth } = await setup()
+    const [project] = await listWorkspaceProjects(db, owner.id, workspace.id)
+    await updateWorkspaceProject(db, owner.id, workspace.id, project!.id, { leadId: owner.id })
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Late', due: '2020-01-01' }))
+    await createMilestone(db, auth, 'BAL', { name: 'Beta', description: '', target: '2099-01-01' })
+
+    expect(await listProjects(db, auth)).toEqual([{
+      key: 'BAL',
+      name: 'Balise',
+      description: '',
+      kind: 'development',
+      archived: false,
+      lead: owner.email,
+      done: 0,
+      total: 1,
+      overdue: 1,
+      health: null,
+      next: { kind: 'milestone', name: 'Beta', date: '2099-01-01' },
+      lastActivity: expect.any(String)
+    }])
+  })
+
   it('creates and reads tasks with references, emails and label names', async () => {
     const { owner, auth } = await setup()
 
