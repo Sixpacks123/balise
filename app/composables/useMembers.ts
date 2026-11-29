@@ -10,11 +10,9 @@ export function useMembers() {
     key: computed(() => `members-${workspaceId.value}`)
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'member') {
-      refresh()
-      refreshWorkspaces()
-    }
+  useActivityEvents(event => event.entityType === 'member', () => {
+    refresh()
+    refreshWorkspaces()
   })
 
   async function add(input: AddMemberInput) {

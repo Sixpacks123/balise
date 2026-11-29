@@ -13,9 +13,7 @@ export function useTodos(done: MaybeRefOrGetter<boolean> = false) {
     watch: [() => toValue(done)]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'todo' && event.entityId === user.value?.id) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'todo' && event.entityId === user.value?.id, refresh)
 
   const todoUrl = (id: string): `/api/workspaces/${string}/todos/${string}` => `${base.value}/todos/${id}`
 

@@ -5,7 +5,7 @@ export function useActivity(workspaceId: MaybeRefOrGetter<string>, agents = fals
     default: () => []
   })
 
-  useActivityEvents(() => refresh())
+  useActivityEvents(() => true, refresh)
 
   return { entries }
 }
@@ -20,9 +20,7 @@ export function useTaskActivity(taskId: MaybeRefOrGetter<string | undefined>) {
   })
   watch(() => toValue(taskId), id => id && refresh())
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'task' && event.entityId === toValue(taskId)) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'task' && event.entityId === toValue(taskId), refresh)
 
   return { entries }
 }

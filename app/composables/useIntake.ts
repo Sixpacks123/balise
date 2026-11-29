@@ -12,9 +12,7 @@ export function useIntake(status: MaybeRefOrGetter<IntakeStatus> = 'pending') {
     watch: [() => toValue(status)]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'intake') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'intake', refresh)
 
   const requestUrl = (id: string): `/api/workspaces/${string}/intake/${string}` => `${base.value}/intake/${id}`
 

@@ -11,9 +11,7 @@ export function useWebhooks() {
     key: computed(() => `webhooks-${workspaceId.value}`)
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'webhook') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'webhook', refresh)
 
   async function create(input: CreateWebhookInput) {
     const { secret } = await $fetch(`${base.value}/webhooks`, { method: 'POST', body: input })

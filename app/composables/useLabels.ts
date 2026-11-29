@@ -9,9 +9,7 @@ export function useLabels() {
     key: computed(() => `labels-${workspaceId.value}`)
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'label') refresh()
-  })
+  useActivityEvents(event => event.entityType === 'label', refresh)
 
   async function create(input: CreateLabelInput) {
     await $fetch(`${base.value}/labels`, { method: 'POST', body: input })

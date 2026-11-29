@@ -18,9 +18,7 @@ export function useFavorites() {
   const { data: favorites, refresh } = useWorkspaceFetch(() => `${base.value}/favorites`, { key: computed(() => `favorites-${workspaceId.value}`) })
   const { data: recents, refresh: refreshRecents } = useWorkspaceFetch(() => `${base.value}/recents`, { key: computed(() => `recents-${workspaceId.value}`) })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'favorite' && event.entityId === user.value?.id) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'favorite' && event.entityId === user.value?.id, refresh)
 
   function find(kind: AddFavoriteInput['kind'], itemId: string | undefined) {
     return favorites.value.find(item => item.kind === kind && item.itemId === itemId)

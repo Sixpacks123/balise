@@ -13,9 +13,7 @@ export function useTableLayout(projectId: MaybeRefOrGetter<string | 'all' | unde
     watch: [() => toValue(projectId), workspaceId]
   })
 
-  useActivityEvents((event) => {
-    if (event.entityType === 'table_layout' && event.entityId === user.value?.id) refresh()
-  })
+  useActivityEvents(event => event.entityType === 'table_layout' && event.entityId === user.value?.id, refresh)
 
   async function save(next: TableLayout) {
     layout.value = next
