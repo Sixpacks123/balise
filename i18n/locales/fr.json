@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "journal": "Journal de bord"
   },
   "agents": {
     "title": "Agents",
@@ -305,7 +306,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "registers": "Risques et décisions"
+      "registers": "Risques et décisions",
+      "journal": "Journal d'équipe"
     },
     "kinds": {
       "label": "Type",
@@ -513,7 +515,8 @@
       "merge_request": "Merge request",
       "pipeline": "Pipeline",
       "tag": "Tag",
-      "release": "Release"
+      "release": "Release",
+      "commit": "Commit"
     },
     "columns": {
       "type": "Type",
@@ -1511,5 +1514,63 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "journal": {
+    "title": "Journal de bord",
+    "views": {
+      "day": "Jour",
+      "week": "Semaine"
+    },
+    "previous": "Précédent",
+    "next": "Suivant",
+    "today": "Aujourd'hui",
+    "weekOf": "Semaine du {from} au {to}",
+    "loading": "Chargement…",
+    "notLinked": "Liez votre compte GitLab dans votre profil pour voir vos merge requests et les commits que vous poussez.",
+    "empty": {
+      "title": "Rien de tracé ce jour-là",
+      "description": "Les tâches que vous créez, démarrez, terminez ou commentez, vos merge requests et vos commits apparaissent ici."
+    },
+    "note": {
+      "title": "Note du jour",
+      "placeholder": "Ce que les outils ne tracent pas : réunions, appels, support…",
+      "saved": "Note enregistrée"
+    },
+    "actions": {
+      "task": {
+        "created": "créée",
+        "started": "démarrée",
+        "done": "terminée",
+        "commented": "commentée"
+      },
+      "mergeRequest": {
+        "opened": "ouverte",
+        "reviewed": "relue",
+        "merged": "mergée"
+      }
+    },
+    "commitCount": "1 commit sur {project} | {count} commits sur {project}",
+    "blockedBy": "bloquée par {refs}",
+    "daily": {
+      "copy": "Copier pour le daily",
+      "copied": "Daily copié",
+      "yesterday": "Hier ({day})",
+      "today": "Aujourd'hui",
+      "blockers": "Blocages",
+      "none": "Rien"
+    },
+    "export": {
+      "open": "Exporter",
+      "title": "Exporter en Markdown",
+      "description": "Votre journal sur une période de 62 jours au plus, pour un compte rendu client.",
+      "from": "Du",
+      "to": "Au",
+      "download": "Télécharger",
+      "heading": "Journal du {from} au {to}"
+    },
+    "team": {
+      "empty": "Rien de tracé dans ce projet ce jour-là",
+      "description": "Ce que chaque membre y a fait : tâches, merge requests et commits, pour le daily."
+    }
   }
 }

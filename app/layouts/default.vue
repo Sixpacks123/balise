@@ -52,6 +52,11 @@ const links = computed(() => [{
   badge: toReview.value ? String(toReview.value) : undefined,
   onSelect: close
 }, {
+  label: t('nav.journal'),
+  icon: 'i-lucide-notebook-pen',
+  to: '/journal',
+  onSelect: close
+}, {
   label: t('nav.agents'),
   icon: 'i-lucide-bot',
   to: '/agents',
@@ -86,6 +91,7 @@ const linkColors: Record<string, string> = {
   '/triage': 'text-success',
   '/tasks': 'text-info',
   '/merge-requests': 'text-pop',
+  '/journal': 'text-accent',
   '/projects': 'text-warning'
 }
 

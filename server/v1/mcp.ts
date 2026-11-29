@@ -1,7 +1,8 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
+import { journalQuerySchema } from '#shared/schemas/journal'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema, v1JournalToolSchema, v1TeamJournalQuerySchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -21,7 +22,8 @@ Split a task into subtasks with create_task and parent (one level only). Record 
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
-Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
+Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.
+get_journal reads what the token owner did on a day or a period, to write a daily, a report or a timesheet; get_team_journal gives the same for every member of a project on a day.`
 
 type Tool = {
   description: string
@@ -314,6 +316,18 @@ const tools: Record<string, Tool> = {
     input: v1GitlabIssueSchema.extend(v1ProjectParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { key, iid }: { key: string, iid: number }) => ops.importGitlabIssue(db, useGitlabClient(), a, key, iid)
+  },
+  get_journal: {
+    description: 'What the token owner did on a day or a period (up to 62 days), by project: tasks created, started, done or commented, merge requests opened, reviewed or merged, commits pushed; with the note they wrote for each day and their open tasks that are blocked.',
+    input: v1JournalToolSchema,
+    access: 'read',
+    run: (db, a, { date, to, timeZone }: z.output<typeof v1JournalToolSchema>) => ops.getJournal(db, a, journalQuerySchema.parse({ from: date, to: to ?? date, timeZone }))
+  },
+  get_team_journal: {
+    description: 'What each member did in a project on a day: tasks, merge requests and commits. For project members.',
+    input: v1TeamJournalQuerySchema.extend(v1ProjectParamsSchema.shape),
+    access: 'read',
+    run: (db, a, { key, ...query }: z.output<typeof v1TeamJournalQuerySchema> & { key: string }) => ops.getTeamJournal(db, a, key, query)
   },
   list_todos: {
     description: 'Personal to-dos of the token owner, outside projects: open ones by due date, or recently done ones with done: true.',

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
+import type { JournalQuery, TeamJournalQuery } from '#shared/schemas/journal'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
@@ -17,6 +18,7 @@ import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabC
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
+import * as journal from '../services/journal'
 import { createReminder } from '../services/notifications'
 import { generateReleaseNotes } from '../services/release-notes'
 import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unrelateTasks } from '../services/task-relations'
@@ -815,6 +817,30 @@ export async function createTodo(db: Db, auth: ApiAuth, input: V1CreateTodo) {
 
 export async function updateTodo(db: Db, auth: ApiAuth, id: string, input: V1UpdateTodo) {
   return compactTodo(await todos.updateTodo(db, auth.userId, auth.workspaceId, id, { title: input.title, notes: input.notes, dueDate: input.due, done: input.done }))
+}
+
+type JournalWork = Pick<Awaited<ReturnType<typeof journal.getTeamJournal>>['members'][number], 'tasks' | 'mergeRequests' | 'commits'>
+
+function compactWork(work: JournalWork) {
+  return { tasks: work.tasks, mergeRequests: work.mergeRequests.map(({ iid, ...m }) => ({ id: iid, ...m })), commits: work.commits }
+}
+
+/** The token owner's journal: days without activity nor note are left out. */
+export async function getJournal(db: Db, auth: ApiAuth, query: JournalQuery) {
+  const { gitlabLinked, days, blocked } = await journal.getJournal(db, auth.userId, auth.workspaceId, query)
+  return {
+    gitlabLinked,
+    days: days
+      .filter(day => day.note || day.projects.length)
+      .map(day => ({ date: day.date, note: day.note, projects: day.projects.map(project => ({ key: project.key, name: project.name, ...compactWork(project) })) })),
+    blocked
+  }
+}
+
+export async function getTeamJournal(db: Db, auth: ApiAuth, key: string, query: TeamJournalQuery) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const { date, members } = await journal.getTeamJournal(db, auth.userId, auth.workspaceId, project.id, query)
+  return { date, members: members.map(member => ({ name: member.name, email: member.email, ...compactWork(member) })) }
 }
 
 /** Approval requests of a task, latest first, approvers and requester by email. */
