@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from 'drizzle-orm'
+import { and, eq, gt, isNull, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { passwordResets, sessions, users } from '../db/schema'
@@ -30,7 +30,7 @@ export async function resetPassword(db: Db, token: string, passwordHash: string)
     if (!reset) {
       throw createError({ status: 400, message: 'Invalid or expired reset link' })
     }
-    const [user] = await tx.update(users).set({ passwordHash }).where(and(eq(users.id, reset.userId), isNull(users.disabledAt))).returning()
+    const [user] = await tx.update(users).set({ passwordHash, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` }).where(and(eq(users.id, reset.userId), isNull(users.disabledAt))).returning()
     if (!user) {
       throw createError({ status: 400, message: 'Invalid or expired reset link' })
     }

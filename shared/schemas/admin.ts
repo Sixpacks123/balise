@@ -68,6 +68,7 @@ export const auditActions = [
   'auth.login_locked',
   'auth.logout',
   'auth.register',
+  'auth.email_verified',
   'auth.password_changed',
   'auth.password_reset_requested',
   'auth.password_reset',

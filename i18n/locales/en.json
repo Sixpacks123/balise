@@ -35,6 +35,13 @@
       "unlink": "Unlink",
       "username": "GitLab username",
       "link": "Link"
+    },
+    "verify": {
+      "title": "Confirm your email",
+      "description": "We have not checked yet that {email} is yours. Until then, a workspace can only add you through an invitation link, and single sign-on cannot be linked to this account.",
+      "send": "Send the link",
+      "sent": "Link sent to {email}",
+      "notSent": "No email was sent. Ask an administrator, or try again later."
     }
   },
   "errors": {
@@ -142,6 +149,12 @@
       "otherAccount": "You are signed in as {email}",
       "otherAccountDescription": "Sign out, then open this link again with the invited account.",
       "signIn": "Sign in to join"
+    },
+    "verifyEmail": {
+      "done": "Email confirmed",
+      "failed": "Ask for a new link from your profile.",
+      "signIn": "Sign in",
+      "backToProfile": "Back to my profile"
     }
   },
   "errorPage": {

@@ -33,6 +33,10 @@ export const resetPasswordSchema = z.object({
   password
 })
 
+export const verifyEmailSchema = z.object({
+  token: z.string().min(1).max(200)
+})
+
 export const invitationTokenParamsSchema = z.object({
   token: z.string().min(1).max(200)
 })

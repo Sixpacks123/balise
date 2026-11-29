@@ -35,6 +35,13 @@
       "unlink": "Délier",
       "username": "Nom d'utilisateur GitLab",
       "link": "Lier"
+    },
+    "verify": {
+      "title": "Confirmez votre email",
+      "description": "Nous n'avons pas encore vérifié que {email} est bien à vous. D'ici là, un workspace ne peut vous ajouter que par un lien d'invitation, et la connexion SSO ne peut pas être rattachée à ce compte.",
+      "send": "Envoyer le lien",
+      "sent": "Lien envoyé à {email}",
+      "notSent": "Aucun email n'a été envoyé. Demandez à un administrateur, ou réessayez plus tard."
     }
   },
   "errors": {
@@ -142,6 +149,12 @@
       "otherAccount": "Vous êtes connecté en tant que {email}",
       "otherAccountDescription": "Déconnectez-vous, puis rouvrez ce lien avec le compte invité.",
       "signIn": "Se connecter pour rejoindre"
+    },
+    "verifyEmail": {
+      "done": "Email confirmé",
+      "failed": "Demandez un nouveau lien depuis votre profil.",
+      "signIn": "Se connecter",
+      "backToProfile": "Retour à mon profil"
     }
   },
   "errorPage": {

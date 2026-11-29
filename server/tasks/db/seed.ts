@@ -38,7 +38,7 @@ async function upsertUsers(db: Db) {
     if (existing) {
       await setPassword(db, existing.id, passwordHash)
     }
-    const user = existing ?? await createUser(db, { email, name, passwordHash })
+    const user = existing ?? await createUser(db, { email, name, passwordHash, emailVerified: true })
     ids[key] = user!.id
   }
   return ids

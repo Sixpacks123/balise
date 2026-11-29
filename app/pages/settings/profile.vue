@@ -2,7 +2,7 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { deleteAccountSchema, gitlabAccountSchema, updateProfileSchema, type DeleteAccountInput, type GitlabAccountInput, type UpdateProfileInput } from '#shared/schemas/auth'
 
-const { profile, update, linkGitlab, unlinkGitlab, exportUrl, deleteAccount } = useProfile()
+const { profile, update, sendEmailVerification, linkGitlab, unlinkGitlab, exportUrl, deleteAccount } = useProfile()
 const { logout } = useAuth()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing).length)
@@ -25,6 +25,17 @@ async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
   } catch (error) {
     toast.add({ title: errorMessage(error), color: 'error' })
   }
+}
+
+const { run: runVerification, busy: sendingVerification } = useToastAction()
+
+function onSendVerification() {
+  return runVerification(async () => {
+    const sent = await sendEmailVerification()
+    toast.add(sent
+      ? { title: t('profile.verify.sent', { email: profile.value?.email }), color: 'success' }
+      : { title: t('profile.verify.notSent'), color: 'warning' })
+  })
 }
 
 const gitlab = reactive<GitlabAccountInput>({ username: '' })
@@ -52,6 +63,16 @@ async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
 
 <template>
   <div class="space-y-6">
+    <UAlert
+      v-if="profile && !profile.emailVerified"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-mail-warning"
+      :title="t('profile.verify.title')"
+      :description="t('profile.verify.description', { email: profile.email })"
+      :actions="[{ label: t('profile.verify.send'), color: 'neutral', variant: 'outline', loading: sendingVerification, onClick: onSendVerification }]"
+    />
+
     <UForm :schema="updateProfileSchema" :state="state" @submit="onProfile">
       <UPageCard
         :title="t('profile.title')"
