@@ -88,7 +88,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   list_templates: {
-    description: 'Task templates (title prefix, description, priority, labels, subtasks) and project templates of the workspace.',
+    description: 'Task templates (title prefix, description, priority, labels, subtasks) and project templates of the workspace. Project templates are listed for admins only.',
     input: none,
     access: 'read',
     run: (db, a) => ops.listTemplates(db, a)

@@ -92,40 +92,42 @@ function projectActions(template: ProjectTemplateItem): DropdownMenuItem[] {
       </ul>
     </UPageCard>
 
-    <UPageCard
-      :title="t('settings.templates.project.title')"
-      :description="t('settings.templates.project.description')"
-      variant="naked"
-    />
+    <template v-if="canManage">
+      <UPageCard
+        :title="t('settings.templates.project.title')"
+        :description="t('settings.templates.project.description')"
+        variant="naked"
+      />
 
-    <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
-      <p v-if="!projectTemplates.length" class="p-4 text-sm text-muted">
-        {{ t('settings.templates.project.empty') }}
-      </p>
-      <ul v-else role="list" class="divide-y divide-default">
-        <li v-for="template in projectTemplates" :key="template.id" class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6">
-          <div class="text-sm min-w-0">
-            <p class="text-highlighted font-medium truncate">
-              {{ template.name }}
-            </p>
-            <p v-if="template.description" class="text-muted truncate">
-              {{ template.description }}
-            </p>
-            <p class="text-dimmed text-xs truncate">
-              {{ t('settings.templates.project.summary', { milestones: template.milestones.length, tasks: template.taskCount }) }}
-            </p>
-          </div>
-          <UDropdownMenu v-if="canManage" :items="projectActions(template)">
-            <UButton
-              icon="i-lucide-ellipsis-vertical"
-              color="neutral"
-              variant="ghost"
-              :aria-label="t('settings.templates.actions')"
-            />
-          </UDropdownMenu>
-        </li>
-      </ul>
-    </UPageCard>
+      <UPageCard variant="subtle" :ui="{ container: 'p-0 sm:p-0 gap-y-0', wrapper: 'items-stretch' }">
+        <p v-if="!projectTemplates.length" class="p-4 text-sm text-muted">
+          {{ t('settings.templates.project.empty') }}
+        </p>
+        <ul v-else role="list" class="divide-y divide-default">
+          <li v-for="template in projectTemplates" :key="template.id" class="flex items-center justify-between gap-3 py-3 px-4 sm:px-6">
+            <div class="text-sm min-w-0">
+              <p class="text-highlighted font-medium truncate">
+                {{ template.name }}
+              </p>
+              <p v-if="template.description" class="text-muted truncate">
+                {{ template.description }}
+              </p>
+              <p class="text-dimmed text-xs truncate">
+                {{ t('settings.templates.project.summary', { milestones: template.milestones.length, tasks: template.taskCount }) }}
+              </p>
+            </div>
+            <UDropdownMenu :items="projectActions(template)">
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                color="neutral"
+                variant="ghost"
+                :aria-label="t('settings.templates.actions')"
+              />
+            </UDropdownMenu>
+          </li>
+        </ul>
+      </UPageCard>
+    </template>
 
     <SettingsTaskTemplateModal v-model:open="taskOpen" :template="editingTask" />
     <SettingsProjectTemplateModal v-if="editingProject" v-model:open="projectOpen" :template="editingProject" />

@@ -30,14 +30,14 @@ export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
 
-const title = z.string().trim().min(1).max(300)
+export const taskTitleSchema = z.string().trim().min(1).max(300)
 const description = z.string().max(20000)
 const dueDate = z.iso.date().nullable()
 
 export const createTaskSchema = z.object({
   projectId: z.uuid(),
   parentId: z.uuid().nullable().default(null),
-  title,
+  title: taskTitleSchema,
   description: description.default(''),
   status: z.enum(taskStatuses).default('todo'),
   priority: z.enum(taskPriorities).default('none'),
@@ -54,7 +54,7 @@ export const createTaskSchema = z.object({
 
 export const updateTaskSchema = z.object({
   parentId: z.uuid().nullable().optional(),
-  title: title.optional(),
+  title: taskTitleSchema.optional(),
   description: description.optional(),
   status: z.enum(taskStatuses).optional(),
   priority: z.enum(taskPriorities).optional(),

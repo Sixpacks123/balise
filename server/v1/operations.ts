@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
-import type { UpdateTaskInput } from '#shared/schemas/tasks'
+import { taskTitleSchema, type UpdateTaskInput } from '#shared/schemas/tasks'
 import { applyTaskTemplate } from '#shared/schemas/templates'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
@@ -32,7 +32,7 @@ import { createProject as createWorkspaceProject, getProject, getProjectByKey, l
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import * as templates from '../services/templates'
-import { getProjectRole } from '../services/access'
+import { getProjectRole, hasRole } from '../services/access'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
 import type { ApiAuth } from '../services/tokens'
@@ -226,7 +226,7 @@ export async function listTemplates(db: Db, auth: ApiAuth): Promise<z.output<typ
   const [labels, tasks, projects] = await Promise.all([
     listWorkspaceLabels(db, auth.userId, auth.workspaceId),
     templates.listTaskTemplates(db, auth.userId, auth.workspaceId),
-    templates.listProjectTemplates(db, auth.userId, auth.workspaceId)
+    hasRole(auth.role, 'admin') ? templates.listProjectTemplates(db, auth.userId, auth.workspaceId) : []
   ])
   const labelName = new Map(labels.map(label => [label.id, label.name]))
   return {
@@ -397,10 +397,14 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
     labelIds: [...new Set([...labelIds, ...quick?.labelIds ?? []])]
   }
   const template = input.template ? findTemplate(await templates.listTaskTemplates(db, auth.userId, auth.workspaceId), 'task', input.template) : null
+  const filled = template ? applyTaskTemplate(template, fields) : fields
+  if (template && !taskTitleSchema.safeParse(filled.title).success) {
+    throw createError({ status: 400, message: `The title with the prefix of template ${template.name} is longer than 300 characters` })
+  }
   const task = await createWorkspaceTask(db, auth.userId, auth.workspaceId, {
     projectId: project.id,
     parentId: await parentId(db, auth, input.parent) ?? null,
-    ...(template ? applyTaskTemplate(template, fields) : fields),
+    ...filled,
     status: input.status,
     assigneeId: quick?.assigneeId ?? directory.assigneeId(input.assignee) ?? null,
     dueDate: quick?.dueDate ?? input.due,

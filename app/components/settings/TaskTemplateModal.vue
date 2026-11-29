@@ -52,13 +52,13 @@ function onSubmit(event: FormSubmitEvent<CreateTaskTemplateInput>) {
         <UFormField :label="t('common.name')" name="name">
           <UInput
             v-model="state.name"
-            placeholder="Bug"
+            :placeholder="t('settings.templates.task.namePlaceholder')"
             class="w-full"
             autofocus
           />
         </UFormField>
         <UFormField :label="t('settings.templates.task.titlePrefix')" name="titlePrefix" :help="t('settings.templates.task.titlePrefixHelp')">
-          <UInput v-model="state.titlePrefix" placeholder="[Bug] " class="w-full" />
+          <UInput v-model="state.titlePrefix" :placeholder="t('settings.templates.task.titlePrefixPlaceholder')" class="w-full" />
         </UFormField>
         <UFormField :label="t('tasks.fields.description')" name="description" :help="t('settings.templates.task.descriptionHelp')">
           <UTextarea v-model="state.description" class="w-full" :rows="6" />

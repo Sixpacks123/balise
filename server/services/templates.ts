@@ -201,8 +201,9 @@ function summary({ content, ...row }: { id: string, name: string, description: s
   }
 }
 
+/** Admins only: only they create projects, and a template shows the milestones of a project they may not see. */
 export async function listProjectTemplates(db: Db, actorId: string, workspaceId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
+  await requireRole(db, workspaceId, actorId, 'admin')
   const rows = await db.select(projectColumns).from(projectTemplates).where(eq(projectTemplates.workspaceId, workspaceId)).orderBy(asc(projectTemplates.name))
   return rows.map(summary)
 }

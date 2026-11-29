@@ -53,7 +53,7 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/projects/{key}/decisions/{id}', summary: 'Update a decision, or mark it replaced with supersededBy', body: v1UpdateDecisionSchema, response: v1Decision },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
-  { method: 'get', path: '/templates', summary: 'Task templates and project templates of the workspace', response: v1Templates },
+  { method: 'get', path: '/templates', summary: 'Task templates and project templates of the workspace (project templates for admins only)', response: v1Templates },
   { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },
   { method: 'post', path: '/tasks', summary: 'Create a task, from a task template if given', body: v1CreateTaskSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },

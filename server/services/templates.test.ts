@@ -141,12 +141,16 @@ describe('project templates', () => {
     expect(created!.data).toMatchObject({ key: 'NEW', template: 'Client project' })
   })
 
-  it('is managed by admins, read by every member and renamed or deleted', async () => {
+  it('is managed and read by admins only, and renamed or deleted', async () => {
     const { owner, workspace, project } = await setup()
     const member = await addTestMember(db, workspace.id, 'member')
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const admin = await addTestMember(db, workspace.id, 'admin')
     const template = await createProjectTemplate(db, owner.id, workspace.id, { projectId: project.id, name: 'Empty', description: '' })
 
-    expect(await listProjectTemplates(db, member.id, workspace.id)).toMatchObject([{ id: template.id, name: 'Empty', taskCount: 0, milestones: [] }])
+    expect(await listProjectTemplates(db, admin.id, workspace.id)).toMatchObject([{ id: template.id, name: 'Empty', taskCount: 0, milestones: [] }])
+    await expect(listProjectTemplates(db, member.id, workspace.id)).rejects.toMatchObject({ status: 403 })
+    await expect(listProjectTemplates(db, viewer.id, workspace.id)).rejects.toMatchObject({ status: 403 })
     await expect(createProjectTemplate(db, member.id, workspace.id, { projectId: project.id, name: 'Mine', description: '' })).rejects.toMatchObject({ status: 403 })
     await expect(createProjectTemplate(db, owner.id, workspace.id, { projectId: project.id, name: 'Empty', description: '' })).rejects.toMatchObject({ status: 409 })
 

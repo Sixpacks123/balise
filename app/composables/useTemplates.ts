@@ -38,15 +38,18 @@ export function useTaskTemplates() {
   return { templates, create, update, remove, addDefaults }
 }
 
-/** Project templates of the workspace, made from a project by an admin. */
+/** Project templates of the workspace, made from a project and read by admins only. */
 export function useProjectTemplates() {
   const { workspaceId, base } = useWorkspaceApi()
+  const { canManage } = usePermissions()
   const { data: templates, refresh } = useWorkspaceFetch(() => `${base.value}/project-templates`, {
-    key: computed(() => `project-templates-${workspaceId.value}`)
+    key: computed(() => `project-templates-${workspaceId.value}`),
+    immediate: !!workspaceId.value && canManage.value,
+    watch: [canManage]
   })
 
   useActivityEvents((event) => {
-    if (event.entityType === 'project_template') refresh()
+    if (canManage.value && event.entityType === 'project_template') refresh()
   })
 
   async function create(input: CreateProjectTemplateInput) {

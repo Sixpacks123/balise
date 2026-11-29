@@ -251,6 +251,23 @@ describe('api v1', () => {
     expect(await getRoadmap(db, auth, 'NEW')).toMatchObject({ milestones: [{ name: 'Beta' }] })
   })
 
+  it('lists project templates to admins only', async () => {
+    const { owner, workspace } = await setup()
+    await createProjectTemplate(db, owner.id, workspace.id, { projectId: (await listWorkspaceProjects(db, owner.id, workspace.id))[0]!.id, name: 'Product', description: '' })
+    await createTaskTemplate(db, owner.id, workspace.id, createTaskTemplateSchema.parse({ name: 'Spike' }))
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+
+    expect(await listTemplates(db, { userId: viewer.id, workspaceId: workspace.id, role: 'viewer', scopes: ['read'], agent: null })).toMatchObject({ tasks: [{ name: 'Spike' }], projects: [] })
+  })
+
+  it('refuses a title too long once prefixed by its template', async () => {
+    const { owner, workspace, auth } = await setup()
+    await createTaskTemplate(db, owner.id, workspace.id, createTaskTemplateSchema.parse({ name: 'Bug', titlePrefix: '[Bug] ' }))
+
+    await expect(createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x'.repeat(300), template: 'Bug' }))).rejects.toMatchObject({ status: 400, message: 'The title with the prefix of template Bug is longer than 300 characters' })
+    expect(await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'x'.repeat(294), template: 'Bug' }))).toMatchObject({ title: `[Bug] ${'x'.repeat(294)}` })
+  })
+
   it('explains unknown members and labels', async () => {
     const { auth } = await setup()
 
