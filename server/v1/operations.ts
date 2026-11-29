@@ -2,12 +2,13 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
-import type { UpdateTaskInput } from '#shared/schemas/tasks'
+import { taskTitleSchema, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { applyTaskTemplate } from '#shared/schemas/templates'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
+  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook, v1Templates
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -30,7 +31,8 @@ import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
-import { getProjectRole } from '../services/access'
+import * as templates from '../services/templates'
+import { getProjectRole, hasRole } from '../services/access'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
 import type { ApiAuth } from '../services/tokens'
@@ -205,9 +207,39 @@ export async function listProjects(db: Db, auth: ApiAuth) {
   })
 }
 
+function findTemplate<T extends { id: string, name: string }>(rows: T[], kind: 'task' | 'project', name: string) {
+  const template = rows.find(row => row.name.toLowerCase() === name.toLowerCase())
+  if (!template) {
+    throw createError({ status: 400, message: `Unknown ${kind} template ${name}. Templates: ${rows.map(row => row.name).join(', ') || 'none'}` })
+  }
+  return template
+}
+
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
   requireManage(auth)
-  return compactProject(await createWorkspaceProject(db, auth.userId, auth.workspaceId, input))
+  const { template, ...fields } = input
+  const templateId = template ? findTemplate(await templates.listProjectTemplates(db, auth.userId, auth.workspaceId), 'project', template).id : undefined
+  return compactProject(await createWorkspaceProject(db, auth.userId, auth.workspaceId, { ...fields, templateId }))
+}
+
+export async function listTemplates(db: Db, auth: ApiAuth): Promise<z.output<typeof v1Templates>> {
+  const [labels, tasks, projects] = await Promise.all([
+    listWorkspaceLabels(db, auth.userId, auth.workspaceId),
+    templates.listTaskTemplates(db, auth.userId, auth.workspaceId),
+    hasRole(auth.role, 'admin') ? templates.listProjectTemplates(db, auth.userId, auth.workspaceId) : []
+  ])
+  const labelName = new Map(labels.map(label => [label.id, label.name]))
+  return {
+    tasks: tasks.map(template => ({
+      name: template.name,
+      prefix: template.titlePrefix,
+      description: template.description,
+      priority: template.priority,
+      labels: template.labelIds.flatMap(id => labelName.get(id) ?? []),
+      subtasks: template.subtasks
+    })),
+    projects: projects.map(template => ({ name: template.name, description: template.description, milestones: template.milestones.length, tasks: template.taskCount }))
+  }
 }
 
 export async function listMembers(db: Db, auth: ApiAuth) {
@@ -358,21 +390,30 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, input.project)
   const quick = input.quick ? await quickFields(db, directory, auth, project.id, { ...input, quick: input.quick }) : null
   const labelIds = directory.labelIds(input.labels) ?? []
+  const fields = {
+    title: quick?.title ?? input.title!,
+    description: input.description,
+    priority: quick?.priority ?? input.priority,
+    labelIds: [...new Set([...labelIds, ...quick?.labelIds ?? []])]
+  }
+  const template = input.template ? findTemplate(await templates.listTaskTemplates(db, auth.userId, auth.workspaceId), 'task', input.template) : null
+  const filled = template ? applyTaskTemplate(template, fields) : fields
+  if (template && !taskTitleSchema.safeParse(filled.title).success) {
+    throw createError({ status: 400, message: `The title with the prefix of template ${template.name} is longer than 300 characters` })
+  }
   const task = await createWorkspaceTask(db, auth.userId, auth.workspaceId, {
     projectId: project.id,
     parentId: await parentId(db, auth, input.parent) ?? null,
-    title: quick?.title ?? input.title!,
-    description: input.description,
+    ...filled,
     status: input.status,
-    priority: quick?.priority ?? input.priority,
     assigneeId: quick?.assigneeId ?? directory.assigneeId(input.assignee) ?? null,
     dueDate: quick?.dueDate ?? input.due,
     recurrence: input.repeat,
-    labelIds: [...new Set([...labelIds, ...quick?.labelIds ?? []])],
     milestoneId: quick?.milestoneId ?? directory.planningId('milestone', project.id, input.milestone) ?? null,
     cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
     epicId: directory.epicId(project.id, input.epic) ?? null,
-    releaseIds: input.releases.map(name => directory.planningId('release', project.id, name))
+    releaseIds: input.releases.map(name => directory.planningId('release', project.id, name)),
+    templateId: template?.id
   })
   return detail(db, auth, task, directory)
 }

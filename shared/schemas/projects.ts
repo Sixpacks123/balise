@@ -22,7 +22,8 @@ export const createProjectSchema = z.object({
   key: projectKeySchema,
   name: z.string().trim().min(1).max(100),
   description: z.string().max(5000).default(''),
-  kind: z.enum(projectKinds).default('development')
+  kind: z.enum(projectKinds).default('development'),
+  templateId: z.uuid().optional().describe('Project template whose milestones and tasks the project starts with')
 })
 
 export const releaseNoteSectionSchema = z.object({

@@ -5,6 +5,7 @@ import type { Db } from '../db'
 import { gitlabLinks, labels, projectMembers, projects, users } from '../db/schema'
 import { getMemberRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { applyProjectTemplate, findProjectTemplate } from './templates'
 
 const columns = {
   id: projects.id,
@@ -50,12 +51,18 @@ export async function getProjectByKey(db: Db, actorId: string, workspaceId: stri
   return findProject(db, workspaceId, eq(projects.key, key.toUpperCase()), visible)
 }
 
-export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string, kind?: ProjectKind }) {
+/** templateId: the project starts with the milestones and tasks of that template. */
+export async function createProject(db: Db, actorId: string, workspaceId: string, input: { key: string, name: string, description: string, kind?: ProjectKind, templateId?: string }) {
   await requireRole(db, workspaceId, actorId, 'admin')
+  const { templateId, ...fields } = input
+  const template = templateId ? await findProjectTemplate(db, workspaceId, templateId) : null
   const project = await db.transaction(async (tx) => {
-    const [row] = await tx.insert(projects).values({ workspaceId, ...input }).onConflictDoNothing().returning(columns)
+    const [row] = await tx.insert(projects).values({ workspaceId, ...fields }).onConflictDoNothing().returning(columns)
     if (row) {
-      await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: row.id, action: 'created', data: { key: row.key, name: row.name } })
+      await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: row.id, action: 'created', data: { key: row.key, name: row.name, ...(template && { template: template.name }) } })
+      if (template) {
+        await applyProjectTemplate(tx, actorId, workspaceId, row.id, template.content)
+      }
     }
     return row
   })

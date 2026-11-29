@@ -9,6 +9,10 @@ const { t } = useI18n()
 const toast = useToast()
 const { run } = useToastAction()
 const { canManage } = usePermissions()
+const { current } = useWorkspaces()
+/** Templates belong to the workspace: a project admin who is not a workspace admin cannot make one. */
+const canMakeTemplate = computed(() => current.value?.role === 'admin' || current.value?.role === 'owner')
+const templateOpen = ref(false)
 const { update } = useProjects()
 const { members: workspaceMembers } = useMembers()
 const { members, set, remove } = useProjectMembers(() => props.project.id)
@@ -103,6 +107,24 @@ async function add() {
     </UPageCard>
 
     <IntakeFormSettings :project-id="project.id" />
+
+    <UPageCard
+      v-if="canMakeTemplate"
+      :title="t('projectSettings.template.title')"
+      :description="t('projectSettings.template.description')"
+      variant="subtle"
+      orientation="horizontal"
+    >
+      <UButton
+        :label="t('projectSettings.template.create')"
+        icon="i-lucide-layout-template"
+        color="neutral"
+        variant="outline"
+        class="w-fit lg:ms-auto"
+        @click="templateOpen = true"
+      />
+      <SettingsProjectTemplateModal v-model:open="templateOpen" :project="project" />
+    </UPageCard>
 
     <UPageCard
       v-if="hasModule(project, 'releases')"

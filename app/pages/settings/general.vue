@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { renameWorkspaceSchema, type CreateWorkspaceInput } from '#shared/schemas/workspaces'
+import { renameWorkspaceSchema, type RenameWorkspaceInput } from '#shared/schemas/workspaces'
 
 const { current } = useWorkspaces()
 const { members } = useMembers()
@@ -9,7 +9,7 @@ const { rename, transfer, remove } = useWorkspaceSettings()
 const { run } = useToastAction()
 const { t } = useI18n()
 
-const state = reactive<CreateWorkspaceInput>({ name: '' })
+const state = reactive<RenameWorkspaceInput>({ name: '' })
 watch(() => current.value?.name, (name) => {
   state.name = name ?? ''
 }, { immediate: true })
@@ -19,7 +19,7 @@ const transferItems = computed(() => members.value.filter(m => m.role !== 'owner
 const deleteOpen = ref(false)
 const confirmName = ref('')
 
-function onRename(event: FormSubmitEvent<CreateWorkspaceInput>) {
+function onRename(event: FormSubmitEvent<RenameWorkspaceInput>) {
   return run(() => rename(event.data.name), t('settings.general.renamed'))
 }
 

@@ -153,7 +153,7 @@ async function seedProject(db: Db, users: UserIds, workspaceId: string, ownerId:
 async function seedWorkspace(db: Db, users: UserIds, workspace: DemoWorkspace) {
   const [owner, ...others] = workspace.members
   const ownerId = users[owner![0]]
-  const { id: workspaceId } = await createWorkspace(db, ownerId, { name: workspace.name })
+  const { id: workspaceId } = await createWorkspace(db, ownerId, { name: workspace.name, locale: 'en' })
   for (const [user, role] of others) {
     await addMember(db, ownerId, workspaceId, { email: demoUsers[user].email, role })
   }

@@ -1,10 +1,10 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { createTaskSchema, labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
-import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks, taskTemplates } from '../db/schema'
 import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { latestApprovals, restartApproval } from './approvals'
@@ -307,10 +307,28 @@ export async function assertNewTask(db: Db, actorId: string, workspaceId: string
   await assertEpic(db, workspaceId, input.projectId, input.epicId)
 }
 
+async function templateSubtasks(db: Db, workspaceId: string, input: CreateTaskInput) {
+  if (!input.templateId) {
+    return []
+  }
+  const [template] = await db.select({ subtasks: taskTemplates.subtasks }).from(taskTemplates).where(and(eq(taskTemplates.workspaceId, workspaceId), eq(taskTemplates.id, input.templateId)))
+  if (!template) {
+    throw createError({ status: 400, message: 'Unknown task template' })
+  }
+  if (input.parentId && template.subtasks.length) {
+    throw createError({ status: 400, message: 'A subtask cannot have subtasks' })
+  }
+  return template.subtasks
+}
+
 export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {
   await assertNewTask(db, actorId, workspaceId, input)
+  const subtasks = await templateSubtasks(db, workspaceId, input)
   return db.transaction(async (tx) => {
     const id = await insertTask(tx, actorId, workspaceId, input)
+    for (const title of subtasks) {
+      await insertTask(tx, actorId, workspaceId, createTaskSchema.parse({ projectId: input.projectId, parentId: id, title }))
+    }
     return findTask(tx, workspaceId, eq(tasks.id, id))
   })
 }
@@ -325,7 +343,7 @@ export async function insertTask(tx: Tx, actorId: string | null, workspaceId: st
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
-  const { labelIds, releaseIds, ...fields } = input
+  const { labelIds, releaseIds, templateId: _templateId, ...fields } = input
   const [row] = await tx
     .insert(tasks)
     .values({ ...fields, workspaceId, number: project.number, position: project.number, createdById: actorId })

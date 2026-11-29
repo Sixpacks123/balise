@@ -285,6 +285,16 @@
       "deleted": "{actor} a supprimé le webhook {name}",
       "secret_renewed": "{actor} a renouvelé le secret du webhook {name}",
       "disabled": "Le webhook {name} a été désactivé après des échecs répétés"
+    },
+    "task_template": {
+      "created": "{actor} a créé le modèle de tâche {name}",
+      "updated": "{actor} a modifié le modèle de tâche {name}",
+      "deleted": "{actor} a supprimé le modèle de tâche {name}"
+    },
+    "project_template": {
+      "created": "{actor} a créé le modèle de projet {name}",
+      "updated": "{actor} a modifié le modèle de projet {name}",
+      "deleted": "{actor} a supprimé le modèle de projet {name}"
     }
   },
   "projects": {
@@ -331,6 +341,11 @@
       "all": "Tous les projets",
       "allKinds": "Tous les types",
       "empty": "Aucun projet ne correspond à ces filtres"
+    },
+    "template": {
+      "label": "Modèle",
+      "none": "Projet vide",
+      "help": "Le projet démarre avec les jalons et les tâches du modèle."
     }
   },
   "filters": {
@@ -517,6 +532,10 @@
       "moveUp": "Déplacer {column} vers la gauche",
       "moveDown": "Déplacer {column} vers la droite",
       "reset": "Réinitialiser les colonnes"
+    },
+    "template": {
+      "label": "Modèle",
+      "none": "Aucun modèle"
     }
   },
   "gitlab": {
@@ -976,7 +995,8 @@
       "tokens": "Tokens API",
       "calendar": "Agenda",
       "agents": "Agents",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "templates": "Modèles"
     },
     "general": {
       "title": "Espace de travail",
@@ -1153,6 +1173,34 @@
         "pending": "En attente",
         "failed": "Échec"
       }
+    },
+    "templates": {
+      "actions": "Actions du modèle",
+      "task": {
+        "title": "Modèles de tâches",
+        "description": "Bugs, spikes ou mises en production : un modèle remplit une nouvelle tâche avec son préfixe de titre, sa description, sa priorité et ses labels, et crée ses sous-tâches.",
+        "create": "Nouveau modèle de tâche",
+        "edit": "Modifier le modèle de tâche",
+        "addDefaults": "Ajouter les modèles par défaut",
+        "empty": "Aucun modèle de tâche pour l'instant.",
+        "namePlaceholder": "Bug",
+        "titlePrefix": "Préfixe du titre",
+        "titlePrefixPlaceholder": "[Bug] ",
+        "titlePrefixHelp": "Placé avant le titre de la tâche, par exemple [Bug] suivi d'une espace.",
+        "descriptionHelp": "En Markdown, reprise dans la description de la tâche.",
+        "subtasksHelp": "Une sous-tâche par ligne, créée avec la tâche.",
+        "summary": "Préfixe {prefix} · sous-tâches : {count}"
+      },
+      "project": {
+        "title": "Modèles de projets",
+        "description": "Créés depuis un projet, dans ses paramètres : jalons avec leurs dates relatives au jour de création, tâches et sous-tâches, sans assigné ni échéance.",
+        "empty": "Aucun modèle de projet pour l'instant. Un admin en crée un depuis les paramètres d'un projet.",
+        "edit": "Modifier le modèle de projet",
+        "fromProject": "Créer un modèle à partir de ce projet",
+        "fromProjectDescription": "Le modèle copie les jalons, tâches, sous-tâches et labels du projet tels qu'ils sont aujourd'hui. Les tâches annulées sont laissées de côté.",
+        "created": "Modèle créé",
+        "summary": "Jalons : {milestones} · tâches : {tasks}"
+      }
     }
   },
   "roadmap": {
@@ -1229,6 +1277,11 @@
       "title": "Responsable du projet",
       "description": "La personne en charge, affichée sur la page Projets.",
       "none": "Aucun responsable"
+    },
+    "template": {
+      "title": "Modèle",
+      "description": "Réutiliser ce projet comme point de départ des suivants.",
+      "create": "Créer un modèle"
     }
   },
   "epics": {
