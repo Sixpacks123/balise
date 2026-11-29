@@ -10,7 +10,7 @@ export type ParsedAction = {
 
 const actionLine = /^(?:[-*+]\s+|\d+[.)]\s+|\[[ x]\]\s+)*(?:\*\*|__)?action(?:\*\*|__)?\s*:(?:\*\*|__)?\s*(.+)$/i
 const mentionPattern = /(?:^|\s)@([\p{L}\p{N}._-]+)/u
-const datePattern = /(?:^|\s)(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)(?=\s|$|[.,;])/
+const datePattern = /(?:^|\s)(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/(?:\d{4}|\d{2}))?)(?=\s|$|[.,;])/
 
 function isoDay(year: number, month: number, day: number) {
   const date = new Date(Date.UTC(year, month - 1, day))
@@ -55,6 +55,11 @@ export function parseActions(notes: string, today: string): ParsedAction[] {
 
 function simplify(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+/** An action line edited after it became a task (typo, date, mention) is still the same action when its title is. */
+export function sameAction(title: string, other: string) {
+  return simplify(title) === simplify(other)
 }
 
 const mentionKeys = [

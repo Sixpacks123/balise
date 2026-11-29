@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMeetingSchema } from '#shared/schemas/meetings'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { createMeeting, createMeetingTasks, deleteMeeting, getMeeting, listMeetings, meetingMarkdown, updateMeeting } from './meetings'
+import { createMeeting, createMeetingTasks, deleteMeeting, getMeeting, listMeetings, meetingMarkdown, sendMeetingMinutes, updateMeeting } from './meetings'
 import { listNotifications, sendReminders } from './notifications'
 import { createProject, updateProject } from './projects'
 import { getTask } from './tasks'
@@ -63,6 +63,50 @@ describe('meetings', () => {
     const again = await createMeetingTasks(db, owner.id, workspace.id, created.id, saved.actions.map(a => a.text))
     expect(again.actions.map(a => a.task?.ref)).toEqual(['MTG-1', 'MTG-2'])
     await expect(createMeetingTasks(db, owner.id, workspace.id, created.id, ['call Bob'])).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('keeps an edited action on its task, and assigns only people who see the project', async () => {
+    const { owner, workspace, project } = await setup()
+    const paul = await addTestMember(db, workspace.id, 'member')
+    const created = await createMeeting(db, owner.id, workspace.id, meeting(project.id))
+    const local = paul.email.split('@')[0]
+    const saved = await updateMeeting(db, owner.id, workspace.id, created.id, { notes: `Action: prepare the demo @${local} 05/12` })
+    await createMeetingTasks(db, owner.id, workspace.id, created.id, [saved.actions[0]!.text])
+
+    const edited = await updateMeeting(db, owner.id, workspace.id, created.id, { notes: `Action: Prepare the demo. @${local} 07/12\nAction: prepare the slides` })
+    expect(edited.actions.map(a => [a.title, a.converted, a.task?.ref ?? null])).toEqual([['Prepare the demo', true, 'MTG-1'], ['prepare the slides', false, null]])
+    const after = await createMeetingTasks(db, owner.id, workspace.id, created.id, edited.actions.map(a => a.text))
+    expect(after.actions.map(a => a.task?.ref)).toEqual(['MTG-1', 'MTG-2'])
+
+    await updateProject(db, owner.id, workspace.id, project.id, { isPrivate: true })
+    const hidden = await updateMeeting(db, owner.id, workspace.id, created.id, { notes: `Action: call the client @${local}` })
+    expect(hidden.actions[0]).toMatchObject({ title: 'call the client', assigneeId: null })
+  })
+
+  it('changes the participants and invites only the new ones', async () => {
+    const { owner, workspace, project } = await setup()
+    const first = await addTestMember(db, workspace.id, 'member')
+    const second = await addTestMember(db, workspace.id, 'member')
+    const created = await createMeeting(db, owner.id, workspace.id, meeting(project.id, { participantIds: [first.id] }))
+    const updated = await updateMeeting(db, owner.id, workspace.id, created.id, { participantIds: [second.id] })
+    expect(updated.participantIds).toEqual([second.id])
+    expect((await listNotifications(db, first.id, workspace.id)).map(n => n.kind)).toEqual(['meeting_invited'])
+    expect((await listNotifications(db, second.id, workspace.id)).map(n => n.kind)).toEqual(['meeting_invited'])
+  })
+
+  it('emails the minutes to the participants and counts what left', async () => {
+    const { owner, workspace, project } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const viewer = await addTestMember(db, workspace.id, 'viewer')
+    const created = await createMeeting(db, owner.id, workspace.id, meeting(project.id, { participantIds: [owner.id, member.id], notes: 'All good.' }))
+    const outbox: string[] = []
+    const send = async (mail: { to: string, subject: string, text: string }) => {
+      outbox.push(`${mail.to} ${mail.subject}`)
+      return mail.to !== member.email
+    }
+    expect(await sendMeetingMinutes(db, owner.id, workspace.id, created.id, 'en', 'UTC', send)).toEqual({ sent: 1 })
+    expect(outbox.sort()).toEqual([`${member.email} Weekly`, `${owner.email} Weekly`].sort())
+    await expect(sendMeetingMinutes(db, viewer.id, workspace.id, created.id, 'en', 'UTC', send)).rejects.toMatchObject({ status: 403 })
   })
 
   it('lets a viewer read but not write or create tasks', async () => {

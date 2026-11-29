@@ -685,12 +685,11 @@ async function meetingContext(db: Db, auth: ApiAuth, key: string) {
 }
 
 /** A meeting of another project answers 404, as the path names the project. */
+/** A meeting id given under a project key must belong to that project. */
 async function meetingIn(db: Db, auth: ApiAuth, projectId: string, id: string) {
-  const meeting = await meetingService.getMeeting(db, auth.userId, auth.workspaceId, id)
-  if (meeting.projectId !== projectId) {
+  if (await meetingService.meetingProjectId(db, auth.userId, auth.workspaceId, id) !== projectId) {
     throw createError({ status: 404, message: 'Meeting not found' })
   }
-  return meeting
 }
 
 export async function listMeetings(db: Db, auth: ApiAuth, key: string) {
@@ -700,7 +699,8 @@ export async function listMeetings(db: Db, auth: ApiAuth, key: string) {
 
 export async function getMeeting(db: Db, auth: ApiAuth, key: string, id: string) {
   const { project, emailOf } = await meetingContext(db, auth, key)
-  return meetingDetail(await meetingIn(db, auth, project.id, id), emailOf)
+  await meetingIn(db, auth, project.id, id)
+  return meetingDetail(await meetingService.getMeeting(db, auth.userId, auth.workspaceId, id), emailOf)
 }
 
 export async function createMeeting(db: Db, auth: ApiAuth, key: string, input: V1CreateMeeting) {

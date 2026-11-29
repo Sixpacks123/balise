@@ -278,6 +278,11 @@
       "created": "{actor} sent the request {title}",
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
+    },
+    "meeting": {
+      "created": "{actor} planned the meeting {title}",
+      "updated": "{actor} updated the meeting {title}",
+      "deleted": "{actor} deleted the meeting {title}"
     }
   },
   "projects": {

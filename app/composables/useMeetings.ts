@@ -42,8 +42,11 @@ export function useMeeting(meetingId: MaybeRefOrGetter<string | undefined>) {
   })
   watch(() => toValue(meetingId), id => id ? refresh() : clear())
 
+  // Only the meeting itself and the tasks its actions became: other tasks of the workspace change nothing here.
   useActivityEvents((event) => {
-    if (toValue(meetingId) && (event.entityType === 'task' || (event.entityType === 'meeting' && event.entityId === toValue(meetingId)))) refresh()
+    if (!toValue(meetingId)) return
+    const ownTask = event.entityType === 'task' && meeting.value?.actions.some(action => action.task?.id === event.entityId)
+    if (ownTask || (event.entityType === 'meeting' && event.entityId === toValue(meetingId))) refresh()
   })
 
   async function update(input: UpdateMeetingBody) {

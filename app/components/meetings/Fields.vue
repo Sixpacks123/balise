@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const form = defineModel<MeetingForm>({ required: true })
-defineProps<{ disabled?: boolean }>()
 
 const { t } = useI18n()
 const { members } = useMembers()
@@ -13,7 +12,6 @@ const memberItems = computed(() => members.value.filter(member => !member.agent)
       <UInput
         v-model="form.title"
         class="w-full"
-        :disabled="disabled"
         autofocus
       />
     </UFormField>
@@ -23,7 +21,6 @@ const memberItems = computed(() => members.value.filter(member => !member.agent)
           v-model="form.startsAt"
           type="datetime-local"
           class="w-full"
-          :disabled="disabled"
         />
       </UFormField>
       <UFormField :label="t('meetings.fields.duration')">
@@ -33,7 +30,6 @@ const memberItems = computed(() => members.value.filter(member => !member.agent)
           :max="1440"
           :step="15"
           class="w-full"
-          :disabled="disabled"
         />
       </UFormField>
     </div>
@@ -43,7 +39,6 @@ const memberItems = computed(() => members.value.filter(member => !member.agent)
         icon="i-lucide-map-pin"
         :placeholder="t('meetings.fields.locationPlaceholder')"
         class="w-full"
-        :disabled="disabled"
       />
     </UFormField>
     <UFormField :label="t('meetings.fields.participants')">
@@ -54,14 +49,12 @@ const memberItems = computed(() => members.value.filter(member => !member.agent)
         multiple
         icon="i-lucide-users"
         class="w-full"
-        :disabled="disabled"
       />
     </UFormField>
     <UFormField :label="t('meetings.fields.guests')" :help="t('meetings.fields.guestsHelp')">
       <UInputTags
         v-model="form.guests"
         class="w-full"
-        :disabled="disabled"
       />
     </UFormField>
     <UFormField :label="t('meetings.fields.agenda')" :help="t('meetings.fields.agendaHelp')">
@@ -69,7 +62,6 @@ const memberItems = computed(() => members.value.filter(member => !member.agent)
         v-model="form.agenda"
         :rows="3"
         class="w-full"
-        :disabled="disabled"
       />
     </UFormField>
   </div>

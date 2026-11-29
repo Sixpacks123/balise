@@ -278,6 +278,11 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    },
+    "meeting": {
+      "created": "{actor} a planifié la réunion {title}",
+      "updated": "{actor} a modifié la réunion {title}",
+      "deleted": "{actor} a supprimé la réunion {title}"
     }
   },
   "projects": {

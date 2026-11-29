@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { CreateMeetingInput, MeetingLocale, UpdateMeetingInput } from '#shared/schemas/meetings'
-import { parseActions, resolveMention } from '#shared/utils/actions'
+import { parseActions, resolveMention, sameAction } from '#shared/utils/actions'
 import type { Db, Tx } from '../db'
 import { meetingActions, meetingParticipants, meetings, notifications, projects, tasks } from '../db/schema'
 import { getProjectRole, requireProjectRole, requireReader, type Role } from './access'
@@ -45,6 +45,12 @@ async function assertParticipants(db: Db, workspaceId: string, projectId: string
       throw createError({ status: 400, message: 'A participant has no access to this project' })
     }
   }
+}
+
+async function projectPeople<T extends { userId: string, agent: unknown }>(db: Db, workspaceId: string, projectId: string, people: T[]) {
+  const humans = people.filter(person => !person.agent)
+  const roles = await Promise.all(humans.map(person => getProjectRole(db, workspaceId, projectId, person.userId)))
+  return humans.filter((_, index) => roles[index])
 }
 
 async function participantsOf(db: Db, workspaceId: string, meetingIds: string[]) {
@@ -97,10 +103,15 @@ export async function listMeetingsSince(db: Db, actorId: string, workspaceId: st
     .limit(500)
 }
 
+/** The project of a meeting the actor can see, without loading the meeting. */
+export function meetingProjectId(db: Db, actorId: string, workspaceId: string, meetingId: string) {
+  return requireOnMeeting(db, actorId, workspaceId, meetingId, 'viewer')
+}
+
 /** A meeting with the action lines of its notes, and the task each one became. */
 export async function getMeeting(db: Db, actorId: string, workspaceId: string, meetingId: string) {
   const projectId = await requireOnMeeting(db, actorId, workspaceId, meetingId, 'viewer')
-  const [[meeting], participants, converted, people] = await Promise.all([
+  const [[meeting], participants, converted, members] = await Promise.all([
     db.select(columns).from(meetings).where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.id, meetingId))),
     participantsOf(db, workspaceId, [meetingId]),
     db
@@ -115,12 +126,22 @@ export async function getMeeting(db: Db, actorId: string, workspaceId: string, m
   if (!meeting) {
     notFound()
   }
-  const candidates = people.filter(person => !person.agent)
-  const actions = parseActions(meeting.notes, meeting.startsAt.toISOString().slice(0, 10)).map((action) => {
-    const done = converted.find(row => row.text === action.text)
+  const today = meeting.startsAt.toISOString().slice(0, 10)
+  const parsed = parseActions(meeting.notes, today)
+  // Mentions only resolve to members who can see the project, as the task is assigned to them.
+  const people = parsed.some(action => action.mention) ? await projectPeople(db, workspaceId, projectId, members) : []
+  // An action is matched to its task by its text, or by its title once the line was edited.
+  const rows = converted.map(row => ({ ...row, title: parseActions(`Action: ${row.text}`, today)[0]?.title ?? row.text }))
+  const used = new Set(rows.filter(row => parsed.some(action => action.text === row.text)))
+  const actions = parsed.map((action) => {
+    let done = rows.find(row => row.text === action.text)
+    if (!done) {
+      done = rows.find(row => !used.has(row) && sameAction(row.title, action.title))
+      if (done) used.add(done)
+    }
     return {
       ...action,
-      assigneeId: action.mention ? resolveMention(action.mention, candidates)?.userId ?? null : null,
+      assigneeId: action.mention ? resolveMention(action.mention, people)?.userId ?? null : null,
       converted: !!done,
       task: done?.taskId ? { id: done.taskId, ref: `${done.key}-${done.number}`, status: done.status! } : null
     }
@@ -189,7 +210,6 @@ export async function createMeetingTasks(db: Db, actorId: string, workspaceId: s
     if (!reserved) {
       continue
     }
-    const assigneeId = action.assigneeId && await getProjectRole(db, workspaceId, meeting.projectId, action.assigneeId) ? action.assigneeId : null
     try {
       const task = await createTask(db, actorId, workspaceId, {
         projectId: meeting.projectId,
@@ -198,7 +218,7 @@ export async function createMeetingTasks(db: Db, actorId: string, workspaceId: s
         description: '',
         status: 'todo',
         priority: 'none',
-        assigneeId,
+        assigneeId: action.assigneeId,
         dueDate: action.due,
         recurrence: null,
         labelIds: [],
@@ -213,7 +233,7 @@ export async function createMeetingTasks(db: Db, actorId: string, workspaceId: s
     }
   }
   if (chosen.length) {
-    await logActivity(db, { workspaceId, actorId, entityType: 'meeting', entityId: meetingId, action: 'updated', data: { title: meeting.title, fields: ['actions'] } })
+    await db.transaction(tx => logActivity(tx, { workspaceId, actorId, entityType: 'meeting', entityId: meetingId, action: 'updated', data: { title: meeting.title, fields: ['actions'] } }))
   }
   return getMeeting(db, actorId, workspaceId, meetingId)
 }
@@ -237,4 +257,20 @@ export async function meetingMarkdown(db: Db, actorId: string, workspaceId: stri
     meeting.actions.length && `## ${say.actions}\n\n${meeting.actions.map(action => `- [${action.task?.status === 'done' ? 'x' : ' '}] ${action.title}${action.task ? ` (${action.task.ref})` : ''}`).join('\n')}`
   ]
   return { meeting, people, markdown: `${sections.filter(Boolean).join('\n\n')}\n` }
+}
+
+/** Emails the minutes to the participants who have an account. Returns how many emails left. */
+export async function sendMeetingMinutes(db: Db, actorId: string, workspaceId: string, meetingId: string, locale: MeetingLocale, timeZone: string, send: (mail: { to: string, subject: string, text: string }) => Promise<boolean>) {
+  const { meeting, people, markdown } = await meetingMarkdown(db, actorId, workspaceId, meetingId, locale, timeZone)
+  await requireProjectRole(db, workspaceId, meeting.projectId, actorId, 'member')
+  const recipients = people.filter(person => meeting.participantIds.includes(person.userId) && !person.agent)
+  let sent = 0
+  for (const person of recipients) {
+    const ok = await send({ to: person.email, subject: meeting.title, text: markdown }).catch(() => {
+      console.error('[mail] meeting minutes email failed')
+      return false
+    })
+    sent += ok ? 1 : 0
+  }
+  return { sent }
 }

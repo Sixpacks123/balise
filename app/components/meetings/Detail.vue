@@ -13,11 +13,17 @@ const form = ref(meetingForm())
 const notes = ref('')
 const chosen = ref<string[]>([])
 
+// The notes being typed are kept when the meeting reloads; they follow the server only while unchanged.
+const savedNotes = ref<string>()
 watch(meeting, (value) => {
   if (!value) return
-  notes.value = value.notes
+  if (savedNotes.value === undefined || notes.value === savedNotes.value) notes.value = value.notes
+  savedNotes.value = value.notes
   chosen.value = value.actions.filter(action => !action.converted).map(action => action.text)
 }, { immediate: true })
+watch(() => props.meetingId, () => {
+  savedNotes.value = undefined
+})
 
 const participants = computed(() => [
   ...members.value.filter(member => meeting.value?.participantIds.includes(member.userId)).map(member => member.name),

@@ -3,6 +3,7 @@ import { createCalendarFeedSchema } from '#shared/schemas/calendar'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { createCalendarFeed, deleteCalendarFeed, listCalendarFeeds, renderCalendarFeed, updateCalendarFeed } from './calendar'
 import { removeMember } from './members'
+import { createMeeting } from './meetings'
 import { createReminder } from './notifications'
 import * as planning from './planning'
 import { createProject, updateProject } from './projects'
@@ -36,6 +37,7 @@ describe('calendar feeds', () => {
     await createReminder(db, owner.id, workspace.id, due.id, new Date(Date.now() + 86_400_000))
     await createTodo(db, owner.id, workspace.id, { title: 'Call the bank', notes: '', dueDate: inDays(1) })
     await planning.createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'Beta', description: '', targetDate: inDays(10) })
+    const kickoff = await createMeeting(db, owner.id, workspace.id, { projectId: project.id, title: 'Kickoff', startsAt: new Date(`${inDays(2)}T09:00:00Z`), durationMinutes: 30, location: 'Room 2', participantIds: [], guests: [], agenda: [], notes: '' })
 
     const { token } = await createCalendarFeed(db, owner.id, workspace.id, createCalendarFeedSchema.parse({ locale: 'fr' }))
     const ics = await renderCalendarFeed(db, token, base)
@@ -45,6 +47,9 @@ describe('calendar feeds', () => {
     expect(ics).toContain(`SUMMARY:Rappel : ${due.ref} Ship`)
     expect(ics).toContain('SUMMARY:To-do : Call the bank')
     expect(ics).toContain('SUMMARY:Jalon : Beta')
+    expect(ics).toContain('SUMMARY:Kickoff')
+    expect(ics).toContain(`DTSTART:${inDays(2).replaceAll('-', '')}T090000Z`)
+    expect(ics.replaceAll('\r\n ', '')).toContain(`URL:https://balise.example.com/projects/CAL/meetings?meeting=${kickoff.id}`)
     expect((await listCalendarFeeds(db, owner.id, workspace.id))[0]!.lastUsedAt).not.toBeNull()
   })
 
