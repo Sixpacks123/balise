@@ -483,7 +483,7 @@ export async function deleteTask(db: Db, actorId: string, workspaceId: string, t
   await db.transaction(async (tx) => {
     await skipIssuesOf(tx, workspaceId, [taskId])
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
-    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'deleted', data: { ref: task.ref, title: task.title } })
+    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'deleted', data: { ref: task.ref, title: task.title, projectId: task.projectId } })
   })
 }
 
@@ -494,7 +494,7 @@ export async function deleteTasks(db: Db, actorId: string, workspaceId: string, 
     await skipIssuesOf(tx, workspaceId, found.map(task => task.id))
     await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, found.map(task => task.id))))
     for (const task of found) {
-      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title } })
+      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title, projectId: task.projectId } })
     }
   })
 }
