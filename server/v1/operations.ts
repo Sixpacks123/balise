@@ -7,7 +7,7 @@ import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
+  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook, V1LogTime, V1TimeEntryQuery
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -30,6 +30,7 @@ import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
+import * as time from '../services/time'
 import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
@@ -260,12 +261,13 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
 }
 
 async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, commentsSince?: Date): Promise<V1TaskDetail> {
-  const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
+  const [subtasks, comments, gitlab, { issue }, relations, spent] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
     listGitlabItems(db, auth.userId, auth.workspaceId, { taskId: task.id, limit: 20 }),
     getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
-    listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
+    listTaskRelations(db, auth.userId, auth.workspaceId, task.id),
+    time.getTaskSpent(db, auth.userId, auth.workspaceId, task.id)
   ])
   const recent = commentsSince ? comments.filter(comment => comment.createdAt > commentsSince) : comments
   return {
@@ -282,7 +284,9 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     issue: compactIssue(issue),
     related: relations.related.map(t => t.ref),
     duplicateOf: relations.duplicateOf?.ref ?? null,
-    duplicates: relations.duplicates.map(t => t.ref)
+    duplicates: relations.duplicates.map(t => t.ref),
+    estimate: task.estimateMinutes,
+    spent
   }
 }
 
@@ -394,7 +398,8 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     cycleId: directory.planningId('cycle', task.projectId, input.cycle),
     epicId: directory.epicId(task.projectId, input.epic),
     releaseIds: input.releases?.map(name => directory.planningId('release', task.projectId, name)),
-    blockedByIds: input.blockedBy && await Promise.all(input.blockedBy.map(async ref => (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id))
+    blockedByIds: input.blockedBy && await Promise.all(input.blockedBy.map(async ref => (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id)),
+    estimateMinutes: input.estimate
   }
   const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
   return detail(db, auth, await updateWorkspaceTask(db, auth.userId, auth.workspaceId, task.id, defined), directory)
@@ -610,6 +615,56 @@ export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const reminder = await createReminder(db, auth.userId, auth.workspaceId, task.id, new Date(at))
   return { task: task.ref, at: reminder.remindAt.toISOString() }
+}
+
+function compactTimeEntry(entry: time.TimeEntry) {
+  return { id: entry.id, task: entry.ref, user: entry.userEmail, date: entry.date, minutes: entry.minutes, note: entry.note }
+}
+
+export async function logTime(db: Db, auth: ApiAuth, ref: string, input: V1LogTime) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  const date = input.date ?? new Date().toISOString().slice(0, 10)
+  return compactTimeEntry(await time.logTime(db, auth.userId, auth.workspaceId, task.id, { date, minutes: input.duration, note: input.note }))
+}
+
+export async function listTimeEntries(db: Db, auth: ApiAuth, query: V1TimeEntryQuery) {
+  const directory = await loadDirectory(db, auth)
+  const [task, project] = await Promise.all([
+    query.task ? getTaskByRef(db, auth.userId, auth.workspaceId, query.task) : undefined,
+    query.project ? getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
+  ])
+  const entries = await time.listTimeEntries(db, auth.userId, auth.workspaceId, {
+    taskId: task?.id,
+    projectId: project?.id,
+    userId: directory.assigneeId(query.user) ?? undefined,
+    from: query.from,
+    to: query.to
+  })
+  return entries.map(compactTimeEntry)
+}
+
+function compactTimer(timer: NonNullable<Awaited<ReturnType<typeof time.getTimer>>>) {
+  return { task: timer.ref, title: timer.title, started: timer.startedAt.toISOString() }
+}
+
+export async function getTimer(db: Db, auth: ApiAuth) {
+  const timer = await time.getTimer(db, auth.userId, auth.workspaceId)
+  return timer && compactTimer(timer)
+}
+
+/** Starting a timer stops the running one into a time entry. */
+export async function startTimer(db: Db, auth: ApiAuth, ref: string, day = new Date().toISOString().slice(0, 10)) {
+  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
+  return compactTimer(await time.startTimer(db, auth.userId, auth.workspaceId, task.id, day))
+}
+
+export async function stopTimer(db: Db, auth: ApiAuth) {
+  const entry = await time.stopTimer(db, auth.userId, auth.workspaceId)
+  return entry && compactTimeEntry(entry)
+}
+
+export async function cancelTimer(db: Db, auth: ApiAuth) {
+  await time.cancelTimer(db, auth.userId, auth.workspaceId)
 }
 
 type Label = Awaited<ReturnType<typeof listWorkspaceLabels>>[number]

@@ -254,6 +254,8 @@ async function removeTask() {
         />
       </UFormField>
 
+      <TasksTime :task="task" @update:estimate="(estimateMinutes: number | null) => save({ estimateMinutes })" />
+
       <TasksGitlabIssue :task-id="task.id" />
 
       <TasksRelations :task-id="task.id" />

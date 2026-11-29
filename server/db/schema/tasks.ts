@@ -27,6 +27,7 @@ export const tasks = pgTable('tasks', {
   epicId: uuid().references(() => epics.id, { onDelete: 'set null' }),
   dueDate: date(),
   recurrence: taskRecurrence(),
+  estimateMinutes: integer(),
   position: doublePrecision().notNull().default(0),
   createdById: uuid().references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

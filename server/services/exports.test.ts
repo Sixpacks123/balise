@@ -2,11 +2,12 @@ import { inflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { exportRoadmapDocx, exportRoadmapMarkdown, exportSelectedTasks, exportTasksXlsx } from './exports'
+import { exportRoadmapDocx, exportRoadmapMarkdown, exportSelectedTasks, exportTasksXlsx, exportTimeXlsx } from './exports'
 import { createLabel } from './labels'
 import { createMilestone, createRelease } from './planning'
 import { createProject } from './projects'
 import { createTask, listTasks } from './tasks'
+import { logTime } from './time'
 
 const db = useTestDb()
 
@@ -71,6 +72,25 @@ describe('exports', () => {
     expect(sheet).toContain('<t xml:space="preserve">v1.0</t>')
     expect(sheet).not.toContain('Kanban')
     expect(sheet).toContain('<autoFilter ref="A1:L2"/>')
+  })
+
+  it('exports the time entries of a person and period, one row each, hours as numbers', async () => {
+    const { owner, workspace } = await setup()
+    const [login, kanban] = await listTasks(db, owner.id, workspace.id, { limit: 10 })
+    await logTime(db, owner.id, workspace.id, login!.id, { date: '2026-11-23', minutes: 90, note: 'Form' })
+    await logTime(db, owner.id, workspace.id, kanban!.id, { date: '2026-11-24', minutes: 20, note: '' })
+    await logTime(db, owner.id, workspace.id, kanban!.id, { date: '2026-12-01', minutes: 60, note: 'Next week' })
+
+    const files = unzip(await exportTimeXlsx(db, owner.id, workspace.id, { userId: owner.id, from: '2026-11-23', to: '2026-11-29' }))
+    const sheet = files['xl/worksheets/sheet1.xml']!
+
+    expect(files['xl/workbook.xml']).toContain('<sheet name="Time"')
+    expect(sheet).toContain(`<c r="F2" s="2"><v>${20 / 60}</v></c>`)
+    expect(sheet).toContain('<c r="F3" s="2"><v>1.5</v></c>')
+    expect(files['xl/styles.xml']).toContain('<xf numFmtId="2"')
+    expect(sheet).toContain('<t xml:space="preserve">Form</t>')
+    expect(sheet).not.toContain('Next week')
+    expect(sheet).toContain('<autoFilter ref="A1:G3"/>')
   })
 
   it('exports selected tasks as a Markdown table, in the given order', async () => {

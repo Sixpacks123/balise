@@ -31,6 +31,7 @@ const columns = {
   epicId: tasks.epicId,
   dueDate: tasks.dueDate,
   recurrence: tasks.recurrence,
+  estimateMinutes: tasks.estimateMinutes,
   position: tasks.position,
   createdAt: tasks.createdAt,
   updatedAt: tasks.updatedAt
@@ -363,7 +364,8 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceI
     labelIds: task.labelIds,
     milestoneId: task.milestoneId,
     cycleId: null,
-    releaseIds: []
+    releaseIds: [],
+    estimateMinutes: task.estimateMinutes
   })
 }
 

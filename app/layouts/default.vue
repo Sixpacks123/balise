@@ -46,6 +46,11 @@ const links = computed(() => [{
   badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
+  label: t('nav.myTime'),
+  icon: 'i-lucide-timer',
+  to: '/time',
+  onSelect: close
+}, {
   label: t('nav.mergeRequests'),
   icon: 'i-lucide-git-pull-request',
   to: '/merge-requests',
@@ -85,6 +90,7 @@ const linkColors: Record<string, string> = {
   '/todos': 'text-accent',
   '/triage': 'text-success',
   '/tasks': 'text-info',
+  '/time': 'text-success',
   '/merge-requests': 'text-pop',
   '/projects': 'text-warning'
 }
