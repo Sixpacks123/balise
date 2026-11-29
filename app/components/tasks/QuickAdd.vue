@@ -20,10 +20,17 @@ const text = ref('')
 const caret = ref(0)
 const input = useTemplateRef('input')
 
+const { members: projectMembers } = useProjectMembers(() => props.project.id)
+
+/** As the server decides: guests need the project, a private project needs its members, admins see everything. */
+const assignable = computed(() => props.members.filter(member => member.role === 'guest'
+  ? member.projectIds.includes(props.project.id)
+  : !props.project.isPrivate || member.role === 'owner' || member.role === 'admin' || projectMembers.value.some(other => other.userId === member.userId)))
+
 const parsed = computed(() => parseQuickTask(text.value, todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), locale.value as QuickLocale))
 const resolved = computed(() => resolveQuickTask(parsed.value, {
   selfId: user.value?.id ?? '',
-  members: props.members,
+  members: assignable.value,
   labels: props.labels,
   milestones: props.milestones
 }))
@@ -67,7 +74,7 @@ const word = computed(() => {
 function candidates(prefix: string) {
   switch (prefix) {
     case '@':
-      return props.members.filter(member => !member.agent).map(member => ({ label: member.name, handle: memberHandle(member, props.members) }))
+      return assignable.value.filter(member => !member.agent).map(member => ({ label: member.name, handle: memberHandle(member, assignable.value) }))
     case '#':
       return props.labels.map(label => ({ label: label.name, handle: quickHandle(label.name) }))
     case '^':

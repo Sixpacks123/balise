@@ -54,6 +54,14 @@ describe('parseQuickTask', () => {
     expect(parseQuickTask('Task 25/11', today, 'fr').due).toBe('2026-11-25')
   })
 
+  it('reads a short numeric date after a word that introduces it, or at the end of the line', () => {
+    expect(parseQuickTask('Migrer 1/3 des tests', today, 'fr')).toMatchObject({ title: 'Migrer 1/3 des tests', due: null })
+    expect(parseQuickTask('Livrer le 15/12 aux clients', today, 'fr')).toMatchObject({ title: 'Livrer aux clients', due: '2026-12-15' })
+    expect(parseQuickTask('Ship by 12/15 to clients', today, 'en')).toMatchObject({ title: 'Ship to clients', due: '2026-12-15' })
+    expect(parseQuickTask('Corriger 15/12 @paul #bug', today, 'fr')).toMatchObject({ title: 'Corriger', due: '2026-12-15' })
+    expect(parseQuickTask('Migrer 15/12/2027 des tests', today, 'fr')).toMatchObject({ title: 'Migrer des tests', due: '2027-12-15' })
+  })
+
   it('adds months up to the last day of the month', () => {
     expect(parseQuickTask('Task in 1 month', '2027-01-31').due).toBe('2027-02-28')
   })
@@ -100,11 +108,15 @@ describe('resolveQuickTask', () => {
     milestones: [{ id: 'beta-id', name: 'Bêta 1' }]
   }
 
-  it('finds members by name, email or its first part, and "me"', () => {
+  it('finds members by email or its first part, full name, first name, and "me"', () => {
     for (const name of ['paul', 'Paul-Martin', 'paul@example.com']) {
       expect(resolveQuickTask({ assignee: name, labels: [], milestone: null }, directory).assigneeId).toBe('paul-id')
     }
     expect(resolveQuickTask({ assignee: 'moi', labels: [], milestone: null }, directory).assigneeId).toBe('me-id')
+    const byFirstName = { ...directory, members: [{ userId: 'paul-id', email: 'pm@example.com', name: 'Paul Martin' }, { userId: 'pia-id', email: 'pia@example.com', name: 'Pia Martin' }] }
+    expect(resolveQuickTask({ assignee: 'paul', labels: [], milestone: null }, byFirstName).assigneeId).toBe('paul-id')
+    const twoPauls = { ...directory, members: [...byFirstName.members, { userId: 'paul2-id', email: 'pd@example.com', name: 'Paul Durand' }] }
+    expect(resolveQuickTask({ assignee: 'paul', labels: [], milestone: null }, twoPauls).unresolved).toEqual(['@paul'])
   })
 
   it('finds labels and milestones by handle', () => {
@@ -121,8 +133,10 @@ describe('resolveQuickTask', () => {
     expect(resolveQuickTask({ assignee: 'anne@other.org', labels: [], milestone: null }, directory).assigneeId).toBe('anne2-id')
   })
 
-  it('names a member by email when the name is not enough', () => {
-    expect(memberHandle(directory.members[0]!, directory.members)).toBe('paul-martin')
+  it('names a member by the shortest handle that is not ambiguous', () => {
+    expect(memberHandle(directory.members[0]!, directory.members)).toBe('paul')
+    const durand = { userId: 'pd-id', email: 'pd@example.com', name: 'Paul Durand' }
+    expect(memberHandle(durand, [...directory.members, durand])).toBe('paul-durand')
     expect(memberHandle(directory.members[1]!, directory.members)).toBe('anne@example.com')
   })
 })

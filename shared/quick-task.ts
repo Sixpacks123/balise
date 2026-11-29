@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { taskPriorities, type TaskPriority } from './schemas/tasks'
+import { parseDay, resolveMention } from './utils/notation'
 
 /**
  * Quick task syntax: `Fix the login tomorrow @paul #bug !p1 ^beta`.
@@ -70,6 +71,11 @@ const ones = new Set(['a', 'an', 'one', 'un', 'une'])
 /** A date after these words belongs to the title: `the meeting of monday`, `la réunion de lundi`. */
 const datePrepositions = new Set(['of', 'from', 'since', 'de', 'du', 'des', 'depuis'])
 
+/** A short numeric date such as `15/12` is one only after these words, or at the end of the line: `1/3` may be a fraction. */
+const dateIntroducers = new Set(['le', 'au', 'avant', 'for', 'by', 'on', 'due'])
+
+const shortDate = /^\d{1,2}\/\d{1,2}$/
+
 const trailingPunctuation = /[.,;:!?)]+$/
 
 type Word = { text: string, start: number, end: number }
@@ -92,31 +98,6 @@ function addMonths(today: string, months: number) {
 
 function isoWeekday(today: string) {
   return (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7
-}
-
-function validDate(year: number, month: number, day: number) {
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? isoDate(date) : null
-}
-
-/** `15/12` in French, `12/15` in English; without a year, the next such day. */
-function numericDate(text: string, today: string, locale: QuickLocale) {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
-  if (iso) {
-    return validDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
-  }
-  const match = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?$/.exec(text)
-  if (!match) {
-    return null
-  }
-  const [first, second] = [Number(match[1]), Number(match[2])]
-  const [day, month] = locale === 'fr' ? [first, second] : [second, first]
-  if (match[3]) {
-    return validDate(match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]), month, day)
-  }
-  const year = Number(today.slice(0, 4))
-  const date = validDate(year, month, day)
-  return date && date < today ? validDate(year + 1, month, day) : date
 }
 
 /** The date that starts at words[index], with the number of words it takes. */
@@ -146,7 +127,7 @@ function matchDate(words: string[], index: number, today: string, locale: QuickL
     }
     return { date: unit === 'month' ? addMonths(today, count) : addDays(today, unit === 'week' ? count * 7 : count), length: 3 }
   }
-  const date = numericDate(word, today, locale)
+  const date = parseDay(word, today, locale === 'fr' ? 'day-first' : 'month-first')
   return date ? { date, length: 1 } : null
 }
 
@@ -190,8 +171,12 @@ export function parseQuickTask(text: string, today: string, locale: QuickLocale 
       continue
     }
     const date = has('due') || datePrepositions.has(normalized[index - 1] ?? '') ? null : matchDate(normalized, index, today, locale)
+    const introduced = dateIntroducers.has(normalized[index - 1] ?? '')
+    if (date && shortDate.test(normalized[index]!) && !introduced && !words.slice(index + 1).every(word => reference(word))) {
+      continue
+    }
     if (date) {
-      const start = words[index]!.start
+      const start = words[introduced ? index - 1 : index]!.start
       const end = words[index + date.length - 1]!.end
       tokens.push({ kind: 'due', start, end, text: text.slice(start, end).replace(trailingPunctuation, ''), value: date.date })
       index += date.length - 1
@@ -221,24 +206,21 @@ export function parseQuickTask(text: string, today: string, locale: QuickLocale 
 
 export type QuickDirectory = {
   selfId: string
+  /** The members who may be assigned in the project. */
   members: { userId: string, email: string, name: string }[]
   labels: { id: string, name: string }[]
   milestones: { id: string, name: string }[]
 }
 
-/** The handle that names this member without doubt: the name, or the email when another member has the same name. */
+/** The shortest handle that names this member without doubt: first name, full name, email before the @, then email. */
 export function memberHandle(member: QuickDirectory['members'][number], members: QuickDirectory['members']) {
-  const handle = quickHandle(member.name)
-  return members.some(other => other.userId !== member.userId && quickHandle(other.name) === handle) ? member.email : handle
+  const handles = [quickHandle(member.name.trim().split(/\s+/)[0]!), quickHandle(member.name), member.email.split('@')[0]!]
+  return handles.find(handle => resolveMention(handle, members)?.userId === member.userId) ?? member.email
 }
 
 function findMember(directory: QuickDirectory, name: string) {
   const handle = quickHandle(name)
-  if (handle === 'me' || handle === 'moi') {
-    return directory.selfId
-  }
-  const matches = directory.members.filter(member => [member.email, member.email.split('@')[0]!, member.name].some(candidate => quickHandle(candidate) === handle))
-  return matches.length === 1 ? matches[0]!.userId : null
+  return handle === 'me' || handle === 'moi' ? directory.selfId : resolveMention(name, directory.members)?.userId ?? null
 }
 
 function findByName(items: { id: string, name: string }[], name: string) {

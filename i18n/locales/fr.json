@@ -345,7 +345,7 @@
     "new": "Nouvelle tâche",
     "quick": {
       "label": "Ajout rapide",
-      "placeholder": "Ajouter une tâche : Corriger le login demain @paul #bug !p1 ^beta",
+      "placeholder": "Ajouter une tâche : Corriger le login demain {'@'}paul #bug !p1 ^beta",
       "hint": "Entrée crée la tâche, Maj+Entrée ouvre le formulaire complet",
       "unresolved": "Rien ou plusieurs éléments correspondent à {names}",
       "noTitle": "Écrivez un titre pour la tâche"

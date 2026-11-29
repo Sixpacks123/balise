@@ -23,7 +23,7 @@ export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
   parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
   title: z.string().trim().min(1).max(300).optional().describe('Required unless quick is given'),
-  quick: z.string().trim().min(1).max(1000).optional().describe('One line read like the quick add of Balise: "Fix the login tomorrow @paul #bug !p1 ^beta". @member (name, email or me), #label, !p1 to !p4 or !urgent/!high/!medium/!low, ^milestone, and a date (today, tomorrow, friday, next friday, in 3 days, 12/15, 2026-12-15, also in French); the rest is the title. What it finds replaces the other fields, labels add up'),
+  quick: z.string().trim().min(1).max(1000).optional().describe('One line read like the quick add of Balise: "Fix the login tomorrow @paul #bug !p1 ^beta". @member (email, full name, unique first name or me; with access to the project), #label, !p1 to !p4 or !urgent/!high/!medium/!low, ^milestone, and a date (today, tomorrow, friday, next friday, in 3 days, by 12/15, 2026-12-15, also in French); the rest is the title. What it finds replaces the other fields, labels add up'),
   timeZone: z.string().refine(isTimeZone, 'Unknown time zone').default('UTC').describe('IANA time zone that relative dates in quick are read in, e.g. Europe/Paris'),
   locale: z.enum(quickLocales).default('en').describe('Order of a numeric date in quick: en reads 12/15, fr reads 15/12'),
   description: z.string().max(20000).default('').describe('Markdown'),

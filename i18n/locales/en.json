@@ -345,7 +345,7 @@
     "new": "New task",
     "quick": {
       "label": "Quick add",
-      "placeholder": "Add a task: Fix the login tomorrow @paul #bug !p1 ^beta",
+      "placeholder": "Add a task: Fix the login tomorrow {'@'}paul #bug !p1 ^beta",
       "hint": "Enter creates the task, Shift+Enter opens the full form",
       "unresolved": "Nothing or several match {names}",
       "noTitle": "Write a title for the task"
