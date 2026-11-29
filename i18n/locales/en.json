@@ -1540,7 +1540,7 @@
   "focus": {
     "title": "Focus",
     "action": "Focus",
-    "back": "Back to the task",
+    "back": "Back",
     "switch": "Switch task",
     "search": "Search my tasks",
     "start": "Start",

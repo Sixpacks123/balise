@@ -1540,7 +1540,7 @@
   "focus": {
     "title": "Focus",
     "action": "Focus",
-    "back": "Revenir à la tâche",
+    "back": "Retour",
     "switch": "Changer de tâche",
     "search": "Chercher dans mes tâches",
     "start": "Démarrer",

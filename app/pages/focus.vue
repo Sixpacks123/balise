@@ -5,31 +5,22 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 definePageMeta({ sidebar: false })
 
 const { t } = useI18n()
-const { user } = useUserSession()
 const { canEdit } = usePermissions()
 const { run } = useToastAction()
 const { focus, status: focusStatus, start, leave } = useFocus()
-const { tasks, update } = useTasks(() => focus.value?.projectId)
-const { tasks: workspaceTasks } = useTasks('all')
+const { task, subtasks, myTasks, setStatus: saveStatus } = useFocusTask(() => focus.value?.taskId)
 const { items: gitlabItems, openMergeRequest } = useTaskGitlab(() => focus.value?.taskId)
 
 useSeoMeta({ title: () => focus.value ? `${t('focus.title')} · ${focus.value.ref}` : t('focus.title') })
 
-const finished: TaskStatus[] = ['done', 'canceled']
-const task = computed(() => tasks.value.find(item => item.id === focus.value?.taskId))
-const subtasks = computed(() => tasks.value.filter(item => item.parentId === focus.value?.taskId))
 const doneSubtasks = computed(() => subtasks.value.filter(item => item.status === 'done').length)
-
-const myTasks = computed(() => workspaceTasks.value
-  .filter(item => item.assigneeId === user.value?.id && !finished.includes(item.status) && item.id !== focus.value?.taskId)
+const switchItems = computed(() => myTasks.value
+  .filter(item => item.id !== focus.value?.taskId)
   .map(item => ({ label: `${item.ref} ${item.title}`, value: item.id })))
 
-/** Resolves to whether the status was saved: a failed update reloads the tasks with their saved status. */
-async function setStatus(status: TaskStatus) {
-  if (task.value) {
-    await update(task.value, { status })
-  }
-  return task.value?.status === status
+/** Resolves to whether the status was saved. */
+async function setStatus(status: TaskStatus, taskId = focus.value?.taskId) {
+  return !!taskId && run(() => saveStatus(taskId, status))
 }
 
 async function leaveWith(status?: TaskStatus) {
@@ -60,17 +51,16 @@ useShortcuts('shortcuts.groups.focus', () => [
       <UDashboardNavbar :title="t('focus.title')" :toggle="false">
         <template #leading>
           <UButton
-            v-if="focus"
             icon="i-lucide-arrow-left"
             color="neutral"
             variant="ghost"
-            :to="taskPath(focus.ref)"
+            :to="focus ? taskPath(focus.ref) : '/'"
             :aria-label="t('focus.back')"
           />
         </template>
         <template #right>
           <USelectMenu
-            :items="myTasks"
+            :items="switchItems"
             value-key="value"
             icon="i-lucide-arrow-left-right"
             :placeholder="t('focus.switch')"
@@ -152,7 +142,7 @@ useShortcuts('shortcuts.groups.focus', () => [
                 :label="subtask.title"
                 :disabled="!canEdit"
                 :ui="{ label: subtask.status === 'done' ? 'line-through text-muted' : undefined }"
-                @update:model-value="(checked: boolean | 'indeterminate') => update(subtask, { status: checked === true ? 'done' : 'todo' })"
+                @update:model-value="(checked: boolean | 'indeterminate') => setStatus(checked === true ? 'done' : 'todo', subtask.id)"
               />
             </li>
           </ul>

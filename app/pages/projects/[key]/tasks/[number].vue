@@ -29,7 +29,6 @@ const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
 
 const { focus, start: startFocus } = useFocus()
-const { run } = useToastAction()
 const canFocus = computed(() => task.value && task.value.status !== 'done' && task.value.status !== 'canceled')
 
 async function focusTask() {
