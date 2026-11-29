@@ -12,19 +12,23 @@ export function useTestDb() {
 
 export type TestDb = ReturnType<typeof useTestDb>
 
+const INSTANCE_SETTINGS_LOCK = 8254731
+
 /**
  * Instance settings are one row shared by every test file, and files run in parallel:
- * a file that changes them holds this lock, so that two of them never run at the same time.
+ * a file that changes or reads them holds this lock, so that two of them never run at the same time.
  */
 export function lockInstanceSettings(db: TestDb) {
-  let connection: Awaited<ReturnType<TestDb['client']['reserve']>>
+  let connection: Awaited<ReturnType<TestDb['client']['reserve']>> | undefined
   beforeAll(async () => {
     connection = await db.client.reserve()
-    await connection`select pg_advisory_lock(1)`
-  })
+    await connection`select pg_advisory_lock(${INSTANCE_SETTINGS_LOCK})`
+  }, 60_000)
   afterAll(async () => {
-    await connection`select pg_advisory_unlock(1)`
-    connection.release()
+    if (connection) {
+      await connection`select pg_advisory_unlock(${INSTANCE_SETTINGS_LOCK})`
+      connection.release()
+    }
   })
 }
 
