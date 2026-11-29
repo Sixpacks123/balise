@@ -1,8 +1,8 @@
 import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import type { GitlabClient } from './gitlab'
-import { agents, sessions, users } from '../db/schema'
+import { agents, emailVerifications, passwordResets, sessions, users } from '../db/schema'
 import { assertEmailDomainAllowed, getPasswordLoginPolicy, getRegistrationMode } from './admin'
 import { findInvitation, joinFromInvitation } from './invitations'
 
@@ -77,14 +77,27 @@ export async function getProfile(db: Db, userId: string) {
   return toProfile(user)
 }
 
-export async function updateProfile(db: Db, userId: string, input: { name: string, email: string }) {
+export async function updateProfile(db: Db | Tx, userId: string, input: { name: string, email: string }) {
   const taken = await db.query.users.findFirst({ columns: { id: true }, where: and(eq(users.email, input.email), ne(users.id, userId)) })
   if (taken) {
     throw createError({ status: 409, message: 'Email already registered' })
   }
-  // A new address has to be verified again.
-  const emailVerifiedAt = sql`case when ${users.email} = ${input.email} then ${users.emailVerifiedAt} end`
-  const [user] = await db.update(users).set({ ...input, emailVerifiedAt }).where(and(eq(users.id, userId), isNull(users.disabledAt))).returning()
+  const current = await db.query.users.findFirst({ columns: { email: true }, where: eq(users.id, userId) })
+  const changed = current?.email !== input.email
+  if (changed) {
+    await assertEmailDomainAllowed(db, input.email)
+  }
+  const user = await db.transaction(async (tx) => {
+    // A new address has to be verified again.
+    const emailVerifiedAt = sql`case when ${users.email} = ${input.email} then ${users.emailVerifiedAt} end`
+    const [row] = await tx.update(users).set({ ...input, emailVerifiedAt }).where(and(eq(users.id, userId), isNull(users.disabledAt))).returning()
+    if (row && changed) {
+      // A link mailed to the previous address proves nothing about the new one.
+      await tx.delete(passwordResets).where(eq(passwordResets.userId, userId))
+      await tx.delete(emailVerifications).where(eq(emailVerifications.userId, userId))
+    }
+    return row
+  })
   if (!user) {
     throw createError({ status: 401, message: 'Account not found or disabled' })
   }

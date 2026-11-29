@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, max, sql } from 'drizzle-orm'
+import { and, asc, count, eq, isNotNull, isNull, max, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
 import { activityLog, members, projects, tasks, users, workspaces } from '../db/schema'
@@ -82,9 +82,9 @@ export async function assignWorkspaceOwner(db: Db, actorId: string, workspaceId:
   if (await hasActiveOwner(db, workspaceId)) {
     throw createError({ status: 409, message: 'This workspace has an owner: ask them to transfer ownership' })
   }
-  const user = await db.query.users.findFirst({ columns: { id: true, name: true, email: true }, where: and(eq(users.email, email), isNull(users.disabledAt)) })
+  const user = await db.query.users.findFirst({ columns: { id: true, name: true, email: true }, where: and(eq(users.email, email), isNull(users.disabledAt), isNotNull(users.emailVerifiedAt)) })
   if (!user) {
-    throw createError({ status: 404, message: 'No active user with this email' })
+    throw createError({ status: 404, message: 'No active user with this verified email' })
   }
   await setMemberRole(db, actorId, workspaceId, user.id, 'owner')
   return { workspace: { id: workspace.id, name: workspace.name }, owner: user }

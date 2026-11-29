@@ -5,18 +5,15 @@ import { createIntakeRequestSchema, type CreateIntakeRequestInput } from '#share
 const open = defineModel<boolean>('open', { default: false })
 
 const { create } = useIntake()
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 
 const state = reactive<CreateIntakeRequestInput>({ title: '', description: '' })
 
 async function onSubmit(event: FormSubmitEvent<CreateIntakeRequestInput>) {
-  try {
-    await create(event.data)
+  if (await run(() => create(event.data))) {
     Object.assign(state, { title: '', description: '' })
     open.value = false
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 </script>

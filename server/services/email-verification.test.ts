@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { emailVerifications, users } from '../db/schema'
 import { getMemberRole } from './access'
+import { assignWorkspaceOwner } from './admin-workspaces'
 import { createEmailVerification, verifyEmail } from './email-verification'
 import { acceptInvitation, inviteMember } from './invitations'
 import { addMember } from './members'
@@ -75,6 +76,24 @@ describe('email verification', () => {
 
     await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, squatter.id))
     expect(await signInWithSso(db, profile, { passwordHash: 'hash' })).toMatchObject({ outcome: 'linked', user: { id: squatter.id } })
+  })
+
+  it('voids a reset link when the email changes, so it cannot verify another address', async () => {
+    const attacker = await createUnverifiedUser()
+    const token = await createPasswordReset(db, attacker.email)
+    await updateProfile(db, attacker.id, { name: 'Squatter', email: `${randomUUID()}@test.local` })
+
+    await expect(resetPassword(db, token!, 'new-hash')).rejects.toMatchObject({ status: 400 })
+    expect(await getProfile(db, attacker.id)).toMatchObject({ emailVerified: false })
+  })
+
+  it('never makes an unverified account the owner of a workspace', async () => {
+    const admin = await createTestUser(db)
+    await db.update(users).set({ isAdmin: true }).where(eq(users.id, admin.id))
+    const workspace = await createTestWorkspace(db, admin.id, 'member')
+    const squatter = await createUnverifiedUser()
+
+    await expect(assignWorkspaceOwner(db, admin.id, workspace.id, squatter.email)).rejects.toMatchObject({ status: 404 })
   })
 
   it('counts a password reset link as a proof of the address', async () => {

@@ -6,7 +6,7 @@ const { profile, update, sendEmailVerification, linkGitlab, unlinkGitlab, export
 const { logout } = useAuth()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing).length)
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale, locales, setLocale } = useI18n()
 
 const localeItems = computed(() => locales.value.map(item => ({ label: item.name, value: item.code })))
@@ -19,14 +19,10 @@ watch(profile, (value) => {
 }, { immediate: true })
 
 async function onProfile(event: FormSubmitEvent<UpdateProfileInput>) {
-  try {
-    await update(event.data)
-    toast.add({ title: t('profile.updated'), color: 'success' })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  await run(() => update(event.data), t('profile.updated'))
 }
 
+const toast = useToast()
 const { run: runVerification, busy: sendingVerification } = useToastAction()
 
 function onSendVerification() {
@@ -41,11 +37,8 @@ function onSendVerification() {
 const gitlab = reactive<GitlabAccountInput>({ username: '' })
 
 async function onGitlab(action: () => Promise<void>) {
-  try {
-    await action()
+  if (await run(action)) {
     gitlab.username = ''
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
@@ -53,11 +46,7 @@ const deleteOpen = ref(false)
 const deleteState = reactive<DeleteAccountInput>({ email: '' })
 
 async function onDelete(event: FormSubmitEvent<DeleteAccountInput>) {
-  try {
-    await deleteAccount(event.data)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  await run(() => deleteAccount(event.data))
 }
 </script>
 
