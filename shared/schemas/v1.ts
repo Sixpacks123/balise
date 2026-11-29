@@ -19,6 +19,9 @@ const csv = <T extends z.ZodType>(item: T) => z.preprocess(
   z.array(item)
 )
 
+const since = z.iso.datetime({ offset: true }).describe('at of a previous read: keep only what changed after it')
+const readAt = z.string().describe('To pass as since on the next read: a minute before this read, so a change may come back twice but is never lost')
+
 export const v1CreateTaskSchema = z.object({
   project: projectKeySchema.describe('Project key, e.g. BAL'),
   parent: taskRefSchema.nullable().default(null).describe('Parent task in the same project, to create a subtask'),
@@ -170,6 +173,7 @@ export const v1TaskQuerySchema = z.object({
   q: z.string().trim().max(200).optional().describe('Text searched in task titles'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().regex(/^\d+$/).optional().describe('next of the previous page'),
+  since: since.optional(),
   fields: csv(v1Task.keyof()).optional().describe('Keep only these fields of each task, comma separated in a query string; ref is always kept')
 })
 
@@ -270,12 +274,23 @@ export const v1StartedTask = v1TaskDetail.extend({
   mergeRequest: z.string().nullable().describe('URL of the open merge request of the task')
 })
 
+export const v1TaskContextQuerySchema = z.object({
+  since: since.optional()
+})
+
 export const v1TaskContext = v1StartedTask.extend({
+  at: readAt,
   project: z.object({ key: z.string(), name: z.string() }),
   parentTask: v1Task.pick({ ref: true, title: true, status: true }).extend({ description: z.string() }).nullable(),
   blockers: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks blocking this one'),
   epicDetail: z.object({ title: z.string(), description: z.string() }).nullable(),
   workspaceLabels: z.array(z.string()).describe('Label names usable in update_task labels')
+})
+
+export const v1Unchanged = z.object({
+  ref: z.string(),
+  at: readAt,
+  unchanged: z.literal(true).describe('Nothing changed since the given time')
 })
 
 export const v1Milestone = z.object({

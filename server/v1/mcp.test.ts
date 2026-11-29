@@ -63,17 +63,26 @@ describe('mcp', () => {
 
     const [header, first, ...rest] = (await text({ format: 'table', fields: ['labels', 'title', 'priority'], limit: 2 })).split('\n')
     expect(header).toBe('ref,title,priority,labels')
-    expect(['bug;ui', 'ui;bug'].map(labels => `BAL-1,"Fix the export, then ship",none,${labels}`)).toContain(first)
-    expect(rest).toEqual(['BAL-2,"Say \\"hello\\"",high,', 'next: 2'])
+    const [, labels] = /^BAL-1,"Fix the export, then ship",none,([^,]*)$/.exec(first!)!
+    expect(labels!.split(';').sort()).toEqual(['bug', 'ui'])
+    expect(rest).toEqual(['BAL-2,"Say \\"hello\\"",high,', 'next: 2', expect.stringMatching(/^at: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)])
     expect((await text({ format: 'table', cursor: '2' })).split('\n')).toEqual([
       'ref,parent,title,status,priority,assignee,due,repeat,labels,milestone,cycle,epic,releases,blockedBy,updated',
-      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-/)
+      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-/),
+      expect.stringMatching(/^at: /)
     ])
-    expect(JSON.parse(await text({ fields: ['title'], limit: 1 }))).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Fix the export, then ship' }], next: '1' })
+    expect(JSON.parse(await text({ fields: ['title'], limit: 1 }))).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Fix the export, then ship' }], next: '1', at: expect.any(String) })
 
     await call(auth, 'create_label', { name: 'needs,review' })
     await call(auth, 'update_task', { ref: 'BAL-3', labels: ['needs,review'] })
     expect(JSON.parse(await text({ format: 'table', fields: ['labels'] }))).toMatchObject({ tasks: [{ ref: 'BAL-1' }, { ref: 'BAL-2' }, { ref: 'BAL-3', labels: ['needs,review'] }] })
+
+    const since = new Date(Date.now() + 60_000).toISOString()
+    expect((await text({ format: 'table', fields: ['title'], since })).split('\n')).toEqual(['ref,title', expect.stringMatching(/^at: /), 'unchanged: true'])
+    await call(auth, 'delete_task', { ref: 'BAL-2' })
+    await call(auth, 'delete_task', { ref: 'BAL-3' })
+    const past = new Date(Date.now() - 60_000).toISOString()
+    expect((await text({ format: 'table', fields: ['title'], since: past, status: ['done'] })).split('\n')).toEqual(['ref,title', 'deleted: BAL-2;BAL-3', expect.stringMatching(/^at: /)])
   })
 
   it('reports errors as tool results', async () => {

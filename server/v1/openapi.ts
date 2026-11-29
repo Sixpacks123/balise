@@ -1,6 +1,6 @@
 import * as z from 'zod'
 import {
-  v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
+  v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskContextQuerySchema, v1TaskDetailQuerySchema, v1Unchanged,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
 } from '#shared/schemas/v1'
@@ -12,6 +12,7 @@ type Operation = {
   query?: z.ZodObject
   body?: z.ZodType
   response?: z.ZodType
+  headers?: Record<string, string>
   status?: number
 }
 
@@ -53,10 +54,15 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/projects/{key}/decisions/{id}', summary: 'Update a decision, or mark it replaced with supersededBy', body: v1UpdateDecisionSchema, response: v1Decision },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
-  { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },
+  { method: 'get', path: '/tasks', summary: 'Search tasks. With since, only the tasks changed after it.', query: v1TaskQuerySchema, response: z.array(v1Task), headers: {
+    'X-Next-Cursor': 'Cursor of the next page, when more tasks match',
+    'X-Read-At': 'To pass as since on the next search: a minute before this read, so a change may come back twice but is never lost. When paging, keep the one of the first page.',
+    'X-Deleted-Tasks': 'With since, on the first page: references of the tasks deleted since, comma separated, whatever the filters but the project. The oldest 100 at most.',
+    'X-Deleted-Tasks-Truncated': 'true when more tasks were deleted than X-Deleted-Tasks lists: search again without since'
+  } },
   { method: 'post', path: '/tasks', summary: 'Create a task', body: v1CreateTaskSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },
-  { method: 'get', path: '/tasks/{ref}/context', summary: 'Everything needed to work on a task in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff and the usable labels', response: v1TaskContext },
+  { method: 'get', path: '/tasks/{ref}/context', summary: 'Everything needed to work on a task in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff and the usable labels. With since, only the comments posted or edited after it, or unchanged when the task, its handoff, its comments and its GitLab items did not change (its parent, blockers and epic are not watched).', query: v1TaskContextQuerySchema, response: z.union([v1TaskContext, v1Unchanged]) },
   { method: 'patch', path: '/tasks/{ref}', summary: 'Update a task. Only the given fields change.', body: v1UpdateTaskSchema, response: v1TaskDetail },
   { method: 'delete', path: '/tasks/{ref}', summary: 'Delete a task', status: 204 },
   { method: 'post', path: '/tasks/{ref}/related', summary: 'Relate the task to another one, in any project of the workspace', body: v1TaskLinkSchema, response: v1TaskDetail },
@@ -128,7 +134,11 @@ export function buildOpenApi() {
       ...(op.body && { requestBody: { required: true, content: { 'application/json': { schema: jsonSchema(op.body, 'input') } } } }),
       responses: {
         [status]: op.response
-          ? { description: 'OK', content: { 'application/json': { schema: jsonSchema(op.response, 'output') } } }
+          ? {
+              description: 'OK',
+              ...(op.headers && { headers: Object.fromEntries(Object.entries(op.headers).map(([name, description]) => [name, { description, schema: { type: 'string' } }])) }),
+              content: { 'application/json': { schema: jsonSchema(op.response, 'output') } }
+            }
           : { description: 'No content' },
         default: { description: 'Error', content: { 'application/json': { schema: jsonSchema(v1Error, 'output') } } }
       }

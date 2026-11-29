@@ -5,7 +5,7 @@ import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#sha
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
-  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskContextQuerySchema, v1TaskDetailQuerySchema, v1Unchanged, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
   V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
 } from '#shared/schemas/v1'
@@ -28,7 +28,7 @@ import * as planning from '../services/planning'
 import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
-import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, changeMark, getTaskByRef, getTaskChanges, listDeletedTaskRefs, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
@@ -226,8 +226,16 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
   return { name: label.name, color: label.color }
 }
 
-/** A page of tasks; next is the cursor of the following page, null on the last one. */
-export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null }> {
+const maxDeletedRefs = 100
+
+/**
+ * A page of tasks; next is the cursor of the following page, null on the last one.
+ * With since, only the tasks changed after it, and on the first page the references of the tasks deleted since, whatever the filters but the project:
+ * the oldest hundred, deletedTruncated telling there are more.
+ */
+export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null, deleted: string[], deletedTruncated?: true, at: string, unchanged?: true }> {
+  const at = await changeMark(db)
+  const since = query.since ? new Date(query.since) : undefined
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
@@ -241,14 +249,20 @@ export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Prom
     cycleId: directory.planningId('cycle', project?.id, query.cycle) ?? undefined,
     releaseId: directory.planningId('release', project?.id, query.release) ?? undefined,
     q: query.q,
+    changedSince: since,
     limit: query.limit + 1,
     offset: Number(query.cursor ?? 0)
   })
+  const deleted = since && !query.cursor ? await listDeletedTaskRefs(db, auth.userId, auth.workspaceId, since, maxDeletedRefs + 1, project?.id) : []
   const fields = query.fields && new Set(['ref', ...query.fields])
   const page = tasks.slice(0, query.limit).map(directory.compactTask)
   return {
     tasks: fields ? page.map(task => Object.fromEntries(Object.entries(task).filter(([key]) => fields.has(key)))) : page,
-    next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null
+    next: tasks.length > query.limit ? String(Number(query.cursor ?? 0) + query.limit) : null,
+    deleted: deleted.slice(0, maxDeletedRefs),
+    deletedTruncated: deleted.length > maxDeletedRefs ? true : undefined,
+    at,
+    unchanged: since && !query.cursor && !tasks.length && !deleted.length ? true : undefined
   }
 }
 
@@ -259,7 +273,8 @@ async function parentId(db: Db, auth: ApiAuth, ref: string | null | undefined) {
   return (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id
 }
 
-async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, commentsSince?: Date): Promise<V1TaskDetail> {
+/** Only the comments posted after handoff, and with since, only those posted or edited after it. */
+async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit = 20, after: { handoff?: Date, since?: Date } = {}): Promise<V1TaskDetail> {
   const [subtasks, comments, gitlab, { issue }, relations] = await Promise.all([
     listWorkspaceTasks(db, auth.userId, auth.workspaceId, { parentId: task.id, limit: 200 }),
     listComments(db, auth.userId, auth.workspaceId, task.id),
@@ -267,7 +282,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     getTaskIssue(db, auth.userId, auth.workspaceId, task.id),
     listTaskRelations(db, auth.userId, auth.workspaceId, task.id)
   ])
-  const recent = commentsSince ? comments.filter(comment => comment.createdAt > commentsSince) : comments
+  const recent = comments.filter(comment => (!after.handoff || comment.createdAt > after.handoff) && (!after.since || comment.updatedAt > after.since))
   return {
     ...directory.compactTask(task),
     description: task.description,
@@ -291,9 +306,9 @@ function compactIssue(issue: Awaited<ReturnType<typeof getTaskIssue>>['issue']) 
 }
 
 /** The task with its latest handoff first, and only the comments written after it: the earlier ones are what it sums up. */
-async function detailWithHandoff(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit?: number) {
+async function detailWithHandoff(db: Db, auth: ApiAuth, task: Task, directory: Directory, commentLimit?: number, since?: Date) {
   const handoff = await getHandoff(db, auth.userId, auth.workspaceId, task.id)
-  const result = await detail(db, auth, task, directory, commentLimit, handoff?.updatedAt)
+  const result = await detail(db, auth, task, directory, commentLimit, { handoff: handoff?.updatedAt, since })
   return {
     handoff: handoff && { done: handoff.done, files: handoff.files, remaining: handoff.remaining, risks: handoff.risks, author: handoff.authorName, at: handoff.updatedAt.toISOString() },
     ...result
@@ -305,12 +320,21 @@ export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.outpu
   return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory, query.comments)
 }
 
-/** Everything an agent needs to work on a task, in one call: the latest handoff, the task, its parent, blockers, epic, branch and merge request, and the labels it may use. */
-export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promise<z.output<typeof v1TaskContext>> {
+/**
+ * Everything an agent needs to work on a task, in one call: the latest handoff, the task, its parent, blockers, epic, branch and merge request, and the labels it may use.
+ * With since, only the comments posted or edited after it, or unchanged when neither the task, its handoff, its comments nor its GitLab items changed
+ * (its parent, blockers and epic are not watched).
+ */
+export async function getTaskContext(db: Db, auth: ApiAuth, ref: string, query: z.output<typeof v1TaskContextQuerySchema> = {}): Promise<z.output<typeof v1TaskContext> | z.output<typeof v1Unchanged>> {
+  const at = await changeMark(db)
+  const since = query.since ? new Date(query.since) : undefined
+  const { task, changed } = since ? await getTaskChanges(db, auth.userId, auth.workspaceId, ref, since) : { task: await getTaskByRef(db, auth.userId, auth.workspaceId, ref), changed: true }
+  if (!changed) {
+    return { ref: task.ref, at, unchanged: true }
+  }
   const directory = await loadDirectory(db, auth)
-  const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const [result, project, parent, epic] = await Promise.all([
-    detailWithHandoff(db, auth, task, directory, 10),
+    detailWithHandoff(db, auth, task, directory, 10, since),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
     task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
     task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null
@@ -318,6 +342,7 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
   const mergeRequest = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   return {
     ...result,
+    at,
     branch: mergeRequest?.ref ?? null,
     mergeRequest: mergeRequest?.url ?? null,
     project: { key: project.key, name: project.name },

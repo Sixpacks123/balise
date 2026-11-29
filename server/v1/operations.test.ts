@@ -1,9 +1,14 @@
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { activityLog, comments, gitlabItems, gitlabLinks, projects, tasks } from '../db/schema'
+import { listComments, updateComment } from '../services/comments'
+import { setGuestProjects } from '../services/members'
 import * as planning from '../services/planning'
-import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { getProjectByKey, listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
+import { getTaskByRef } from '../services/tasks'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, deleteTask, getRoadmap, getTask, getTaskContext, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -151,6 +156,74 @@ describe('api v1', () => {
 
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ status: 'todo,in_progress' }))).tasks).toEqual([])
     expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', label: 'bug' }))).tasks.map(t => t.ref)).toEqual(['BAL-1'])
+  })
+
+  it('answers only what changed since a previous read, in the projects the reader may see', async () => {
+    const { owner, workspace, auth } = await setup()
+    await createProject(db, auth, { key: 'HID', name: 'Hidden', description: '', kind: 'development' })
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'HID', title: 'Secret' }))
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'HID', title: 'Secret, deleted' }))
+    for (const title of ['Commented', 'Edited', 'Related', 'Untouched', 'Comment edited', 'Merge request', 'Deleted']) {
+      await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title }))
+    }
+    await addComment(db, auth, 'BAL-1', 'Seen')
+    for (let i = 0; i < 11; i++) {
+      await addComment(db, auth, 'BAL-5', `Comment ${i}`)
+    }
+    const guest = await addTestMember(db, workspace.id, 'guest')
+    const bal = await getProjectByKey(db, owner.id, workspace.id, 'BAL')
+    await setGuestProjects(db, owner.id, workspace.id, guest.id, [bal.id])
+    const guestAuth: ApiAuth = { userId: guest.id, workspaceId: workspace.id, role: 'guest', scopes: ['read'], agent: null }
+    const past = new Date(Date.now() - 3_600_000)
+    await db.update(tasks).set({ updatedAt: past }).where(eq(tasks.workspaceId, workspace.id))
+    await db.update(comments).set({ updatedAt: past }).where(eq(comments.workspaceId, workspace.id))
+    await db.update(activityLog).set({ createdAt: past }).where(eq(activityLog.workspaceId, workspace.id))
+    const since = new Date(Date.now() - 1_800_000).toISOString()
+
+    const { at } = await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL' }))
+    expect(at).toMatch(/:\d{2}Z$/)
+    expect(Date.now() - Date.parse(at)).toBeGreaterThanOrEqual(60_000)
+    expect(await listTasks(db, auth, v1TaskQuerySchema.parse({ since }))).toEqual({ tasks: [], next: null, deleted: [], at: expect.any(String), unchanged: true })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ since, cursor: '50' }))).unchanged).toBeUndefined()
+    expect(await getTaskContext(db, auth, 'BAL-1', { since })).toEqual({ ref: 'BAL-1', at: expect.any(String), unchanged: true })
+
+    await addComment(db, auth, 'BAL-1', 'New')
+    await updateTask(db, auth, 'BAL-2', { status: 'in_progress' })
+    await relateTask(db, auth, 'BAL-3', 'BAL-4')
+    const edited = await getTaskByRef(db, owner.id, workspace.id, 'BAL-5')
+    const [first] = await listComments(db, owner.id, workspace.id, edited.id)
+    await updateComment(db, owner.id, workspace.id, edited.id, first!.id, 'Comment 0, fixed')
+    const [link] = await db.insert(gitlabLinks).values({ workspaceId: workspace.id, projectId: bal.id, gitlabProjectId: 1, path: 'g/p', webUrl: 'https://gitlab.example.com/g/p' }).returning()
+    const merged = await getTaskByRef(db, owner.id, workspace.id, 'BAL-6')
+    await db.insert(gitlabItems).values({ workspaceId: workspace.id, linkId: link!.id, kind: 'merge_request', externalId: '7', title: 'MR', state: 'opened', url: 'https://gitlab.example.com/g/p/-/merge_requests/7', taskId: merged.id, updatedAt: new Date() })
+    await updateTask(db, auth, 'HID-1', { status: 'done' })
+    await deleteTask(db, auth, 'BAL-7')
+    await deleteTask(db, auth, 'HID-2')
+
+    const changed = await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BAL', since, fields: 'status' }))
+    expect(changed.tasks).toEqual([{ ref: 'BAL-1', status: 'todo' }, { ref: 'BAL-2', status: 'in_progress' }, { ref: 'BAL-3', status: 'todo' }, { ref: 'BAL-5', status: 'todo' }, { ref: 'BAL-6', status: 'todo' }])
+    expect(changed).toMatchObject({ deleted: ['BAL-7'], unchanged: undefined })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ since, status: 'done' })))).toMatchObject({ tasks: [{ ref: 'HID-1' }], deleted: ['BAL-7', 'HID-2'] })
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ since, cursor: '50' }))).deleted).toEqual([])
+    expect(await getTaskContext(db, auth, 'BAL-1', { since })).toMatchObject({ comments: [{ body: 'New' }], commentCount: 2 })
+    expect(await getTaskContext(db, auth, 'BAL-5', { since })).toMatchObject({ comments: [{ body: 'Comment 0, fixed' }], commentCount: 11 })
+    expect(await getTaskContext(db, auth, 'BAL-6', { since })).toMatchObject({ gitlab: [{ id: '7' }] })
+    expect(await getTaskContext(db, auth, 'BAL-4', { since })).toMatchObject({ unchanged: true })
+    expect(await getTaskContext(db, auth, 'BAL-4')).toMatchObject({ ref: 'BAL-4', title: 'Untouched', at: expect.any(String) })
+
+    const seen = await listTasks(db, guestAuth, v1TaskQuerySchema.parse({ since }))
+    expect(seen.tasks.map(task => task.ref)).toEqual(['BAL-1', 'BAL-2', 'BAL-3', 'BAL-5', 'BAL-6'])
+    expect(seen.deleted).toEqual(['BAL-7'])
+    await expect(getTaskContext(db, guestAuth, 'HID-1', { since })).rejects.toMatchObject({ status: 404 })
+    expect(v1TaskQuerySchema.safeParse({ since: 'yesterday' }).success).toBe(false)
+
+    await db.update(projects).set({ key: 'BLS' }).where(eq(projects.id, bal.id))
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BLS', since }))).deleted).toEqual(['BAL-7'])
+    await db.insert(activityLog).values(Array.from({ length: 100 }, (_, i) => ({ workspaceId: workspace.id, actorId: owner.id, entityType: 'task', entityId: crypto.randomUUID(), action: 'deleted', data: { ref: `BLS-${100 + i}`, projectId: bal.id } })))
+    const truncated = await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'BLS', since }))
+    expect(truncated).toMatchObject({ deleted: expect.arrayContaining(['BAL-7']), deletedTruncated: true })
+    expect(truncated.deleted).toHaveLength(100)
+    expect((await listTasks(db, auth, v1TaskQuerySchema.parse({ project: 'HID', since }))).deletedTruncated).toBeUndefined()
   })
 
   it('groups tasks in epics of their project, by id or title', async () => {
