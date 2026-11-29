@@ -1,11 +1,13 @@
 import { sendReminders } from '../../services/notifications'
+import { remindStatusReports } from '../../services/status-reports'
 
 export default defineTask({
   meta: {
     name: 'reminders:send',
-    description: 'Turn due reminders and tasks due soon into notifications'
+    description: 'Turn due reminders, tasks due soon and Friday status reports into notifications'
   },
   async run() {
-    return { result: { sent: await sendReminders(useDb()) } }
+    const db = useDb()
+    return { result: { sent: await sendReminders(db) + await remindStatusReports(db) } }
   }
 })

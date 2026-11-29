@@ -191,6 +191,8 @@
     "review_requested": "Your review is requested",
     "pipeline_failed": "The pipeline of your merge request failed",
     "agent_submitted": "An agent finished it, ready for your review",
+    "status_report": "Status report published",
+    "status_report_due": "Time to write the weekly status report",
     "approval_requested": "Your approval is requested",
     "approval_decided": "An approver decided",
     "webhook_disabled": "Disabled after repeated failures. Check the URL, then turn it back on."
@@ -279,6 +281,12 @@
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
     },
+    "status_report": {
+      "created": "{actor} started a status report of {key}",
+      "updated": "{actor} edited the draft status report of {key}",
+      "published": "{actor} published the status report of {key}",
+      "deleted": "{actor} deleted a status report of {key}"
+    },
     "webhook": {
       "created": "{actor} created webhook {name}",
       "updated": "{actor} updated webhook {name}",
@@ -306,6 +314,7 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
+      "reports": "Status reports",
       "registers": "Risks & decisions"
     },
     "kinds": {
@@ -1229,6 +1238,11 @@
       "title": "Project lead",
       "description": "The person in charge, shown on the Projects page.",
       "none": "No lead"
+    },
+    "reportReminder": {
+      "title": "Status report reminder",
+      "description": "Every Friday morning, the project lead is reminded to write the status report, unless one came out during the week.",
+      "label": "Remind the lead"
     }
   },
   "epics": {
@@ -1443,6 +1457,58 @@
     "sent": "Request sent, thank you",
     "sentWithEmail": "You will get an email when the team handles it.",
     "again": "Send another request"
+  },
+  "reports": {
+    "new": "New report",
+    "empty": "No status report yet",
+    "emptyHelp": "A report gathers what was done, what is late and what is coming from the tasks. Add your weather and a comment, then publish it.",
+    "emptyReader": "Status reports published by the project admins show here.",
+    "draft": "Draft",
+    "publishedOn": "Published {date}",
+    "periodStart": "From",
+    "periodEnd": "To",
+    "weather": {
+      "title": "Weather",
+      "sunny": "On track",
+      "cloudy": "To watch",
+      "stormy": "In trouble",
+      "suggested": "The milestones suggest: {weather}"
+    },
+    "comment": {
+      "title": "Comment",
+      "placeholder": "Your view of the period",
+      "save": "Save the comment",
+      "saved": "Comment saved",
+      "empty": "No comment."
+    },
+    "sections": {
+      "done": "Done",
+      "overdue": "Overdue",
+      "upcoming": "Due in the next two weeks",
+      "blocked": "Blocked",
+      "created": "New requests",
+      "plans": "Milestones and releases"
+    },
+    "blockedBy": "Blocked by {refs}",
+    "fromIntake": "Intake",
+    "leaveOut": "Leave out of the report",
+    "putBack": "Put back in the report",
+    "nothing": "Nothing to report over this period.",
+    "draftHelp": "The draft follows the tasks until you publish it. Then it stays as it is, and the project members are notified.",
+    "publish": "Publish",
+    "published": "Report published",
+    "deleted": "Report deleted",
+    "exportMarkdown": "Export Markdown",
+    "print": "Print or PDF",
+    "send": {
+      "button": "Send by email",
+      "title": "Send the report",
+      "members": "Members",
+      "emails": "Other addresses",
+      "emailsHelp": "Press Enter after each address.",
+      "submit": "Send",
+      "sent": "No email sent | Sent to {n} person | Sent to {n} people"
+    }
   },
   "registers": {
     "none": "None",

@@ -2,12 +2,12 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
+import type { ReportLine, ReportWeather } from '#shared/schemas/status-reports'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
-  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
+  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1StatusReportDetail, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, V1CreateWebhook, V1UpdateWebhook
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -29,6 +29,7 @@ import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
+import * as statusReports from '../services/status-reports'
 import * as approvalService from '../services/approvals'
 import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
@@ -857,6 +858,37 @@ export async function createTodo(db: Db, auth: ApiAuth, input: V1CreateTodo) {
 
 export async function updateTodo(db: Db, auth: ApiAuth, id: string, input: V1UpdateTodo) {
   return compactTodo(await todos.updateTodo(db, auth.userId, auth.workspaceId, id, { title: input.title, notes: input.notes, dueDate: input.due, done: input.done }))
+}
+
+function compactStatusReport(report: { id: string, periodStart: string, periodEnd: string, weather: ReportWeather, publishedAt: Date | null }) {
+  return { id: report.id, from: report.periodStart, to: report.periodEnd, weather: report.weather, published: report.publishedAt!.toISOString() }
+}
+
+/** Published reports only, latest first: drafts stay with the project admins in the app. */
+export async function listStatusReports(db: Db, auth: ApiAuth, key: string, limit: number) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const reports = await statusReports.listStatusReports(db, auth.userId, auth.workspaceId, project.id)
+  return reports.filter(report => report.publishedAt).slice(0, limit).map(compactStatusReport)
+}
+
+export async function getStatusReport(db: Db, auth: ApiAuth, key: string, id: string): Promise<z.output<typeof v1StatusReportDetail>> {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const report = await statusReports.getStatusReport(db, auth.userId, auth.workspaceId, id)
+  if (report.projectId !== project.id || !report.publishedAt) {
+    throw createError({ status: 404, message: 'Status report not found' })
+  }
+  const line = ({ ref, title, assignee, dueDate }: ReportLine) => ({ ref, title, assignee, due: dueDate })
+  const { content } = report
+  return {
+    ...compactStatusReport(report),
+    comment: report.comment,
+    done: content.done.map(line),
+    overdue: content.overdue.map(line),
+    upcoming: content.upcoming.map(line),
+    blocked: content.blocked.map(item => ({ ...line(item), blockedBy: item.blockedBy })),
+    created: content.created.map(item => ({ ...line(item), intake: item.fromIntake })),
+    plans: content.plans.map(({ targetDate, ...plan }) => ({ ...plan, target: targetDate }))
+  }
 }
 
 /** Approval requests of a task, latest first, approvers and requester by email. */

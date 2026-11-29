@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1StatusReport, v1StatusReportDetail, v1StatusReportQuerySchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema, v1Project, v1ProjectSummary, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -44,6 +44,8 @@ export const operations: Operation[] = [
   { method: 'post', path: '/projects/{key}/epics', summary: 'Create an epic, a goal grouping tasks of the project', body: v1CreateEpicSchema, response: v1EpicDetail, status: 201 },
   { method: 'get', path: '/projects/{key}/epics/{epic}', summary: 'An epic with its description, sub-epics and tasks', response: v1EpicDetail },
   { method: 'patch', path: '/projects/{key}/epics/{epic}', summary: 'Update an epic. Only the given fields change.', body: v1UpdateEpicSchema, response: v1EpicDetail },
+  { method: 'get', path: '/projects/{key}/status-reports', summary: 'Published status reports of a project, latest first', query: v1StatusReportQuerySchema, response: z.array(v1StatusReport) },
+  { method: 'get', path: '/projects/{key}/status-reports/{id}', summary: 'A published status report as it was frozen: comment, tasks done, overdue, upcoming, blocked and created over the period, milestones and releases', response: v1StatusReportDetail },
   { method: 'get', path: '/projects/{key}/risks', summary: 'Risk register of a project, with the criticality of each risk', response: z.array(v1Risk) },
   { method: 'post', path: '/projects/{key}/risks', summary: 'Add a risk to the register', body: v1CreateRiskSchema, response: v1Risk, status: 201 },
   { method: 'patch', path: '/projects/{key}/risks/{id}', summary: 'Update a risk. Only the given fields change.', body: v1UpdateRiskSchema, response: v1Risk },

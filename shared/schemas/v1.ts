@@ -7,6 +7,7 @@ import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSch
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
+import { reportWeathers } from './status-reports'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
@@ -433,6 +434,47 @@ export const v1EpicDetail = v1Epic.extend({
   description: z.string(),
   epics: z.array(z.string()).describe('Titles of the direct sub-epics'),
   tasks: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks directly in this epic')
+})
+
+export const v1StatusReportQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(52).default(4).describe('How many of the latest reports to return')
+})
+
+export const v1StatusReportParamsSchema = z.object({
+  key: projectKeySchema.describe('Project key, e.g. BAL'),
+  id: z.uuid().describe('Status report id, from list_status_reports')
+})
+
+export const v1StatusReport = z.object({
+  id: z.string(),
+  from: z.string().describe('First day of the period'),
+  to: z.string().describe('Last day of the period'),
+  weather: z.enum(reportWeathers).describe('Chosen by the project lead: sunny (on track), cloudy (to watch), stormy (in trouble)'),
+  published: z.string()
+})
+
+const v1ReportLine = z.object({
+  ref: z.string(),
+  title: z.string(),
+  assignee: z.string().nullable().describe('Assignee name'),
+  due: z.string().nullable()
+})
+
+export const v1StatusReportDetail = v1StatusReport.extend({
+  comment: z.string().describe('The lead\'s comment, Markdown'),
+  done: z.array(v1ReportLine).describe('Tasks done during the period'),
+  overdue: z.array(v1ReportLine).describe('Open tasks due before the end of the period'),
+  upcoming: z.array(v1ReportLine).describe('Open tasks due from the last day of the period to 14 days after it'),
+  blocked: z.array(v1ReportLine.extend({ blockedBy: z.array(z.string()).describe('Open blockers, by reference') })),
+  created: z.array(v1ReportLine.extend({ intake: z.boolean().describe('Accepted from the intake inbox') })).describe('Tasks created during the period'),
+  plans: z.array(z.object({
+    kind: z.enum(['milestone', 'release']),
+    name: z.string(),
+    target: z.string().nullable(),
+    health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable(),
+    done: z.number(),
+    total: z.number()
+  })).describe('Open milestones and releases when the report was published')
 })
 
 export const v1WebhookParamsSchema = z.object({

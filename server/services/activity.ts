@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { aliasedTable, and, desc, eq, inArray, isNotNull, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
 import type { Db, Tx } from '../db'
-import { activityLog, agents, cycles, decisions, milestones, projects, releases, risks, tasks, users } from '../db/schema'
+import { activityLog, agents, cycles, milestones, projects, releases, statusReports, tasks, users, decisions, risks } from '../db/schema'
 import { createError } from 'nuxt/server'
 import { hasRole, memberProjectIds, requireRole, type Role } from './access'
 import { getTask } from './tasks'
@@ -93,6 +93,7 @@ function hiddenActivity(db: Db, workspaceId: string, userId: string) {
     entity('milestone', db.select({ id: milestones.id }).from(milestones).where(inArray(milestones.projectId, hidden))),
     entity('cycle', db.select({ id: cycles.id }).from(cycles).where(inArray(cycles.projectId, hidden))),
     entity('release', db.select({ id: releases.id }).from(releases).where(inArray(releases.projectId, hidden))),
+    entity('status_report', db.select({ id: statusReports.id }).from(statusReports).where(inArray(statusReports.projectId, hidden))),
     entity('risk', db.select({ id: risks.id }).from(risks).where(inArray(risks.projectId, hidden))),
     entity('decision', db.select({ id: decisions.id }).from(decisions).where(inArray(decisions.projectId, hidden)))
   )!

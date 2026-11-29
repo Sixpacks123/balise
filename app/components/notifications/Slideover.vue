@@ -15,6 +15,8 @@ const icons: Record<NotificationItem['kind'], string> = {
   review_requested: 'i-lucide-git-pull-request',
   pipeline_failed: 'i-lucide-circle-x',
   agent_submitted: 'i-lucide-bot',
+  status_report: 'i-lucide-clipboard-list',
+  status_report_due: 'i-lucide-clipboard-pen',
   approval_requested: 'i-lucide-stamp',
   approval_decided: 'i-lucide-badge-check',
   webhook_disabled: 'i-lucide-webhook-off'
@@ -28,6 +30,9 @@ function heading(notification: NotificationItem) {
   if (notification.webhook) {
     return notification.webhook
   }
+  if (!notification.taskId && !notification.mergeRequest) {
+    return notification.project.name
+  }
   return notification.mergeRequest
     ? `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
     : `${notification.ref} ${notification.title}`
@@ -37,7 +42,13 @@ function target(notification: NotificationItem) {
   if (notification.webhook) {
     return '/settings/webhooks'
   }
-  return notification.mergeRequest ? notification.mergeRequest.url : taskPath(notification.ref!)
+  if (notification.mergeRequest) {
+    return notification.mergeRequest.url
+  }
+  if (notification.ref) {
+    return taskPath(notification.ref)
+  }
+  return { path: `/projects/${notification.project.key}/reports`, query: notification.statusReportId ? { report: notification.statusReportId } : {} }
 }
 </script>
 

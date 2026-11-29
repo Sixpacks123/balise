@@ -14,6 +14,7 @@ const columns = {
   kind: projects.kind,
   isPrivate: projects.isPrivate,
   leadId: projects.leadId,
+  reportReminder: projects.reportReminder,
   releaseNoteSections: projects.releaseNoteSections,
   archivedAt: projects.archivedAt,
   createdAt: projects.createdAt

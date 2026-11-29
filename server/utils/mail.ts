@@ -11,7 +11,8 @@ export function appUrl(event: RequestEvent, path: string) {
   return new URL(path, base || getRequestURL(event).origin).toString()
 }
 
-export async function sendMail(message: { to: string, subject: string, text: string }) {
+/** `html`, when given, is an alternative to the text for mail clients that show it. */
+export async function sendMail(message: { to: string, subject: string, text: string, html?: string }) {
   const { url, from } = useRuntimeConfig().smtp
   if (!url) {
     if (import.meta.dev) {
