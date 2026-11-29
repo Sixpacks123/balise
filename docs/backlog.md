@@ -109,6 +109,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.
 - **Temps réel partout** (#100) : pages encore statiques, présence, conflits d'édition, reconnexion.
 - **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3.
+- **Diagrammes Mermaid et Excalidraw** (#175) : rendus dans les descriptions, les commentaires et les documents ; Mermaid d'abord (texte, compatible GitLab et MCP), Excalidraw avec #101. Demandé par Aubin le 2026-11-29.
 
 Liste complémentaire, validée par Aubin le 2026-11-28 :
 
