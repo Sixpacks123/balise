@@ -113,7 +113,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 
 Liste complémentaire, validée par Aubin le 2026-11-28 :
 
-- **Création rapide en langage naturel** (#103) : `Corriger le login demain @paul #bug !p1`, parseur partagé avec l'API v1 et le MCP.
+- **Création rapide en langage naturel** (#103) : `Corriger le login demain @paul #bug !p1`, parseur partagé avec l'API v1 et le MCP. Fait (PR #201) : champ en haut de la liste et du kanban du projet (Entrée crée, Maj+Entrée ouvre le formulaire pré-rempli), `quick` dans `create_task` (API v1 et MCP) ; pas encore dans Cmd+K ni la to-do perso.
 - **Raccourcis clavier** (#105) : création, navigation j/k, actions sur la tâche, aide sur `?`. Fait : `c` crée une tâche dans le projet ouvert ; les actions a/i/s/p/l/d/m portent sur la tâche ouverte.
 - **Favoris et récents** (#106) : dans la barre latérale et Cmd+K. Fait : projets, tâches et filtres sauvegardés (les documents n'existent pas encore).
 - **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours.
@@ -123,6 +123,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
 - **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF. Fait (PR #165) : paramètres du workspace, API v1, historique des 50 derniers envois, désactivation après 5 échecs avec notification aux admins.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne. Fait (PR #221) : service worker écrit à la main (page hors ligne, bandeau hors ligne), notifications push Web Push (VAPID, chiffrement RFC 8291 avec node:crypto) activées par appareil dans le profil, abonnements supprimés à la déconnexion. Lecture hors ligne des données écartée pour l'instant (aucune donnée authentifiée en cache) : reste à faire.
+- **Application desktop** (#189) ❓ : Tauri (Rust) autour du front existant, connexion à une instance self-hosted, notifications natives, raccourci global, deep links `balise://`, mises à jour automatiques. Demandé par Aubin le 2026-11-29, pour plus tard.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).
 - **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches.
@@ -148,6 +149,7 @@ Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.
 Demandé par Aubin le 2026-11-28, ❓ à discuter : Aubin n'est pas sûr de garder cette direction.
 
 - **Piloter les agents de code** (#150) ❓ : tokens d'agent avec nom et badge, garde-fous par token (outils, projets, jamais de merge), `start_task` et `submit_task` avec validation humaine, vue Agents, et MCP économe en tokens (contexte de tâche en un appel, champs choisis, pagination, commentaires bornés, métriques).
+- **Brancher d'autres agents que Claude** (#173) ❓ : clients MCP testés et documentés (Codex, modèles locaux via Ollama ou équivalent), bonne config affichée dans Settings > Agents, pont stdio, outils lisibles par un petit modèle. Demandé par Aubin le 2026-11-29, pour plus tard.
 
 ### Agents économes en tokens
 

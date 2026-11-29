@@ -4,16 +4,12 @@ import type { FavoriteKind } from '#shared/schemas/favorites'
 const props = defineProps<{ kind: FavoriteKind, itemId: string, size?: 'xs' | 'sm' | 'md' }>()
 
 const { t } = useI18n()
-const toast = useToast()
+const { run } = useToastAction()
 const { find, toggle } = useFavorites()
 const starred = computed(() => !!find(props.kind, props.itemId))
 
-async function onClick() {
-  try {
-    await toggle({ kind: props.kind, itemId: props.itemId })
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function onClick() {
+  return run(() => toggle({ kind: props.kind, itemId: props.itemId }))
 }
 </script>
 

@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pushSubscriptionSchema } from '#shared/schemas/push'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
-import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
-import { notifications, pushSubscriptions, sessions } from '../db/schema'
+import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { members, notifications, projects, pushSubscriptions, sessions, webhooks } from '../db/schema'
 import { createReminder, sendReminders } from './notifications'
 import { createProject } from './projects'
 import { getPushSubscription, sendPendingPushes, subscribePush, unsubscribePush } from './push'
@@ -37,7 +37,14 @@ async function setupTask(key: string, input: Partial<CreateTaskInput> = {}) {
   const workspace = await createTestWorkspace(db, user.id)
   const project = await createProject(db, user.id, workspace.id, { key, name: key, description: '' })
   const task = await createTask(db, user.id, workspace.id, { ...base, projectId: project.id, title: 'Call the client', ...input })
-  return { user, sessionId, workspace, task }
+  return { user, sessionId, workspace, project, task }
+}
+
+async function subscribedMember(workspaceId: string, role: 'member' | 'admin' = 'member') {
+  const user = await addTestMember(db, workspaceId, role)
+  const input = subscription()
+  await subscribePush(db, user.id, await newSession(user.id), input)
+  return { user, endpoint: input.endpoint }
 }
 
 function pushesTo(endpoint: string) {
@@ -152,5 +159,28 @@ describe('sending pushes', () => {
     expect(pushesTo(expired.endpoint)).toEqual([])
     expect(pushesTo(rejected.endpoint)).toHaveLength(1)
     expect(await getPushSubscription(db, user.id, sessionId)).toBeNull()
+  })
+
+  it('sends only what the user may still see', async () => {
+    const { workspace, project, task } = await setupTask('PRV')
+    const outsider = await subscribedMember(workspace.id)
+    const former = await subscribedMember(workspace.id, 'admin')
+    const admin = await subscribedMember(workspace.id, 'admin')
+    const [webhook] = await db.insert(webhooks).values({ workspaceId: workspace.id, name: 'CI', url: 'https://ci.example.com', events: ['task.created'], secretEncrypted: 'x' }).returning()
+    await db.update(projects).set({ isPrivate: true }).where(eq(projects.id, project.id))
+    await db.delete(members).where(eq(members.userId, former.user.id))
+    await db.insert(notifications).values([
+      { workspaceId: workspace.id, userId: outsider.user.id, taskId: task.id, kind: 'reminder', key: 'private' },
+      { workspaceId: workspace.id, userId: outsider.user.id, webhookId: webhook!.id, kind: 'webhook_disabled', key: 'webhook' },
+      { workspaceId: workspace.id, userId: former.user.id, webhookId: webhook!.id, kind: 'webhook_disabled', key: 'former' },
+      { workspaceId: workspace.id, userId: admin.user.id, webhookId: webhook!.id, kind: 'webhook_disabled', key: 'admin' }
+    ])
+
+    await sendPendingPushes(db, vapid)
+    await sendPendingPushes(db, vapid)
+
+    expect(pushesTo(outsider.endpoint)).toEqual([])
+    expect(pushesTo(former.endpoint)).toEqual([])
+    expect(pushesTo(admin.endpoint)).toMatchObject([{ title: 'CI', url: `/settings/webhooks?workspace=${workspace.id}` }])
   })
 })
