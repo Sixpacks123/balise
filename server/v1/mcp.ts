@@ -233,7 +233,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateDecisionFields> & { key: string, id: string }) => ops.updateDecision(db, a, key, id, args)
   },
   create_task: {
-    description: 'Create a task in a project. Labels must already exist.',
+    description: 'Create a task in a project. Labels must already exist. quick takes one line such as "Fix the login tomorrow @paul #bug !p1" instead of the separate fields.',
     input: v1CreateTaskSchema,
     access: 'contribute',
     run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => brief(ops.createTask(db, a, args))

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
+import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
@@ -28,6 +29,7 @@ import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
+import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
 import type { ApiAuth } from '../services/tokens'
@@ -143,6 +145,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
   return {
     members,
     labels,
+    milestones,
     compactTask,
     assigneeId,
     labelIds,
@@ -313,21 +316,48 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
   }
 }
 
+/** The fields read out of quick, checked by Zod, with names resolved in the workspace and the project. */
+/** Members who may be assigned in the project: the others have no access to it. */
+async function assignableMembers(db: Db, auth: ApiAuth, projectId: string, members: Directory['members']) {
+  const roles = await Promise.all(members.map(member => getProjectRole(db, auth.workspaceId, projectId, member.userId)))
+  return members.filter((_, index) => roles[index])
+}
+
+async function quickFields(db: Db, directory: Directory, auth: ApiAuth, projectId: string, input: V1CreateTask & { quick: string }) {
+  const parsed = quickTaskSchema.safeParse(parseQuickTask(input.quick, todayIn(input.timeZone), input.locale))
+  if (!parsed.success) {
+    throw createError({ status: 400, message: parsed.error.issues.map(issue => issue.message).join(', ') })
+  }
+  const quick = parsed.data
+  const { assigneeId, labelIds, milestoneId, unresolved } = resolveQuickTask(quick, {
+    selfId: auth.userId,
+    members: quick.assignee ? await assignableMembers(db, auth, projectId, directory.members) : [],
+    labels: directory.labels,
+    milestones: directory.milestones.filter(milestone => milestone.projectId === projectId || milestone.projectId === null)
+  })
+  if (unresolved.length) {
+    throw createError({ status: 400, message: `Nothing or several match ${unresolved.join(', ')} in quick. Use list_members (with access to the project), list_labels or get_roadmap for the names` })
+  }
+  return { title: quick.title, priority: quick.priority, dueDate: quick.due, assigneeId, labelIds, milestoneId }
+}
+
 export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
   const directory = await loadDirectory(db, auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, input.project)
+  const quick = input.quick ? await quickFields(db, directory, auth, project.id, { ...input, quick: input.quick }) : null
+  const labelIds = directory.labelIds(input.labels) ?? []
   const task = await createWorkspaceTask(db, auth.userId, auth.workspaceId, {
     projectId: project.id,
     parentId: await parentId(db, auth, input.parent) ?? null,
-    title: input.title,
+    title: quick?.title ?? input.title!,
     description: input.description,
     status: input.status,
-    priority: input.priority,
-    assigneeId: directory.assigneeId(input.assignee) ?? null,
-    dueDate: input.due,
+    priority: quick?.priority ?? input.priority,
+    assigneeId: quick?.assigneeId ?? directory.assigneeId(input.assignee) ?? null,
+    dueDate: quick?.dueDate ?? input.due,
     recurrence: input.repeat,
-    labelIds: directory.labelIds(input.labels) ?? [],
-    milestoneId: directory.planningId('milestone', project.id, input.milestone) ?? null,
+    labelIds: [...new Set([...labelIds, ...quick?.labelIds ?? []])],
+    milestoneId: quick?.milestoneId ?? directory.planningId('milestone', project.id, input.milestone) ?? null,
     cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
     epicId: directory.epicId(project.id, input.epic) ?? null,
     releaseIds: input.releases.map(name => directory.planningId('release', project.id, name))
