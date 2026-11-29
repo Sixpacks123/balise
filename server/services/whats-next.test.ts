@@ -8,11 +8,13 @@ import { createProject } from './projects'
 import { createTask, updateTask } from './tasks'
 import { createTodo, updateTodo } from './todos'
 import { getMyWhatsNext, getWhatsNext } from './whats-next'
+import { whatsNextQuerySchema } from '#shared/schemas/whats-next'
 
 const db = useTestDb()
 
 const base: Omit<CreateTaskInput, 'projectId' | 'title'> = { parentId: null, description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
 const now = new Date('2026-11-29T09:00:00Z')
+const utc = { timeZone: 'UTC' }
 
 async function setup() {
   const me = await createTestUser(db)
@@ -49,14 +51,14 @@ describe('whats next', () => {
     await updateTodo(db, me.id, workspace.id, doneTodo.id, { done: true })
     await createTodo(db, colleague.id, workspace.id, { title: 'Theirs', notes: '', dueDate: '2026-11-29' })
 
-    const next = await getWhatsNext(db, me.id, workspace.id, now)
+    const next = await getWhatsNext(db, me.id, workspace.id, utc, now)
     expect(next.blocking).toEqual([expect.objectContaining({ ref: blocker.ref, blocks: [{ ref: 'BAL-4', title: 'Colleague waits', assignee: colleague.name }] })])
     expect(next.tasks.map(t => [t.title, t.reason])).toEqual([['Late', 'overdue'], ['Due today', 'today'], ['Ongoing', 'in_progress']])
     expect(next.todos.map(t => t.title)).toEqual(['Call back'])
     expect(next).toMatchObject({ gitlabLinked: false, pipelines: [], toReview: [], mergeRequests: [] })
 
     const outsider = await createTestUser(db)
-    await expect(getWhatsNext(db, outsider.id, workspace.id, now)).rejects.toMatchObject({ status: 404 })
+    await expect(getWhatsNext(db, outsider.id, workspace.id, utc, now)).rejects.toMatchObject({ status: 404 })
   })
 
   it('lists failed pipelines, merge requests to review and my merge requests that need work', async () => {
@@ -83,7 +85,7 @@ describe('whats next', () => {
       item('pipeline', '106', { ref: 'hers', state: 'failed', author: 'ana' })
     ])
 
-    const next = await getWhatsNext(db, me.id, workspace.id, now)
+    const next = await getWhatsNext(db, me.id, workspace.id, utc, now)
     expect(next.gitlabLinked).toBe(true)
     expect(next.pipelines.map(p => [p.branch, p.mergeRequest?.iid ?? null]).sort()).toEqual([['broken', 1], ['spike', null]])
     expect(next.toReview).toEqual([expect.objectContaining({ iid: 3, author: 'ana', projectKey: 'BAL', openedAt: new Date('2026-11-20T10:00:00Z') })])
@@ -101,7 +103,36 @@ describe('whats next', () => {
     const other = await createProject(db, stranger.id, foreign.id, { key: 'FOR', name: 'Foreign', description: '' })
     await createTask(db, stranger.id, foreign.id, { ...base, projectId: other.id, title: 'Foreign', assigneeId: stranger.id, dueDate: '2026-11-02' })
 
-    const next = await getMyWhatsNext(db, first.me.id, now)
+    const next = await getMyWhatsNext(db, first.me.id, utc, now)
     expect(next.tasks.map(t => [t.ref, t.workspaceId])).toEqual([['OPS-1', second.id], ['BAL-1', first.workspace.id]])
+  })
+
+  it('reads today in the time zone of the user', async () => {
+    const { me, workspace, task } = await setup()
+    await task('Due on the 30th', { dueDate: '2026-11-30' })
+    const evening = new Date('2026-11-29T23:30:00Z')
+
+    expect((await getWhatsNext(db, me.id, workspace.id, utc, evening)).tasks).toEqual([])
+    expect((await getWhatsNext(db, me.id, workspace.id, { timeZone: 'Europe/Paris' }, evening)).tasks).toEqual([expect.objectContaining({ title: 'Due on the 30th', reason: 'today' })])
+    expect(whatsNextQuerySchema.safeParse({ timeZone: 'Mars/Olympus' }).success).toBe(false)
+    expect(whatsNextQuerySchema.parse({})).toEqual(utc)
+  })
+
+  it('judges a branch by its latest pipeline, however many older ones it has', async () => {
+    const { me, workspace, project } = await setup()
+    await db.update(users).set({ gitlabUserId: randomInt(1, 2 ** 31 - 1), gitlabUsername: 'me' }).where(eq(users.id, me.id))
+    const [link] = await db.insert(gitlabLinks).values({ workspaceId: workspace.id, projectId: project.id, gitlabProjectId: randomInt(1, 2 ** 31 - 1), path: 'group/balise', webUrl: 'https://gitlab.test/group/balise' }).returning()
+    const pipeline = (externalId: number, ref: string, state: string, updatedAt: Date) => ({
+      workspaceId: workspace.id, linkId: link!.id, kind: 'pipeline' as const, externalId: String(externalId), title: `pipeline ${externalId}`, state, url: `https://gitlab.test/pipeline/${externalId}`, ref, author: 'me', updatedAt
+    })
+    await db.insert(gitlabItems).values([
+      ...Array.from({ length: 500 }, (_, i) => pipeline(i, 'busy', 'success', new Date(Date.UTC(2026, 10, 25, 0, i)))),
+      pipeline(1000, 'busy', 'failed', new Date('2026-11-28T10:00:00Z')),
+      pipeline(1001, 'fixed', 'failed', new Date('2026-11-28T09:00:00Z')),
+      pipeline(1002, 'fixed', 'success', new Date('2026-11-28T10:00:00Z'))
+    ])
+
+    const next = await getWhatsNext(db, me.id, workspace.id, utc, now)
+    expect(next.pipelines.map(p => [p.branch, p.url])).toEqual([['busy', 'https://gitlab.test/pipeline/1000']])
   })
 })

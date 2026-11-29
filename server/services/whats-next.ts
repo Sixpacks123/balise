@@ -1,5 +1,7 @@
-import { and, asc, eq, gte, isNotNull, isNull, lte, ne, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNotNull, isNull, lte, ne, notInArray, notLike, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { todayIn } from '#shared/quick-task'
+import type { WhatsNextQuery } from '#shared/schemas/whats-next'
 import type { Db } from '../db'
 import { gitlabItems, gitlabLinks, members, projects, taskDependencies, tasks, todos, users, workspaces } from '../db/schema'
 import { requireReader } from './access'
@@ -35,9 +37,9 @@ const urgency = {
  * merge requests and branches, merge requests to review, their merge requests that need work, their urgent and
  * ongoing tasks, then their to-dos due today.
  */
-export async function getWhatsNext(db: Db, actorId: string, workspaceId: string, now = new Date()) {
+export async function getWhatsNext(db: Db, actorId: string, workspaceId: string, { timeZone }: WhatsNextQuery, now = new Date()) {
   const { visible } = await requireReader(db, workspaceId, actorId)
-  const today = now.toISOString().slice(0, 10)
+  const today = todayIn(timeZone, now)
   const mine = and(eq(tasks.workspaceId, workspaceId), eq(tasks.assigneeId, actorId), notInArray(tasks.status, finished), visible(tasks.projectId), isNull(projects.archivedAt))
 
   const blockingRows = await db
@@ -113,18 +115,23 @@ export async function getWhatsNext(db: Db, actorId: string, workspaceId: string,
   const [user] = await db.select({ gitlabUsername: users.gitlabUsername }).from(users).where(eq(users.id, actorId))
   if (linked && user?.gitlabUsername) {
     const since = new Date(now.getTime() - branchPipelineDays * 86400000)
-    const recent = await db
-      .select({ id: gitlabItems.id, linkId: gitlabItems.linkId, projectKey: projects.key, title: gitlabItems.title, state: gitlabItems.state, url: gitlabItems.url, ref: gitlabItems.ref, author: gitlabItems.author, updatedAt: gitlabItems.updatedAt })
+    const latest = db.$with('latest').as(db
+      .selectDistinctOn([gitlabItems.linkId, gitlabItems.ref], { id: gitlabItems.id, projectKey: projects.key, title: gitlabItems.title, state: gitlabItems.state, url: gitlabItems.url, ref: gitlabItems.ref, author: gitlabItems.author, updatedAt: gitlabItems.updatedAt })
       .from(gitlabItems)
       .innerJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
       .innerJoin(projects, and(eq(projects.id, gitlabLinks.projectId), eq(projects.workspaceId, workspaceId)))
       .where(and(eq(gitlabItems.workspaceId, workspaceId), visible(gitlabLinks.projectId), eq(gitlabItems.kind, 'pipeline'), isNotNull(gitlabItems.ref), gte(gitlabItems.updatedAt, since)))
-      .orderBy(asc(gitlabItems.updatedAt))
-      .limit(500)
-    const latest = new Map(recent.map(pipeline => [`${pipeline.linkId}:${pipeline.ref}`, pipeline]))
+      .orderBy(gitlabItems.linkId, gitlabItems.ref, desc(gitlabItems.updatedAt)))
+    const failed = await db
+      .with(latest)
+      .select()
+      .from(latest)
+      .where(and(eq(latest.state, 'failed'), eq(latest.author, user.gitlabUsername), notLike(latest.ref, 'refs/merge-requests/%')))
+      .orderBy(desc(latest.updatedAt))
+      .limit(100)
     const covered = new Set(own.map(m => m.ref))
-    for (const pipeline of latest.values()) {
-      if (pipeline.state === 'failed' && pipeline.author === user.gitlabUsername && !pipeline.ref!.startsWith('refs/merge-requests/') && !covered.has(pipeline.ref)) {
+    for (const pipeline of failed) {
+      if (!covered.has(pipeline.ref)) {
         pipelines.push({ id: pipeline.id, projectKey: pipeline.projectKey, title: pipeline.title, branch: pipeline.ref, url: pipeline.url, mergeRequest: null, task: null, updatedAt: pipeline.updatedAt })
       }
     }
@@ -150,14 +157,14 @@ export async function getWhatsNext(db: Db, actorId: string, workspaceId: string,
 type WhatsNext = Awaited<ReturnType<typeof getWhatsNext>>
 
 /** What waits on the user across all their workspaces, each item tagged with its workspace. */
-export async function getMyWhatsNext(db: Db, userId: string, now = new Date()) {
+export async function getMyWhatsNext(db: Db, userId: string, query: WhatsNextQuery, now = new Date()) {
   const mine = await db
     .select({ workspaceId: workspaces.id, workspaceName: workspaces.name })
     .from(members)
     .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
     .where(eq(members.userId, userId))
     .orderBy(asc(workspaces.name))
-  const lists = await Promise.all(mine.map(async workspace => ({ workspace, next: await getWhatsNext(db, userId, workspace.workspaceId, now) })))
+  const lists = await Promise.all(mine.map(async workspace => ({ workspace, next: await getWhatsNext(db, userId, workspace.workspaceId, query, now) })))
   const all = <T>(pick: (next: WhatsNext) => T[], compare: (a: T, b: T) => number) =>
     lists.flatMap(({ workspace, next }) => pick(next).map(item => ({ ...item, ...workspace }))).sort(compare)
   return {

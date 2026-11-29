@@ -4,6 +4,7 @@ import {
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
   v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema, v1WhatsNext
 } from '#shared/schemas/v1'
+import { whatsNextQuerySchema } from '#shared/schemas/whats-next'
 
 type Operation = {
   method: 'get' | 'post' | 'put' | 'patch' | 'delete'
@@ -29,7 +30,7 @@ export const operations: Operation[] = [
   { method: 'get', path: '/members', summary: 'Members of the workspace', response: z.array(v1Member) },
   { method: 'get', path: '/projects', summary: 'Active projects, with their lead, progress, overdue tasks, health and next due milestone or release', response: z.array(v1ProjectSummary) },
   { method: 'post', path: '/projects', summary: 'Create a project (admin)', body: v1CreateProjectSchema, response: v1Project, status: 201 },
-  { method: 'get', path: '/whats-next', summary: 'What waits on the token owner, most urgent first: tasks blocking a colleague, failed pipelines, merge requests to review or to fix, late, due and ongoing tasks, to-dos due today', response: v1WhatsNext },
+  { method: 'get', path: '/whats-next', summary: 'What waits on the token owner, most urgent first: tasks blocking a colleague, failed pipelines, merge requests to review or to fix, late, due and ongoing tasks, to-dos due today', query: whatsNextQuerySchema, response: v1WhatsNext },
   { method: 'get', path: '/merge-requests', summary: 'Open GitLab merge requests the user reviews, is assigned or wrote, in the linked projects (needs a GitLab account linked in the profile)', response: z.array(v1MyMergeRequest) },
   { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
   { method: 'post', path: '/projects/{key}/gitlab-import', summary: 'Create a task from a GitLab issue and keep both in sync (project synced two-way)', body: v1GitlabIssueSchema, response: v1TaskDetail, status: 201 },

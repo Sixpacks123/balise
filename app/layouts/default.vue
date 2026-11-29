@@ -29,7 +29,7 @@ const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing && !m.draft).length)
-const { count: waiting } = useWhatsNext()
+const waiting = useWhatsNextCount()
 
 const close = () => {
   open.value = false

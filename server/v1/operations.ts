@@ -34,6 +34,7 @@ import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
 import * as webhookService from '../services/webhooks'
 import { getWhatsNext } from '../services/whats-next'
+import type { WhatsNextQuery } from '#shared/schemas/whats-next'
 import type { ApiAuth } from '../services/tokens'
 
 export type { ApiAuth }
@@ -913,8 +914,8 @@ export async function listPendingApprovals(db: Db, auth: ApiAuth) {
 }
 
 /** What waits on the token owner in the workspace, most urgent first in each section. */
-export async function whatsNext(db: Db, auth: ApiAuth): Promise<z.output<typeof v1WhatsNext>> {
-  const next = await getWhatsNext(db, auth.userId, auth.workspaceId)
+export async function whatsNext(db: Db, auth: ApiAuth, query: WhatsNextQuery): Promise<z.output<typeof v1WhatsNext>> {
+  const next = await getWhatsNext(db, auth.userId, auth.workspaceId, query)
   return {
     blocking: next.blocking.map(task => ({ ref: task.ref, title: task.title, status: task.status, priority: task.priority, due: task.dueDate, blocks: task.blocks.map(({ ref, assignee }) => ({ ref, assignee })) })),
     pipelines: next.pipelines.map(p => ({ project: p.projectKey, branch: p.branch, mergeRequest: p.mergeRequest ? String(p.mergeRequest.iid) : null, task: p.task, url: p.url })),

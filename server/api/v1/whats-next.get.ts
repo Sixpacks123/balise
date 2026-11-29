@@ -1,7 +1,9 @@
-import { defineEventHandler } from 'nuxt/server'
+import { defineEventHandler, getValidatedQuery } from 'nuxt/server'
+import { whatsNextQuerySchema } from '#shared/schemas/whats-next'
 import { whatsNext } from '../../v1/operations'
 
 export default defineEventHandler(async (event) => {
   const auth = requireApiAuth(event)
-  return whatsNext(useDb(), auth)
+  const query = await getValidatedQuery(event, whatsNextQuerySchema)
+  return whatsNext(useDb(), auth, query)
 })
