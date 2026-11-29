@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto'
-import { and, asc, eq, inArray, isNull, max } from 'drizzle-orm'
+import { and, asc, countDistinct, eq, gte, inArray, isNull, max, sql, sum } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { AgentAccess } from '#shared/schemas/agents'
 import type { Db } from '../db'
-import { agents, apiTokens, members, notifications, projectMembers, projects, users } from '../db/schema'
+import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
 import { hasRole, projectScope, requireRole, type Role } from './access'
 import { logActivity } from './activity'
 import { addComment } from './comments'
 import { notifyUser } from './notifications'
-import { getTask, updateTask } from './tasks'
+import { getTask, listTasks, updateTask } from './tasks'
 import { issueApiToken, type TokenScope } from './tokens'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
@@ -199,4 +199,70 @@ export async function submitTask(db: Db, actorId: string, workspaceId: string, t
     })
   }
   return updated
+}
+
+/** Counts an MCP tool call of an agent and the size of its answer. Bookkeeping, outside the activity log. */
+export async function recordAgentCall(db: Db, workspaceId: string, agentId: string, call: { bytes: number, error: boolean }) {
+  await db
+    .insert(agentUsage)
+    .values({ agentId, workspaceId, day: new Date().toISOString().slice(0, 10), calls: 1, errors: call.error ? 1 : 0, bytes: call.bytes })
+    .onConflictDoUpdate({
+      target: [agentUsage.agentId, agentUsage.day],
+      set: { calls: sql`${agentUsage.calls} + 1`, errors: sql`${agentUsage.errors} + excluded.errors`, bytes: sql`${agentUsage.bytes} + excluded.bytes` }
+    })
+}
+
+const WEEK_MS = 7 * 24 * 3600 * 1000
+
+/** Each agent with its tasks in progress or in review, and what it did over the last 7 days. */
+export async function getAgentsOverview(db: Db, actorId: string, workspaceId: string) {
+  const list = await listAgents(db, actorId, workspaceId)
+  const ids = list.map(agent => agent.id)
+  if (!ids.length) {
+    return []
+  }
+  const since = new Date(Date.now() - WEEK_MS)
+  const status = sql<string>`${activityLog.data}->>'status'`
+  const moved = and(
+    eq(activityLog.workspaceId, workspaceId),
+    inArray(activityLog.actorId, ids),
+    eq(activityLog.entityType, 'task'),
+    eq(activityLog.action, 'updated'),
+    gte(activityLog.createdAt, since)
+  )
+  const [work, usage, moves, validated] = await Promise.all([
+    Promise.all(ids.map(id => listTasks(db, actorId, workspaceId, { assigneeId: id, status: ['in_progress', 'in_review'], limit: 50 }))),
+    db
+      .select({ agentId: agentUsage.agentId, calls: sum(agentUsage.calls).mapWith(Number), errors: sum(agentUsage.errors).mapWith(Number), bytes: sum(agentUsage.bytes).mapWith(Number) })
+      .from(agentUsage)
+      .where(and(eq(agentUsage.workspaceId, workspaceId), inArray(agentUsage.agentId, ids), gte(agentUsage.day, since.toISOString().slice(0, 10))))
+      .groupBy(agentUsage.agentId),
+    db
+      .select({ agentId: activityLog.actorId, status, tasks: countDistinct(activityLog.entityId) })
+      .from(activityLog)
+      .where(and(moved, inArray(status, ['in_progress', 'in_review'])))
+      .groupBy(activityLog.actorId, status),
+    db
+      .select({ agentId: activityLog.actorId, tasks: countDistinct(activityLog.entityId) })
+      .from(activityLog)
+      .innerJoin(tasks, and(eq(tasks.id, activityLog.entityId), eq(tasks.status, 'done')))
+      .where(and(moved, eq(status, 'in_review')))
+      .groupBy(activityLog.actorId)
+  ])
+  const moveCount = (agentId: string, to: string) => moves.find(row => row.agentId === agentId && row.status === to)?.tasks ?? 0
+  return list.map((agent, index) => {
+    const used = usage.find(row => row.agentId === agent.id)
+    return {
+      ...agent,
+      tasks: work[index]!.map(task => ({ id: task.id, ref: task.ref, title: task.title, status: task.status })),
+      week: {
+        calls: used?.calls ?? 0,
+        errors: used?.errors ?? 0,
+        bytes: used?.bytes ?? 0,
+        started: moveCount(agent.id, 'in_progress'),
+        submitted: moveCount(agent.id, 'in_review'),
+        validated: validated.find(row => row.agentId === agent.id)?.tasks ?? 0
+      }
+    }
+  })
 }

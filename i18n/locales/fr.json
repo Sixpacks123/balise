@@ -154,7 +154,27 @@
     "settings": "Paramètres",
     "admin": "Administration",
     "goTo": "Aller à",
-    "mergeRequests": "Merge requests"
+    "mergeRequests": "Merge requests",
+    "agents": "Agents"
+  },
+  "agents": {
+    "title": "Agents",
+    "manage": "Gérer",
+    "idle": "Rien en cours.",
+    "toReview": "À relire",
+    "stats": {
+      "started": "Prises",
+      "submitted": "Rendues",
+      "validated": "Validées",
+      "calls": "Appels MCP",
+      "size": "Ko renvoyés"
+    },
+    "statsHint": "7 derniers jours. Validées : tâches rendues désormais terminées. Ko renvoyés : taille des réponses MCP, une mesure approchée des tokens consommés.",
+    "empty": {
+      "title": "Aucun agent pour l'instant",
+      "description": "Donnez à Claude Code, ou à un autre agent de code, son propre accès à cet espace et suivez son travail ici.",
+      "action": "Ajouter un agent"
+    }
   },
   "workspaces": {
     "new": "Nouvel espace de travail",

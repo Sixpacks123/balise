@@ -39,7 +39,8 @@ export async function publishEvent(tx: Db | Tx, workspaceId: string, event: { id
   await tx.execute(sql`select pg_notify(${workspaceChannel(workspaceId)}, ${JSON.stringify(event)})`)
 }
 
-export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string }) {
+/** agents keeps only what coding agents did. */
+export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string, agents?: boolean }) {
   const role: Role = await requireRole(db, workspaceId, actorId, 'viewer')
   if (options.taskId) {
     await getTask(db, actorId, workspaceId, options.taskId)
@@ -68,6 +69,7 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
       eq(activityLog.workspaceId, workspaceId),
       options.before ? lt(activityLog.createdAt, options.before) : undefined,
       options.taskId ? and(eq(activityLog.entityType, 'task'), eq(activityLog.entityId, options.taskId)) : undefined,
+      options.agents ? isNotNull(agents.userId) : undefined,
       hasRole(role, 'admin') || options.taskId ? undefined : not(hiddenActivity(db, workspaceId, actorId))
     ))
     .orderBy(desc(activityLog.createdAt))

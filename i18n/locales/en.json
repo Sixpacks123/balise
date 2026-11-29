@@ -154,7 +154,27 @@
     "settings": "Settings",
     "admin": "Administration",
     "goTo": "Go to",
-    "mergeRequests": "Merge requests"
+    "mergeRequests": "Merge requests",
+    "agents": "Agents"
+  },
+  "agents": {
+    "title": "Agents",
+    "manage": "Manage",
+    "idle": "Nothing in progress.",
+    "toReview": "To review",
+    "stats": {
+      "started": "Started",
+      "submitted": "Submitted",
+      "validated": "Validated",
+      "calls": "MCP calls",
+      "size": "KB returned"
+    },
+    "statsHint": "Last 7 days. Validated: submitted tasks that are now done. KB returned is the size of the MCP answers, a rough measure of the tokens they cost.",
+    "empty": {
+      "title": "No agents yet",
+      "description": "Give Claude Code, or another coding agent, its own access to this workspace and follow its work here.",
+      "action": "Add an agent"
+    }
   },
   "workspaces": {
     "new": "New workspace",

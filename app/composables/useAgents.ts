@@ -40,3 +40,24 @@ export function useAgents() {
 
   return { agents, refresh, create, update, regenerateToken, remove }
 }
+
+export type AgentOverview = InternalApi['/api/workspaces/:workspaceId/agents/overview']['get'][number]
+
+/** The agents page: what each agent is doing, refreshed when anything happens in the workspace. */
+export function useAgentsOverview() {
+  const { workspaceId, base } = useWorkspaceApi()
+  const { data: agents, refresh } = useFetch(() => `${base.value}/agents/overview`, {
+    key: computed(() => `agents-overview-${workspaceId.value}`),
+    default: () => [],
+    immediate: !!workspaceId.value,
+    watch: [workspaceId]
+  })
+
+  useActivityEvents((event) => {
+    if (event.entityType === 'agent' || event.entityType === 'task' || event.entityType === 'comment') {
+      refresh()
+    }
+  })
+
+  return { agents }
+}

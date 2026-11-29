@@ -4,6 +4,7 @@ import { taskStatuses } from '#shared/schemas/tasks'
 import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
+import { recordAgentCall } from '../services/agents'
 import * as ops from './operations'
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
@@ -333,6 +334,14 @@ async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>
   }
 }
 
+async function callAndCount(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
+  const answer = await callTool(db, auth, call)
+  if (auth.agent) {
+    await recordAgentCall(db, auth.workspaceId, auth.userId, { bytes: answer.content[0]!.text.length, error: 'isError' in answer })
+  }
+  return answer
+}
+
 const accessRank: Record<AgentAccess, number> = { read: 0, contribute: 1, manage: 2 }
 
 function allowed(auth: ApiAuth, tool: Tool) {
@@ -374,7 +383,7 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
       return result(id, { tools: listTools(auth) })
     case 'tools/call': {
       const call = callSchema.safeParse(params)
-      return call.success ? result(id, await callTool(db, auth, call.data)) : failure(id, -32602, 'Invalid params')
+      return call.success ? result(id, await callAndCount(db, auth, call.data)) : failure(id, -32602, 'Invalid params')
     }
     default:
       return failure(id, -32601, `Method not found: ${method}`)

@@ -6,7 +6,7 @@ import { client, setupGitlab } from '../../test/gitlab'
 import { members } from '../db/schema'
 import { handleMcpMessage } from '../v1/mcp'
 import * as ops from '../v1/operations'
-import { createAgent, deleteAgent, listAgents, regenerateAgentToken, updateAgent } from './agents'
+import { createAgent, deleteAgent, getAgentsOverview, listAgents, regenerateAgentToken, updateAgent } from './agents'
 import { listActivity } from './activity'
 import { listMembers } from './members'
 import { listNotifications } from './notifications'
@@ -213,5 +213,33 @@ describe('agents', () => {
     expect(result.result.content[0]!.text.length).toBeLessThan(250)
     const written = JSON.parse(result.result.content[0]!.text)
     expect(written).toEqual({ ref: task.ref, parent: parent.ref, title: 'Fix login', status: 'in_progress', priority: 'none', blockedBy: [blocker.ref], updated: expect.any(String) })
+  })
+
+  it('shows what each agent is doing, with its week of calls and tasks, and filters the activity to agents', async () => {
+    const { owner, workspace } = await setup()
+    const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    const first = await createTask(ownerAuth, { project: 'WEB', title: 'Fix login' })
+    const second = await createTask(ownerAuth, { project: 'WEB', title: 'Fix logout' })
+
+    await ops.startTask(db, client, auth, first.ref, { force: false })
+    await callTool(auth, 'submit_task', { ref: first.ref, done: ['Fixed'] })
+    await ops.startTask(db, client, auth, second.ref, { force: false })
+    await callTool(auth, 'delete_task', { ref: second.ref })
+    await ops.updateTask(db, ownerAuth, first.ref, { status: 'done' })
+    await callTool(auth, 'get_task', { ref: first.ref })
+
+    const [overview] = await getAgentsOverview(db, owner.id, workspace.id)
+    expect(overview).toMatchObject({
+      name: 'Claude Code',
+      tasks: [{ ref: second.ref, status: 'in_progress' }],
+      week: { calls: 3, errors: 1, started: 2, submitted: 1, validated: 1 }
+    })
+    expect(overview!.week.bytes).toBeGreaterThan(0)
+
+    const activity = await listActivity(db, owner.id, workspace.id, { limit: 50, agents: true })
+    expect(activity.length).toBeGreaterThan(0)
+    expect(activity.every(entry => entry.actorIsAgent)).toBe(true)
   })
 })
