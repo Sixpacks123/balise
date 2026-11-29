@@ -120,7 +120,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Page publique en lecture** (#109) : roadmap ou release partagée par lien, champs limités.
 - **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus. Fait : formulaire par workspace ou par projet, sans champs supplémentaires ni pièces jointes (pas encore de documents).
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
-- **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF.
+- **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF. Fait (PR #165) : paramètres du workspace, API v1, historique des 50 derniers envois, désactivation après 5 échecs avec notification aux admins.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).

@@ -2,10 +2,12 @@ import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } fro
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
-import { cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
-import { getMemberRole, getProjectRole, requireProjectRole, requireReader, type ProjectScope } from './access'
+import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
+import { latestApprovals, restartApproval } from './approvals'
 import { assertLabels } from './labels'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
 import { requireModule } from './projects'
@@ -66,14 +68,15 @@ function linkedTasks(rows: DependencyRow[], taskId: string) {
 
 async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], visible?: ProjectScope) {
   const ids = rows.map(row => row.id)
-  const [labelLinks, releaseLinks, blockedBy, blocks] = ids.length
+  const [labelLinks, releaseLinks, blockedBy, blocks, approval] = ids.length
     ? await Promise.all([
         db.select({ taskId: taskLabels.taskId, id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, ids))),
         db.select({ taskId: taskReleases.taskId, id: taskReleases.releaseId }).from(taskReleases).where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.taskId, ids))),
         selectDependencies(db, workspaceId, 'blockedBy', ids, visible),
-        selectDependencies(db, workspaceId, 'blocks', ids, visible)
+        selectDependencies(db, workspaceId, 'blocks', ids, visible),
+        latestApprovals(db, workspaceId, ids)
       ])
-    : [[], [], [], []]
+    : [[], [], [], [], new Map<string, ApprovalStatus>()]
   return rows.map(({ parentNumber, ...row }) => ({
     ...row,
     ref: `${row.projectKey}-${row.number}`,
@@ -81,7 +84,9 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
     labelIds: labelLinks.filter(link => link.taskId === row.id).map(link => link.id),
     releaseIds: releaseLinks.filter(link => link.taskId === row.id).map(link => link.id),
     blockedBy: linkedTasks(blockedBy, row.id),
-    blocks: linkedTasks(blocks, row.id)
+    blocks: linkedTasks(blocks, row.id),
+    /** Latest approval request, canceled ones left out */
+    approval: approval.get(row.id) ?? null
   }))
 }
 
@@ -106,6 +111,9 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
       : undefined,
     query.dueFrom ? gte(tasks.dueDate, query.dueFrom) : undefined,
     query.dueTo ? lte(tasks.dueDate, query.dueTo) : undefined,
+    query.awaitingApproval
+      ? inArray(tasks.id, db.select({ id: approvals.taskId }).from(approvals).where(and(eq(approvals.workspaceId, workspaceId), eq(approvals.status, 'pending'))))
+      : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ), visible)
     .orderBy(asc(tasks.position), asc(tasks.number))
@@ -359,20 +367,35 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceI
   })
 }
 
+/** A task waiting for approval, or refused, cannot be done; a project admin may override it, and the activity says so. */
+function assertApproval(task: Task, input: UpdateTaskInput, role: Role) {
+  if (input.status !== 'done' || task.status === 'done' || !task.approval || task.approval === 'approved') {
+    return false
+  }
+  if (!input.overrideApproval) {
+    throw createError({ status: 409, message: `${task.ref} is ${task.approval === 'pending' ? 'waiting for approval' : 'not approved'}` })
+  }
+  if (!hasRole(role, 'admin')) {
+    throw createError({ status: 403, message: 'Only a project admin can mark done without approval' })
+  }
+  return true
+}
+
 export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput) {
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
-  await requireProjectRole(db, workspaceId, before.projectId, actorId, 'member')
+  const role = await requireProjectRole(db, workspaceId, before.projectId, actorId, 'member')
+  const overridden = assertApproval(before, input, role)
   await assertAssignee(db, workspaceId, before.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input))
+  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input, overridden))
 }
 
-async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput) {
+async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
   const taskId = before.id
-  const { labelIds, releaseIds, blockedByIds, ...fields } = input
+  const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, ...fields } = input
   await tx
     .update(tasks)
     .set({ ...fields, updatedAt: new Date() })
@@ -392,6 +415,12 @@ async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before:
   const data: Record<string, unknown> = { ref: before.ref, title: input.title ?? before.title, fields: Object.keys(input) }
   if (input.status && input.status !== before.status) {
     data.status = input.status
+  }
+  if (overridden) {
+    data.approvalOverridden = true
+  }
+  if (input.description !== undefined && input.description !== before.description) {
+    await restartApproval(tx, actorId, workspaceId, before)
   }
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
   if (['title', 'description', 'status', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
@@ -413,6 +442,9 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
   const { taskIds, addLabelIds, removeLabelIds, ...fields } = input
   const before = await findTasks(db, workspaceId, taskIds)
   const projectIds = await requireOnProjects(db, actorId, workspaceId, before)
+  for (const task of before) {
+    assertApproval(task, fields, 'member')
+  }
   for (const projectId of projectIds) {
     await assertAssignee(db, workspaceId, projectId, fields.assigneeId)
   }

@@ -1,5 +1,5 @@
 {
-  "id": "44ccb40f-436c-41e9-a6c3-655f9e69c79b",
+  "id": "bf8b9845-6fb5-44e2-af66-19670f7e17a7",
   "prevId": "399504ae-d322-4b3e-ab6f-fc5b0f2f26d8",
   "version": "7",
   "dialect": "postgresql",
@@ -3916,12 +3916,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "webhook_id": {
-          "name": "webhook_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kind": {
           "name": "kind",
           "type": "notification_kind",
@@ -4024,19 +4018,6 @@
           "tableTo": "gitlab_items",
           "columnsFrom": [
             "gitlab_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notifications_webhook_id_webhooks_id_fk": {
-          "name": "notifications_webhook_id_webhooks_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "webhooks",
-          "columnsFrom": [
-            "webhook_id"
           ],
           "columnsTo": [
             "id"
@@ -5392,8 +5373,129 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.webhook_deliveries": {
-      "name": "webhook_deliveries",
+    "public.approval_reviewers": {
+      "name": "approval_reviewers",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision": {
+          "name": "decision",
+          "type": "approval_decision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "approval_reviewers_workspace_id_user_id_index": {
+          "name": "approval_reviewers_workspace_id_user_id_index",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "approval_reviewers_workspace_id_workspaces_id_fk": {
+          "name": "approval_reviewers_workspace_id_workspaces_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "approval_reviewers_approval_id_approvals_id_fk": {
+          "name": "approval_reviewers_approval_id_approvals_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "approvals",
+          "columnsFrom": [
+            "approval_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "approval_reviewers_user_id_users_id_fk": {
+          "name": "approval_reviewers_user_id_users_id_fk",
+          "tableFrom": "approval_reviewers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "approval_reviewers_approval_id_user_id_pk": {
+          "name": "approval_reviewers_approval_id_user_id_pk",
+          "columns": [
+            "approval_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.approvals": {
+      "name": "approvals",
       "schema": "",
       "columns": {
         "id": {
@@ -5409,68 +5511,46 @@
           "primaryKey": false,
           "notNull": true
         },
-        "webhook_id": {
-          "name": "webhook_id",
+        "task_id": {
+          "name": "task_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "event": {
-          "name": "event",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "activity_id": {
-          "name": "activity_id",
+        "requested_by_id": {
+          "name": "requested_by_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "payload": {
-          "name": "payload",
-          "type": "json",
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mode": {
+          "name": "mode",
+          "type": "approval_mode",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
+        "restart_on_change": {
+          "name": "restart_on_change",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "status": {
           "name": "status",
-          "type": "webhook_delivery_status",
+          "type": "approval_status",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "next_attempt_at": {
-          "name": "next_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "response_status": {
-          "name": "response_status",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "duration_ms": {
-          "name": "duration_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -5479,40 +5559,25 @@
           "notNull": true,
           "default": "now()"
         },
-        "delivered_at": {
-          "name": "delivered_at",
+        "resolved_at": {
+          "name": "resolved_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
       },
       "indexes": {
-        "webhook_deliveries_status_next_attempt_at_index": {
-          "name": "webhook_deliveries_status_next_attempt_at_index",
+        "approvals_workspace_id_task_id_created_at_index": {
+          "name": "approvals_workspace_id_task_id_created_at_index",
           "columns": [
             {
-              "expression": "status",
+              "expression": "workspace_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "next_attempt_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "webhook_deliveries_webhook_id_created_at_index": {
-          "name": "webhook_deliveries_webhook_id_created_at_index",
-          "columns": [
-            {
-              "expression": "webhook_id",
+              "expression": "task_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5531,9 +5596,9 @@
         }
       },
       "foreignKeys": {
-        "webhook_deliveries_workspace_id_workspaces_id_fk": {
-          "name": "webhook_deliveries_workspace_id_workspaces_id_fk",
-          "tableFrom": "webhook_deliveries",
+        "approvals_workspace_id_workspaces_id_fk": {
+          "name": "approvals_workspace_id_workspaces_id_fk",
+          "tableFrom": "approvals",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5544,149 +5609,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "webhook_deliveries_webhook_id_webhooks_id_fk": {
-          "name": "webhook_deliveries_webhook_id_webhooks_id_fk",
-          "tableFrom": "webhook_deliveries",
-          "tableTo": "webhooks",
+        "approvals_task_id_tasks_id_fk": {
+          "name": "approvals_task_id_tasks_id_fk",
+          "tableFrom": "approvals",
+          "tableTo": "tasks",
           "columnsFrom": [
-            "webhook_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "webhook_deliveries_webhookId_activityId_event_unique": {
-          "name": "webhook_deliveries_webhookId_activityId_event_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "webhook_id",
-            "activity_id",
-            "event"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.webhooks": {
-      "name": "webhooks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "url": {
-          "name": "url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "events": {
-          "name": "events",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_ids": {
-          "name": "project_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "secret_encrypted": {
-          "name": "secret_encrypted",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "failure_count": {
-          "name": "failure_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "disabled_reason": {
-          "name": "disabled_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cursor_at": {
-          "name": "cursor_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by_id": {
-          "name": "created_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "webhooks_workspace_id_index": {
-          "name": "webhooks_workspace_id_index",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "webhooks_workspace_id_workspaces_id_fk": {
-          "name": "webhooks_workspace_id_workspaces_id_fk",
-          "tableFrom": "webhooks",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
+            "task_id"
           ],
           "columnsTo": [
             "id"
@@ -5694,12 +5622,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "webhooks_created_by_id_users_id_fk": {
-          "name": "webhooks_created_by_id_users_id_fk",
-          "tableFrom": "webhooks",
+        "approvals_requested_by_id_users_id_fk": {
+          "name": "approvals_requested_by_id_users_id_fk",
+          "tableFrom": "approvals",
           "tableTo": "users",
           "columnsFrom": [
-            "created_by_id"
+            "requested_by_id"
           ],
           "columnsTo": [
             "id"
@@ -5872,7 +5800,8 @@
         "review_requested",
         "pipeline_failed",
         "agent_submitted",
-        "webhook_disabled"
+        "approval_requested",
+        "approval_decided"
       ]
     },
     "public.intake_kind": {
@@ -5919,13 +5848,31 @@
         "manage"
       ]
     },
-    "public.webhook_delivery_status": {
-      "name": "webhook_delivery_status",
+    "public.approval_decision": {
+      "name": "approval_decision",
+      "schema": "public",
+      "values": [
+        "approved",
+        "rejected"
+      ]
+    },
+    "public.approval_mode": {
+      "name": "approval_mode",
+      "schema": "public",
+      "values": [
+        "all",
+        "any"
+      ]
+    },
+    "public.approval_status": {
+      "name": "approval_status",
       "schema": "public",
       "values": [
         "pending",
-        "success",
-        "failed"
+        "approved",
+        "rejected",
+        "canceled",
+        "outdated"
       ]
     }
   },
