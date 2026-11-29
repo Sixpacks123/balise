@@ -24,6 +24,6 @@ describe('openapi', () => {
   it('documents the headers of the task search', () => {
     const search = buildOpenApi().paths['/tasks']!.get as { responses: { 200: { headers: Record<string, unknown> } } }
 
-    expect(Object.keys(search.responses[200].headers)).toEqual(['X-Next-Cursor', 'X-Read-At', 'X-Deleted-Tasks'])
+    expect(Object.keys(search.responses[200].headers)).toEqual(['X-Next-Cursor', 'X-Read-At', 'X-Deleted-Tasks', 'X-Deleted-Tasks-Truncated'])
   })
 })

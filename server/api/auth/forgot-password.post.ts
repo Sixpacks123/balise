@@ -15,7 +15,8 @@ export default defineEventHandler(async (event) => {
   await audit(event, { actorId: null, action: 'auth.password_reset_requested', data: { email, known: !!token } })
   if (token) {
     const link = appUrl(event, `/reset-password?token=${token}`)
-    await sendMail({
+    // Not awaited: the time the mail server takes would tell which emails have an account.
+    sendMail({
       to: email,
       subject: `Reset your ${await getInstanceName(useDb())} password`,
       text: `Open this link to choose a new password. It expires in one hour.\n\n${link}\n\nIf you did not ask for it, ignore this email.`

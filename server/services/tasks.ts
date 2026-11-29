@@ -161,12 +161,11 @@ async function findTasks(db: Db, workspaceId: string, taskIds: string[]) {
   return withLabels(db, workspaceId, rows)
 }
 
-/** References of the tasks deleted after since, in the projects the reader may see. */
-export async function listDeletedTaskRefs(db: Db, actorId: string, workspaceId: string, since: Date, projectId?: string) {
+/** References of the tasks deleted after since, oldest first, in the projects the reader may see. */
+export async function listDeletedTaskRefs(db: Db, actorId: string, workspaceId: string, since: Date, limit: number, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
-  const ref = sql<string>`${activityLog.data}->>'ref'`
-  const rows = await db.select({ ref }).from(activityLog)
-    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), eq(projects.key, sql`split_part(${ref}, '-', 1)`)))
+  const rows = await db.select({ ref: sql<string>`${activityLog.data}->>'ref'` }).from(activityLog)
+    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), eq(projects.id, sql`(${activityLog.data}->>'projectId')::uuid`)))
     .where(and(
       eq(activityLog.workspaceId, workspaceId),
       eq(activityLog.entityType, 'task'),
@@ -176,6 +175,7 @@ export async function listDeletedTaskRefs(db: Db, actorId: string, workspaceId: 
       visible(projects.id)
     ))
     .orderBy(asc(activityLog.createdAt))
+    .limit(limit)
   return rows.map(row => row.ref)
 }
 
@@ -438,10 +438,11 @@ export async function updateTask(db: Db, actorId: string, workspaceId: string, t
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyUpdate(tx, actorId, workspaceId, before, input, overridden))
+  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, overridden))
 }
 
-async function applyUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
+/** Writes a change to a task whose rights and references the caller has checked, in the caller's transaction. */
+export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
   const taskId = before.id
   const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, ...fields } = input
   await tx
@@ -508,7 +509,7 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
     const updated: Task[] = []
     for (const task of before) {
       const labelIds = changesLabels ? [...new Set([...task.labelIds, ...addLabelIds])].filter(id => !removeLabelIds.includes(id)) : undefined
-      updated.push(await applyUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
+      updated.push(await applyTaskUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
     }
     return updated
   })
