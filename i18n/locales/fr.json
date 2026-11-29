@@ -190,7 +190,9 @@
     "reminder": "Rappel",
     "review_requested": "On vous demande une relecture",
     "pipeline_failed": "Le pipeline de votre merge request a échoué",
-    "agent_submitted": "Un agent l'a terminée, à vous de relire"
+    "agent_submitted": "Un agent l'a terminée, à vous de relire",
+    "approval_requested": "Votre validation est demandée",
+    "approval_decided": "Un valideur a décidé"
   },
   "userMenu": {
     "theme": "Thème",
@@ -240,7 +242,11 @@
       "updated": "{actor} a modifié {ref}",
       "deleted": "{actor} a supprimé {ref} {title}",
       "related": "{actor} a lié {ref} à {other}",
-      "marked_duplicate": "{actor} a marqué {ref} comme doublon de {original}"
+      "marked_duplicate": "{actor} a marqué {ref} comme doublon de {original}",
+      "approval_requested": "{actor} a demandé la validation de {ref}",
+      "approval_decided": "{actor} a donné sa décision sur la validation de {ref}",
+      "approval_canceled": "{actor} a annulé la demande de validation de {ref}",
+      "approval_restarted": "Validation de {ref} redemandée après une modification"
     },
     "comment": {
       "created": "{actor} a commenté {ref}"
@@ -441,7 +447,13 @@
       "gitlabConflict": "Modifié en même temps dans Balise et GitLab : {fields}. La valeur écrasée est dans le journal d'activité.",
       "related": "{actor} l'a liée à {other}",
       "unrelated": "{actor} a retiré la relation avec {other}",
-      "marked_duplicate": "{actor} l'a marquée comme doublon de {other}"
+      "marked_duplicate": "{actor} l'a marquée comme doublon de {other}",
+      "approval_requested": "{actor} a demandé une validation",
+      "approval_approved": "{actor} a validé",
+      "approval_rejected": "{actor} a refusé",
+      "approval_canceled": "{actor} a annulé la demande de validation",
+      "approval_restarted": "La description a changé : validation redemandée",
+      "doneWithoutApproval": "{actor} a terminé sans validation"
     },
     "gitlabIssue": {
       "label": "Issue GitLab",
@@ -1240,6 +1252,11 @@
       "title": "Pas encore de workspace",
       "description": "Créez un workspace pour travailler avec votre équipe.",
       "action": "Nouveau workspace"
+    },
+    "approvals": {
+      "title": "En attente de votre validation",
+      "description": "Les tâches qu'on vous demande de valider.",
+      "from": "Demandée par {name} le {date}"
     }
   },
   "mergeRequests": {
@@ -1348,5 +1365,41 @@
     "sent": "Demande envoyée, merci",
     "sentWithEmail": "Vous recevrez un email quand l’équipe l’aura traitée.",
     "again": "Envoyer une autre demande"
+  },
+  "approvals": {
+    "title": "Validation",
+    "request": "Demander une validation",
+    "none": "Aucune validation demandée.",
+    "requested": "Validation demandée",
+    "requestedBy": "Demandée par {name} le {date}",
+    "mode": {
+      "all": "Tous doivent valider",
+      "any": "Une validation suffit"
+    },
+    "modeLabel": "Qui doit valider",
+    "status": {
+      "pending": "En attente de validation",
+      "approved": "Validée",
+      "rejected": "Refusée",
+      "canceled": "Annulée",
+      "outdated": "Périmée"
+    },
+    "decision": {
+      "approved": "Validé",
+      "rejected": "Refusé"
+    },
+    "waiting": "En attente",
+    "approve": "Valider",
+    "reject": "Refuser",
+    "reasonPlaceholder": "Pourquoi ? Ce commentaire est obligatoire.",
+    "cancel": "Annuler la demande",
+    "override": "Terminer sans validation",
+    "earlier": "Demande précédente | Demandes précédentes ({n})",
+    "reviewers": "Valideurs",
+    "message": "Message",
+    "restartOnChange": "Redemander si la description change",
+    "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
+    "send": "Envoyer la demande",
+    "filter": "En attente de validation"
   }
 }
