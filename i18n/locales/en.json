@@ -297,7 +297,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "registers": "Risks & decisions"
+      "registers": "Risks & decisions",
+      "memory": "Memory"
     },
     "kinds": {
       "label": "Type",
@@ -1426,6 +1427,27 @@
         "superseded": "Superseded"
       }
     }
+  },
+  "memory": {
+    "new": "New note",
+    "edit": "Edit note",
+    "empty": "No note yet",
+    "emptyHelp": "Keep the facts, conventions and pitfalls worth knowing on this project. Agents read them with the task context and add their own.",
+    "kind": "Type",
+    "kinds": {
+      "fact": "Fact",
+      "convention": "Convention",
+      "pitfall": "Pitfall"
+    },
+    "note": "Note",
+    "noteHelp": "One short point, 1000 characters at most. Decisions go in the decision log.",
+    "task": "Learned on",
+    "author": "Written by",
+    "date": "Date",
+    "replaced": "Replaced",
+    "supersededBy": "Replaced by",
+    "supersededByHelp": "An outdated note stays visible here, but agents no longer get it.",
+    "showReplaced": "Show replaced notes"
   },
   "approvals": {
     "title": "Approval",

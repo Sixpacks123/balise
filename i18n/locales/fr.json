@@ -297,7 +297,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "registers": "Risques et décisions"
+      "registers": "Risques et décisions",
+      "memory": "Mémoire"
     },
     "kinds": {
       "label": "Type",
@@ -1426,6 +1427,27 @@
         "superseded": "Remplacée"
       }
     }
+  },
+  "memory": {
+    "new": "Nouvelle note",
+    "edit": "Modifier la note",
+    "empty": "Aucune note pour l'instant",
+    "emptyHelp": "Gardez les faits, conventions et pièges utiles à connaître sur ce projet. Les agents les lisent avec le contexte de la tâche et ajoutent les leurs.",
+    "kind": "Type",
+    "kinds": {
+      "fact": "Fait",
+      "convention": "Convention",
+      "pitfall": "Piège"
+    },
+    "note": "Note",
+    "noteHelp": "Un point court, 1000 caractères au plus. Les décisions vont dans le journal des décisions.",
+    "task": "Appris sur",
+    "author": "Écrit par",
+    "date": "Date",
+    "replaced": "Remplacée",
+    "supersededBy": "Remplacée par",
+    "supersededByHelp": "Une note périmée reste visible ici, mais les agents ne la reçoivent plus.",
+    "showReplaced": "Afficher les notes remplacées"
   },
   "approvals": {
     "title": "Validation",

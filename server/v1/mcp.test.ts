@@ -52,6 +52,20 @@ describe('mcp', () => {
     expect(await call(auth, 'get_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
   })
 
+  it('remembers notes and recalls them, also in the task context', async () => {
+    const auth = await setup()
+    const text = async (name: string, args: Record<string, unknown>) => JSON.parse((await call(auth, name, args) as { result: { content: { text: string }[] } }).result.content[0]!.text)
+    await call(auth, 'create_task', { project: 'BAL', title: 'Speed up the migrations' })
+
+    const old = await text('remember', { key: 'BAL', kind: 'pitfall', note: 'Migrations lock the tasks table', task: 'bal-1' })
+    expect(old).toMatchObject({ kind: 'pitfall', task: 'BAL-1', agent: false, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+    const current = await text('remember', { key: 'BAL', kind: 'pitfall', note: 'Migrations lock the tasks table for a minute', replaces: old.id })
+
+    expect(await text('recall', { key: 'BAL', q: 'migration' })).toMatchObject([{ id: current.id }])
+    expect(await text('get_task_context', { ref: 'BAL-1' })).toMatchObject({ memory: [{ id: current.id, note: 'Migrations lock the tasks table for a minute' }] })
+    expect(await call(auth, 'remember', { key: 'BAL', note: 'x'.repeat(1001) })).toMatchObject({ result: { isError: true } })
+  })
+
   it('reports errors as tool results', async () => {
     const auth = await setup(['read'])
 

@@ -5,7 +5,7 @@ import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema
+  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, V1RecallQuery, V1Remember, v1DecideApprovalSchema, v1RequestApprovalSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -16,6 +16,7 @@ import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabC
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
+import * as memory from '../services/memory'
 import { createReminder } from '../services/notifications'
 import { generateReleaseNotes } from '../services/release-notes'
 import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unrelateTasks } from '../services/task-relations'
@@ -288,15 +289,16 @@ export async function getTask(db: Db, auth: ApiAuth, ref: string, query: z.outpu
   return detail(db, auth, await getTaskByRef(db, auth.userId, auth.workspaceId, ref), directory, query.comments)
 }
 
-/** Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, and the labels it may use. */
+/** Everything an agent needs to work on a task, in one call: the task, its parent, blockers, epic, branch and merge request, the labels it may use and the most relevant notes of the project. */
 export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promise<z.output<typeof v1TaskContext>> {
   const directory = await loadDirectory(db, auth)
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
-  const [result, project, parent, epic] = await Promise.all([
+  const [result, project, parent, epic, notes] = await Promise.all([
     detail(db, auth, task, directory, 10),
     getProject(db, auth.userId, auth.workspaceId, task.projectId),
     task.parentId ? getWorkspaceTask(db, auth.userId, auth.workspaceId, task.parentId) : null,
-    task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null
+    task.epicId ? epicService.getEpic(db, auth.userId, auth.workspaceId, task.epicId) : null,
+    memory.recallNotes(db, auth.userId, auth.workspaceId, task.projectId, { taskId: task.id, limit: 5 })
   ])
   const mergeRequest = result.gitlab.find(item => item.kind === 'merge_request' && item.state === 'opened')
   return {
@@ -307,7 +309,8 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
     parentTask: parent && { ref: parent.ref, title: parent.title, status: parent.status, description: parent.description },
     blockers: task.blockedBy.map(blocker => ({ ref: blocker.ref, title: blocker.title, status: blocker.status })),
     epicDetail: epic && { title: epic.title, description: epic.description },
-    workspaceLabels: directory.labels.map(label => label.name)
+    workspaceLabels: directory.labels.map(label => label.name),
+    memory: notes.map(compactNote)
   }
 }
 
@@ -797,6 +800,39 @@ export async function updateDecision(db: Db, auth: ApiAuth, key: string, id: str
   const changes = { ...decisionFields(input, directory), taskIds: input.tasks && await taskIds(db, auth, input.tasks) }
   const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
   return compactDecision(await registers.updateDecision(db, auth.userId, auth.workspaceId, id, defined), directory)
+}
+
+type Note = Awaited<ReturnType<typeof memory.listNotes>>[number]
+
+function compactNote(note: Note) {
+  return {
+    id: note.id,
+    kind: note.kind,
+    note: note.body,
+    task: note.taskRef,
+    author: note.authorName,
+    agent: note.authorIsAgent,
+    date: note.createdAt.toISOString().slice(0, 10)
+  }
+}
+
+export async function recall(db: Db, auth: ApiAuth, key: string, query: V1RecallQuery) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const task = query.task ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.task) : undefined
+  const notes = await memory.recallNotes(db, auth.userId, auth.workspaceId, project.id, { taskId: task?.id, q: query.q, limit: query.limit })
+  return notes.map(compactNote)
+}
+
+export async function remember(db: Db, auth: ApiAuth, key: string, input: V1Remember) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const note = await memory.createNote(db, auth.userId, auth.workspaceId, {
+    projectId: project.id,
+    kind: input.kind,
+    body: input.note,
+    taskId: input.task && (await getTaskByRef(db, auth.userId, auth.workspaceId, input.task)).id,
+    replacesId: input.replaces
+  })
+  return compactNote(note)
 }
 
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {
