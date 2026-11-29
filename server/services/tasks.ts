@@ -275,7 +275,6 @@ async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseI
   }
 }
 
-/** Of several labels in the same scope, the last one given wins, like a scoped label in GitLab. */
 /** Keeps the last label of each scope, as GitLab does. */
 export function oneLabelPerScope<T extends { name: string }>(found: T[]) {
   return found.filter((label, index) => {

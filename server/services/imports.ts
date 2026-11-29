@@ -1,14 +1,13 @@
-import { randomUUID } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import * as z from 'zod'
 import { importFields, importMaxNewLabels, importMaxTasks, type ImportError, type ImportField, type ImportSource, type ImportWarning, type TaskImport } from '#shared/schemas/imports'
 import { createLabelSchema, createTaskSchema, taskMaxLabels, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
-import { activityLog, labels, projects, taskLabels, tasks } from '../db/schema'
+import { labels, projects, taskLabels, tasks } from '../db/schema'
 import { parseCsv } from '../utils/csv'
 import { projectReaders, requireProjectRole, requireRole } from './access'
-import { publishEvent } from './activity'
+import { logActivities, type ActivityInput } from './activity'
 import { findTwoWayLink, queueIssueCreation } from './gitlab-issues'
 import { oneLabelPerScope, reserveTaskNumbers } from './tasks'
 
@@ -263,21 +262,17 @@ function batches<T>(items: T[]) {
   return Array.from({ length: Math.ceil(items.length / batchSize) }, (_, i) => items.slice(i * batchSize, (i + 1) * batchSize))
 }
 
-/** One real-time event for the whole import, so that each list refreshes once. */
-function publishImport(tx: Tx, workspaceId: string, actorId: string, entityType: string, entityId: string) {
-  return publishEvent(tx, workspaceId, { id: randomUUID(), entityType, entityId, action: 'imported', actorId, createdAt: new Date() })
-}
-
 /** Creates the labels not found by name, then returns the id of every label by its name in lower case. */
 async function createLabels(tx: Tx, actorId: string, workspaceId: string, names: string[], labelIds: Map<string, string>) {
   if (!names.length) {
     return labelIds
   }
   const created = await tx.insert(labels).values(names.map(name => ({ workspaceId, name, color: 'neutral' as const }))).onConflictDoNothing().returning({ id: labels.id, name: labels.name })
-  if (created.length) {
-    await tx.insert(activityLog).values(created.map(label => ({ workspaceId, actorId, entityType: 'label', entityId: label.id, action: 'created', data: { name: label.name } })))
-    await publishImport(tx, workspaceId, actorId, 'label', created[0]!.id)
-  }
+  await logActivities(
+    tx,
+    created.map(label => ({ workspaceId, actorId, entityType: 'label', entityId: label.id, action: 'created', data: { name: label.name } })),
+    { entityType: 'label', entityId: workspaceId, action: 'imported' }
+  )
   const found = await tx.select({ id: labels.id, name: labels.name }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.name, names)))
   for (const label of found) {
     labelIds.set(label.name.toLowerCase(), label.id)
@@ -301,6 +296,7 @@ export async function importTasks(db: Db, actorId: string, workspaceId: string, 
   return db.transaction(async (tx) => {
     const labelIds = await createLabels(tx, actorId, workspaceId, plan.newLabels, plan.labelIds)
     const { key, first } = await reserveTaskNumbers(tx, workspaceId, projectId, plan.importable.length)
+    const entries: ActivityInput[] = []
     for (const batch of batches(plan.importable.map((row, i) => ({ row, number: first + i })))) {
       const inserted = await tx
         .insert(tasks)
@@ -324,10 +320,10 @@ export async function importTasks(db: Db, actorId: string, workspaceId: string, 
       if (links.length) {
         await tx.insert(taskLabels).values(links)
       }
-      await tx.insert(activityLog).values(created.map(task => ({ workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'created', data: { ref: `${key}-${task.number}`, title: task.row.title } })))
+      entries.push(...created.map(task => ({ workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'created', data: { ref: `${key}-${task.number}`, title: task.row.title } })))
       await queueIssueCreation(tx, workspaceId, projectId, created.filter(task => !finished.includes(task.row.status)).map(task => task.id))
     }
-    await publishImport(tx, workspaceId, actorId, 'task', projectId)
+    await logActivities(tx, entries, { entityType: 'task', entityId: projectId, action: 'imported' })
     return { created: plan.importable.length, skipped: plan.rows.length - plan.importable.length }
   })
 }

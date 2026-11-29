@@ -9,6 +9,8 @@ export const importErrors = ['missingTitle', 'invalidTitle', 'invalidDescription
 export const importWarnings = ['unknownAssignee', 'invalidDueDate', 'invalidLabel', 'tooManyLabels'] as const
 
 export const importMaxBytes = 5_000_000
+/** The file travels as a JSON string, whose escaping may double its size. */
+export const importMaxBodyBytes = importMaxBytes * 2
 export const importMaxTasks = 2000
 export const importMaxNewLabels = 100
 
