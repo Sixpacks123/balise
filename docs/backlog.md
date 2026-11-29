@@ -100,7 +100,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
 - **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
 - **Champs personnalisés** (#92) : texte, nombre, date, listes, membre ; filtrables, dans l'export.
-- **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown. Fait : page Journal (jour, semaine, note du jour perso), journal d'équipe par projet, commits synchronisés (webhook push et rattrapage), API v1 et outils MCP `get_journal` / `get_team_journal`. Le temps saisi viendra avec le suivi du temps (#87) ; une MR relue compte le jour de sa dernière modification, faute d'historique des relectures.
+- **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown. Fait (PR #218) : page Journal (jour, semaine, note du jour perso), journal d'équipe par projet, commits synchronisés (webhook push et rattrapage), API v1 et outils MCP `get_journal` / `get_team_journal`. Le temps saisi viendra avec le suivi du temps (#87) ; une MR relue compte le jour de sa dernière modification, faute d'historique des relectures.
 - **Environnements** (#94) : tâche déployée en recette ou en prod, lu depuis les déploiements GitLab.
 - **Liens vers le code** (#95) : fichier et lignes rattachés à une tâche, tâches d'un fichier depuis l'IDE via le MCP.
 - **Mode focus** (#96) : la tâche en cours, son timer, sa branche, sa MR et sa checklist sur un écran.
