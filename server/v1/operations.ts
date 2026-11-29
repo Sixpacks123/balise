@@ -11,7 +11,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
-import { takeTask, submitTask as submitWork } from '../services/agents'
+import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
@@ -23,6 +23,7 @@ import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels 
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
 import * as registers from '../services/registers'
+import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as todos from '../services/todos'
@@ -164,9 +165,11 @@ export async function me(db: Db, auth: ApiAuth) {
   const { members } = await loadDirectory(db, auth)
   const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, auth.workspaceId))
   const self = members.find(m => m.userId === auth.userId)!
+  const ownerId = auth.agent && await agentOwnerId(db, auth.workspaceId, auth.userId)
   return {
     workspace: workspace!.name,
     user: self.agent ? self.name : self.email,
+    owner: ownerId ? members.find(m => m.userId === ownerId)?.email ?? null : null,
     role: auth.role,
     scopes: auth.scopes,
     agent: auth.agent
@@ -174,7 +177,25 @@ export async function me(db: Db, auth: ApiAuth) {
 }
 
 export async function listProjects(db: Db, auth: ApiAuth) {
-  return (await listWorkspaceProjects(db, auth.userId, auth.workspaceId)).map(compactProject)
+  const [projects, summaries, members] = await Promise.all([
+    listWorkspaceProjects(db, auth.userId, auth.workspaceId),
+    listProjectSummaries(db, auth.userId, auth.workspaceId),
+    listWorkspaceMembers(db, auth.userId, auth.workspaceId)
+  ])
+  const summaryOf = new Map(summaries.map(summary => [summary.projectId, summary]))
+  const emailOf = new Map(members.map(member => [member.userId, member.email]))
+  return projects.map((project) => {
+    const summary = summaryOf.get(project.id)!
+    return {
+      ...compactProject(project),
+      lead: project.leadId ? emailOf.get(project.leadId) ?? null : null,
+      ...summary.progress,
+      overdue: summary.overdue,
+      health: summary.health,
+      next: summary.nextDue,
+      lastActivity: summary.lastActivityAt.toISOString()
+    }
+  })
 }
 
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
