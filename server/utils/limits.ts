@@ -8,7 +8,9 @@ export const limits = {
   register: { limit: 10, windowMs: 60 * MINUTE },
   passwordReset: { limit: 5, windowMs: 60 * MINUTE },
   calendar: { limit: 120, windowMs: 60 * MINUTE },
-  intakeForm: { limit: 10, windowMs: 60 * MINUTE }
+  intakeForm: { limit: 10, windowMs: 60 * MINUTE },
+  share: { limit: 300, windowMs: 60 * MINUTE },
+  sharePassword: { limit: 30, windowMs: 15 * MINUTE }
 }
 
 export async function limitByIp(event: RequestEvent, name: keyof typeof limits) {

@@ -276,6 +276,11 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    },
+    "share_link": {
+      "created": "{actor} a créé un lien public vers {project}",
+      "renewed": "{actor} a régénéré un lien public vers {project}",
+      "revoked": "{actor} a révoqué un lien public vers {project}"
     }
   },
   "projects": {
@@ -1462,5 +1467,55 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "sharing": {
+    "share": "Partager publiquement",
+    "titleRoadmap": "Partager la roadmap publiquement",
+    "titleRelease": "Partager la release {name} publiquement",
+    "description": "Toute personne qui a le lien voit, sans compte, les titres des jalons, releases et tâches, leur statut et leur progression. Jamais les commentaires, assignés, descriptions, liens GitLab ni documents.",
+    "expiry": {
+      "label": "Expiration du lien",
+      "days": "Dans {count} jours",
+      "never": "N'expire pas"
+    },
+    "password": "Mot de passe",
+    "optional": "Facultatif",
+    "passwordHelp": "Au moins 8 caractères. Demandé avant d'ouvrir la page.",
+    "showNotes": "Afficher les notes de version",
+    "create": "Créer le lien",
+    "created": "Copiez ce lien maintenant : il ne sera plus affiché.",
+    "createdHelp": "Régénérez-le depuis les paramètres du workspace pour en obtenir un nouveau.",
+    "copy": "Copier le lien",
+    "copied": "Lien copié",
+    "done": "Terminé",
+    "list": {
+      "title": "Liens publics",
+      "description": "Liens en lecture seule vers une roadmap ou une release. Régénérer donne un nouveau lien et l'ancien cesse de marcher ; révoquer l'arrête tout de suite.",
+      "empty": "Aucun lien actif.",
+      "roadmap": "Roadmap de {project}",
+      "release": "Release {name} de {project}",
+      "expires": "Expire le {date}",
+      "password": "Mot de passe",
+      "by": "par {name}",
+      "renew": "Régénérer",
+      "revoke": "Révoquer",
+      "revoked": "Lien révoqué"
+    }
+  },
+  "publicShare": {
+    "title": "Page partagée",
+    "roadmap": "Roadmap",
+    "release": "Release",
+    "milestones": "Jalons",
+    "releases": "Releases",
+    "releasedOn": "Publiée le {date}",
+    "empty": "Rien de planifié pour l'instant.",
+    "password": "Mot de passe",
+    "passwordHelp": "Cette page est protégée. Demandez le mot de passe à la personne qui l'a partagée.",
+    "wrongPassword": "Mot de passe incorrect",
+    "open": "Ouvrir",
+    "expired": "Ce lien a expiré",
+    "unavailable": "Cette page n'est pas disponible",
+    "unavailableDescription": "Le lien est peut-être erroné, ou il a été révoqué. Demandez-en un nouveau à la personne qui l'a partagé."
   }
 }

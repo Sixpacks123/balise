@@ -15,6 +15,8 @@ export function usePermissions() {
     canComment: computed(() => !!role.value && role.value !== 'viewer'),
     canSeeActivity: computed(() => !!role.value && role.value !== 'guest'),
     canManage: computed(() => role.value === 'admin' || role.value === 'owner'),
-    isOwner: computed(() => current.value?.role === 'owner')
+    isOwner: computed(() => current.value?.role === 'owner'),
+    /** The workspace role, whatever the project role: for what only workspace admins manage. */
+    isWorkspaceAdmin: computed(() => current.value?.role === 'admin' || current.value?.role === 'owner')
   }
 }

@@ -10,7 +10,7 @@ const emit = defineEmits<{ filter: [filter: TaskFilter], open: [task: TaskItem],
 
 const { t, locale } = useI18n()
 const toast = useToast()
-const { canEdit, canManage } = usePermissions()
+const { canEdit, canManage, isWorkspaceAdmin } = usePermissions()
 const createKind = ref<'milestone' | 'release'>()
 const createOpen = computed({
   get: () => !!createKind.value,
@@ -82,6 +82,15 @@ function toggle(entry: Entry) {
     : update('release', entry.item.id, { released: !entry.done })
 }
 
+/** What the share modal links to: the whole roadmap, or one release. */
+const sharing = ref<{ release?: ReleaseItem }>()
+const shareOpen = computed({
+  get: () => !!sharing.value,
+  set: (open) => {
+    if (!open) sharing.value = undefined
+  }
+})
+
 const notesRelease = ref<ReleaseItem>()
 const notesOpen = computed({
   get: () => !!notesRelease.value,
@@ -136,6 +145,14 @@ async function select(entry: Entry) {
         class="w-auto"
       />
       <div class="flex gap-1.5">
+        <UButton
+          v-if="isWorkspaceAdmin"
+          :label="t('sharing.share')"
+          icon="i-lucide-share-2"
+          color="neutral"
+          variant="outline"
+          @click="sharing = {}"
+        />
         <UDropdownMenu :items="exportItems" :content="{ align: 'end' }">
           <UButton
             :label="t('common.export')"
@@ -257,6 +274,14 @@ async function select(entry: Entry) {
                     @click="notesRelease = entry.item"
                   />
                   <UButton
+                    v-if="isWorkspaceAdmin"
+                    :label="t('sharing.share')"
+                    icon="i-lucide-share-2"
+                    color="neutral"
+                    variant="ghost"
+                    @click="sharing = { release: entry.item }"
+                  />
+                  <UButton
                     v-if="entry.item.gitlabUrl"
                     :to="entry.item.gitlabUrl"
                     target="_blank"
@@ -336,6 +361,12 @@ async function select(entry: Entry) {
       v-model:open="notesOpen"
       :release="notesRelease"
       :project-id="project.id"
+    />
+    <SharingCreateModal
+      v-if="sharing"
+      v-model:open="shareOpen"
+      :project-id="project.id"
+      :release="sharing.release"
     />
     <PlanningReportSlideover
       v-if="reportId"

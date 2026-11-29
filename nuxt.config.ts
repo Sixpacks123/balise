@@ -78,7 +78,8 @@ export default defineNuxtConfig({
     '/settings': { redirect: '/settings/general' },
     '/admin': { redirect: '/admin/users' },
     '/todos': { redirect: '/tasks?tab=todos' },
-    '/triage': { redirect: '/tasks?tab=requests' }
+    '/triage': { redirect: '/tasks?tab=requests' },
+    '/share/**': { headers: { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'private, no-store' } }
   },
 
   compatibilityDate: '2026-06-30',
