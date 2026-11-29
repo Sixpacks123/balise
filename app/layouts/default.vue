@@ -46,6 +46,11 @@ const links = computed(() => [{
   badge: canEdit.value && pendingRequests.value.length ? String(pendingRequests.value.length) : undefined,
   onSelect: close
 }, {
+  label: t('nav.focus'),
+  icon: 'i-lucide-crosshair',
+  to: '/focus',
+  onSelect: close
+}, {
   label: t('nav.mergeRequests'),
   icon: 'i-lucide-git-pull-request',
   to: '/merge-requests',
@@ -146,6 +151,7 @@ const groups = computed(() => [...!term.value && recents.value.length
 <template>
   <UDashboardGroup unit="rem">
     <UDashboardSidebar
+      v-if="route.meta.sidebar !== false"
       id="default"
       v-model:open="open"
       collapsible

@@ -10,6 +10,7 @@ const _useDashboard = () => {
     { keys: '/', label: 'shortcuts.search', run: () => isSearchOpen.value = true },
     { keys: 'g-h', label: 'shortcuts.goHome', run: () => router.push('/') },
     { keys: 'g-t', label: 'shortcuts.goTasks', run: () => router.push('/tasks') },
+    { keys: 'g-f', label: 'shortcuts.goFocus', run: () => router.push('/focus') },
     { keys: 'g-i', label: 'shortcuts.goInbox', run: () => router.push('/tasks?tab=requests') },
     { keys: 'g-p', label: 'shortcuts.goProjects', run: () => router.push('/projects') },
     { keys: 'g-s', label: 'shortcuts.goSettings', run: () => router.push('/settings/members') },

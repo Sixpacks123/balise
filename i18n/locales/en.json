@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "focus": "Focus"
   },
   "agents": {
     "title": "Agents",
@@ -1385,7 +1386,8 @@
       "project": "Project",
       "list": "Task list",
       "board": "Board",
-      "task": "Task"
+      "task": "Task",
+      "focus": "Focus"
     },
     "search": "Search",
     "goHome": "Go to home",
@@ -1407,7 +1409,9 @@
     "priority": "Change the priority",
     "labels": "Change the labels",
     "dueDate": "Change the due date",
-    "comment": "Comment"
+    "comment": "Comment",
+    "goFocus": "Go to focus",
+    "focus": "Focus on the task"
   },
   "intakeForm": {
     "title": "Public form",
@@ -1532,5 +1536,27 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "focus": {
+    "title": "Focus",
+    "action": "Focus",
+    "back": "Back",
+    "switch": "Switch task",
+    "search": "Search my tasks",
+    "start": "Start",
+    "done": "Mark as done",
+    "openMergeRequest": "Open the merge request",
+    "banner": "In focus: {ref}",
+    "resume": "Resume",
+    "leave": {
+      "label": "Leave",
+      "keep": "Leave, keep the status",
+      "review": "Leave and move to in review",
+      "pause": "Leave and move back to to do"
+    },
+    "empty": {
+      "title": "Nothing in focus",
+      "description": "Pick one of your tasks with Switch task, or press Focus on a task."
+    }
   }
 }

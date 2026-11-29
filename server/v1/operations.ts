@@ -5,7 +5,7 @@ import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#sha
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
-  v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
+  v1Focus, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
   V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
 } from '#shared/schemas/v1'
@@ -13,6 +13,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
+import * as focusService from '../services/focus'
 import { getHandoff } from '../services/handoffs'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
@@ -326,6 +327,16 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
     epicDetail: epic && { title: epic.title, description: epic.description },
     workspaceLabels: directory.labels.map(label => label.name)
   }
+}
+
+/** The task the token owner works on now; an agent reads its owner's focus. */
+export async function getFocus(db: Db, auth: ApiAuth): Promise<z.output<typeof v1Focus> | null> {
+  const personId = auth.agent ? await agentOwnerId(db, auth.workspaceId, auth.userId) : auth.userId
+  const current = personId && await focusService.getFocus(db, auth.userId, auth.workspaceId, personId)
+  if (!current) {
+    return null
+  }
+  return { ...(await getTaskContext(db, auth, current.ref)), focusedSince: current.startedAt.toISOString() }
 }
 
 /** The fields read out of quick, checked by Zod, with names resolved in the workspace and the project. */
