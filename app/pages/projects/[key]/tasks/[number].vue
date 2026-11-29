@@ -28,6 +28,17 @@ const { status, remove } = useTasks(() => props.project.id)
 const { tasks: workspaceTasks } = useTasks('all')
 const { items: gitlabItems } = useTaskGitlab(() => task.value?.id)
 
+const { focus, start: startFocus } = useFocus()
+const { run } = useToastAction()
+const canFocus = computed(() => task.value && task.value.status !== 'done' && task.value.status !== 'canceled')
+
+async function focusTask() {
+  const id = task.value?.id
+  if (id && (focus.value?.taskId === id || await run(() => startFocus(id)))) {
+    await navigateTo('/focus')
+  }
+}
+
 const { record } = useFavorites()
 watch(() => task.value?.id, (id) => {
   if (id && import.meta.client) record({ kind: 'task', itemId: id }).catch(() => {})
@@ -97,7 +108,8 @@ useShortcuts('shortcuts.groups.task', () => task.value && canEdit.value
       { keys: 'p', label: 'shortcuts.priority', run: () => openField.value = 'priority' },
       { keys: 'l', label: 'shortcuts.labels', run: () => openField.value = 'labelIds' },
       { keys: 'd', label: 'shortcuts.dueDate', run: () => openField.value = 'dueDate' },
-      { keys: 'm', label: 'shortcuts.comment', run: focusComment }
+      { keys: 'm', label: 'shortcuts.comment', run: focusComment },
+      ...(canFocus.value ? [{ keys: 'f', label: 'shortcuts.focus', run: focusTask }] : [])
     ]
   : [])
 
@@ -130,7 +142,18 @@ async function removeTask() {
     <div class="min-w-0 space-y-8 lg:overflow-y-auto lg:pe-6 lg:pb-6">
       <div class="sticky -top-4 z-10 -mb-2 flex items-center justify-between gap-2 bg-default py-2 sm:-top-6 lg:top-0 lg:pt-6">
         <UBreadcrumb :items="breadcrumb" />
-        <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+        <div class="flex items-center gap-1">
+          <UButton
+            v-if="canFocus"
+            :label="t('focus.action')"
+            icon="i-lucide-crosshair"
+            size="sm"
+            color="neutral"
+            variant="ghost"
+            @click="focusTask"
+          />
+          <FavoritesButton kind="task" :item-id="task.id" size="sm" />
+        </div>
       </div>
       <div class="space-y-2">
         <UInput

@@ -103,7 +103,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Journal de bord quotidien** (#93) : commits, MR et tâches du jour, copie pour le daily, export Markdown.
 - **Environnements** (#94) : tâche déployée en recette ou en prod, lu depuis les déploiements GitLab.
 - **Liens vers le code** (#95) : fichier et lignes rattachés à une tâche, tâches d'un fichier depuis l'IDE via le MCP.
-- **Mode focus** (#96) : la tâche en cours, son timer, sa branche, sa MR et sa checklist sur un écran.
+- **Mode focus** (#96) : la tâche en cours, son timer, sa branche, sa MR et sa checklist sur un écran. Fait (PR à venir) : écran /focus sans barre latérale (branche, MR et pipeline, sous-tâches cochables, actions rapides), une tâche en focus par personne choisie explicitement, bandeau sur l'accueil et Mes tâches, outil MCP `get_focus` et `GET /api/v1/focus` ; le timer attend le suivi du temps (#215).
 - **Notes techniques et ADR** (#97) ❓ : Aubin doute de l'utilité d'un wiki, à arbitrer avec #25.
 - **Ce qui m'attend** (#98) : tâches, MR à relire, pipelines cassés, en une liste triée par urgence.
 - **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.

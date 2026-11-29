@@ -34,6 +34,7 @@ async function open(workspaceId: string, path: string) {
         :actions="[{ label: t('home.noWorkspace.action'), icon: 'i-lucide-plus', onClick: () => { createOpen = true } }]"
       />
       <div v-else-if="overview" class="space-y-4 sm:space-y-6">
+        <FocusBanner />
         <HomeSummary :overview="overview" />
 
         <div class="grid gap-4 sm:gap-6 lg:grid-cols-3">

@@ -268,6 +268,10 @@ export const v1TaskContext = v1StartedTask.extend({
   workspaceLabels: z.array(z.string()).describe('Label names usable in update_task labels')
 })
 
+export const v1Focus = v1TaskContext.extend({
+  focusedSince: z.string().describe('When the person put the task in focus')
+})
+
 export const v1Milestone = z.object({
   name: z.string(),
   description: z.string(),

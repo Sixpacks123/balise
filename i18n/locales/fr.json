@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "focus": "Focus"
   },
   "agents": {
     "title": "Agents",
@@ -1364,7 +1365,8 @@
       "project": "Projet",
       "list": "Liste des tâches",
       "board": "Kanban",
-      "task": "Tâche"
+      "task": "Tâche",
+      "focus": "Focus"
     },
     "search": "Rechercher",
     "goHome": "Aller à l’accueil",
@@ -1386,7 +1388,11 @@
     "priority": "Changer la priorité",
     "labels": "Changer les labels",
     "dueDate": "Changer l’échéance",
-    "comment": "Commenter"
+    "comment": "Commenter",
+    "goFocus": "Aller au focus",
+    "focus": "Passer la tâche en focus",
+    "markDone": "Marquer comme terminée",
+    "openMergeRequest": "Ouvrir la merge request"
   },
   "intakeForm": {
     "title": "Formulaire public",
@@ -1511,5 +1517,30 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "focus": {
+    "title": "Focus",
+    "action": "Focus",
+    "back": "Revenir à la tâche",
+    "switch": "Changer de tâche",
+    "search": "Chercher dans mes tâches",
+    "start": "Démarrer",
+    "done": "Marquer comme terminée",
+    "openMergeRequest": "Ouvrir la merge request",
+    "branch": "Branche",
+    "copy": "Copier la commande",
+    "copied": "Commande copiée",
+    "banner": "En focus : {ref}",
+    "resume": "Reprendre",
+    "leave": {
+      "label": "Quitter",
+      "keep": "Quitter sans changer le statut",
+      "review": "Quitter et passer en revue",
+      "pause": "Quitter et remettre à faire"
+    },
+    "empty": {
+      "title": "Aucune tâche en focus",
+      "description": "Choisissez une de vos tâches avec Changer de tâche, ou cliquez sur Focus depuis une tâche."
+    }
   }
 }

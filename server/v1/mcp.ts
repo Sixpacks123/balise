@@ -15,6 +15,7 @@ update_task to change status, assignee or labels, and comment_task to report pro
 An agent works for the person given by whoami owner, and takes that person's tasks without force.
 To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
 Then call submit_task with what you did. Never merge: a person reviews the merge request.
+get_focus tells which task the person works on now.
 Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
@@ -83,6 +84,12 @@ const tools: Record<string, Tool> = {
     input: v1TaskRefParamsSchema,
     access: 'read',
     run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
+  },
+  get_focus: {
+    description: 'The task the person works on now, as get_task_context gives it, or null. For an agent, the focus of its owner. Use it when asked to work on "my task" or "the current task".',
+    input: none,
+    access: 'read',
+    run: (db, a) => ops.getFocus(db, a)
   },
   list_my_merge_requests: {
     description: 'Open GitLab merge requests waiting on the user: to review, assigned, or written by them, with pipeline and merge status.',

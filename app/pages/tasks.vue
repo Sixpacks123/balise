@@ -63,6 +63,7 @@ if (typeof route.query.task === 'string') {
     </template>
 
     <template #body>
+      <FocusBanner v-if="tab === 'tasks'" class="mb-4" />
       <TasksWorkspaceList v-if="tab === 'tasks'" />
       <TodosList v-else-if="tab === 'todos'" />
       <IntakeList v-else />
