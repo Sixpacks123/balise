@@ -904,7 +904,8 @@
     "orderedList": "Liste numérotée",
     "quote": "Citation",
     "codeBlock": "Bloc de code",
-    "link": "Lien"
+    "link": "Lien",
+    "mermaidError": "Diagramme Mermaid invalide, affiché en texte."
   },
   "planning": {
     "noDate": "Sans date",

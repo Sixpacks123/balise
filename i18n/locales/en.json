@@ -904,7 +904,8 @@
     "orderedList": "Ordered list",
     "quote": "Quote",
     "codeBlock": "Code block",
-    "link": "Link"
+    "link": "Link",
+    "mermaidError": "Invalid Mermaid diagram, shown as text."
   },
   "planning": {
     "noDate": "No date",
