@@ -11,6 +11,7 @@ import { createLabel } from './labels'
 import { createMilestone } from './planning'
 import { addComment, deleteComment, listComments, updateComment } from './comments'
 import { createTask, deleteTask, getTask, updateTask } from './tasks'
+import { purgeTask, restoreTasks } from './trash'
 import { claimGitlabAccount, linkGitlabAccount } from './users'
 
 const db = useTestDb()
@@ -375,7 +376,7 @@ describe('automatic gitlab sync', () => {
     expect(await getTaskIssue(db, owner.id, workspace.id, task.id)).toMatchObject({ creating: null })
   })
 
-  it('never imports again an issue unlinked or deleted in Balise, nor any issue when the filter is none', async () => {
+  it('never imports again an issue unlinked or purged in Balise, nor any issue when the filter is none', async () => {
     const { owner, workspace, project, id, gitlab } = await setup()
     const first = gitlab.addIssue({ title: 'Unlinked later' })
     const second = gitlab.addIssue({ title: 'Deleted later' })
@@ -384,6 +385,7 @@ describe('automatic gitlab sync', () => {
     const rows = await db.select({ id: tasks.id, title: tasks.title }).from(tasks).where(eq(tasks.projectId, project.id))
     await unlinkTaskIssue(db, owner.id, workspace.id, rows.find(row => row.title === 'Unlinked later')!.id)
     await deleteTask(db, owner.id, workspace.id, rows.find(row => row.title === 'Deleted later')!.id)
+    await purgeTask(db, owner.id, workspace.id, rows.find(row => row.title === 'Deleted later')!.id)
 
     await handleWebhook(db, client, issueHook(id, touch(first)))
     await handleWebhook(db, client, issueHook(id, touch(second)))
@@ -393,6 +395,26 @@ describe('automatic gitlab sync', () => {
 
     await importIssue(db, client, owner.id, workspace.id, project.id, 3)
     expect(await titles(project.id)).toEqual(['Export roadmap', 'Ignored', 'Unlinked later'])
+  })
+
+  it('keeps the issue of a task in the trash out of the sync until it is restored', async () => {
+    const { owner, workspace, task, id, gitlab } = await setup()
+    await createTaskIssue(db, client, owner.id, workspace.id, task.id)
+    await updateTask(db, owner.id, workspace.id, task.id, { title: 'Renamed in Balise' })
+    await deleteTask(db, owner.id, workspace.id, task.id)
+    const writes = gitlab.state.writes
+
+    await pushPending(db, client)
+    touch(gitlab.issues.get(1)!, { state: 'closed' })
+    await handleWebhook(db, client, issueHook(id, gitlab.issues.get(1)!))
+    expect(gitlab.state.writes).toBe(writes)
+    expect(gitlab.issues.has(1)).toBe(true)
+    expect(await db.select({ title: tasks.title, status: tasks.status }).from(tasks).where(eq(tasks.id, task.id))).toEqual([{ title: 'Renamed in Balise', status: 'todo' }])
+
+    await restoreTasks(db, owner.id, workspace.id, [task.id])
+    await pushPending(db, client)
+    expect(gitlab.issues.get(1)).toMatchObject({ title: 'Renamed in Balise', state: 'closed' })
+    expect(await getTask(db, owner.id, workspace.id, task.id)).toMatchObject({ title: 'Renamed in Balise', status: 'done' })
   })
 
   it('creates one issue for a task created by hand while queued, and keeps a failed creation from coming back', async () => {

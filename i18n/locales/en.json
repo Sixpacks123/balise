@@ -54,6 +54,7 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "delete": "Delete",
+    "undo": "Undo",
     "add": "Add",
     "agent": "Agent"
   },
@@ -240,7 +241,9 @@
       "created": "{actor} created {ref} {title}",
       "moved": "{actor} moved {ref} to {status}",
       "updated": "{actor} updated {ref}",
-      "deleted": "{actor} deleted {ref} {title}",
+      "deleted": "{actor} moved {ref} {title} to the trash",
+      "restored": "{actor} restored {ref} {title}",
+      "purged": "{actor} deleted {ref} {title} for good",
       "related": "{actor} related {ref} to {other}",
       "marked_duplicate": "{actor} marked {ref} as a duplicate of {original}",
       "approval_requested": "{actor} asked for approval of {ref}",
@@ -396,6 +399,8 @@
     "parent": "Parent task",
     "detach": "Detach from parent",
     "delete": "Delete task",
+    "trashed": "Task moved to the trash | {count} tasks moved to the trash",
+    "statusChanged": "Status changed to {status}",
     "dependencies": {
       "title": "Dependencies",
       "late": "{ref} is due {date}, after this task.",
@@ -700,7 +705,7 @@
     "selectAll": "Select all",
     "selectTask": "Select task",
     "confirmTitle": "Delete {count} task? | Delete {count} tasks?",
-    "confirmDescription": "This cannot be undone.",
+    "confirmDescription": "They go to the trash with their subtasks, and can be restored from Settings > Trash.",
     "cancel": "Cancel",
     "exportExcel": "Excel (.xlsx)",
     "exportMarkdown": "Markdown (.md)",
@@ -944,6 +949,7 @@
       "security": "Security",
       "members": "Members",
       "labels": "Labels",
+      "trash": "Trash",
       "tokens": "API tokens",
       "calendar": "Calendar",
       "agents": "Agents"
@@ -968,6 +974,18 @@
       "color": "Color",
       "add": "Add label",
       "empty": "No labels yet."
+    },
+    "trash": {
+      "description": "Deleted tasks stay here with their subtasks, comments and labels until they are deleted for good, on the date shown.",
+      "empty": "The trash is empty.",
+      "deleted": "Deleted by {name} on {date}",
+      "purgeOn": "Deleted for good on {date}",
+      "subtasks": "No subtasks | With {count} subtask | With {count} subtasks",
+      "restore": "Restore",
+      "restored": "Task restored",
+      "purge": "Delete for good",
+      "purgeTitle": "Delete {ref} for good?",
+      "purgeDescription": "Its comments and subtasks are deleted too. Its GitLab issue stays in GitLab."
     },
     "members": {
       "description": "People who can access this workspace.",

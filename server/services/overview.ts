@@ -26,7 +26,7 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
       eq(projects.isPrivate, true),
       notExists(db.select({ one: sql`1` }).from(projectMembers).where(and(eq(projectMembers.projectId, tasks.projectId), eq(projectMembers.userId, userId))))
     ))
-  const mine = and(inArray(tasks.workspaceId, myWorkspaces), eq(tasks.assigneeId, userId), isNull(projects.archivedAt), notExists(hiddenFromGuest), notExists(hiddenPrivate))
+  const mine = and(inArray(tasks.workspaceId, myWorkspaces), eq(tasks.assigneeId, userId), isNull(tasks.deletedAt), isNull(projects.archivedAt), notExists(hiddenFromGuest), notExists(hiddenPrivate))
 
   const openTasks = await db
     .select({
@@ -60,7 +60,7 @@ export async function getOverview(db: Db, userId: string, now = new Date()) {
     })
     .from(approvalReviewers)
     .innerJoin(approvals, eq(approvals.id, approvalReviewers.approvalId))
-    .innerJoin(tasks, eq(tasks.id, approvals.taskId))
+    .innerJoin(tasks, and(eq(tasks.id, approvals.taskId), isNull(tasks.deletedAt)))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
     .innerJoin(workspaces, eq(workspaces.id, tasks.workspaceId))
     .leftJoin(users, eq(users.id, approvals.requestedById))

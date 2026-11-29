@@ -54,6 +54,7 @@
     "cancel": "Annuler",
     "edit": "Modifier",
     "delete": "Supprimer",
+    "undo": "Annuler",
     "add": "Ajouter",
     "agent": "Agent"
   },
@@ -240,7 +241,9 @@
       "created": "{actor} a créé {ref} {title}",
       "moved": "{actor} a passé {ref} en {status}",
       "updated": "{actor} a modifié {ref}",
-      "deleted": "{actor} a supprimé {ref} {title}",
+      "deleted": "{actor} a mis {ref} {title} à la corbeille",
+      "restored": "{actor} a restauré {ref} {title}",
+      "purged": "{actor} a supprimé définitivement {ref} {title}",
       "related": "{actor} a lié {ref} à {other}",
       "marked_duplicate": "{actor} a marqué {ref} comme doublon de {original}",
       "approval_requested": "{actor} a demandé la validation de {ref}",
@@ -396,6 +399,8 @@
     "parent": "Tâche parente",
     "detach": "Détacher du parent",
     "delete": "Supprimer la tâche",
+    "trashed": "Tâche mise à la corbeille | {count} tâches mises à la corbeille",
+    "statusChanged": "Statut passé à {status}",
     "dependencies": {
       "title": "Dépendances",
       "late": "{ref} a une échéance au {date}, après cette tâche.",
@@ -700,7 +705,7 @@
     "selectAll": "Tout sélectionner",
     "selectTask": "Sélectionner la tâche",
     "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
-    "confirmDescription": "Cette action est définitive.",
+    "confirmDescription": "Elles vont à la corbeille avec leurs sous-tâches, et peuvent être restaurées depuis Paramètres > Corbeille.",
     "cancel": "Annuler",
     "exportExcel": "Excel (.xlsx)",
     "exportMarkdown": "Markdown (.md)",
@@ -944,6 +949,7 @@
       "security": "Sécurité",
       "members": "Membres",
       "labels": "Labels",
+      "trash": "Corbeille",
       "tokens": "Tokens API",
       "calendar": "Agenda",
       "agents": "Agents"
@@ -968,6 +974,18 @@
       "color": "Couleur",
       "add": "Ajouter le label",
       "empty": "Aucun label pour l'instant."
+    },
+    "trash": {
+      "description": "Les tâches supprimées restent ici avec leurs sous-tâches, commentaires et labels, jusqu'à leur suppression définitive à la date indiquée.",
+      "empty": "La corbeille est vide.",
+      "deleted": "Supprimée par {name} le {date}",
+      "purgeOn": "Supprimée définitivement le {date}",
+      "subtasks": "Sans sous-tâche | Avec {count} sous-tâche | Avec {count} sous-tâches",
+      "restore": "Restaurer",
+      "restored": "Tâche restaurée",
+      "purge": "Supprimer définitivement",
+      "purgeTitle": "Supprimer définitivement {ref} ?",
+      "purgeDescription": "Ses commentaires et sous-tâches sont supprimés aussi. Son issue GitLab reste dans GitLab."
     },
     "members": {
       "description": "Personnes ayant accès à cet espace de travail.",

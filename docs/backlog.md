@@ -115,7 +115,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Création rapide en langage naturel** (#103) : `Corriger le login demain @paul #bug !p1`, parseur partagé avec l'API v1 et le MCP.
 - **Raccourcis clavier** (#105) : création, navigation j/k, actions sur la tâche, aide sur `?`. Fait : `c` crée une tâche dans le projet ouvert ; les actions a/i/s/p/l/d/m portent sur la tâche ouverte.
 - **Favoris et récents** (#106) : dans la barre latérale et Cmd+K. Fait : projets, tâches et filtres sauvegardés (les documents n'existent pas encore).
-- **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours.
+- **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours. Fait : corbeille des tâches seulement (avec leurs sous-tâches), purge après `NUXT_TRASH_RETENTION_DAYS` jours ; « Annuler » après une suppression et après un changement de statut dans la liste et le kanban. Restent : projets, commentaires et documents à la corbeille, annulation des modifications en masse, `Ctrl+Z`.
 - **Notes de version** (#108) : générées depuis les tâches d'une release, groupées par label. Fait (PR #117).
 - **Page publique en lecture** (#109) : roadmap ou release partagée par lien, champs limités.
 - **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus. Fait : formulaire par workspace ou par projet, sans champs supplémentaires ni pièces jointes (pas encore de documents).

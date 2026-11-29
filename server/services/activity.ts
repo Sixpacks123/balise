@@ -80,7 +80,7 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
     .limit(options.limit)
 }
 
-/** Activity of private projects the user is not a member of. Entries of deleted tasks cannot be traced back to their project. */
+/** Activity of private projects the user is not a member of. Entries of purged tasks cannot be traced back to their project. */
 function hiddenActivity(db: Db, workspaceId: string, userId: string) {
   const hidden = db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), notInArray(projects.id, memberProjectIds(db, workspaceId, userId))))
   const hiddenTasks = db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.projectId, hidden)))

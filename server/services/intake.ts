@@ -37,7 +37,7 @@ function selectRequests(db: Db, workspaceId: string) {
     .leftJoin(author, eq(author.id, intakeRequests.createdById))
     .leftJoin(intakeForms, eq(intakeForms.id, intakeRequests.formId))
     .leftJoin(triager, eq(triager.id, intakeRequests.triagedById))
-    .leftJoin(tasks, and(eq(tasks.id, intakeRequests.taskId), eq(tasks.workspaceId, workspaceId)))
+    .leftJoin(tasks, and(eq(tasks.id, intakeRequests.taskId), eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt)))
     .leftJoin(projects, eq(projects.id, tasks.projectId))
     .$dynamic()
 }

@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type { Db } from '../db'
@@ -17,7 +17,7 @@ export async function listTaskRelations(db: Db, actorId: string, workspaceId: st
   const rows = await db
     .select({ taskId: taskRelations.taskId, relatedId: taskRelations.relatedId, kind: taskRelations.kind, id: other.id, number: other.number, title: other.title, status: other.status, key: projects.key })
     .from(taskRelations)
-    .innerJoin(other, and(eq(other.workspaceId, workspaceId), or(and(eq(taskRelations.taskId, taskId), eq(other.id, taskRelations.relatedId)), and(eq(taskRelations.relatedId, taskId), eq(other.id, taskRelations.taskId)))))
+    .innerJoin(other, and(eq(other.workspaceId, workspaceId), isNull(other.deletedAt), or(and(eq(taskRelations.taskId, taskId), eq(other.id, taskRelations.relatedId)), and(eq(taskRelations.relatedId, taskId), eq(other.id, taskRelations.taskId)))))
     .innerJoin(projects, eq(projects.id, other.projectId))
     .where(and(eq(taskRelations.workspaceId, workspaceId), or(eq(taskRelations.taskId, taskId), eq(taskRelations.relatedId, taskId)), visible(other.projectId)))
     .orderBy(projects.key, other.number)

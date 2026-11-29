@@ -2,6 +2,7 @@
 import type { NavigationMenuItem } from '@nuxt/ui'
 
 const { t } = useI18n()
+const { canEdit } = usePermissions()
 
 const links = computed(() => [{
   label: t('settings.nav.general'),
@@ -23,7 +24,13 @@ const links = computed(() => [{
   label: t('settings.nav.labels'),
   icon: 'i-lucide-tag',
   to: '/settings/labels'
-}, {
+}, ...canEdit.value
+  ? [{
+      label: t('settings.nav.trash'),
+      icon: 'i-lucide-trash-2',
+      to: '/settings/trash'
+    }]
+  : [], {
   label: t('settings.nav.calendar'),
   icon: 'i-lucide-calendar-sync',
   to: '/settings/calendar'

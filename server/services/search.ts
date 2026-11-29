@@ -30,6 +30,7 @@ export async function search(db: Db, actorId: string, workspaceId: string, query
           .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
           .where(and(
             eq(tasks.workspaceId, workspaceId),
+            isNull(tasks.deletedAt),
             isNull(projects.archivedAt),
             visible(tasks.projectId),
             or(refMatch, words ? sql`${taskDocument} @@ ${tsquery}` : undefined)
@@ -83,7 +84,7 @@ export async function findSimilarTasks(db: Db, actorId: string, workspaceId: str
     .select({ id: tasks.id, projectKey: projects.key, number: tasks.number, title: tasks.title, status: tasks.status })
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
-    .where(and(eq(tasks.workspaceId, workspaceId), isNull(projects.archivedAt), ne(tasks.status, 'canceled'), visible(tasks.projectId), sql`${taskDocument} @@ ${tsquery}`))
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), isNull(projects.archivedAt), ne(tasks.status, 'canceled'), visible(tasks.projectId), sql`${taskDocument} @@ ${tsquery}`))
     .orderBy(desc(sql`ts_rank(${taskDocument}, ${tsquery})`), desc(tasks.updatedAt))
     .limit(limit)
   return rows.map(({ projectKey, number, ...row }) => ({ ...row, ref: `${projectKey}-${number}` }))

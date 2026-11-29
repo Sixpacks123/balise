@@ -42,7 +42,7 @@ function selectTasks(db: Db | Tx, workspaceId: string, where: SQL | undefined, v
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
     .leftJoin(parents, and(eq(parents.id, tasks.parentId), eq(parents.workspaceId, workspaceId)))
-    .where(and(eq(tasks.workspaceId, workspaceId), visible?.(tasks.projectId), where))
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), visible?.(tasks.projectId), where))
 }
 
 type TaskRow = Awaited<ReturnType<typeof selectTasks>>[number]
@@ -55,7 +55,7 @@ function selectDependencies(db: Db | Tx, workspaceId: string, side: 'blockedBy' 
   return db
     .select({ taskId: own, id: linked.id, projectKey: linkedProjects.key, number: linked.number, title: linked.title, status: linked.status, dueDate: linked.dueDate })
     .from(taskDependencies)
-    .innerJoin(linked, and(eq(linked.id, other), eq(linked.workspaceId, workspaceId)))
+    .innerJoin(linked, and(eq(linked.id, other), eq(linked.workspaceId, workspaceId), isNull(linked.deletedAt)))
     .innerJoin(linkedProjects, eq(linkedProjects.id, linked.projectId))
     .where(and(eq(taskDependencies.workspaceId, workspaceId), inArray(own, ids), visible?.(linked.projectId)))
 }
@@ -215,7 +215,7 @@ async function assertParent(db: Db, workspaceId: string, projectId: string, pare
   }
   const parent = await db.query.tasks.findFirst({
     columns: { parentId: true },
-    where: and(eq(tasks.workspaceId, workspaceId), eq(tasks.projectId, projectId), eq(tasks.id, parentId))
+    where: and(eq(tasks.workspaceId, workspaceId), eq(tasks.projectId, projectId), eq(tasks.id, parentId), isNull(tasks.deletedAt))
   })
   if (!parent) {
     throw createError({ status: 400, message: 'Unknown parent task for this project' })
@@ -224,7 +224,7 @@ async function assertParent(db: Db, workspaceId: string, projectId: string, pare
     throw createError({ status: 400, message: 'A subtask cannot have subtasks' })
   }
   if (taskId) {
-    const child = await db.query.tasks.findFirst({ columns: { id: true }, where: and(eq(tasks.workspaceId, workspaceId), eq(tasks.parentId, taskId)) })
+    const child = await db.query.tasks.findFirst({ columns: { id: true }, where: and(eq(tasks.workspaceId, workspaceId), eq(tasks.parentId, taskId), isNull(tasks.deletedAt)) })
     if (child) {
       throw createError({ status: 400, message: 'A task with subtasks cannot become a subtask' })
     }
@@ -237,7 +237,7 @@ async function setBlockers(tx: Tx, workspaceId: string, taskId: string, blockerI
     throw createError({ status: 400, message: 'A task cannot block itself' })
   }
   if (unique.length) {
-    const found = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, unique)))
+    const found = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, unique), isNull(tasks.deletedAt)))
     if (found.length !== unique.length) {
       throw createError({ status: 400, message: 'Unknown blocking task' })
     }
@@ -466,24 +466,29 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
   })
 }
 
+/** Moves tasks and their subtasks to the trash, all with the same deletedAt so that a restore brings them back together. */
+async function trashTasks(tx: Tx, actorId: string, workspaceId: string, found: Task[]) {
+  const ids = found.map(task => task.id)
+  const trashed = await tx
+    .update(tasks)
+    .set({ deletedAt: new Date(), deletedById: actorId })
+    .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), or(inArray(tasks.id, ids), inArray(tasks.parentId, ids))))
+    .returning({ id: tasks.id })
+  await skipIssuesOf(tx, workspaceId, trashed.map(task => task.id))
+  for (const task of found) {
+    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title } })
+  }
+}
+
+/** Into the trash, with its subtasks. */
 export async function deleteTask(db: Db, actorId: string, workspaceId: string, taskId: string) {
   const task = await findTask(db, workspaceId, eq(tasks.id, taskId))
   await requireProjectRole(db, workspaceId, task.projectId, actorId, 'member')
-  await db.transaction(async (tx) => {
-    await skipIssuesOf(tx, workspaceId, [taskId])
-    await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
-    await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'deleted', data: { ref: task.ref, title: task.title } })
-  })
+  await db.transaction(tx => trashTasks(tx, actorId, workspaceId, [task]))
 }
 
 export async function deleteTasks(db: Db, actorId: string, workspaceId: string, taskIds: string[]) {
   const found = await findTasks(db, workspaceId, taskIds)
   await requireOnProjects(db, actorId, workspaceId, found)
-  await db.transaction(async (tx) => {
-    await skipIssuesOf(tx, workspaceId, found.map(task => task.id))
-    await tx.delete(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, found.map(task => task.id))))
-    for (const task of found) {
-      await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: task.id, action: 'deleted', data: { ref: task.ref, title: task.title } })
-    }
-  })
+  await db.transaction(tx => trashTasks(tx, actorId, workspaceId, found))
 }

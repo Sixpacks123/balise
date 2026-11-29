@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { TaskStatus } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
@@ -85,7 +85,7 @@ export async function followMergeRequest(tx: Tx, link: GitlabLink, taskId: strin
     .select({ status: tasks.status, title: tasks.title, key: projects.key, number: tasks.number })
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
-    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId), eq(tasks.projectId, link.projectId)))
+    .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId), eq(tasks.projectId, link.projectId), isNull(tasks.deletedAt)))
     .for('update', { of: tasks })
   if (!task || task.status === 'canceled' || progress.indexOf(task.status) >= progress.indexOf(target)) {
     return

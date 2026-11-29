@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { riskCriticality, type CreateDecisionInput, type CreateRiskInput, type UpdateDecisionInput, type UpdateRiskInput } from '#shared/schemas/registers'
 import type { Db, Tx } from '../db'
@@ -86,7 +86,7 @@ export async function listRisks(db: Db, actorId: string, workspaceId: string, pr
   const rows = await db
     .select({ ...riskColumns, mitigationTaskRef: projects.key, mitigationTaskNumber: tasks.number })
     .from(risks)
-    .leftJoin(tasks, eq(tasks.id, risks.mitigationTaskId))
+    .leftJoin(tasks, and(eq(tasks.id, risks.mitigationTaskId), isNull(tasks.deletedAt)))
     .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(and(eq(risks.workspaceId, workspaceId), eq(risks.projectId, projectId)))
     .orderBy(asc(risks.createdAt))
@@ -180,7 +180,7 @@ export async function listDecisions(db: Db, actorId: string, workspaceId: string
     db
       .select({ decisionId: decisionTasks.decisionId, id: tasks.id, key: projects.key, number: tasks.number, title: tasks.title, status: tasks.status })
       .from(decisionTasks)
-      .innerJoin(tasks, eq(tasks.id, decisionTasks.taskId))
+      .innerJoin(tasks, and(eq(tasks.id, decisionTasks.taskId), isNull(tasks.deletedAt)))
       .innerJoin(projects, eq(projects.id, tasks.projectId))
       .where(and(eq(decisionTasks.workspaceId, workspaceId), eq(tasks.projectId, projectId)))
       .orderBy(asc(tasks.number))
@@ -199,7 +199,7 @@ async function assertDecisionLinks(db: Db, workspaceId: string, projectId: strin
   await assertInProject(db, workspaceId, projectId, decisions, input.supersededById, 'decision')
   const ids = [...new Set(input.taskIds ?? [])]
   if (ids.length) {
-    const found = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.projectId, projectId), inArray(tasks.id, ids)))
+    const found = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.projectId, projectId), inArray(tasks.id, ids), isNull(tasks.deletedAt)))
     if (found.length !== ids.length) {
       throw createError({ status: 400, message: 'Unknown task in this project' })
     }

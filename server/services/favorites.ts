@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, max, notInArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, max, notInArray } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { AddFavoriteInput, FavoriteKind, RecordRecentInput } from '#shared/schemas/favorites'
 import type { Db } from '../db'
@@ -25,7 +25,7 @@ async function resolve(db: Db, workspaceId: string, actorId: string, visible: Pr
     taskIds.length
       ? db.select({ id: tasks.id, title: tasks.title, projectKey: projects.key, number: tasks.number }).from(tasks)
           .innerJoin(projects, eq(projects.id, tasks.projectId))
-          .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds), visible(tasks.projectId)))
+          .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), inArray(tasks.id, taskIds), visible(tasks.projectId)))
       : [],
     filterIds.length
       ? db.select({ id: savedFilters.id, title: savedFilters.name, projectKey: projects.key }).from(savedFilters)

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
@@ -306,7 +306,7 @@ async function resolveTaskIds(db: Db, link: GitlabLink, items: GitlabItemInput[]
         .select({ id: tasks.id, key: projects.key, number: tasks.number })
         .from(tasks)
         .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, link.workspaceId)))
-        .where(and(eq(tasks.workspaceId, link.workspaceId), inArray(projects.key, keys)))
+        .where(and(eq(tasks.workspaceId, link.workspaceId), isNull(tasks.deletedAt), inArray(projects.key, keys)))
     : []
   return items.map((item, index) => {
     const linked = item.kind === 'issue' && linkedIssues.find(issue => String(issue.iid) === item.externalId)
@@ -538,7 +538,7 @@ export async function listMyMergeRequests(db: Db, actorId: string, workspaceId: 
     .from(gitlabItems)
     .innerJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
     .innerJoin(projects, and(eq(projects.id, gitlabLinks.projectId), eq(projects.workspaceId, workspaceId)))
-    .leftJoin(tasks, and(eq(tasks.id, gitlabItems.taskId), eq(tasks.workspaceId, workspaceId)))
+    .leftJoin(tasks, and(eq(tasks.id, gitlabItems.taskId), eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt)))
     .where(and(
       eq(gitlabItems.workspaceId, workspaceId),
       visible(gitlabLinks.projectId),
