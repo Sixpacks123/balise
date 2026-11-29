@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import type { Locale } from './schemas/locales'
 import { taskPriorities, type TaskPriority } from './schemas/tasks'
 import { parseDay, resolveMention } from './utils/notation'
 
@@ -6,9 +7,6 @@ import { parseDay, resolveMention } from './utils/notation'
  * Quick task syntax: `Fix the login tomorrow @paul #bug !p1 ^beta`.
  * The parser is pure: it reads names, the caller resolves them against its workspace.
  */
-
-export const quickLocales = ['en', 'fr'] as const
-export type QuickLocale = typeof quickLocales[number]
 
 /** A token and where it is in the line; value is a name, a priority or a YYYY-MM-DD date. */
 export type QuickToken = { start: number, end: number, text: string } & (
@@ -101,7 +99,7 @@ function isoWeekday(today: string) {
 }
 
 /** The date that starts at words[index], with the number of words it takes. */
-function matchDate(words: string[], index: number, today: string, locale: QuickLocale): { date: string, length: number } | null {
+function matchDate(words: string[], index: number, today: string, locale: Locale): { date: string, length: number } | null {
   const [word = '', next = '', third = ''] = words.slice(index, index + 3)
   const offset = dayOffsets.get(word)
   if (offset !== undefined) {
@@ -156,7 +154,7 @@ function reference(word: Word): QuickToken | null {
  * today is the date in the user's time zone (YYYY-MM-DD). Words in English and French are both understood;
  * locale only sets the order of a numeric date. A second assignee, priority, date or milestone stays in the title.
  */
-export function parseQuickTask(text: string, today: string, locale: QuickLocale = 'en'): QuickTask {
+export function parseQuickTask(text: string, today: string, locale: Locale = 'en'): QuickTask {
   const words: Word[] = [...text.matchAll(/\S+/g)].map(match => ({ text: match[0], start: match.index, end: match.index + match[0].length }))
   const normalized = words.map(word => normalize(word.text.replace(trailingPunctuation, '')))
   const tokens: QuickToken[] = []

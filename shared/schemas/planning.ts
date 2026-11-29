@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { locales } from './locales'
 import { taskStatuses } from './tasks'
 
 const name = z.string().trim().min(1).max(100)
@@ -70,10 +71,8 @@ export const createSavedFilterSchema = z.object({
   filter: taskFilterSchema
 })
 
-export const releaseNotesLocales = ['en', 'fr'] as const
-
 export const releaseNotesQuerySchema = z.object({
-  locale: z.enum(releaseNotesLocales).default('en'),
+  locale: z.enum(locales).default('en'),
   refs: z.stringbool().default(true)
 })
 

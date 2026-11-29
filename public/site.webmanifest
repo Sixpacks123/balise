@@ -8,6 +8,7 @@
   ],
   "theme_color": "#7C3AED",
   "background_color": "#F5F3FF",
+  "id": "/",
   "display": "standalone",
   "start_url": "/"
 }

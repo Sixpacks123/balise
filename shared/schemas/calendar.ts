@@ -1,19 +1,19 @@
 import * as z from 'zod'
+import { locales } from './locales'
 
 export const calendarContents = ['tasks', 'reminders', 'todos', 'planning'] as const
-export const calendarLocales = ['en', 'fr'] as const
 
 const include = z.array(z.enum(calendarContents)).min(1).transform(values => [...new Set(values)])
 
 export const createCalendarFeedSchema = z.object({
   projectId: z.uuid().nullable().default(null),
   include: include.default([...calendarContents]),
-  locale: z.enum(calendarLocales).default('en')
+  locale: z.enum(locales).default('en')
 })
 
 export const updateCalendarFeedSchema = z.object({
   include: include.optional(),
-  locale: z.enum(calendarLocales).optional()
+  locale: z.enum(locales).optional()
 })
 
 export const calendarFeedParamsSchema = z.object({
@@ -26,6 +26,5 @@ export const calendarTokenParamsSchema = z.object({
 })
 
 export type CalendarContent = typeof calendarContents[number]
-export type CalendarLocale = typeof calendarLocales[number]
 export type CreateCalendarFeedInput = z.output<typeof createCalendarFeedSchema>
 export type UpdateCalendarFeedInput = z.output<typeof updateCalendarFeedSchema>

@@ -122,7 +122,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Formulaire public de demande** (#110) : vers la boîte de tri, avec anti-abus. Fait : formulaire par workspace ou par projet, sans champs supplémentaires ni pièces jointes (pas encore de documents).
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
 - **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF. Fait (PR #165) : paramètres du workspace, API v1, historique des 50 derniers envois, désactivation après 5 échecs avec notification aux admins.
-- **PWA et notifications push** (#113) : installable, lecture hors ligne.
+- **PWA et notifications push** (#113) : installable, lecture hors ligne. Fait (PR #221) : service worker écrit à la main (page hors ligne, bandeau hors ligne), notifications push Web Push (VAPID, chiffrement RFC 8291 avec node:crypto) activées par appareil dans le profil, abonnements supprimés à la déconnexion. Lecture hors ligne des données écartée pour l'instant (aucune donnée authentifiée en cache) : reste à faire.
 - **Application desktop** (#189) ❓ : Tauri (Rust) autour du front existant, connexion à une instance self-hosted, notifications natives, raccourci global, deep links `balise://`, mises à jour automatiques. Demandé par Aubin le 2026-11-29, pour plus tard.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).

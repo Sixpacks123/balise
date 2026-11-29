@@ -6,6 +6,7 @@ const uiLocales = { en, fr }
 const { locale } = useI18n()
 const colorMode = useColorMode()
 const { name } = useInstance()
+const online = useOnline()
 
 const color = computed(() => colorMode.value === 'dark' ? '#1b1718' : 'white')
 
@@ -36,6 +37,12 @@ useSeoMeta({
 <template>
   <UApp :locale="uiLocales[locale]">
     <NuxtLoadingIndicator />
+    <UAlert
+      v-if="!online"
+      :title="$t('pwa.offline')"
+      color="neutral"
+      class="fixed bottom-4 inset-x-4 z-50 w-auto sm:w-fit sm:mx-auto"
+    />
 
     <MotionConfig reduced-motion="user" :transition="spring">
       <NuxtLayout>

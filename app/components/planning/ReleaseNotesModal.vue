@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { releaseNotesLocales, type ReleaseNotesOptions } from '#shared/schemas/planning'
+import { locales } from '#shared/schemas/locales'
+import type { ReleaseNotesOptions } from '#shared/schemas/planning'
 
 const props = defineProps<{ release: ReleaseItem, projectId: string }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -12,7 +13,7 @@ const { update, releaseNotes } = usePlanning(() => props.projectId)
 
 const notes = ref(props.release.notes)
 const options = reactive<ReleaseNotesOptions>({ locale: locale.value === 'fr' ? 'fr' : 'en', refs: true })
-const localeItems = releaseNotesLocales.map(value => ({ value, label: value === 'fr' ? 'Français' : 'English' }))
+const localeItems = locales.map(value => ({ value, label: value === 'fr' ? 'Français' : 'English' }))
 
 function generate() {
   return run(async () => {

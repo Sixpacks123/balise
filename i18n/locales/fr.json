@@ -35,6 +35,13 @@
       "unlink": "Délier",
       "username": "Nom d'utilisateur GitLab",
       "link": "Lier"
+    },
+    "push": {
+      "title": "Notifications push",
+      "description": "Recevez vos notifications sur cet appareil, même quand Balise est fermé.",
+      "label": "Sur cet appareil",
+      "unavailable": "Indisponible : ce navigateur ne gère pas le push, ou l'administrateur ne l'a pas configuré.",
+      "denied": "Bloquées dans les réglages de ce navigateur. Autorisez-y les notifications de Balise, puis rechargez."
     }
   },
   "errors": {
@@ -1532,5 +1539,8 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "pwa": {
+    "offline": "Vous êtes hors ligne. La page affiche les dernières données chargées."
   }
 }

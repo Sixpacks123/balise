@@ -1,13 +1,17 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks, webhooks } from '../db/schema'
-import { hasRole, requireReader, requireRole } from './access'
+import { hasRole, projectScope, requireRole, type Role } from './access'
 import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
 
-export function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
-  return publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
+/** Wakes the push job once the transaction commits */
+export const pushChannel = 'push_send'
+
+export async function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
+  await publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
+  await tx.execute(sql`select pg_notify(${pushChannel}, '')`)
 }
 
 export async function listReminders(db: Db, actorId: string, workspaceId: string, taskId: string) {
@@ -39,9 +43,13 @@ export async function deleteReminder(db: Db, actorId: string, workspaceId: strin
   }
 }
 
-export async function listNotifications(db: Db, actorId: string, workspaceId: string) {
-  const { role, visible } = await requireReader(db, workspaceId, actorId)
-  const rows = await db
+/**
+ * The notifications a user may still see: about a project visible to them, or about a webhook for admins.
+ * Shared by the inbox and the push job, so that nothing reaches someone who lost access.
+ */
+export function selectVisibleNotifications(db: Db, workspaceId: string, userId: string, role: Role, ids?: string[]) {
+  const visible = projectScope(db, workspaceId, userId, role)
+  return db
     .select({
       id: notifications.id,
       kind: notifications.kind,
@@ -65,9 +73,15 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .leftJoin(webhooks, and(eq(webhooks.id, notifications.webhookId), eq(webhooks.workspaceId, workspaceId)))
     .where(and(
       eq(notifications.workspaceId, workspaceId),
-      eq(notifications.userId, actorId),
+      eq(notifications.userId, userId),
+      ids ? inArray(notifications.id, ids) : undefined,
       or(hasRole(role, 'admin') ? isNotNull(webhooks.id) : undefined, and(isNotNull(projects.id), visible(projects.id)))
     ))
+}
+
+export async function listNotifications(db: Db, actorId: string, workspaceId: string) {
+  const role = await requireRole(db, workspaceId, actorId, 'viewer')
+  const rows = await selectVisibleNotifications(db, workspaceId, actorId, role)
     .orderBy(desc(notifications.createdAt))
     .limit(50)
   return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, webhookName, ...row }) => ({

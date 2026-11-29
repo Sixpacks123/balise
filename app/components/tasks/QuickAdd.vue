@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CreateTaskInput } from '#shared/schemas/tasks'
-import { memberHandle, parseQuickTask, quickHandle, resolveQuickTask, todayIn, type QuickLocale, type QuickToken } from '#shared/quick-task'
+import { memberHandle, parseQuickTask, quickHandle, resolveQuickTask, todayIn, type QuickToken } from '#shared/quick-task'
+import type { Locale } from '#shared/schemas/locales'
 
 const props = defineProps<{
   project: ProjectItem
@@ -27,7 +28,7 @@ const assignable = computed(() => props.members.filter(member => member.role ===
   ? member.projectIds.includes(props.project.id)
   : !props.project.isPrivate || member.role === 'owner' || member.role === 'admin' || projectMembers.value.some(other => other.userId === member.userId)))
 
-const parsed = computed(() => parseQuickTask(text.value, todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), locale.value as QuickLocale))
+const parsed = computed(() => parseQuickTask(text.value, todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), locale.value as Locale))
 const resolved = computed(() => resolveQuickTask(parsed.value, {
   selfId: user.value?.id ?? '',
   members: assignable.value,
