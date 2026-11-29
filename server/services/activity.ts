@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { aliasedTable, and, desc, eq, inArray, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
+import { aliasedTable, and, desc, eq, inArray, isNotNull, lt, not, notInArray, or, sql, type SQLWrapper } from 'drizzle-orm'
 import type { Db, Tx } from '../db'
-import { activityLog, cycles, milestones, projects, releases, tasks, users } from '../db/schema'
+import { activityLog, agents, cycles, milestones, projects, releases, tasks, users } from '../db/schema'
 import { createError } from 'nuxt/server'
 import { hasRole, memberProjectIds, requireRole, type Role } from './access'
 import { getTask } from './tasks'
@@ -43,7 +43,8 @@ export function publishPersonalEvent(tx: Db | Tx, workspaceId: string, entityTyp
   return publishEvent(tx, workspaceId, { id: randomUUID(), entityType, entityId: userId, action, actorId, createdAt: new Date() })
 }
 
-export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string }) {
+/** agents keeps only what coding agents did. */
+export async function listActivity(db: Db, actorId: string, workspaceId: string, options: { before?: Date, limit: number, taskId?: string, agents?: boolean }) {
   const role: Role = await requireRole(db, workspaceId, actorId, 'viewer')
   if (options.taskId) {
     await getTask(db, actorId, workspaceId, options.taskId)
@@ -60,16 +61,19 @@ export async function listActivity(db: Db, actorId: string, workspaceId: string,
       action: activityLog.action,
       data: activityLog.data,
       actorName: actor.name,
+      actorIsAgent: isNotNull(agents.userId).mapWith(Boolean),
       memberName: subject.name,
       createdAt: activityLog.createdAt
     })
     .from(activityLog)
     .leftJoin(actor, eq(actor.id, activityLog.actorId))
+    .leftJoin(agents, eq(agents.userId, activityLog.actorId))
     .leftJoin(subject, and(eq(activityLog.entityType, 'member'), eq(subject.id, activityLog.entityId)))
     .where(and(
       eq(activityLog.workspaceId, workspaceId),
       options.before ? lt(activityLog.createdAt, options.before) : undefined,
       options.taskId ? and(eq(activityLog.entityType, 'task'), eq(activityLog.entityId, options.taskId)) : undefined,
+      options.agents ? isNotNull(agents.userId) : undefined,
       hasRole(role, 'admin') || options.taskId ? undefined : not(hiddenActivity(db, workspaceId, actorId))
     ))
     .orderBy(desc(activityLog.createdAt))

@@ -30,7 +30,7 @@ function saveSections() {
 
 const roleItems = computed(() => projectRoles.map(value => ({ label: t(`roles.${value}`), value })))
 const candidates = computed(() => workspaceMembers.value
-  .filter(member => (member.role === 'member' || member.role === 'viewer') && !members.value.some(row => row.userId === member.userId))
+  .filter(member => !member.agent && (member.role === 'member' || member.role === 'viewer') && !members.value.some(row => row.userId === member.userId))
   .map(member => ({ label: member.name, description: t(`roles.${member.role}`), value: member.userId })))
 
 const newMember = ref<string>()

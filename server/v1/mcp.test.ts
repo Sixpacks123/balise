@@ -9,7 +9,7 @@ const db = useTestDb()
 async function setup(scopes: ApiAuth['scopes'] = ['read', 'write']) {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
-  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes }
+  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes, agent: null }
   await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development' })
   return auth
 }

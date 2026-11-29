@@ -53,7 +53,8 @@
     "cancel": "Cancel",
     "edit": "Edit",
     "delete": "Delete",
-    "add": "Add"
+    "add": "Add",
+    "agent": "Agent"
   },
   "roles": {
     "owner": "owner",
@@ -159,7 +160,27 @@
     "settings": "Settings",
     "admin": "Administration",
     "goTo": "Go to",
-    "mergeRequests": "Merge requests"
+    "mergeRequests": "Merge requests",
+    "agents": "Agents"
+  },
+  "agents": {
+    "title": "Agents",
+    "manage": "Manage",
+    "idle": "Nothing in progress.",
+    "toReview": "To review",
+    "stats": {
+      "started": "Started",
+      "submitted": "Submitted",
+      "validated": "Validated",
+      "calls": "MCP calls",
+      "size": "KB returned"
+    },
+    "statsHint": "Last 7 days. Validated: submitted tasks that are now done. KB returned is the size of the MCP answers, a rough measure of the tokens they cost.",
+    "empty": {
+      "title": "No agents yet",
+      "description": "Give Claude Code, or another coding agent, its own access to this workspace and follow its work here.",
+      "action": "Add an agent"
+    }
   },
   "workspaces": {
     "new": "New workspace",
@@ -172,7 +193,8 @@
     "due": "Due {date}",
     "reminder": "Reminder",
     "review_requested": "Your review is requested",
-    "pipeline_failed": "The pipeline of your merge request failed"
+    "pipeline_failed": "The pipeline of your merge request failed",
+    "agent_submitted": "An agent finished it, ready for your review"
   },
   "userMenu": {
     "theme": "Theme",
@@ -201,6 +223,12 @@
       "projects_changed": "{actor} changed the projects of guest {member}",
       "left": "{member} left the workspace",
       "removed": "{actor} removed {member}"
+    },
+    "agent": {
+      "created": "{actor} added agent {name}",
+      "updated": "{actor} changed agent {name}",
+      "token_regenerated": "{actor} renewed the token of agent {name}",
+      "deleted": "{actor} removed agent {name}"
     },
     "invitation": {
       "created": "{actor} invited {email} as {role}",
@@ -885,7 +913,8 @@
       "members": "Members",
       "labels": "Labels",
       "tokens": "API tokens",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "agents": "Agents"
     },
     "general": {
       "title": "Workspace",
@@ -977,6 +1006,29 @@
       "expires": "expires {date}",
       "noExpiry": "no expiry",
       "revoke": "Revoke"
+    },
+    "agents": {
+      "description": "Coding agents such as Claude Code work in this workspace through their own token. Their actions and comments are marked as theirs, on your behalf. They never merge.",
+      "create": "Add agent",
+      "accessLabel": "Access",
+      "access": {
+        "read": "Read",
+        "contribute": "Contribute",
+        "manage": "Manage"
+      },
+      "accessHint": {
+        "read": "Reads tasks, the roadmap and GitLab. Changes nothing.",
+        "contribute": "Also works on tasks: status, comments, subtasks, GitLab issue, branch and merge request.",
+        "manage": "Also plans and cleans up: milestones, cycles, releases, epics, labels, deletion and GitLab releases."
+      },
+      "projects": "Projects",
+      "allProjects": "All projects",
+      "allProjectsHint": "Empty: every project you can see",
+      "copy": "Copy the agent token now, it will not be shown again.",
+      "regenerate": "New token",
+      "for": "for {name}",
+      "noOwner": "no owner, token disabled",
+      "empty": "No agents yet."
     },
     "calendar": {
       "description": "Follow your due dates and the project planning in Outlook, Google Calendar or Thunderbird. The URL is secret: whoever has it sees what you see.",

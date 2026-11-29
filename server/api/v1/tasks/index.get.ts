@@ -5,5 +5,9 @@ import { listTasks } from '../../../v1/operations'
 export default defineEventHandler(async (event) => {
   const auth = requireApiAuth(event)
   const query = await getValidatedQuery(event, v1TaskQuerySchema)
-  return listTasks(useDb(), auth, query)
+  const { tasks, next } = await listTasks(useDb(), auth, query)
+  if (next) {
+    event.res.headers.set('x-next-cursor', next)
+  }
+  return tasks
 })
