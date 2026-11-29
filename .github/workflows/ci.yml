@@ -69,7 +69,7 @@ jobs:
           git diff --exit-code server/db/migrations
 
       - name: Test
-        run: pnpm run test
+        run: pnpm run test --coverage
         env:
           TEST_DATABASE_URL: postgres://balise:balise@localhost:5432/balise_test
 
