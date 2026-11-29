@@ -132,7 +132,7 @@ Non retenu : estimation assistée par Claude (refusée par Aubin).
 
 Proposé le 2026-11-28, validé par Aubin : ce qui manque à un chef de projet qui n'est pas développeur. Chaque fonctionnalité est documentée dans la doc Docus (`docs-site/`). ⚠️ indique ce qui touche le hors-périmètre de CLAUDE.md.
 
-- **Point d'avancement hebdo** (#127) : sans IA, rapport calculé (terminé, en retard, échéances à venir, bloqué, nouvelles demandes, santé des jalons), météo choisie à la main et commentaire libre ; publié dans le projet, exportable et envoyé par email.
+- **Point d'avancement hebdo** (#127) : sans IA, rapport calculé (terminé, en retard, échéances à venir, bloqué, nouvelles demandes, santé des jalons), météo choisie à la main et commentaire libre ; publié dans le projet, exportable et envoyé par email. Fait (PR #171) : point calculé par projet, météo et commentaire, publication, export Markdown et PDF, envoi par email, rappel du vendredi au responsable, API v1 et MCP.
 - **Réunions et comptes rendus** (#128) : date, participants, ordre du jour ; les lignes « Action : … @paul » du compte rendu deviennent des tâches.
 - **Page Projets enrichie** (#129) : santé, avancement, prochaine échéance et retard de chaque projet, plutôt qu'une vue portefeuille séparée.
 - **Risques et décisions** (#130) : registre simple par projet, action de réduction transformable en tâche.
