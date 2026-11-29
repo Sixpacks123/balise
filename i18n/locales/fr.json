@@ -169,9 +169,15 @@
       "submitted": "Rendues",
       "validated": "Validées",
       "calls": "Appels MCP",
-      "size": "Ko renvoyés"
+      "tokens": "Tokens renvoyés",
+      "toolList": "Tokens des outils"
     },
-    "statsHint": "7 derniers jours. Validées : tâches rendues désormais terminées. Ko renvoyés : taille des réponses MCP, une mesure approchée des tokens consommés.",
+    "statsHint": "7 derniers jours. Validées : tâches rendues désormais terminées. Les tokens sont estimés d'après la taille des réponses MCP, environ 4 octets par token. Tokens des outils : ce que l'agent lit avant son premier appel, selon son accès.",
+    "cost": {
+      "tools": "Outils les plus coûteux",
+      "tasks": "Tâches les plus coûteuses",
+      "tokens": "{tokens} tokens · {calls} appels"
+    },
     "empty": {
       "title": "Aucun agent pour l'instant",
       "description": "Donnez à Claude Code, ou à un autre agent de code, son propre accès à cet espace et suivez son travail ici.",

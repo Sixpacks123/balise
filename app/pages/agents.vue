@@ -8,13 +8,19 @@ const { agents } = useAgentsOverview()
 
 useSeoMeta({ title: () => t('agents.title') })
 
+/** Rough estimate: about 4 bytes of JSON per token. */
+function tokens(bytes: number) {
+  return n(Math.round(bytes / 4), { notation: 'compact', maximumFractionDigits: 1 })
+}
+
 function stats(agent: AgentOverview) {
   return [
     { label: t('agents.stats.started'), value: n(agent.week.started) },
     { label: t('agents.stats.submitted'), value: n(agent.week.submitted) },
     { label: t('agents.stats.validated'), value: n(agent.week.validated) },
     { label: t('agents.stats.calls'), value: n(agent.week.calls) },
-    { label: t('agents.stats.size'), value: n(agent.week.bytes / 1024, { maximumFractionDigits: 0 }) }
+    { label: t('agents.stats.tokens'), value: tokens(agent.week.bytes) },
+    { label: t('agents.stats.toolList'), value: tokens(agent.toolListBytes) }
   ]
 }
 </script>
@@ -65,7 +71,7 @@ function stats(agent: AgentOverview) {
               <UBadge :label="t(`settings.agents.access.${agent.access}`)" color="neutral" variant="subtle" />
             </div>
 
-            <dl class="grid grid-cols-3 gap-3 sm:grid-cols-5">
+            <dl class="grid grid-cols-3 gap-3 sm:grid-cols-6">
               <div v-for="stat in stats(agent)" :key="stat.label">
                 <dt class="text-xs text-muted">
                   {{ stat.label }}
@@ -75,6 +81,34 @@ function stats(agent: AgentOverview) {
                 </dd>
               </div>
             </dl>
+
+            <div v-if="agent.week.byTool.length" class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <p class="text-xs text-muted">
+                  {{ t('agents.cost.tools') }}
+                </p>
+                <ul role="list" class="divide-y divide-default">
+                  <li v-for="row in agent.week.byTool" :key="row.tool" class="flex items-center gap-2 py-1.5 text-sm">
+                    <span class="truncate font-mono text-xs">{{ row.tool }}</span>
+                    <span class="ms-auto shrink-0 text-muted">{{ t('agents.cost.tokens', { tokens: tokens(row.bytes), calls: n(row.calls) }) }}</span>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="agent.week.byTask.length">
+                <p class="text-xs text-muted">
+                  {{ t('agents.cost.tasks') }}
+                </p>
+                <ul role="list" class="divide-y divide-default">
+                  <li v-for="row in agent.week.byTask" :key="row.id">
+                    <NuxtLink :to="taskPath(row.ref)" class="flex items-center gap-2 py-1.5 text-sm hover:text-highlighted">
+                      <span class="text-muted shrink-0">{{ row.ref }}</span>
+                      <span class="truncate">{{ row.title }}</span>
+                      <span class="ms-auto shrink-0 text-muted">{{ t('agents.cost.tokens', { tokens: tokens(row.bytes), calls: n(row.calls) }) }}</span>
+                    </NuxtLink>
+                  </li>
+                </ul>
+              </div>
+            </div>
 
             <p v-if="!agent.tasks.length" class="text-sm text-muted">
               {{ t('agents.idle') }}

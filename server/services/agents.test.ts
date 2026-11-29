@@ -4,13 +4,13 @@ import { v1CreateTaskSchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskQueryS
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { client, setupGitlab } from '../../test/gitlab'
 import { members } from '../db/schema'
-import { handleMcpMessage } from '../v1/mcp'
+import { handleMcpMessage, toolListBytes } from '../v1/mcp'
 import * as ops from '../v1/operations'
 import { createAgent, deleteAgent, getAgentsOverview, listAgents, regenerateAgentToken, updateAgent } from './agents'
 import { listActivity } from './activity'
 import { listMembers } from './members'
 import { listNotifications } from './notifications'
-import { createProject } from './projects'
+import { createProject, updateProject } from './projects'
 import { resolveApiToken, type ApiAuth } from './tokens'
 import { findUserByEmail } from './users'
 
@@ -266,5 +266,54 @@ describe('agents', () => {
     const activity = await listActivity(db, owner.id, workspace.id, { limit: 50, agents: true })
     expect(activity.length).toBeGreaterThan(0)
     expect(activity.every(entry => entry.actorIsAgent)).toBe(true)
+  })
+
+  it('measures the answers of an agent per tool and per task, and the weight of its tool list', async () => {
+    const { owner, workspace } = await setup()
+    const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    const task = await createTask(ownerAuth, { project: 'WEB', title: 'Fix login' })
+
+    await callTool(auth, 'get_task', { ref: task.ref.toLowerCase() })
+    await callTool(auth, 'get_task', { ref: task.ref })
+    await callTool(auth, 'comment_task', { ref: task.ref, body: 'On it' })
+    await callTool(auth, 'delete_task', { ref: task.ref })
+    await callTool(auth, 'list_projects')
+    await callTool(auth, 'no_such_tool')
+
+    const [overview] = await getAgentsOverview(db, owner.id, workspace.id)
+    expect(overview!.week.calls).toBe(6)
+    expect(overview!.week.byTool.map(row => row.tool).sort()).toEqual(['comment_task', 'delete_task', 'get_task', 'list_projects'])
+    expect(overview!.week.byTool.find(row => row.tool === 'get_task')!.calls).toBe(2)
+    expect(overview!.week.byTask).toMatchObject([{ ref: task.ref, title: 'Fix login', calls: 3 }])
+    expect(overview!.week.byTask[0]!.bytes).toBeLessThan(overview!.week.bytes)
+    expect(toolListBytes('read')).toBeLessThan(toolListBytes('contribute'))
+    expect(toolListBytes('contribute')).toBeLessThan(toolListBytes('manage'))
+  })
+
+  it('keeps the usage of a deleted task, and hides the tasks the viewer cannot see', async () => {
+    const { owner, workspace, api } = await setup()
+    const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const viewer = await addTestMember(db, workspace.id, 'member')
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    const web = await createTask(ownerAuth, { project: 'WEB', title: 'Fix login' })
+    const hidden = await createTask(ownerAuth, { project: 'API', title: 'Secret' })
+    const gone = await createTask(ownerAuth, { project: 'WEB', title: 'Obsolete' })
+
+    await callTool(auth, 'get_task', { ref: web.ref })
+    await callTool(auth, 'get_task', { ref: hidden.ref })
+    await callTool(auth, 'get_task', { ref: gone.ref })
+    const before = (await getAgentsOverview(db, owner.id, workspace.id))[0]!.week
+    await ops.deleteTask(db, ownerAuth, gone.ref)
+    await updateProject(db, owner.id, workspace.id, api.id, { isPrivate: true })
+
+    const after = (await getAgentsOverview(db, owner.id, workspace.id))[0]!.week
+    expect(after).toMatchObject({ calls: before.calls, bytes: before.bytes })
+    expect(after.byTask.map(row => row.ref).sort()).toEqual([hidden.ref, web.ref].sort())
+    const seen = (await getAgentsOverview(db, viewer.id, workspace.id))[0]!.week
+    expect(seen.calls).toBe(3)
+    expect(seen.byTask.map(row => row.ref)).toEqual([web.ref])
   })
 })
