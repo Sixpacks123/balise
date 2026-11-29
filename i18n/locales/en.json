@@ -299,7 +299,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "meetings": "Meetings"
+      "meetings": "Meetings",
+      "registers": "Risks & decisions"
     },
     "kinds": {
       "label": "Type",
@@ -483,6 +484,13 @@
       "confirmTitle": "Duplicate of {name}?",
       "confirmDescription": "This task is canceled, gets a comment pointing to the original, and the original lists it.",
       "similar": "Similar tasks, to avoid a duplicate:"
+    },
+    "columns": {
+      "title": "Columns",
+      "resize": "Resize column",
+      "moveUp": "Move {column} left",
+      "moveDown": "Move {column} right",
+      "reset": "Reset columns"
     }
   },
   "gitlab": {
@@ -1406,6 +1414,59 @@
       "title": "Actions",
       "create": "Create the tasks | Create 1 task | Create {count} tasks",
       "created": "No task created | 1 task created | {count} tasks created"
+    }
+  },
+  "registers": {
+    "none": "None",
+    "levels": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "fields": {
+      "title": "Title",
+      "status": "Status",
+      "description": "Description"
+    },
+    "risks": {
+      "title": "Risks",
+      "new": "New risk",
+      "empty": "No risk yet",
+      "emptyHelp": "List what could go wrong, how likely and how bad it would be, and what you do about it.",
+      "probability": "Probability",
+      "impact": "Impact",
+      "criticality": "Criticality",
+      "owner": "Owner",
+      "reviewDate": "Review date",
+      "plan": "Milestone or release",
+      "mitigation": "Mitigation",
+      "mitigationHelp": "The first line becomes the title of the task.",
+      "mitigationTask": "Mitigation task",
+      "createTask": "Turn the mitigation into a task",
+      "highRisk": "High risk",
+      "status": {
+        "open": "Open",
+        "mitigated": "Mitigated",
+        "occurred": "Occurred",
+        "closed": "Closed"
+      }
+    },
+    "decisions": {
+      "title": "Decisions",
+      "new": "New decision",
+      "empty": "No decision yet",
+      "emptyHelp": "Keep track of what was decided, why, by whom and when.",
+      "context": "Context",
+      "decision": "Decision",
+      "decidedOn": "Date",
+      "decider": "Decided by",
+      "supersededBy": "Replaced by",
+      "tasks": "Linked tasks",
+      "status": {
+        "proposed": "Proposed",
+        "accepted": "Accepted",
+        "superseded": "Superseded"
+      }
     }
   },
   "approvals": {

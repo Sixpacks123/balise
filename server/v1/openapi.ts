@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1Reminder, v1Meeting, v1MeetingDetail, v1CreateMeetingSchema, v1UpdateMeetingSchema, v1MeetingTasksSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1Reminder, v1Meeting, v1MeetingDetail, v1CreateMeetingSchema, v1UpdateMeetingSchema, v1MeetingTasksSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -49,6 +49,13 @@ export const operations: Operation[] = [
   { method: 'get', path: '/projects/{key}/meetings/{id}', summary: 'A meeting with its minutes and the action lines found in them', response: v1MeetingDetail },
   { method: 'patch', path: '/projects/{key}/meetings/{id}', summary: 'Update a meeting or write its minutes. Only the given fields change.', body: v1UpdateMeetingSchema, response: v1MeetingDetail },
   { method: 'post', path: '/projects/{key}/meetings/{id}/tasks', summary: 'Turn action lines of the minutes into tasks; an action already turned into a task is skipped', body: v1MeetingTasksSchema, response: v1MeetingDetail },
+  { method: 'get', path: '/projects/{key}/risks', summary: 'Risk register of a project, with the criticality of each risk', response: z.array(v1Risk) },
+  { method: 'post', path: '/projects/{key}/risks', summary: 'Add a risk to the register', body: v1CreateRiskSchema, response: v1Risk, status: 201 },
+  { method: 'patch', path: '/projects/{key}/risks/{id}', summary: 'Update a risk. Only the given fields change.', body: v1UpdateRiskSchema, response: v1Risk },
+  { method: 'post', path: '/projects/{key}/risks/{id}/task', summary: 'Turn the mitigation of a risk into a task assigned to its owner, linked to the risk', response: v1Risk, status: 201 },
+  { method: 'get', path: '/projects/{key}/decisions', summary: 'Decision log of a project, most recent first', response: z.array(v1Decision) },
+  { method: 'post', path: '/projects/{key}/decisions', summary: 'Record a decision', body: v1CreateDecisionSchema, response: v1Decision, status: 201 },
+  { method: 'patch', path: '/projects/{key}/decisions/{id}', summary: 'Update a decision, or mark it replaced with supersededBy', body: v1UpdateDecisionSchema, response: v1Decision },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },
