@@ -605,6 +605,11 @@ export const v1RememberSchema = z.object({
   replaces: z.uuid().nullable().default(null).describe('Id of an outdated note this one replaces')
 })
 
+export const v1MemoryFile = z.object({
+  path: z.string().describe('File name, to write in the .balise/ folder of the repository'),
+  content: z.string().describe('Markdown with a YAML front matter, readable as is by Obsidian')
+})
+
 export const v1RequestApprovalSchema = z.object({
   approvers: z.array(z.email().trim().toLowerCase()).min(1).max(20).describe('Emails of members or guests who can see the project'),
   message: z.string().trim().max(2000).default(''),

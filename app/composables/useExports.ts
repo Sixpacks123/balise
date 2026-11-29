@@ -8,6 +8,10 @@ export function useExports() {
     return `${base.value}/exports/roadmap?${new URLSearchParams({ projectId, format })}`
   }
 
+  function memoryUrl(projectId: string) {
+    return `${base.value}/exports/memory?${new URLSearchParams({ projectId })}`
+  }
+
   function tasksUrl(projectId: string, filter: TaskFilter) {
     const query = new URLSearchParams({ projectId })
     for (const [key, value] of Object.entries(filter)) {
@@ -35,5 +39,5 @@ export function useExports() {
     await navigator.clipboard.writeText(markdown)
   }
 
-  return { roadmapUrl, tasksUrl, downloadSelection, copySelectionMarkdown }
+  return { roadmapUrl, memoryUrl, tasksUrl, downloadSelection, copySelectionMarkdown }
 }

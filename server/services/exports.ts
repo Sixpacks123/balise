@@ -1,10 +1,13 @@
+import type { NoteKind } from '#shared/schemas/memory'
 import { taskPriorityLabels, taskStatusLabels, type TaskQuery, type TaskSelectionExport } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { escapeXml, zip } from '../utils/zip'
 import { listLabels } from './labels'
 import { listMembers } from './members'
+import { listNotes } from './memory'
 import { listCycles, listMilestones, listReleases } from './planning'
 import { getProject, listProjects } from './projects'
+import { listDecisions } from './registers'
 import { listTasks, type Task } from './tasks'
 
 const exportLimit = 10000
@@ -222,4 +225,59 @@ export async function exportSelectedTasks(db: Db, actorId: string, workspaceId: 
   return input.format === 'md'
     ? tasksMarkdown(db, actorId, workspaceId, tasks, appUrl)
     : tasksXlsx(db, actorId, workspaceId, tasks)
+}
+
+export type MemoryFile = { path: string, content: string }
+
+type Note = Awaited<ReturnType<typeof listNotes>>[number]
+type Decision = Awaited<ReturnType<typeof listDecisions>>[number]
+
+const oneLine = (text: string) => text.replace(/\s+/g, ' ')
+
+/** A Markdown file with a YAML front matter, readable as is by Obsidian. */
+function memoryFile(project: { key: string, name: string }, type: string, sections: string[]): MemoryFile {
+  const frontMatter = ['---', `project: ${JSON.stringify(project.key)}`, `name: ${JSON.stringify(project.name)}`, `type: ${type}`, `exported: ${new Date().toISOString().slice(0, 10)}`, 'source: balise', '---']
+  return { path: `${type}.md`, content: [frontMatter.join('\n'), `# ${oneLine(project.name)} ${type}`, ...sections].join('\n\n') + '\n' }
+}
+
+function noteList(notes: Note[]) {
+  if (!notes.length) {
+    return 'None yet.'
+  }
+  return notes
+    .map((note) => {
+      const origin = [note.taskRef, note.authorName, note.createdAt.toISOString().slice(0, 10)].filter(Boolean).join(' · ')
+      return `- ${note.body.replaceAll('\n', '\n  ')} (${origin})`
+    })
+    .join('\n')
+}
+
+function decisionSection(decision: Decision, members: { userId: string, name: string }[]) {
+  const details = [decision.status, decision.decidedOn, members.find(member => member.userId === decision.deciderId)?.name, decision.tasks.map(task => task.ref).join(', ')]
+  return [
+    `## ${oneLine(decision.title)}`,
+    details.filter(Boolean).join(' · '),
+    ...(decision.context ? ['### Context', decision.context] : []),
+    ...(decision.decision ? ['### Decision', decision.decision] : [])
+  ].join('\n\n')
+}
+
+/** The current memory of a project: its conventions, its facts and pitfalls, and its decisions not superseded. */
+export async function exportMemory(db: Db, actorId: string, workspaceId: string, projectId: string): Promise<{ key: string, files: MemoryFile[] }> {
+  const [project, notes, decisions, members] = await Promise.all([
+    getProject(db, actorId, workspaceId, projectId),
+    listNotes(db, actorId, workspaceId, projectId),
+    listDecisions(db, actorId, workspaceId, projectId),
+    listMembers(db, actorId, workspaceId)
+  ])
+  const ofKind = (kind: NoteKind) => noteList(notes.filter(note => note.kind === kind && !note.supersededById))
+  const current = decisions.filter(decision => decision.status !== 'superseded')
+  return {
+    key: project.key,
+    files: [
+      memoryFile(project, 'conventions', [ofKind('convention')]),
+      memoryFile(project, 'notes', ['## Facts', ofKind('fact'), '## Pitfalls', ofKind('pitfall')]),
+      memoryFile(project, 'decisions', current.length ? current.map(decision => decisionSection(decision, members)) : ['None yet.'])
+    ]
+  }
 }

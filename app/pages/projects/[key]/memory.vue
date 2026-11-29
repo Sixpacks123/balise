@@ -11,6 +11,7 @@ const { t, d } = useI18n()
 const { run } = useToastAction()
 const { canEdit } = usePermissions()
 const { notes, create, update, remove } = useNotes(() => props.project.id)
+const { memoryUrl } = useExports()
 
 const UBadge = resolveComponent('UBadge')
 const ULink = resolveComponent('ULink')
@@ -78,14 +79,25 @@ async function deleteNote() {
   <div class="space-y-4">
     <div class="flex items-center justify-between gap-2">
       <USwitch v-model="showReplaced" :label="t('memory.showReplaced')" />
-      <UButton
-        v-if="canEdit"
-        :label="t('memory.new')"
-        icon="i-lucide-plus"
-        color="neutral"
-        variant="outline"
-        @click="show(null)"
-      />
+      <div class="flex gap-1.5">
+        <UButton
+          :label="t('memory.export')"
+          icon="i-lucide-download"
+          color="neutral"
+          variant="outline"
+          :to="memoryUrl(project.id)"
+          external
+          download
+        />
+        <UButton
+          v-if="canEdit"
+          :label="t('memory.new')"
+          icon="i-lucide-plus"
+          color="neutral"
+          variant="outline"
+          @click="show(null)"
+        />
+      </div>
     </div>
 
     <UEmpty

@@ -13,6 +13,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
+import { exportMemory as exportProjectMemory } from '../services/exports'
 import { getHandoff } from '../services/handoffs'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
@@ -877,6 +878,12 @@ export async function remember(db: Db, auth: ApiAuth, key: string, input: V1Reme
     replacesId: input.replaces
   })
   return compactNote(note)
+}
+
+export async function exportMemory(db: Db, auth: ApiAuth, key: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  const { files } = await exportProjectMemory(db, auth.userId, auth.workspaceId, project.id)
+  return files
 }
 
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {
