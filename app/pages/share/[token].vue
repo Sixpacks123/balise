@@ -2,7 +2,7 @@
 definePageMeta({ layout: false })
 
 const route = useRoute()
-const { t, d, locale } = useI18n()
+const { t, d } = useI18n()
 const { share, error, status, wrongPassword, unlock } = usePublicShare(String(route.params.token))
 
 useSeoMeta({ title: () => share.value?.projectName ?? t('publicShare.title'), robots: 'noindex, nofollow' })
@@ -11,7 +11,7 @@ const needsPassword = computed(() => error.value?.statusCode === 401)
 const password = ref('')
 
 function dateLabel(date: string | null) {
-  return date ? shortDate(date, locale.value) : t('planning.noTargetDate')
+  return date ? d(new Date(`${date}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' }) : t('planning.noTargetDate')
 }
 </script>
 
