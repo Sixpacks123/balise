@@ -1,4 +1,7 @@
-import type { ExampleLocale } from '#shared/schemas/onboarding'
+import type { ExampleLocale, OnboardingStep } from '#shared/schemas/onboarding'
+
+/** The activity that can complete a step. API tokens are personal and not in the activity log. */
+const stepOf: Record<string, OnboardingStep> = { project: 'project', member: 'member', invitation: 'member', task: 'task', milestone: 'milestone', gitlab: 'gitlab' }
 
 /** Getting-started checklist of the current workspace, for owners and admins, and its example project. */
 export function useOnboarding() {
@@ -8,7 +11,13 @@ export function useOnboarding() {
     immediate: !!workspaceId.value
   })
 
-  useActivityEvents(() => refresh())
+  useActivityEvents((event) => {
+    const step = stepOf[event.entityType]
+    // A project event can also create or delete the example project.
+    if (step && !onboarding.value?.hidden && (step === 'project' || !onboarding.value?.steps.find(s => s.step === step)?.done)) {
+      refresh()
+    }
+  })
 
   async function setHidden(hidden: boolean) {
     onboarding.value = await $fetch(`${base.value}/onboarding`, { method: 'PATCH', body: { hidden } })

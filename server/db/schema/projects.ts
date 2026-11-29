@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { projectKinds } from '../../../shared/schemas/projects'
 import { users } from './users'
 import type { projectRoles, ReleaseNoteSection } from '../../../shared/schemas/projects'
@@ -23,7 +24,8 @@ export const projects = pgTable('projects', {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   unique().on(t.workspaceId, t.key),
-  index().on(t.workspaceId)
+  index().on(t.workspaceId),
+  uniqueIndex('projects_one_example').on(t.workspaceId).where(sql`${t.isExample}`)
 ])
 
 export const guestProjects = pgTable('guest_projects', {

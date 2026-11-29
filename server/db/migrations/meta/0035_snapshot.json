@@ -1,5 +1,5 @@
 {
-  "id": "27f633e2-6942-422f-86ff-e32e6058e129",
+  "id": "fc9ed368-6cfa-4b7d-8b92-2720b5b2276d",
   "prevId": "e0aaa08d-180e-4ab6-9df0-7c0266bcd12a",
   "version": "7",
   "dialect": "postgresql",
@@ -1318,6 +1318,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "projects_one_example": {
+          "name": "projects_one_example",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"projects\".\"is_example\"",
           "concurrently": false,
           "method": "btree",
           "with": {}

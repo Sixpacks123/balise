@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { taskStatuses } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { listActivity } from './activity'
+import { addFavorite, listFavorites, listRecents, recordRecent } from './favorites'
 import { createLabel, listLabels } from './labels'
 import { createExampleProject, deleteExampleProject, getOnboarding, setOnboardingHidden } from './onboarding'
 import { createMilestone, listCycles, listMilestones } from './planning'
@@ -35,10 +36,24 @@ describe('onboarding', () => {
     expect(created.filter(entry => entry.entityType === 'task')).toHaveLength(11)
 
     await expect(deleteExampleProject(db, owner.id, workspace.id, (await listProjects(db, owner.id, workspace.id)).find(p => p.key === 'DEMO')!.id)).rejects.toMatchObject({ status: 409 })
+    await addFavorite(db, owner.id, workspace.id, { kind: 'project', itemId: project.id })
+    await addFavorite(db, owner.id, workspace.id, { kind: 'task', itemId: tasks[0]!.id })
+    await recordRecent(db, owner.id, workspace.id, { kind: 'task', itemId: tasks[0]!.id })
     await deleteExampleProject(db, owner.id, workspace.id, project.id)
     expect((await listProjects(db, owner.id, workspace.id)).map(p => p.key)).toEqual(['DEMO'])
+    expect(await listFavorites(db, owner.id, workspace.id)).toEqual([])
+    expect(await listRecents(db, owner.id, workspace.id)).toEqual([])
     const [entry] = await listActivity(db, owner.id, workspace.id, { limit: 1 })
     expect(entry).toMatchObject({ entityType: 'project', action: 'deleted', data: { key: 'DEMO2' } })
+  })
+
+  it('creates a single example when two clicks race', async () => {
+    const owner = await createTestUser(db)
+    const workspace = await createTestWorkspace(db, owner.id)
+    const results = await Promise.allSettled([createExampleProject(db, owner.id, workspace.id, 'en'), createExampleProject(db, owner.id, workspace.id, 'en')])
+    expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } })
+    expect(await listProjects(db, owner.id, workspace.id)).toHaveLength(1)
   })
 
   it('rolls the example back when a step fails', async () => {

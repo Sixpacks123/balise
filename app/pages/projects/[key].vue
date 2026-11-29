@@ -16,7 +16,7 @@ const { projects } = useProjects()
 const { members } = useMembers()
 const { labels } = useLabels()
 const project = computed(() => projects.value.find(p => p.key === key.value))
-const { tasks, update, updateMany, removeMany } = useTasks(() => project.value?.id)
+const { tasks, status: tasksStatus, update, updateMany, removeMany } = useTasks(() => project.value?.id)
 const bulk = computed(() => canEdit.value ? { update: updateMany, remove: removeMany } : undefined)
 const { milestones, cycles, releases } = usePlanning(() => project.value?.id)
 const enabled = (module: ProjectModule) => !project.value || hasModule(project.value, module)
@@ -31,7 +31,7 @@ const { tasksUrl } = useExports()
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
-const noTasks = computed(() => showFilters.value && !tasks.value.length)
+const noTasks = computed(() => showFilters.value && tasksStatus.value === 'success' && !tasks.value.length)
 
 const { docsAction } = useDocs()
 const emptyActions = computed(() => [

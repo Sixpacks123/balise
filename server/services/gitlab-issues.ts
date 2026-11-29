@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { GitlabImportFilter, GitlabSyncMode } from '#shared/schemas/gitlab'
 import type { CreateTaskInput, TaskPriority, TaskStatus } from '#shared/schemas/tasks'
-import type { Db, Tx } from '../db'
+import { isUniqueViolation, type Db, type Tx } from '../db'
 import { gitlabIssueQueue, gitlabLinks, gitlabSkippedIssues, gitlabTaskIssues, labels, members, milestones, projects, taskLabels, tasks, users, type GitlabIssueSnapshot } from '../db/schema'
 import { requireProjectRole } from './access'
 import { logActivity } from './activity'
@@ -149,11 +149,6 @@ async function loadTask(db: Db | Tx, workspaceId: string, taskId: string, lock =
   const labelRows = await db.select({ id: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.taskId, taskId)))
   const { key, number, ...rest } = task
   return { ...rest, ref: `${key}-${number}`, labelIds: labelRows.map(row => row.id) }
-}
-
-function isUniqueViolation(error: unknown) {
-  const { code, cause } = error as { code?: string, cause?: { code?: string } }
-  return code === '23505' || cause?.code === '23505'
 }
 
 async function labelIdsFor(tx: Tx, workspaceId: string, directory: Directory, names: string[]) {

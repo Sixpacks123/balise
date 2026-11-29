@@ -1,9 +1,9 @@
-import { and, eq, isNull, like, not } from 'drizzle-orm'
+import { and, eq, inArray, isNull, like, not } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { ExampleLocale, OnboardingStep } from '#shared/schemas/onboarding'
 import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
-import type { Db } from '../db'
-import { agents, apiTokens, gitlabLinks, invitations, labels, members, milestones, projects, tasks } from '../db/schema'
+import { isUniqueViolation, type Db } from '../db'
+import { agents, apiTokens, favorites, gitlabLinks, invitations, labels, members, milestones, projects, recentItems, savedFilters, tasks } from '../db/schema'
 import { requireProjectRole, requireRole } from './access'
 import { logActivity } from './activity'
 import { createLabel } from './labels'
@@ -99,7 +99,11 @@ export async function createExampleProject(db: Db, actorId: string, workspaceId:
   }
   const example = examples[locale]
   return db.transaction(async (tx) => {
+    // One example per workspace: a concurrent creation fails on the unique index.
     const project = await createProject(tx, actorId, workspaceId, { key: await freeExampleKey(tx, workspaceId), name: example.name, description: example.description, isExample: true })
+      .catch((error: unknown) => {
+        throw isUniqueViolation(error) ? createError({ status: 409, message: 'The example project already exists' }) : error
+      })
     const labelIds = await exampleLabelIds(tx, actorId, workspaceId)
     const milestone = await createMilestone(tx, actorId, workspaceId, { projectId: project.id, name: example.milestone, description: example.milestoneDescription, targetDate: day(21, now) })
     const cycle = await createCycle(tx, actorId, workspaceId, { projectId: project.id, name: 'Sprint 1', startDate: day(-3, now), endDate: day(10, now) })
@@ -128,6 +132,11 @@ export async function createExampleProject(db: Db, actorId: string, workspaceId:
 export async function deleteExampleProject(db: Db, actorId: string, workspaceId: string, projectId: string) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   await db.transaction(async (tx) => {
+    // Favorites and recent items point to their item without a foreign key: read the ids before the cascade.
+    const [taskRows, filterRows] = await Promise.all([
+      tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.projectId, projectId))),
+      tx.select({ id: savedFilters.id }).from(savedFilters).where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.projectId, projectId)))
+    ])
     const [row] = await tx
       .delete(projects)
       .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId), eq(projects.isExample, true)))
@@ -135,6 +144,9 @@ export async function deleteExampleProject(db: Db, actorId: string, workspaceId:
     if (!row) {
       throw createError({ status: 409, message: 'Only the example project can be deleted; archive a real project instead' })
     }
+    const itemIds = [row.id, ...taskRows.map(task => task.id), ...filterRows.map(filter => filter.id)]
+    await tx.delete(favorites).where(and(eq(favorites.workspaceId, workspaceId), inArray(favorites.itemId, itemIds)))
+    await tx.delete(recentItems).where(and(eq(recentItems.workspaceId, workspaceId), inArray(recentItems.itemId, itemIds)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: row.id, action: 'deleted', data: { key: row.key, name: row.name } })
   })
 }
@@ -152,7 +164,7 @@ export async function getOnboarding(db: Db, actorId: string, workspaceId: string
     exists(db.select({ id: invitations.id }).from(invitations).where(eq(invitations.workspaceId, workspaceId)).limit(1)),
     exists(db.select({ id: tasks.id }).from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId)).where(and(eq(tasks.workspaceId, workspaceId), real)).limit(1)),
     exists(db.select({ id: milestones.id }).from(milestones).innerJoin(projects, eq(projects.id, milestones.projectId)).where(and(eq(milestones.workspaceId, workspaceId), real)).limit(1)),
-    exists(db.select({ id: gitlabLinks.id }).from(gitlabLinks).where(eq(gitlabLinks.workspaceId, workspaceId)).limit(1)),
+    exists(db.select({ id: gitlabLinks.id }).from(gitlabLinks).innerJoin(projects, eq(projects.id, gitlabLinks.projectId)).where(and(eq(gitlabLinks.workspaceId, workspaceId), real)).limit(1)),
     exists(db.select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.workspaceId, workspaceId)).limit(1))
   ])
   const [otherMember, invitation, task, milestone, gitlab, token] = found

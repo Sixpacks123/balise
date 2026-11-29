@@ -424,6 +424,11 @@ export async function getLink(db: Db, actorId: string, workspaceId: string, proj
 export async function linkProject(db: Db, client: GitlabClient, actorId: string, workspaceId: string, projectId: string, path: string) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   await requireModule(db, workspaceId, projectId, 'gitlab')
+  // Its sample tasks would become real issues, left behind when the example is deleted.
+  const [example] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId), eq(projects.isExample, true)))
+  if (example) {
+    throw createError({ status: 409, message: 'The example project cannot be linked to GitLab' })
+  }
   const remote = await client.getProject(path)
   const [previous] = await db.select({ gitlabProjectId: gitlabLinks.gitlabProjectId }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId)))
   const link = await db.transaction(async (tx) => {

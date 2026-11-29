@@ -6,6 +6,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { users } from '../db/schema'
 import { createGitlabClient, getLink, handleWebhook, linkProject, listGitlabItems, listMyMergeRequests, syncLink, unlinkProject } from './gitlab'
 import { listNotifications } from './notifications'
+import { createExampleProject } from './onboarding'
 import { createProject, updateProject } from './projects'
 import { createTask } from './tasks'
 
@@ -47,6 +48,12 @@ async function setup() {
 const mergeRequest = { iid: 42, title: 'Synchro GitLab', description: 'Closes BAL-1', state: 'opened', web_url: 'https://gitlab.test/group/balise/-/merge_requests/42', source_branch: 'bal-1-sync', updated_at: '2026-11-28T10:00:00Z', author: { username: 'aubin' } }
 
 describe('gitlab', () => {
+  it('refuses to link the example project', async () => {
+    const { owner, workspace } = await setup()
+    const example = await createExampleProject(db, owner.id, workspace.id, 'en')
+    await expect(linkProject(db, client, owner.id, workspace.id, example.id, 'group/balise')).rejects.toMatchObject({ status: 409 })
+  })
+
   it('links a project, syncs its items and attaches them to tasks by reference', async () => {
     const { owner, workspace, project, task, id } = await setup()
     const fetch = fakeGitlab(id, {
