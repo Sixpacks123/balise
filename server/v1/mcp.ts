@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import type { AgentAccess } from '#shared/schemas/agents'
+import type { AgentAccess, ToolProfile } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
 import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
@@ -9,19 +9,23 @@ import * as ops from './operations'
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
-const INSTRUCTIONS = `Balise is the project management tool of this workspace.
-Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
-update_task to change status, assignee or labels, and comment_task to report progress.
-An agent works for the person given by whoami owner, and takes that person's tasks without force.
-To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
-Then call submit_task with what you did, the files you touched, what is left and the pitfalls: it becomes the handoff the next session starts from. Never merge: a person reviews the merge request.
-Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
-Results leave out empty fields: a missing field is null or empty.
-Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
-Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
-Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
-A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
-Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
+/** Lines about a tool are left out when the token does not get that tool. */
+const INSTRUCTIONS: { text: string, tool?: ToolName }[] = [
+  { text: 'Balise is the project management tool of this workspace.' },
+  { text: `Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
+update_task to change status, assignee or labels, and comment_task to report progress.` },
+  { text: 'An agent works for the person given by whoami owner, and takes that person\'s tasks without force.' },
+  { text: `To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
+Then call submit_task with what you did, the files you touched, what is left and the pitfalls: it becomes the handoff the next session starts from. Never merge: a person reviews the merge request.`, tool: 'start_task' },
+  { text: 'Save tokens: search_tasks takes fields and returns next for paging; writes answer with the compact task.', tool: 'search_tasks' },
+  { text: 'get_task_context reads a task with all it needs in one call.', tool: 'get_task_context' },
+  { text: 'Results leave out empty fields: a missing field is null or empty.' },
+  { text: 'Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.', tool: 'create_task' },
+  { text: 'Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.', tool: 'list_epics' },
+  { text: 'Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).', tool: 'list_risks' },
+  { text: 'A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.', tool: 'list_approvals' },
+  { text: 'Personal to-dos (list_todos, add_todo, update_todo) are the token owner\'s private checklist outside projects.', tool: 'list_todos' }
+]
 
 type Tool = {
   description: string
@@ -62,7 +66,7 @@ function taskTable({ tasks, next }: TaskPage, fields?: string[]) {
   return [columns.join(','), ...rows, ...(next ? [`next: ${next}`] : [])].join('\n')
 }
 
-const tools: Record<string, Tool> = {
+const tools = {
   whoami: {
     description: 'Workspace, user, role and scopes of the current token.',
     input: none,
@@ -70,7 +74,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.me(db, a)
   },
   list_projects: {
-    description: 'Active projects of the workspace, with their keys, lead, progress, overdue tasks, health and next due milestone or release. A general project has no cycles, GitLab or releases.',
+    description: 'Active projects: key, lead, progress, overdue tasks, health, next milestone or release. A general project has no cycles, GitLab or releases.',
     input: none,
     access: 'read',
     run: (db, a) => ops.listProjects(db, a)
@@ -88,7 +92,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: the cursor of the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
@@ -155,13 +159,13 @@ const tools: Record<string, Tool> = {
     run: (db, a, { key, name, ...input }: z.output<typeof v1UpdateReleaseFields> & { key: string, name: string }) => ops.updateRelease(db, a, key, name, input)
   },
   get_release_notes: {
-    description: 'Release notes of a release: the saved ones and a Markdown draft from its finished tasks, grouped by label. Reword the draft for the audience, then save it with update_release notes.',
+    description: 'Saved release notes and a Markdown draft from the finished tasks, grouped by label. Reword the draft, then save it with update_release notes.',
     input: v1ReleaseNotesQuerySchema.extend({ refs: z.boolean().default(true) }).extend(v1PlanningParamsSchema.shape),
     access: 'read',
     run: (db, a, { key, name, ...options }: { key: string, name: string, locale: 'en' | 'fr', refs: boolean }) => ops.getReleaseNotes(db, a, key, name, options)
   },
   publish_gitlab_release: {
-    description: 'Publish a release in GitLab, for an admin of a project synced two-way: creates the tag named after the release from the default branch if missing, and the GitLab release, then marks it released. Ask the user to confirm first: a published GitLab release is public to the project.',
+    description: 'Publish a release in GitLab (admin, project synced two-way): tags the default branch with the release name if needed, creates the GitLab release, marks it released. It is public to the project: ask the user first.',
     input: v1PlanningParamsSchema,
     access: 'manage',
     run: (db, a, { key, name }: { key: string, name: string }) => ops.publishGitlabRelease(db, useGitlabClient(), a, key, name)
@@ -320,7 +324,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, args: { ref: string, at: string }) => ops.remindTask(db, a, args.ref, args.at)
   },
   create_gitlab_issue: {
-    description: 'Create a GitLab issue from a task and keep both in sync (title, description, open or closed, due date, assignee, labels, priority, milestone). The project must be synced two-way.',
+    description: 'Create a GitLab issue from a task and keep both in sync. The project must be synced two-way.',
     input: v1TaskRefParamsSchema,
     access: 'contribute',
     run: (db, a, { ref }: { ref: string }) => ops.createGitlabIssue(db, useGitlabClient(), a, ref)
@@ -332,7 +336,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { ref, iid }: { ref: string, iid: number }) => ops.linkGitlabIssue(db, useGitlabClient(), a, ref, iid)
   },
   create_gitlab_merge_request: {
-    description: 'Create a branch and a draft merge request in GitLab for a task, from the default branch. The merge request closes the linked issue when merged. The project must be synced two-way.',
+    description: 'Create a branch and a draft merge request for a task from the default branch; merging closes the linked issue. The project must be synced two-way.',
     input: v1TaskRefParamsSchema,
     access: 'contribute',
     run: (db, a, { ref }: { ref: string }) => ops.createGitlabMergeRequest(db, useGitlabClient(), a, ref)
@@ -367,6 +371,26 @@ const tools: Record<string, Tool> = {
     access: 'manage',
     run: (db, a, args: z.output<typeof v1CreateLabelSchema>) => ops.createLabel(db, a, args)
   }
+} satisfies Record<string, Tool>
+
+type ToolName = keyof typeof tools
+
+function toolNamed(name: string): Tool | undefined {
+  return Object.hasOwn(tools, name) ? tools[name as ToolName] : undefined
+}
+
+/** Short lists for clients that load every tool at each session, such as small local models; full gets them all. */
+const profileTools: Record<Exclude<ToolProfile, 'full'>, ToolName[]> = {
+  developer: [
+    'whoami', 'list_projects', 'search_tasks', 'get_task', 'get_task_context', 'create_task', 'update_task',
+    'comment_task', 'link_tasks', 'start_task', 'submit_task', 'list_my_merge_requests'
+  ],
+  planning: [
+    'whoami', 'list_projects', 'list_members', 'list_labels', 'search_tasks', 'get_task', 'create_task', 'update_task', 'comment_task',
+    'get_roadmap', 'create_milestone', 'create_cycle', 'create_release', 'update_release', 'get_release_notes', 'publish_gitlab_release',
+    'list_epics', 'get_epic', 'create_epic', 'update_epic',
+    'list_risks', 'create_risk', 'update_risk', 'risk_to_task', 'list_decisions', 'create_decision', 'update_decision'
+  ]
 }
 
 const requestSchema = z.object({
@@ -377,8 +401,9 @@ const requestSchema = z.object({
 })
 
 /** Ready-made requests, offered by Claude Code as /mcp__balise__<name>. */
-const prompts: Record<string, { description: string, arguments: { name: string, description: string, required: boolean }[], text: (args: Record<string, string>) => string }> = {
+const prompts: Record<string, { tool: ToolName, description: string, arguments: { name: string, description: string, required: boolean }[], text: (args: Record<string, string>) => string }> = {
   work_on_task: {
+    tool: 'start_task',
     description: 'Work on a Balise task from start to review: take it, code on its branch, hand it back',
     arguments: [{ name: 'ref', description: 'Task reference, e.g. WEB-12', required: true }],
     text: ({ ref }) => `Work on the Balise task ${ref}.
@@ -389,6 +414,7 @@ const prompts: Record<string, { description: string, arguments: { name: string, 
 5. Call submit_task with what you did (done), the files you touched (files), what is left (remaining) and the pitfalls met (risks). Never merge the merge request.`
   },
   next_task: {
+    tool: 'search_tasks',
     description: 'Pick the next Balise task to work on and propose it',
     arguments: [{ name: 'project', description: 'Project key, e.g. WEB (optional)', required: false }],
     text: ({ project }) => `Find my next Balise task${project ? ` in project ${project}` : ''}.
@@ -439,9 +465,13 @@ function errorMessage(error: unknown) {
 }
 
 async function callTool(db: Db, auth: ApiAuth, call: z.output<typeof callSchema>) {
-  const tool = Object.hasOwn(tools, call.name) ? tools[call.name] : undefined
+  const tool = toolNamed(call.name)
   if (!tool) {
     return toolError(`Unknown tool ${call.name}`)
+  }
+  if (!inProfile(auth, call.name)) {
+    const change = auth.agent ? 'change the agent\'s tool profile in Balise' : 'create a token with another tool profile'
+    return toolError(`${call.name} is not in the ${auth.toolProfile} tool profile of this token: ${change}`)
   }
   const readOnly = tool.access === 'read'
   if (!auth.scopes.includes(readOnly ? 'read' : 'write')) {
@@ -472,14 +502,42 @@ function allowed(auth: ApiAuth, tool: Tool) {
   return !auth.agent || accessRank[auth.agent] >= accessRank[tool.access]
 }
 
-/** An agent only sees the tools it may call, which also keeps the list short. */
+function inProfile(auth: ApiAuth, name: string) {
+  return !auth.toolProfile || auth.toolProfile === 'full' || (profileTools[auth.toolProfile] as string[]).includes(name)
+}
+
+function visible(auth: ApiAuth, name: string) {
+  const tool = toolNamed(name)
+  return !!tool && inProfile(auth, name) && allowed(auth, tool)
+}
+
+/** The format of a string (email, date, uuid) says enough: its regular expression would cost hundreds of tokens per field. */
+function inputSchema(input: z.ZodObject) {
+  const schema = z.toJSONSchema(input, {
+    io: 'input',
+    unrepresentable: 'any',
+    override: ({ jsonSchema }) => {
+      if (jsonSchema.format) {
+        delete jsonSchema.pattern
+      }
+    }
+  })
+  delete schema.$schema
+  return schema
+}
+
+/** A token only sees the tools of its profile that it may call, always in the same order. */
 export function listTools(auth: ApiAuth) {
-  return Object.entries(tools).filter(([, tool]) => allowed(auth, tool)).map(([name, tool]) => ({
+  return Object.entries(tools).filter(([name]) => visible(auth, name)).map(([name, tool]) => ({
     name,
     description: tool.description,
-    inputSchema: z.toJSONSchema(tool.input, { io: 'input', unrepresentable: 'any' }),
+    inputSchema: inputSchema(tool.input),
     annotations: { readOnlyHint: tool.access === 'read' }
   }))
+}
+
+function instructions(auth: ApiAuth) {
+  return INSTRUCTIONS.filter(line => !line.tool || visible(auth, line.tool)).map(line => line.text).join('\n')
 }
 
 export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) {
@@ -498,17 +556,17 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
         protocolVersion: PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {}, prompts: {} },
         serverInfo: { name: 'balise', version: '1.0.0' },
-        instructions: INSTRUCTIONS
+        instructions: instructions(auth)
       })
     }
     case 'ping':
       return result(id, {})
     case 'prompts/list':
-      return result(id, { prompts: Object.entries(prompts).map(([name, prompt]) => ({ name, description: prompt.description, arguments: prompt.arguments })) })
+      return result(id, { prompts: Object.entries(prompts).filter(([, prompt]) => visible(auth, prompt.tool)).map(([name, prompt]) => ({ name, description: prompt.description, arguments: prompt.arguments })) })
     case 'prompts/get': {
       const get = promptSchema.safeParse(params)
       const prompt = get.success && Object.hasOwn(prompts, get.data.name) ? prompts[get.data.name] : undefined
-      if (!get.success || !prompt) {
+      if (!get.success || !prompt || !visible(auth, prompt.tool)) {
         return failure(id, -32602, 'Unknown prompt')
       }
       const missing = prompt.arguments.find(argument => argument.required && !get.data.arguments[argument.name])

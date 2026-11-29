@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { and, asc, countDistinct, eq, gte, inArray, isNull, max, sql, sum } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import type { AgentAccess } from '#shared/schemas/agents'
+import type { AgentAccess, ToolProfile } from '#shared/schemas/agents'
 import type { HandoffInput } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
 import { activityLog, agents, agentUsage, apiTokens, members, notifications, projectMembers, projects, tasks, users } from '../db/schema'
@@ -34,6 +34,7 @@ export async function listAgents(db: Db, actorId: string, workspaceId: string) {
         id: agents.userId,
         name: agent.name,
         access: agents.access,
+        toolProfile: agents.toolProfile,
         allProjects: agents.allProjects,
         ownerId: agents.ownerId,
         ownerName: owner.name,
@@ -77,24 +78,24 @@ async function assertProjects(db: Db, workspaceId: string, actorId: string, role
 
 async function writeAccess(tx: Tx, workspaceId: string, agentId: string, access: AgentAccess, projectIds: string[] | null) {
   const role = roleFor(access)
-  await tx.update(agents).set({ access, allProjects: projectIds === null }).where(eq(agents.userId, agentId))
+  await tx.update(agents).set({ access, allProjects: projectIds === null }).where(and(eq(agents.workspaceId, workspaceId), eq(agents.userId, agentId)))
   await tx.update(members).set({ role }).where(and(eq(members.workspaceId, workspaceId), eq(members.userId, agentId)))
-  await tx.update(apiTokens).set({ scopes: scopesFor(access) }).where(eq(apiTokens.userId, agentId))
+  await tx.update(apiTokens).set({ scopes: scopesFor(access) }).where(and(eq(apiTokens.workspaceId, workspaceId), eq(apiTokens.userId, agentId)))
   await tx.delete(projectMembers).where(and(eq(projectMembers.workspaceId, workspaceId), eq(projectMembers.userId, agentId)))
   if (projectIds?.length) {
     await tx.insert(projectMembers).values(projectIds.map(projectId => ({ workspaceId, projectId, userId: agentId, role })))
   }
 }
 
-export async function createAgent(db: Db, actorId: string, workspaceId: string, input: { name: string, access: AgentAccess, projectIds: string[] | null }) {
+export async function createAgent(db: Db, actorId: string, workspaceId: string, input: { name: string, access: AgentAccess, toolProfile?: ToolProfile, projectIds: string[] | null }) {
   const role = await requireRole(db, workspaceId, actorId, 'member')
   const projectIds = input.projectIds && await assertProjects(db, workspaceId, actorId, role, input.projectIds)
   return db.transaction(async (tx) => {
     const [user] = await tx.insert(users).values({ email: agentEmail(input.name), name: input.name, passwordHash: '' }).returning({ id: users.id })
     await tx.insert(members).values({ workspaceId, userId: user!.id, role: roleFor(input.access) })
-    await tx.insert(agents).values({ userId: user!.id, workspaceId, ownerId: actorId })
+    await tx.insert(agents).values({ userId: user!.id, workspaceId, ownerId: actorId, toolProfile: input.toolProfile })
     await writeAccess(tx, workspaceId, user!.id, input.access, projectIds)
-    const token = await issueApiToken(tx, { workspaceId, userId: user!.id, name: input.name, scopes: scopesFor(input.access) })
+    const token = await issueApiToken(tx, { workspaceId, userId: user!.id, name: input.name, scopes: scopesFor(input.access), toolProfile: input.toolProfile })
     await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: user!.id, action: 'created', data: { name: input.name } })
     return { id: user!.id, name: input.name, access: input.access, projectIds, token: token.token }
   })
@@ -104,7 +105,7 @@ export async function createAgent(db: Db, actorId: string, workspaceId: string, 
 async function requireAgentManager(db: Db, actorId: string, workspaceId: string, agentId: string) {
   const role = await requireRole(db, workspaceId, actorId, 'viewer')
   const [agent] = await db
-    .select({ ownerId: agents.ownerId, name: users.name, access: agents.access, allProjects: agents.allProjects })
+    .select({ ownerId: agents.ownerId, name: users.name, access: agents.access, toolProfile: agents.toolProfile, allProjects: agents.allProjects })
     .from(agents)
     .innerJoin(users, eq(users.id, agents.userId))
     .where(and(eq(agents.workspaceId, workspaceId), eq(agents.userId, agentId), isNull(users.disabledAt)))
@@ -117,12 +118,16 @@ async function requireAgentManager(db: Db, actorId: string, workspaceId: string,
   return { role, agent }
 }
 
-export async function updateAgent(db: Db, actorId: string, workspaceId: string, agentId: string, input: { name?: string, access?: AgentAccess, projectIds?: string[] | null }) {
+export async function updateAgent(db: Db, actorId: string, workspaceId: string, agentId: string, input: { name?: string, access?: AgentAccess, toolProfile?: ToolProfile, projectIds?: string[] | null }) {
   const { role, agent } = await requireAgentManager(db, actorId, workspaceId, agentId)
   const projectIds = input.projectIds && await assertProjects(db, workspaceId, actorId, role, input.projectIds)
   await db.transaction(async (tx) => {
     if (input.name) {
       await tx.update(users).set({ name: input.name }).where(eq(users.id, agentId))
+    }
+    if (input.toolProfile) {
+      await tx.update(agents).set({ toolProfile: input.toolProfile }).where(and(eq(agents.workspaceId, workspaceId), eq(agents.userId, agentId)))
+      await tx.update(apiTokens).set({ toolProfile: input.toolProfile }).where(and(eq(apiTokens.workspaceId, workspaceId), eq(apiTokens.userId, agentId)))
     }
     if (input.access || input.projectIds !== undefined) {
       const current = input.projectIds === undefined && !agent.allProjects
@@ -139,7 +144,7 @@ export async function regenerateAgentToken(db: Db, actorId: string, workspaceId:
   const { agent } = await requireAgentManager(db, actorId, workspaceId, agentId)
   return db.transaction(async (tx) => {
     await tx.delete(apiTokens).where(eq(apiTokens.userId, agentId))
-    const token = await issueApiToken(tx, { workspaceId, userId: agentId, name: agent.name, scopes: scopesFor(agent.access) })
+    const token = await issueApiToken(tx, { workspaceId, userId: agentId, name: agent.name, scopes: scopesFor(agent.access), toolProfile: agent.toolProfile })
     await logActivity(tx, { workspaceId, actorId, entityType: 'agent', entityId: agentId, action: 'token_regenerated', data: { name: agent.name } })
     return { token: token.token }
   })

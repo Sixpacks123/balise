@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { agentAccesses, createAgentSchema, type AgentAccess, type CreateAgentInput } from '#shared/schemas/agents'
+import { agentAccesses, createAgentSchema, toolProfiles, type AgentAccess, type CreateAgentInput, type ToolProfile } from '#shared/schemas/agents'
 import type { AgentItem } from '~/composables/useAgents'
 
 const { current } = useWorkspaces()
@@ -11,8 +11,9 @@ const { projects } = useProjects()
 const { run } = useToastAction()
 const { t, locale } = useI18n()
 
-const state = reactive<{ name: string, access: AgentAccess, projectIds: string[] }>({ name: '', access: 'contribute', projectIds: [] })
+const state = reactive<{ name: string, access: AgentAccess, toolProfile: ToolProfile, projectIds: string[] }>({ name: '', access: 'contribute', toolProfile: 'full', projectIds: [] })
 const accessItems = computed(() => agentAccesses.map(access => ({ label: t(`settings.agents.access.${access}`), description: t(`settings.agents.accessHint.${access}`), value: access })))
+const profileItems = computed(() => toolProfiles.map(profile => ({ label: t(`settings.toolProfile.name.${profile}`), description: t(`settings.toolProfile.hint.${profile}`), value: profile })))
 const projectItems = computed(() => projects.value.map(project => ({ label: `${project.key} · ${project.name}`, value: project.id })))
 const projectKey = (id: string) => projects.value.find(project => project.id === id)?.key ?? '?'
 
@@ -32,6 +33,10 @@ function onSubmit(event: FormSubmitEvent<CreateAgentInput>) {
 
 function onAccess(agent: AgentItem, access: AgentAccess) {
   return run(() => update(agent.id, { access }))
+}
+
+function onToolProfile(agent: AgentItem, toolProfile: ToolProfile) {
+  return run(() => update(agent.id, { toolProfile }))
 }
 
 function onRegenerate(agent: AgentItem) {
@@ -62,6 +67,9 @@ function onRegenerate(agent: AgentItem) {
           </UFormField>
           <UFormField :label="t('settings.agents.accessLabel')" name="access">
             <USelect v-model="state.access" :items="accessItems" class="w-40" />
+          </UFormField>
+          <UFormField :label="t('settings.toolProfile.label')" name="toolProfile">
+            <USelect v-model="state.toolProfile" :items="profileItems" class="w-40" />
           </UFormField>
           <UFormField :label="t('settings.agents.projects')" :hint="t('settings.agents.allProjectsHint')" name="projectIds">
             <USelectMenu
@@ -126,6 +134,14 @@ function onRegenerate(agent: AgentItem) {
               :disabled="!canChange(agent)"
               class="w-36"
               @update:model-value="onAccess(agent, $event as AgentAccess)"
+            />
+            <USelect
+              :model-value="agent.toolProfile"
+              :items="profileItems"
+              :disabled="!canChange(agent)"
+              :aria-label="t('settings.toolProfile.label')"
+              class="w-36"
+              @update:model-value="onToolProfile(agent, $event as ToolProfile)"
             />
             <template v-if="canChange(agent)">
               <UButton

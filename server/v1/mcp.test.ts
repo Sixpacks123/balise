@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import type { ToolProfile } from '#shared/schemas/agents'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import type { ApiAuth } from '../services/tokens'
-import { handleMcpMessage } from './mcp'
+import { handleMcpMessage, listTools } from './mcp'
 import { createProject } from './operations'
 
 const db = useTestDb()
 
-async function setup(scopes: ApiAuth['scopes'] = ['read', 'write']) {
+async function setup(scopes: ApiAuth['scopes'] = ['read', 'write'], toolProfile: ToolProfile = 'full') {
   const owner = await createTestUser(db)
   const workspace = await createTestWorkspace(db, owner.id)
-  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes, agent: null }
+  const auth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes, agent: null, toolProfile }
   await createProject(db, auth, { key: 'BAL', name: 'Balise', description: '', kind: 'development' })
   return auth
 }
@@ -89,5 +90,43 @@ describe('mcp', () => {
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { arguments: {} } })).toMatchObject({ id: 4, error: { code: -32602 } })
     expect(await handleMcpMessage(db, auth, { id: 5, method: 'ping' })).toMatchObject({ id: null, error: { code: -32600 } })
     expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 6, method: 'ping' })).toEqual({ jsonrpc: '2.0', id: 6, result: {} })
+  })
+
+  it('offers only the tools, instructions and prompts of the token profile', async () => {
+    const auth = await setup(['read', 'write'], 'developer')
+
+    expect(listTools(auth).map(tool => tool.name)).toEqual([
+      'whoami', 'list_projects', 'search_tasks', 'get_task', 'get_task_context', 'list_my_merge_requests', 'create_task', 'update_task',
+      'link_tasks', 'start_task', 'submit_task', 'comment_task'
+    ])
+    expect(await call(auth, 'get_roadmap', { key: 'BAL' })).toMatchObject({ result: { isError: true, content: [{ text: 'get_roadmap is not in the developer tool profile of this token: create a token with another tool profile' }] } })
+    const init = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) as { result: { instructions: string } }
+    expect(init.result.instructions).toContain('start_task')
+    expect(init.result.instructions).toContain('search_tasks takes fields')
+    expect(init.result.instructions).toContain('get_task_context reads')
+    expect(init.result.instructions).not.toContain('list_risks')
+
+    const planning = { ...auth, toolProfile: 'planning' as const }
+    expect(listTools(planning)).toHaveLength(27)
+    const planningInit = await handleMcpMessage(db, planning, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) as { result: { instructions: string } }
+    expect(planningInit.result.instructions).not.toContain('get_task_context')
+    expect(planningInit.result.instructions).toContain('search_tasks takes fields and returns next for paging')
+    expect(listTools(planning).map(tool => tool.name)).toContain('create_release')
+    expect(await call(planning, 'start_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
+    expect(await call(planning, 'constructor')).toMatchObject({ result: { content: [{ text: 'Unknown tool constructor' }] } })
+    expect(await handleMcpMessage(db, planning, { jsonrpc: '2.0', id: 2, method: 'prompts/list' })).toEqual({ jsonrpc: '2.0', id: 2, result: { prompts: [expect.objectContaining({ name: 'next_task' })] } })
+    expect(await handleMcpMessage(db, planning, { jsonrpc: '2.0', id: 3, method: 'prompts/get', params: { name: 'work_on_task', arguments: { ref: 'BAL-1' } } })).toMatchObject({ error: { code: -32602 } })
+
+    expect(listTools({ ...auth, toolProfile: undefined })).toHaveLength(listTools({ ...auth, toolProfile: 'full' }).length)
+  })
+
+  it('describes string formats without their long patterns', async () => {
+    const auth = await setup()
+    const schema = JSON.stringify(listTools(auth).find(tool => tool.name === 'create_task')!.inputSchema)
+
+    expect(schema).toContain('"format":"email"')
+    expect(schema).toContain('"format":"date"')
+    expect(schema).not.toContain('$schema')
+    expect(schema).not.toContain('[A-Za-z]{2,}')
   })
 })

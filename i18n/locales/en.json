@@ -1153,6 +1153,19 @@
         "pending": "Pending",
         "failed": "Failed"
       }
+    },
+    "toolProfile": {
+      "label": "MCP tools",
+      "name": {
+        "full": "All",
+        "developer": "Developer",
+        "planning": "Planning"
+      },
+      "hint": {
+        "full": "Every tool the access allows.",
+        "developer": "About ten tools to code a task: search, read, take, update, comment and hand it back.",
+        "planning": "Tasks, roadmap, milestones, cycles, releases, epics, risks and decisions."
+      }
     }
   },
   "roadmap": {

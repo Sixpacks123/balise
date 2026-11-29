@@ -1153,6 +1153,19 @@
         "pending": "En attente",
         "failed": "Échec"
       }
+    },
+    "toolProfile": {
+      "label": "Outils MCP",
+      "name": {
+        "full": "Tous",
+        "developer": "Développeur",
+        "planning": "Planification"
+      },
+      "hint": {
+        "full": "Tous les outils que l'accès permet.",
+        "developer": "Une dizaine d'outils pour coder une tâche : chercher, lire, prendre, modifier, commenter et rendre.",
+        "planning": "Tâches, roadmap, jalons, cycles, releases, epics, risques et décisions."
+      }
     }
   },
   "roadmap": {
