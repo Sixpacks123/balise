@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, max } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
-import { fieldValueSchema, type CreateFieldInput, type UpdateFieldInput } from '#shared/schemas/fields'
+import { fieldValueSchema, type NewField, type UpdateFieldInput } from '#shared/schemas/fields'
 import type { FieldValue, FieldValues } from '#shared/schemas/tasks'
 import type { Db, Tx } from '../db'
 import { customFields, projects, taskFieldValues } from '../db/schema'
@@ -87,6 +87,16 @@ export async function parseFieldValues(db: Db | Tx, workspaceId: string, project
   return parsed
 }
 
+/** The values that still hold, such as a member who kept access to the project; the others are left out. */
+export async function validFieldValues(db: Db | Tx, workspaceId: string, projectId: string, values: FieldValues) {
+  const kept: FieldValues = {}
+  for (const [fieldId, value] of Object.entries(values)) {
+    const parsed = await parseFieldValues(db, workspaceId, projectId, { [fieldId]: value }).catch(() => null)
+    Object.assign(kept, parsed)
+  }
+  return kept
+}
+
 /** Writes parsed values: null deletes the value. */
 export async function writeFieldValues(tx: Tx, workspaceId: string, taskId: string, values: Record<string, FieldValue | null>) {
   for (const [fieldId, value] of Object.entries(values)) {
@@ -133,11 +143,10 @@ async function logFieldChange(tx: Tx, actorId: string, workspaceId: string, proj
   await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: projectId, action: 'updated', data: { key: project!.key, fields: ['customFields'], ...data } })
 }
 
-export async function createField(db: Db, actorId: string, workspaceId: string, projectId: string, input: CreateFieldInput) {
+export async function createField(db: Db, actorId: string, workspaceId: string, projectId: string, input: NewField) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'admin')
   await assertUniqueName(db, workspaceId, projectId, input.name)
-  const options = (input.options ?? []).map(option => ({ ...option, color: option.color ?? 'neutral' }))
-  assertOptions(input.type, options)
+  assertOptions(input.type, input.options)
   return db.transaction(async (tx) => {
     const [last] = await tx
       .select({ position: max(customFields.position) })
@@ -145,7 +154,7 @@ export async function createField(db: Db, actorId: string, workspaceId: string, 
       .where(and(eq(customFields.workspaceId, workspaceId), eq(customFields.projectId, projectId)))
     const [row] = await tx
       .insert(customFields)
-      .values({ workspaceId, projectId, name: input.name, type: input.type, options, position: (last?.position ?? -1) + 1 })
+      .values({ workspaceId, projectId, name: input.name, type: input.type, options: input.options, position: (last?.position ?? -1) + 1 })
       .returning(columns)
     await logFieldChange(tx, actorId, workspaceId, projectId, { change: 'field_created', name: input.name })
     return row!

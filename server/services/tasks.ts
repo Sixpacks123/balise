@@ -9,7 +9,7 @@ import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireRead
 import { logActivity } from './activity'
 import { latestApprovals, restartApproval } from './approvals'
 import { assertLabels } from './labels'
-import { parseFieldValues, valuesOf, writeFieldValues } from './fields'
+import { parseFieldValues, validFieldValues, valuesOf, writeFieldValues } from './fields'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
 import { requireModule } from './projects'
 
@@ -370,7 +370,7 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceI
     milestoneId: task.milestoneId,
     cycleId: null,
     releaseIds: [],
-    fields: task.fields
+    fields: await validFieldValues(tx, workspaceId, task.projectId, task.fields)
   })
 }
 

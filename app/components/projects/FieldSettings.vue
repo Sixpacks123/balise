@@ -47,12 +47,13 @@ function setOptions(field: CustomFieldItem, options: FieldOption[]) {
   return run(() => update(field.id, { options }))
 }
 
-function addOption(field: CustomFieldItem, event: Event) {
+async function addOption(field: CustomFieldItem, event: Event) {
   const input = event.target as HTMLInputElement
   const label = input.value.trim()
   if (!label) return
-  input.value = ''
-  setOptions(field, [...field.options, { id: newOptionId(), label, color: 'neutral' }])
+  if (await setOptions(field, [...field.options, { id: newOptionId(), label, color: 'neutral' }])) {
+    input.value = ''
+  }
 }
 
 const newName = ref('')
@@ -71,8 +72,9 @@ const removing = ref<CustomFieldItem>()
 async function confirmRemove() {
   const field = removing.value
   if (!field) return
-  await run(() => remove(field.id))
-  removing.value = undefined
+  if (await run(() => remove(field.id))) {
+    removing.value = undefined
+  }
 }
 </script>
 

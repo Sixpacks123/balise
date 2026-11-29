@@ -2,7 +2,7 @@
 import { h, resolveComponent, type VNodeChild } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 import type { BulkTaskChanges, FieldValue } from '#shared/schemas/tasks'
-import { emptyTableLayout } from '#shared/schemas/layouts'
+import { columnWidth, emptyTableLayout } from '#shared/schemas/layouts'
 import type { TableColumn } from '@nuxt/ui'
 
 const props = defineProps<{
@@ -200,8 +200,6 @@ const { layout, save: saveLayout } = useTableLayout(() => props.layoutOf)
 /** Default widths, custom fields included; the title takes the space left. */
 const defaultWidths: Record<string, number> = { ref: 96, status: 150, priority: 120, assignee: 180, labels: 200, dueDate: 130 }
 const fieldWidth = 180
-const minWidth = 48
-const maxWidth = 1200
 const fixedColumns = ['title']
 
 function columnId(column: TableColumn<TaskItem>) {
@@ -246,8 +244,8 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
       ...column,
       id,
       size: defaultWidths[id] ?? fieldWidth,
-      minSize: minWidth,
-      maxSize: maxWidth,
+      minSize: columnWidth.min,
+      maxSize: columnWidth.max,
       header: context => h('div', { class: 'flex items-center' }, [
         typeof header === 'function' ? header(context) : header,
         resizeHandle(context.header)
@@ -280,7 +278,7 @@ const saveWidths = useDebounceFn((widths: Record<string, number>) => saveLayout(
 
 function setSizing(widths: Record<string, number> | undefined = {}) {
   sizing.value = widths
-  const rounded = Object.entries(widths).map(([id, width]) => [id, Math.min(maxWidth, Math.max(minWidth, Math.round(width)))])
+  const rounded = Object.entries(widths).map(([id, width]) => [id, Math.min(columnWidth.max, Math.max(columnWidth.min, Math.round(width)))])
   saveWidths(Object.fromEntries(rounded)).catch(showError)
 }
 

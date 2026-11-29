@@ -1,3 +1,4 @@
+import { createFieldSchema } from '#shared/schemas/fields'
 import { inflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
@@ -76,7 +77,7 @@ describe('exports', () => {
 
   it('adds the custom fields of the project as columns', async () => {
     const { owner, workspace, project } = await setup()
-    const size = await createField(db, owner.id, workspace.id, project.id, { name: 'Size', type: 'select', options: [{ id: 'm', label: 'Medium' }] })
+    const size = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Size', type: 'select', options: [{ id: 'm', label: 'Medium' }] }))
     const [task] = await listTasks(db, owner.id, workspace.id, { projectId: project.id, status: ['done'], limit: 1 })
     await updateTask(db, owner.id, workspace.id, task!.id, { fields: { [size.id]: 'm' } })
 

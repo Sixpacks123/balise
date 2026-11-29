@@ -1,3 +1,4 @@
+import { createFieldSchema } from '#shared/schemas/fields'
 import { describe, expect, it } from 'vitest'
 import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
@@ -135,9 +136,9 @@ describe('api v1', () => {
   it('reads and writes custom fields by name, option label and email', async () => {
     const { owner, workspace, auth } = await setup()
     const [project] = await listWorkspaceProjects(db, owner.id, workspace.id)
-    await createField(db, owner.id, workspace.id, project!.id, { name: 'Client', type: 'text' })
-    await createField(db, owner.id, workspace.id, project!.id, { name: 'Env', type: 'multi_select', options: [{ id: 'p', label: 'Prod' }, { id: 's', label: 'Staging' }] })
-    await createField(db, owner.id, workspace.id, project!.id, { name: 'Owner', type: 'member' })
+    await createField(db, owner.id, workspace.id, project!.id, createFieldSchema.parse({ name: 'Client', type: 'text' }))
+    await createField(db, owner.id, workspace.id, project!.id, createFieldSchema.parse({ name: 'Env', type: 'multi_select', options: [{ id: 'p', label: 'Prod' }, { id: 's', label: 'Staging' }] }))
+    await createField(db, owner.id, workspace.id, project!.id, createFieldSchema.parse({ name: 'Owner', type: 'member' }))
 
     const created = await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Fields', fields: { client: 'Acme', env: ['prod'], owner: 'me' } }))
     expect(created.fields).toEqual({ Client: 'Acme', Env: ['Prod'], Owner: owner.email })

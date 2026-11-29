@@ -52,4 +52,5 @@ export function fieldValueSchema(field: { type: CustomFieldType, options: FieldO
 }
 
 export type CreateFieldInput = z.input<typeof createFieldSchema>
+export type NewField = z.output<typeof createFieldSchema>
 export type UpdateFieldInput = z.output<typeof updateFieldSchema>

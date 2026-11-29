@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { updateFieldSchema } from '#shared/schemas/fields'
+import { createFieldSchema, updateFieldSchema } from '#shared/schemas/fields'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { createField, deleteField, listFields, updateField } from './fields'
+import { removeMember } from './members'
 import { createProject, listProjects } from './projects'
 import { createTask, getTask, listTasks, updateTask } from './tasks'
 
@@ -20,9 +21,9 @@ async function setup() {
 describe('custom fields', () => {
   it('stores values checked against the type of each field', async () => {
     const { owner, workspace, project } = await setup()
-    const points = await createField(db, owner.id, workspace.id, project.id, { name: 'Points', type: 'number' })
-    const link = await createField(db, owner.id, workspace.id, project.id, { name: 'Ticket', type: 'url' })
-    const done = await createField(db, owner.id, workspace.id, project.id, { name: 'Tested', type: 'checkbox' })
+    const points = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Points', type: 'number' }))
+    const link = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Ticket', type: 'url' }))
+    const done = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Tested', type: 'checkbox' }))
 
     const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Task', fields: { [points.id]: 3 } })
     expect(task.fields).toEqual({ [points.id]: 3 })
@@ -37,8 +38,8 @@ describe('custom fields', () => {
   it('refuses a field of another project and a member without access', async () => {
     const { owner, workspace, project } = await setup()
     const other = await createProject(db, owner.id, workspace.id, { key: 'OT', name: 'Other', description: '' })
-    const foreign = await createField(db, owner.id, workspace.id, other.id, { name: 'Client', type: 'text' })
-    const reviewer = await createField(db, owner.id, workspace.id, project.id, { name: 'Reviewer', type: 'member' })
+    const foreign = await createField(db, owner.id, workspace.id, other.id, createFieldSchema.parse({ name: 'Client', type: 'text' }))
+    const reviewer = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Reviewer', type: 'member' }))
     const outsider = await createTestUser(db)
     const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Task' })
 
@@ -49,8 +50,8 @@ describe('custom fields', () => {
 
   it('clears a removed option from tasks, and the values of a deleted field', async () => {
     const { owner, workspace, project } = await setup()
-    const env = await createField(db, owner.id, workspace.id, project.id, { name: 'Env', type: 'multi_select', options: [{ id: 'prod', label: 'Prod' }, { id: 'dev', label: 'Dev' }] })
-    const size = await createField(db, owner.id, workspace.id, project.id, { name: 'Size', type: 'select', options: [{ id: 's', label: 'S' }] })
+    const env = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Env', type: 'multi_select', options: [{ id: 'prod', label: 'Prod' }, { id: 'dev', label: 'Dev' }] }))
+    const size = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Size', type: 'select', options: [{ id: 's', label: 'S' }] }))
     const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Task', fields: { [env.id]: ['prod', 'dev'], [size.id]: 's' } })
     await expect(updateTask(db, owner.id, workspace.id, task.id, { fields: { [size.id]: 'xl' } })).rejects.toMatchObject({ status: 400 })
 
@@ -67,11 +68,11 @@ describe('custom fields', () => {
     const { owner, workspace, project } = await setup()
     const member = await addTestMember(db, workspace.id, 'member')
     const other = await createTestWorkspace(db, owner.id)
-    const field = await createField(db, owner.id, workspace.id, project.id, { name: 'Client', type: 'text' })
+    const field = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Client', type: 'text' }))
 
-    await expect(createField(db, owner.id, workspace.id, project.id, { name: 'client', type: 'text' })).rejects.toMatchObject({ status: 409 })
-    await expect(createField(db, owner.id, workspace.id, project.id, { name: 'Bad', type: 'text', options: [{ id: 'a', label: 'A' }] })).rejects.toMatchObject({ status: 400 })
-    await expect(createField(db, member.id, workspace.id, project.id, { name: 'Mine', type: 'text' })).rejects.toMatchObject({ status: 403 })
+    await expect(createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'client', type: 'text' }))).rejects.toMatchObject({ status: 409 })
+    await expect(createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Bad', type: 'text', options: [{ id: 'a', label: 'A' }] }))).rejects.toMatchObject({ status: 400 })
+    await expect(createField(db, member.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Mine', type: 'text' }))).rejects.toMatchObject({ status: 403 })
     await expect(deleteField(db, owner.id, other.id, project.id, field.id)).rejects.toMatchObject({ status: 404 })
     expect(await listFields(db, member.id, workspace.id, project.id)).toHaveLength(1)
 
@@ -81,13 +82,17 @@ describe('custom fields', () => {
 
   it('copies the values to the next occurrence of a recurring task', async () => {
     const { owner, workspace, project } = await setup()
-    const client = await createField(db, owner.id, workspace.id, project.id, { name: 'Client', type: 'text' })
-    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Monthly report', dueDate: '2026-12-01', recurrence: 'monthly', fields: { [client.id]: 'Acme' } })
+    const client = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Client', type: 'text' }))
+    const reviewer = await createField(db, owner.id, workspace.id, project.id, createFieldSchema.parse({ name: 'Reviewer', type: 'member' }))
+    const member = await addTestMember(db, workspace.id, 'member')
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Monthly report', dueDate: '2026-12-01', recurrence: 'monthly', fields: { [client.id]: 'Acme', [reviewer.id]: member.id } })
+    await removeMember(db, owner.id, workspace.id, member.id)
 
     await updateTask(db, owner.id, workspace.id, task.id, { status: 'done' })
 
     const next = (await listTasks(db, owner.id, workspace.id, { projectId: project.id, limit: 10 })).find(item => item.id !== task.id)
-    expect(next).toMatchObject({ status: 'todo', fields: { [client.id]: 'Acme' } })
+    expect(next).toMatchObject({ status: 'todo' })
+    expect(next!.fields).toEqual({ [client.id]: 'Acme' })
   })
 
   it('refuses an update with nothing to change', () => {
