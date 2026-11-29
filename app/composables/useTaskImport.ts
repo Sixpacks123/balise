@@ -6,14 +6,17 @@ export type ImportPreview = InternalApi['/api/workspaces/:workspaceId/projects/:
 /** Import of tasks from a file into a project, for its admins. The new tasks reach the lists by the real-time events. */
 export function useTaskImport(projectId: MaybeRefOrGetter<string>) {
   const { base } = useWorkspaceApi()
-  const url = computed(() => `${base.value}/projects/${toValue(projectId)}`)
+  let latest = 0
 
-  function preview(input: TaskImportInput) {
-    return $fetch<ImportPreview>(`${url.value}/import-preview`, { method: 'POST', body: input })
+  /** Null when a newer preview was asked in the meantime. */
+  async function preview(input: TaskImportInput): Promise<ImportPreview | null> {
+    const call = ++latest
+    const result = await $fetch(`${base.value}/projects/${toValue(projectId)}/import-preview`, { method: 'POST', body: input })
+    return call === latest ? result : null
   }
 
   function run(input: TaskImportInput) {
-    return $fetch(`${url.value}/import`, { method: 'POST', body: input })
+    return $fetch(`${base.value}/projects/${toValue(projectId)}/import`, { method: 'POST', body: input })
   }
 
   return { preview, run }

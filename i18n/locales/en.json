@@ -1212,7 +1212,7 @@
   },
   "taskImport": {
     "title": "Import tasks",
-    "description": "Create tasks in this project from a CSV file, or from an export of Jira, Plane or Trello. Labels are created when missing, assignees are found by email.",
+    "description": "Create tasks in this project from a CSV file, or from an export of Jira, Plane or Trello. Labels are created when missing, assignees are found by email or name.",
     "source": "Source",
     "sources": {
       "csv": "CSV file",
@@ -1222,7 +1222,7 @@
     },
     "template": "Download the CSV template",
     "file": "Drop the file here",
-    "fileHelp": "Up to 2,000 tasks. Nothing is created before you import.",
+    "fileHelp": "A UTF-8 file of up to {max} tasks. Nothing is created before you import.",
     "notImported": "Not imported",
     "statusOf": "Status “{value}”",
     "priorityOf": "Priority “{value}”",
@@ -1230,18 +1230,19 @@
       "tasks": "No task to import | {count} task to import | {count} tasks to import",
       "skipped": "{count} row with errors will be skipped | {count} rows with errors will be skipped",
       "ignored": "{count} archived card will be ignored | {count} archived cards will be ignored",
-      "newLabels": "New labels: {labels}"
+      "newLabels": "New labels: {labels}",
+      "gitlabIssues": "{count} GitLab issue will be created | {count} GitLab issues will be created"
     },
     "row": "Row",
     "firstRows": "First {count} rows shown, those with a problem first.",
     "issues": {
       "title": "Problems",
       "missingTitle": "No title",
-      "titleTooLong": "Title over 300 characters",
-      "descriptionTooLong": "Description over 20,000 characters",
+      "invalidTitle": "Title over 300 characters",
+      "invalidDescription": "Description over 20,000 characters",
       "unknownAssignee": "Assignee not found, left unassigned",
       "invalidDueDate": "Due date not recognized, ignored",
-      "labelTooLong": "Label over 50 characters, ignored",
+      "invalidLabel": "Label over 50 characters, ignored",
       "tooManyLabels": "Over 20 labels, the first 20 are kept"
     },
     "import": "Import | Import {count} task | Import {count} tasks",

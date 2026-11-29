@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import { importFields, importSources, type ImportField, type ImportSource } from '#shared/schemas/imports'
+import { importFields, importMaxTasks, importSources, type ImportField, type ImportSource } from '#shared/schemas/imports'
 import { taskPriorities, taskStatuses, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
 
 type Row = ImportPreview['rows'][number]
 
 const props = defineProps<{ projectId: string }>()
 
-const { t } = useI18n()
+const { t, d, n, locale } = useI18n()
 const { run, busy } = useToastAction()
 const { preview, run: runImport } = useTaskImport(() => props.projectId)
 
@@ -27,7 +27,9 @@ const input = () => ({ source: source.value, content: content.value, columns: co
 
 function refresh() {
   return run(async () => {
-    result.value = content.value ? await preview(input()) : null
+    if (!content.value) return
+    const next = await preview(input())
+    if (next) result.value = next
   })
 }
 
@@ -55,13 +57,13 @@ function setPriority(value: string, priority: TaskPriority) {
   refresh()
 }
 
-const hasIssue = (row: Row) => row.errors.length > 0 || row.warnings.length > 0
-const importable = computed(() => result.value?.rows.filter(row => !row.errors.length).length ?? 0)
-const skipped = computed(() => (result.value?.rows.length ?? 0) - importable.value)
-const shownRows = computed(() => {
-  const rows = result.value?.rows ?? []
-  return [...rows.filter(hasIssue), ...rows.filter(row => !hasIssue(row))].slice(0, 100)
-})
+const importable = computed(() => result.value?.counts.importable ?? 0)
+const skipped = computed(() => result.value ? result.value.counts.rows - importable.value : 0)
+const newLabels = computed(() => new Intl.ListFormat(locale.value).format(result.value?.newLabels ?? []))
+
+function formatDate(value: string) {
+  return d(new Date(`${value}T00:00:00`), { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
 const tableColumns = computed<TableColumn<Row>[]>(() => [
   { accessorKey: 'row', header: t('taskImport.row') },
@@ -101,7 +103,7 @@ async function submit() {
     <UFileUpload
       v-model="file"
       :label="t('taskImport.file')"
-      :description="t('taskImport.fileHelp')"
+      :description="t('taskImport.fileHelp', { max: n(importMaxTasks) })"
       :accept="source === 'trello' ? '.json' : '.csv'"
       layout="list"
       class="w-full"
@@ -145,15 +147,21 @@ async function submit() {
         <li v-if="skipped" class="text-error">
           {{ t('taskImport.summary.skipped', { count: skipped }, skipped) }}
         </li>
-        <li v-if="result.ignored" class="text-muted">
-          {{ t('taskImport.summary.ignored', { count: result.ignored }, result.ignored) }}
+        <li v-if="result.counts.ignored" class="text-muted">
+          {{ t('taskImport.summary.ignored', { count: result.counts.ignored }, result.counts.ignored) }}
         </li>
         <li v-if="result.newLabels.length" class="text-muted">
-          {{ t('taskImport.summary.newLabels', { labels: result.newLabels.join(', ') }) }}
+          {{ t('taskImport.summary.newLabels', { labels: newLabels }) }}
+        </li>
+        <li v-if="result.counts.gitlabIssues" class="text-muted">
+          {{ t('taskImport.summary.gitlabIssues', { count: result.counts.gitlabIssues }, result.counts.gitlabIssues) }}
         </li>
       </ul>
 
-      <UTable :data="shownRows" :columns="tableColumns" class="max-h-96">
+      <UTable :data="result.rows" :columns="tableColumns" class="max-h-96">
+        <template #dueDate-cell="{ row }">
+          {{ row.original.dueDate ? formatDate(row.original.dueDate) : '' }}
+        </template>
         <template #status-cell="{ row }">
           {{ t(`tasks.status.${row.original.status}`) }}
         </template>
@@ -176,8 +184,8 @@ async function submit() {
           </div>
         </template>
       </UTable>
-      <p v-if="result.rows.length > shownRows.length" class="text-sm text-muted">
-        {{ t('taskImport.firstRows', { count: shownRows.length }) }}
+      <p v-if="result.counts.rows > result.rows.length" class="text-sm text-muted">
+        {{ t('taskImport.firstRows', { count: result.rows.length }) }}
       </p>
 
       <UButton

@@ -483,10 +483,16 @@ async function createIssueFor(db: Db, client: GitlabClient, link: GitlabLink, ta
 }
 
 /** Called in the transaction that creates a task in Balise: its issue is created by the push job. */
-export async function queueIssueCreation(tx: Tx, workspaceId: string, projectId: string, taskId: string) {
-  const [link] = await tx.select({ id: gitlabLinks.id }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId), eq(gitlabLinks.mode, 'two_way')))
+/** The GitLab link of a project synced both ways, which gives an issue to each new task. */
+export async function findTwoWayLink(db: Db | Tx, workspaceId: string, projectId: string) {
+  const [link] = await db.select({ id: gitlabLinks.id }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId), eq(gitlabLinks.mode, 'two_way')))
+  return link ?? null
+}
+
+export async function queueIssueCreation(tx: Tx, workspaceId: string, projectId: string, taskIds: string[]) {
+  const link = taskIds.length ? await findTwoWayLink(tx, workspaceId, projectId) : null
   if (link) {
-    await tx.insert(gitlabIssueQueue).values({ workspaceId, linkId: link.id, taskId })
+    await tx.insert(gitlabIssueQueue).values(taskIds.map(taskId => ({ workspaceId, linkId: link.id, taskId })))
     await notifyPush(tx)
   }
 }

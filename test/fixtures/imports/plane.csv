@@ -1,4 +1,4 @@
 ID,Project,Name,Description,State,Priority,Start Date,Target Date,Assignee,Labels,Cycle Name,Created At
-WEB-1,Website,Pricing page,Compare the three plans,Backlog,urgent,,2026-12-01,,"marketing, web",,2026-11-02 09:14:00
+WEB-1,Website,Pricing page,Compare the three plans,Backlog,urgent,,2026-12-01,Jane Doe,"marketing, web",,2026-11-02 09:14:00
 WEB-2,Website,Newsletter form,,Done,none,,,,web,,2026-11-03 10:00:00
 WEB-3,Website,,No name,Todo,low,,,,,,2026-11-04 10:00:00

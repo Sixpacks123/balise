@@ -138,7 +138,7 @@ Proposé le 2026-11-28, validé par Aubin : ce qui manque à un chef de projet q
 - **Page Projets enrichie** (#129) : santé, avancement, prochaine échéance et retard de chaque projet, plutôt qu'une vue portefeuille séparée.
 - **Risques et décisions** (#130) : registre simple par projet, action de réduction transformable en tâche. Fait (PR #169) : registre des risques (criticité probabilité × impact, revue, jalon ou release) et journal des décisions (tâches liées, remplacement), API v1 et MCP.
 - **Validation** (#131) : une tâche ou une release demande l'approbation de valideurs désignés, avec la trace de qui a validé.
-- **Import Jira, Trello, Plane et CSV** (#132) ⚠️ : l'import est hors périmètre dans CLAUDE.md, à mettre à jour avec l'issue. Fait (PR à venir) : import de fichiers CSV, Jira (CSV), Plane (CSV) et Trello (JSON) dans un projet existant, avec correspondance des colonnes et des valeurs, aperçu ligne par ligne et création en une transaction.
+- **Import Jira, Trello, Plane et CSV** (#132) : l'import sort du hors-périmètre de CLAUDE.md. Fait (PR à venir) : import de fichiers CSV, Jira (CSV), Plane (CSV) et Trello (JSON) dans un projet existant, avec correspondance des colonnes et des valeurs, aperçu ligne par ligne et création en une transaction.
 - **Prise en main** (#133) : projet exemple, checklist de démarrage, états vides guidants.
 
 Non retenu : budget (jours prévus contre consommés), jugé inutile par Aubin.

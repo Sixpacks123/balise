@@ -276,17 +276,21 @@ async function setReleases(tx: Tx, workspaceId: string, taskId: string, releaseI
 }
 
 /** Of several labels in the same scope, the last one given wins, like a scoped label in GitLab. */
+/** Keeps the last label of each scope, as GitLab does. */
+export function oneLabelPerScope<T extends { name: string }>(found: T[]) {
+  return found.filter((label, index) => {
+    const scope = labelScope(label.name)
+    return !scope || !found.slice(index + 1).some(other => labelScope(other.name) === scope)
+  })
+}
+
 async function exclusiveLabels(tx: Tx, workspaceId: string, labelIds: string[]) {
   const ids = [...new Set(labelIds)]
   if (ids.length < 2) {
     return ids
   }
   const rows = await tx.select({ id: labels.id, name: labels.name }).from(labels).where(and(eq(labels.workspaceId, workspaceId), inArray(labels.id, ids)))
-  const scopeOf = (id: string) => labelScope(rows.find(row => row.id === id)?.name ?? '')
-  return ids.filter((id, index) => {
-    const scope = scopeOf(id)
-    return !scope || !ids.slice(index + 1).some(other => scopeOf(other) === scope)
-  })
+  return oneLabelPerScope(ids.map(id => ({ id, name: rows.find(row => row.id === id)?.name ?? '' }))).map(label => label.id)
 }
 
 export async function setLabels(tx: Tx, workspaceId: string, taskId: string, labelIds: string[]) {
@@ -315,27 +319,32 @@ export async function createTask(db: Db, actorId: string, workspaceId: string, i
   })
 }
 
-/** createIssue: false for a task that comes from a GitLab issue. */
-export async function insertTask(tx: Tx, actorId: string | null, workspaceId: string, input: CreateTaskInput, { createIssue = true } = {}) {
+/** Takes the next `count` numbers of an open project: returns its key and the first of them. */
+export async function reserveTaskNumbers(tx: Tx, workspaceId: string, projectId: string, count: number) {
   const [project] = await tx
     .update(projects)
-    .set({ taskCounter: sql`${projects.taskCounter} + 1` })
-    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, input.projectId), isNull(projects.archivedAt)))
-    .returning({ key: projects.key, number: projects.taskCounter })
+    .set({ taskCounter: sql`${projects.taskCounter} + ${count}` })
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.id, projectId), isNull(projects.archivedAt)))
+    .returning({ key: projects.key, last: projects.taskCounter })
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
+  return { key: project.key, first: project.last - count + 1 }
+}
+
+/** createIssue: false for a task that comes from a GitLab issue. */
+export async function insertTask(tx: Tx, actorId: string | null, workspaceId: string, input: CreateTaskInput, { createIssue = true } = {}) {
+  const { key, first: number } = await reserveTaskNumbers(tx, workspaceId, input.projectId, 1)
   const { labelIds, releaseIds, ...fields } = input
   const [row] = await tx
     .insert(tasks)
-    .values({ ...fields, workspaceId, number: project.number, position: project.number, createdById: actorId })
+    .values({ ...fields, workspaceId, number, position: number, createdById: actorId })
     .returning({ id: tasks.id })
   await setLabels(tx, workspaceId, row!.id, labelIds)
   await setReleases(tx, workspaceId, row!.id, releaseIds)
-  const ref = `${project.key}-${project.number}`
-  await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row!.id, action: 'created', data: { ref, title: input.title } })
+  await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: row!.id, action: 'created', data: { ref: `${key}-${number}`, title: input.title } })
   if (createIssue) {
-    await queueIssueCreation(tx, workspaceId, input.projectId, row!.id)
+    await queueIssueCreation(tx, workspaceId, input.projectId, [row!.id])
   }
   return row!.id
 }
