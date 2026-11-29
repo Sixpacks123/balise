@@ -17,7 +17,7 @@ update_task to change status, assignee or labels, and comment_task to report pro
   { text: 'An agent works for the person given by whoami owner, and takes that person\'s tasks without force.' },
   { text: `To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
 Then call submit_task with what you did. Never merge: a person reviews the merge request.`, tool: 'start_task' },
-  { text: 'Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.' },
+  { text: 'Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.', tool: 'get_task_context' },
   { text: 'Results leave out empty fields: a missing field is null or empty.' },
   { text: 'Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.', tool: 'create_task' },
   { text: 'Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.', tool: 'list_epics' },

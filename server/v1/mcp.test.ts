@@ -80,6 +80,8 @@ describe('mcp', () => {
 
     const planning = { ...auth, toolProfile: 'planning' as const }
     expect(listTools(planning)).toHaveLength(27)
+    const planningInit = await handleMcpMessage(db, planning, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) as { result: { instructions: string } }
+    expect(planningInit.result.instructions).not.toContain('get_task_context')
     expect(listTools(planning).map(tool => tool.name)).toContain('create_release')
     expect(await call(planning, 'start_task', { ref: 'BAL-1' })).toMatchObject({ result: { isError: true } })
     expect(await call(planning, 'constructor')).toMatchObject({ result: { content: [{ text: 'Unknown tool constructor' }] } })
