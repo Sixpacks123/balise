@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1CreateRiskSchema, v1UpdateRiskFields, v1RegisterParamsSchema, v1CreateDecisionSchema, v1UpdateDecisionFields, v1RequestApprovalSchema, v1DecideApprovalSchema, v1RetroCardSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -19,6 +19,7 @@ Save tokens: get_task_context reads a task with all it needs in one call; search
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
+The retrospective of a cycle (get_retro, add_retro_card) holds cards in three columns: good, improve and action.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -189,6 +190,18 @@ const tools: Record<string, Tool> = {
     input: v1UpdateEpicFields.extend(v1EpicParamsSchema.shape),
     access: 'manage',
     run: (db, a, { key, epic, ...args }: z.output<typeof v1UpdateEpicFields> & { key: string, epic: string }) => ops.updateEpic(db, a, key, epic, args)
+  },
+  get_retro: {
+    description: 'Retrospective of a cycle: cards in the columns good, improve and action, with votes and the task made from each action, and the actions of the previous retrospective with the status of their task.',
+    input: v1PlanningParamsSchema,
+    access: 'read',
+    run: (db, a, { key, name }: { key: string, name: string }) => ops.getRetro(db, a, key, name)
+  },
+  add_retro_card: {
+    description: 'Add a card to the retrospective of a cycle.',
+    input: v1RetroCardSchema.extend(v1PlanningParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { key, name, ...args }: z.output<typeof v1RetroCardSchema> & { key: string, name: string }) => ops.addRetroCard(db, a, key, name, args)
   },
   list_risks: {
     description: 'Risk register of a project: probability, impact, criticality, status, owner, mitigation and its task.',

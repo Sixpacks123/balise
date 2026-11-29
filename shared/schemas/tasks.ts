@@ -30,7 +30,9 @@ export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
 
-const title = z.string().trim().min(1).max(300)
+export const taskTitleMax = 300
+
+const title = z.string().trim().min(1).max(taskTitleMax)
 const description = z.string().max(20000)
 const dueDate = z.iso.date().nullable()
 

@@ -6,7 +6,7 @@ import { createLabel } from './labels'
 import { createProject } from './projects'
 import { nextDueDate } from '#shared/schemas/tasks'
 import { createMilestone } from './planning'
-import { createTask, deleteTask, deleteTasks, getTaskByRef, listTasks, updateTask, updateTasks } from './tasks'
+import { createTask, deleteTask, deleteTasks, getTaskByRef, listTasks, taskFromText, updateTask, updateTasks } from './tasks'
 
 const db = useTestDb()
 
@@ -241,5 +241,13 @@ describe('comments', () => {
     await expect(deleteComment(db, other.id, workspace.id, task.id, comment.id)).rejects.toMatchObject({ status: 403 })
     await deleteComment(db, owner.id, workspace.id, task.id, comment.id)
     expect(await listComments(db, owner.id, workspace.id, task.id)).toEqual([])
+  })
+})
+
+describe('taskFromText', () => {
+  it('takes the first line as title, cut to the schema limit, and the rest as description', () => {
+    expect(taskFromText('p', '  Ship it\nwith care\n')).toMatchObject({ projectId: 'p', title: 'Ship it', description: 'with care', status: 'todo', priority: 'none' })
+    expect(taskFromText('p', 'x'.repeat(400)).title).toHaveLength(300)
+    expect(taskFromText('p', 'Fix', { assigneeId: 'u' })).toMatchObject({ title: 'Fix', description: '', assigneeId: 'u' })
   })
 })

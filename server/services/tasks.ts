@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { labelScope, nextDueDate, taskRefPattern, taskTitleMax, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
 import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
@@ -305,6 +305,27 @@ export async function assertNewTask(db: Db, actorId: string, workspaceId: string
   await assertPlanning(db, workspaceId, input.projectId, input)
   await assertParent(db, workspaceId, input.projectId, input.parentId)
   await assertEpic(db, workspaceId, input.projectId, input.epicId)
+}
+
+/** A todo task of a project made from a text: its first line is the title, the rest the description. */
+export function taskFromText(projectId: string, text: string, fields: Partial<CreateTaskInput> = {}): CreateTaskInput {
+  const [firstLine = '', ...rest] = text.trim().split('\n')
+  return {
+    projectId,
+    parentId: null,
+    title: firstLine.trim().slice(0, taskTitleMax),
+    description: rest.join('\n').trim(),
+    status: 'todo',
+    priority: 'none',
+    assigneeId: null,
+    dueDate: null,
+    recurrence: null,
+    labelIds: [],
+    milestoneId: null,
+    cycleId: null,
+    releaseIds: [],
+    ...fields
+  }
 }
 
 export async function createTask(db: Db, actorId: string, workspaceId: string, input: CreateTaskInput) {

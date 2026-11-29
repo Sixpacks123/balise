@@ -279,6 +279,14 @@
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
     },
+    "retro": {
+      "card_added": "{actor} added a card to the retrospective of {name}",
+      "card_updated": "{actor} edited a card of the retrospective of {name}",
+      "card_deleted": "{actor} deleted a card of the retrospective of {name}",
+      "hidden": "{actor} hid the cards of the retrospective of {name}",
+      "revealed": "{actor} revealed the cards of the retrospective of {name}",
+      "task_created": "{actor} made {ref} from the retrospective of {name}"
+    },
     "webhook": {
       "created": "{actor} created webhook {name}",
       "updated": "{actor} updated webhook {name}",
@@ -1532,5 +1540,33 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "retro": {
+    "open": "Retrospective",
+    "title": "Retrospective · {name}",
+    "hide": "Hide cards",
+    "hideHelp": "Each person only sees their own cards until a member reveals them.",
+    "previous": "Actions from {name}",
+    "noTask": "No task",
+    "hiddenCard": "Hidden card",
+    "report": "Cycle report",
+    "addCard": "Add a card",
+    "createTask": "Make a task",
+    "vote": "Vote",
+    "cardMenu": "Card actions",
+    "columns": {
+      "good": "Went well",
+      "improve": "To improve",
+      "action": "Actions"
+    },
+    "placeholders": {
+      "good": "What went well?",
+      "improve": "What could be better?",
+      "action": "What will we do?"
+    },
+    "task": {
+      "title": "Make a task from this action",
+      "submit": "Create the task"
+    }
   }
 }

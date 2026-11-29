@@ -279,6 +279,14 @@
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
     },
+    "retro": {
+      "card_added": "{actor} a ajouté une carte à la rétrospective de {name}",
+      "card_updated": "{actor} a modifié une carte de la rétrospective de {name}",
+      "card_deleted": "{actor} a supprimé une carte de la rétrospective de {name}",
+      "hidden": "{actor} a masqué les cartes de la rétrospective de {name}",
+      "revealed": "{actor} a révélé les cartes de la rétrospective de {name}",
+      "task_created": "{actor} a fait {ref} depuis la rétrospective de {name}"
+    },
     "webhook": {
       "created": "{actor} a créé le webhook {name}",
       "updated": "{actor} a modifié le webhook {name}",
@@ -1532,5 +1540,33 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "retro": {
+    "open": "Rétrospective",
+    "title": "Rétrospective · {name}",
+    "hide": "Masquer les cartes",
+    "hideHelp": "Chacun ne voit que ses cartes jusqu'à ce qu'un membre les révèle.",
+    "previous": "Actions de {name}",
+    "noTask": "Pas de tâche",
+    "hiddenCard": "Carte masquée",
+    "report": "Bilan du cycle",
+    "addCard": "Ajouter une carte",
+    "createTask": "En faire une tâche",
+    "vote": "Voter",
+    "cardMenu": "Actions de la carte",
+    "columns": {
+      "good": "Bien",
+      "improve": "À améliorer",
+      "action": "Actions"
+    },
+    "placeholders": {
+      "good": "Qu'est-ce qui a bien marché ?",
+      "improve": "Que pourrait-on améliorer ?",
+      "action": "Qu'allons-nous faire ?"
+    },
+    "task": {
+      "title": "Faire une tâche de cette action",
+      "submit": "Créer la tâche"
+    }
   }
 }

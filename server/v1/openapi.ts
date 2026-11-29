@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1Retro, v1RetroCardSchema, v1CreatedRetroCard, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -20,7 +20,7 @@ const pathParameters = {
   other: { name: 'other', in: 'path', required: true, description: 'Reference of the other task', schema: { type: 'string' } },
   key: { name: 'key', in: 'path', required: true, description: 'Project key, e.g. BAL', schema: { type: 'string' } },
   id: { name: 'id', in: 'path', required: true, description: 'Id of the to-do or webhook', schema: { type: 'string', format: 'uuid' } },
-  name: { name: 'name', in: 'path', required: true, description: 'Milestone or release name', schema: { type: 'string' } },
+  name: { name: 'name', in: 'path', required: true, description: 'Milestone, cycle or release name', schema: { type: 'string' } },
   epic: { name: 'epic', in: 'path', required: true, description: 'Epic id or title', schema: { type: 'string' } }
 }
 
@@ -36,6 +36,8 @@ export const operations: Operation[] = [
   { method: 'post', path: '/projects/{key}/milestones', summary: 'Create a milestone', body: v1CreateMilestoneSchema, response: v1Milestone, status: 201 },
   { method: 'patch', path: '/projects/{key}/milestones/{name}', summary: 'Update or close a milestone', body: v1UpdateMilestoneSchema, response: v1Milestone },
   { method: 'post', path: '/projects/{key}/cycles', summary: 'Create a cycle', body: v1CreateCycleSchema, response: v1Cycle, status: 201 },
+  { method: 'get', path: '/projects/{key}/cycles/{name}/retro', summary: 'Retrospective of a cycle: cards by column with votes and tasks, and the actions of the previous retrospective', response: v1Retro },
+  { method: 'post', path: '/projects/{key}/cycles/{name}/retro', summary: 'Add a card to the retrospective of a cycle (member)', body: v1RetroCardSchema, response: v1CreatedRetroCard, status: 201 },
   { method: 'post', path: '/projects/{key}/releases', summary: 'Create a planned release', body: v1CreateReleaseSchema, response: v1Release, status: 201 },
   { method: 'patch', path: '/projects/{key}/releases/{name}', summary: 'Update a release, or mark it released', body: v1UpdateReleaseSchema, response: v1Release },
   { method: 'get', path: '/projects/{key}/releases/{name}/notes', summary: 'Release notes: the saved ones and a Markdown draft from the finished tasks, grouped by label', query: v1ReleaseNotesQuerySchema, response: v1ReleaseNotes },

@@ -1,4 +1,4 @@
-import { date, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { projects } from './projects'
 import { users } from './users'
 import { workspaces } from './workspaces'
@@ -23,6 +23,7 @@ export const cycles = pgTable('cycles', {
   name: text().notNull(),
   startDate: date().notNull(),
   endDate: date().notNull(),
+  retroHidden: boolean().notNull().default(false),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 }, t => [
   index().on(t.workspaceId, t.projectId)

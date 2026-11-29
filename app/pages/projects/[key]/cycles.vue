@@ -82,6 +82,14 @@ function state(cycle: CycleItem) {
               @click="reportId = cycle.id"
             />
             <UButton
+              v-if="cycle.startDate <= today"
+              :label="t('retro.open')"
+              icon="i-lucide-messages-square"
+              color="neutral"
+              variant="ghost"
+              :to="`/projects/${project.key}/retro/${cycle.id}`"
+            />
+            <UButton
               :label="t('nav.tasks')"
               icon="i-lucide-list-checks"
               color="neutral"

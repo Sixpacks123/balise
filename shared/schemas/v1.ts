@@ -7,6 +7,7 @@ import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSch
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
 import { epicStatuses } from './epics'
 import { decisionStatuses, riskLevels, riskStatuses } from './registers'
+import { createRetroCardSchema, retroColumns } from './retros'
 import { createWebhookSchema, updateWebhookSchema, webhookEvents } from './webhooks'
 import { roles, tokenScopes } from './workspaces'
 
@@ -580,6 +581,38 @@ export const v1Decision = z.object({
   tasks: z.array(z.string()).describe('Task references')
 })
 
+export const v1RetroCardSchema = createRetroCardSchema.extend({
+  column: z.enum(retroColumns).describe('good: went well; improve: to improve; action: what the team will do')
+})
+
+export const v1CreatedRetroCard = z.object({
+  id: z.string(),
+  column: z.enum(retroColumns),
+  text: z.string()
+})
+
+const v1RetroCard = z.object({
+  id: z.string(),
+  text: z.string().nullable().describe('Null while the cards are hidden, except for your own'),
+  author: z.string().nullable().describe('Member email'),
+  votes: z.number(),
+  task: z.string().nullable().describe('Reference of the task made from an action card')
+})
+
+export const v1Retro = z.object({
+  cycle: z.string(),
+  start: z.string(),
+  end: z.string(),
+  hidden: z.boolean().describe('The cards of others stay hidden until a member reveals them'),
+  good: z.array(v1RetroCard),
+  improve: z.array(v1RetroCard),
+  action: z.array(v1RetroCard),
+  previous: z.object({
+    cycle: z.string(),
+    actions: z.array(z.object({ text: z.string().nullable(), task: z.string().nullable(), status: status.nullable() }))
+  }).nullable().describe('Actions of the retrospective of the previous cycle, with the status of their task')
+})
+
 export const v1RequestApprovalSchema = z.object({
   approvers: z.array(z.email().trim().toLowerCase()).min(1).max(20).describe('Emails of members or guests who can see the project'),
   message: z.string().trim().max(2000).default(''),
@@ -632,6 +665,7 @@ export type V1CreateRisk = z.output<typeof v1CreateRiskSchema>
 export type V1UpdateRisk = z.output<typeof v1UpdateRiskFields>
 export type V1CreateDecision = z.output<typeof v1CreateDecisionSchema>
 export type V1UpdateDecision = z.output<typeof v1UpdateDecisionFields>
+export type V1RetroCard = z.output<typeof v1RetroCardSchema>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>
 export type V1CreateWebhook = z.output<typeof v1CreateWebhookSchema>

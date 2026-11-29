@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
+import { setRetroHidden } from '../services/retros'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { addComment, addRetroCard, getRetro, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -226,6 +227,36 @@ describe('api v1', () => {
     await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Plan', cycle: 'q1' }))
     expect(await getTask(db, auth, 'BAL-1')).toMatchObject({ cycle: 'Q1' })
     expect((await getRoadmap(db, auth, 'BAL')).cycles).toEqual([{ name: 'Q1', start: '2027-01-01', end: '2027-03-31', shared: true, done: 0, total: 1 }])
+  })
+
+  it('reads a retrospective and adds cards by cycle name', async () => {
+    const { owner, auth } = await setup()
+    await createCycle(db, auth, 'BAL', { name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14' })
+
+    expect(await addRetroCard(db, auth, 'BAL', 'sprint 1', { column: 'good', text: 'Fast reviews' })).toEqual({ id: expect.any(String), column: 'good', text: 'Fast reviews' })
+    await addRetroCard(db, auth, 'BAL', 'Sprint 1', { column: 'action', text: 'Fix flaky tests' })
+    expect(await getRetro(db, auth, 'BAL', 'Sprint 1')).toMatchObject({
+      cycle: 'Sprint 1',
+      hidden: false,
+      good: [{ text: 'Fast reviews', author: owner.email, votes: 0, task: null }],
+      improve: [],
+      action: [{ text: 'Fix flaky tests' }],
+      previous: null
+    })
+    await expect(getRetro(db, auth, 'BAL', 'Nope')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('leaves out the text of the cards of others while the retrospective is hidden', async () => {
+    const { workspace, auth } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const memberAuth: ApiAuth = { userId: member.id, workspaceId: workspace.id, role: 'member', scopes: ['read', 'write'], agent: null }
+    const [project] = await listWorkspaceProjects(db, auth.userId, auth.workspaceId)
+    const cycle = await planning.createCycle(db, auth.userId, auth.workspaceId, { projectId: project!.id, name: 'Sprint 1', startDate: '2026-12-01', endDate: '2026-12-14' })
+    await setRetroHidden(db, auth.userId, auth.workspaceId, cycle.id, true)
+    await addRetroCard(db, memberAuth, 'BAL', 'Sprint 1', { column: 'improve', text: 'Too many meetings' })
+
+    expect(await getRetro(db, auth, 'BAL', 'Sprint 1')).toMatchObject({ hidden: true, improve: [{ text: null, author: member.email }] })
+    expect(await getRetro(db, memberAuth, 'BAL', 'Sprint 1')).toMatchObject({ improve: [{ text: 'Too many meetings' }] })
   })
 
   it('explains unknown members and labels', async () => {
