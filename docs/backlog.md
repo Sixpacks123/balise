@@ -108,7 +108,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 - **Ce qui m'attend** (#98) : tâches, MR à relire, pipelines cassés, en une liste triée par urgence.
 - **Statut piloté par la CI GitLab** (#99) ❓ : badge de pipeline ou statut automatique, rien à coder avant décision.
 - **Temps réel partout** (#100) : pages encore statiques, présence, conflits d'édition, reconnexion.
-- **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3.
+- **Documents du projet** (#101) : fichiers, dossiers, versions, pièces jointes des tâches, stockage local ou S3. Fait (PR #222) : onglet Documents (dossiers, envoi par glisser-déposer, versions, renommer, déplacer, supprimer), pièces jointes des tâches, stockage disque (NUXT_STORAGE_DIR) avec taille max et quota, API v1 et MCP en lecture ; restent S3, pièces jointes des commentaires, collage d'image, documents liés et liens externes.
 - **Diagrammes Mermaid et Excalidraw** (#175) : rendus dans les descriptions, les commentaires et les documents ; Mermaid d'abord (texte, compatible GitLab et MCP), Excalidraw avec #101. Demandé par Aubin le 2026-11-29.
 
 Liste complémentaire, validée par Aubin le 2026-11-28 :

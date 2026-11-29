@@ -19,7 +19,7 @@ Save tokens: get_task_context reads a task with all it needs in one call; search
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
-Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
+Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision). list_documents lists its files.
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
@@ -231,6 +231,12 @@ const tools: Record<string, Tool> = {
     input: v1UpdateDecisionFields.extend(v1RegisterParamsSchema.shape),
     access: 'manage',
     run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateDecisionFields> & { key: string, id: string }) => ops.updateDecision(db, a, key, id, args)
+  },
+  list_documents: {
+    description: 'Documents of a project (specs, mockups, minutes) and attachments of its tasks: name, folder, task, type, size and latest version. Download one with GET /api/v1/projects/{key}/documents/{id}.',
+    input: v1ProjectParamsSchema,
+    access: 'read',
+    run: (db, a, { key }: { key: string }) => ops.listDocuments(db, a, key)
   },
   create_task: {
     description: 'Create a task in a project. Labels must already exist. quick takes one line such as "Fix the login tomorrow @paul #bug !p1" instead of the separate fields.',

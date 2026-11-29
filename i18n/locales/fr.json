@@ -285,6 +285,17 @@
       "deleted": "{actor} a supprimé le webhook {name}",
       "secret_renewed": "{actor} a renouvelé le secret du webhook {name}",
       "disabled": "Le webhook {name} a été désactivé après des échecs répétés"
+    },
+    "document": {
+      "created": "{actor} a ajouté le document {name}",
+      "version_added": "{actor} a envoyé la version {number} de {name}",
+      "updated": "{actor} a modifié le document {name}",
+      "deleted": "{actor} a supprimé le document {name}"
+    },
+    "folder": {
+      "created": "{actor} a créé le dossier {name}",
+      "updated": "{actor} a modifié le dossier {name}",
+      "deleted": "{actor} a supprimé le dossier {name}"
     }
   },
   "projects": {
@@ -306,7 +317,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "registers": "Risques et décisions"
+      "registers": "Risques et décisions",
+      "documents": "Documents"
     },
     "kinds": {
       "label": "Type",
@@ -517,6 +529,12 @@
       "moveUp": "Déplacer {column} vers la gauche",
       "moveDown": "Déplacer {column} vers la droite",
       "reset": "Réinitialiser les colonnes"
+    },
+    "attachments": {
+      "title": "Pièces jointes",
+      "add": "Joindre des fichiers",
+      "remove": "Retirer la pièce jointe",
+      "empty": "Aucune pièce jointe."
     }
   },
   "gitlab": {
@@ -1532,5 +1550,33 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "documents": {
+    "root": "Documents",
+    "search": "Rechercher par nom",
+    "newFolder": "Nouveau dossier",
+    "drop": "Déposez des fichiers ici ou cliquez pour choisir",
+    "dropHelp": "Chaque fichier est ajouté au dossier courant.",
+    "empty": "Aucun document",
+    "emptyHelp": "Cahier des charges, maquettes, comptes rendus : gardez ici les fichiers du projet. Les pièces jointes des tâches y apparaissent aussi.",
+    "noMatch": "Aucun document ne correspond",
+    "location": "Dossier ou tâche",
+    "size": "Taille",
+    "uploadedBy": "Par",
+    "updatedAt": "Modifié",
+    "versionNumber": "v{n}",
+    "actions": "Actions",
+    "download": "Télécharger",
+    "versions": "Versions",
+    "versionsOf": "Versions de {name}",
+    "newVersion": "Envoyer une nouvelle version",
+    "versionAdded": "Nouvelle version ajoutée",
+    "rename": "Renommer",
+    "move": "Déplacer",
+    "moveTitle": "Déplacer {name}",
+    "folder": "Dossier",
+    "deleteTitle": "Supprimer {name} ?",
+    "deleteHelp": "Le document et toutes ses versions sont supprimés définitivement.",
+    "deleteFolderHelp": "Seul un dossier vide peut être supprimé."
   }
 }

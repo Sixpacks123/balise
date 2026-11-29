@@ -31,6 +31,12 @@ services:
       NUXT_GITLAB_URL: ${NUXT_GITLAB_URL:-}
       NUXT_GITLAB_TOKEN: ${NUXT_GITLAB_TOKEN:-}
       NUXT_GITLAB_WEBHOOK_SECRET: ${NUXT_GITLAB_WEBHOOK_SECRET:-}
+      NUXT_STORAGE_DIR: /app/.data/files
+      NUXT_STORAGE_MAX_FILE_SIZE_MB: ${NUXT_STORAGE_MAX_FILE_SIZE_MB:-25}
+      NUXT_STORAGE_WORKSPACE_QUOTA_MB: ${NUXT_STORAGE_WORKSPACE_QUOTA_MB:-0}
+    volumes:
+      - files:/app/.data/files
 
 volumes:
   postgres:
+  files:

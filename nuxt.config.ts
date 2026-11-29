@@ -65,6 +65,12 @@ export default defineNuxtConfig({
     ssoOidcLabel: 'SSO',
     /** Comma-separated hosts webhooks may reach even on a private address, e.g. n8n.internal */
     webhookAllowedHosts: '',
+    storage: {
+      dir: '.data/files',
+      maxFileSizeMb: 25,
+      /** Total size of the files of a workspace, 0 for no limit */
+      workspaceQuotaMb: 0
+    },
     smtp: {
       url: '',
       from: 'Balise <balise@localhost>'
