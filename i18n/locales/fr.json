@@ -609,7 +609,13 @@
       "assignee": "Assigné",
       "unassigned": "Non assignée",
       "submit": "Créer la tâche"
-    }
+    },
+    "kinds": {
+      "bug": "Bug",
+      "request": "Demande",
+      "question": "Question"
+    },
+    "fromForm": "Formulaire public {form}"
   },
   "search": {
     "placeholder": "Rechercher des tâches, projets, jalons, membres...",
@@ -1253,5 +1259,40 @@
     "labels": "Changer les labels",
     "dueDate": "Changer l’échéance",
     "comment": "Commenter"
+  },
+  "intakeForm": {
+    "title": "Formulaire public",
+    "descriptionWorkspace": "Un lien que n’importe qui peut ouvrir, sans compte, pour signaler un bug ou faire une demande. Les demandes arrivent dans la boîte de tri.",
+    "descriptionProject": "Un lien que n’importe qui peut ouvrir, sans compte, pour signaler un bug ou faire une demande sur ce projet. Les demandes arrivent dans la boîte de tri.",
+    "create": "Créer le lien",
+    "enabled": "Formulaire ouvert",
+    "enabledHelp": "Désactivez-le pour ne plus recevoir de demandes, immédiatement.",
+    "link": "Lien à partager",
+    "copy": "Copier",
+    "copied": "Lien copié",
+    "formTitle": "Titre affiché sur le formulaire",
+    "intro": "Introduction",
+    "introHelp": "Texte brut affiché au-dessus du formulaire, par exemple vos délais de réponse.",
+    "saved": "Formulaire enregistré",
+    "renew": "Nouveau lien",
+    "renewed": "Nouveau lien créé : l’ancien ne fonctionne plus",
+    "delete": "Supprimer le formulaire"
+  },
+  "publicForm": {
+    "title": "Envoyer une demande",
+    "unavailable": "Ce formulaire n’est pas disponible",
+    "unavailableDescription": "Le lien est peut-être erroné, ou le formulaire a été fermé.",
+    "kind": "Type",
+    "fields": {
+      "title": "Titre",
+      "description": "Détails",
+      "email": "Votre email"
+    },
+    "optional": "Facultatif",
+    "emailHelp": "Pour être prévenu quand la demande est traitée. Seule l’équipe le voit.",
+    "send": "Envoyer",
+    "sent": "Demande envoyée, merci",
+    "sentWithEmail": "Vous recevrez un email quand l’équipe l’aura traitée.",
+    "again": "Envoyer une autre demande"
   }
 }
