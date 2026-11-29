@@ -305,7 +305,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "reports": "Points d'avancement"
+      "reports": "Points d'avancement",
+      "registers": "Risques et décisions"
     },
     "kinds": {
       "label": "Type",
@@ -489,6 +490,13 @@
       "confirmTitle": "Doublon de {name} ?",
       "confirmDescription": "Cette tâche est annulée, reçoit un commentaire qui renvoie vers l'originale, et l'originale la liste.",
       "similar": "Tâches proches, pour éviter un doublon :"
+    },
+    "columns": {
+      "title": "Colonnes",
+      "resize": "Redimensionner la colonne",
+      "moveUp": "Déplacer {column} vers la gauche",
+      "moveDown": "Déplacer {column} vers la droite",
+      "reset": "Réinitialiser les colonnes"
     }
   },
   "gitlab": {
@@ -1430,6 +1438,59 @@
       "emailsHelp": "Appuyez sur Entrée après chaque adresse.",
       "submit": "Envoyer",
       "sent": "Aucun email envoyé | Envoyé à {n} personne | Envoyé à {n} personnes"
+    }
+  },
+  "registers": {
+    "none": "Aucun",
+    "levels": {
+      "low": "Faible",
+      "medium": "Moyen",
+      "high": "Fort"
+    },
+    "fields": {
+      "title": "Titre",
+      "status": "Statut",
+      "description": "Description"
+    },
+    "risks": {
+      "title": "Risques",
+      "new": "Nouveau risque",
+      "empty": "Aucun risque",
+      "emptyHelp": "Listez ce qui pourrait mal tourner, sa probabilité, sa gravité et ce que vous faites pour l'éviter.",
+      "probability": "Probabilité",
+      "impact": "Impact",
+      "criticality": "Criticité",
+      "owner": "Responsable",
+      "reviewDate": "Date de revue",
+      "plan": "Jalon ou release",
+      "mitigation": "Action de réduction",
+      "mitigationHelp": "La première ligne devient le titre de la tâche.",
+      "mitigationTask": "Tâche de réduction",
+      "createTask": "Transformer l'action en tâche",
+      "highRisk": "Risque fort",
+      "status": {
+        "open": "Ouvert",
+        "mitigated": "Maîtrisé",
+        "occurred": "Survenu",
+        "closed": "Clos"
+      }
+    },
+    "decisions": {
+      "title": "Décisions",
+      "new": "Nouvelle décision",
+      "empty": "Aucune décision",
+      "emptyHelp": "Gardez la trace de ce qui a été décidé, pourquoi, par qui et quand.",
+      "context": "Contexte",
+      "decision": "Décision",
+      "decidedOn": "Date",
+      "decider": "Décidé par",
+      "supersededBy": "Remplacée par",
+      "tasks": "Tâches liées",
+      "status": {
+        "proposed": "Proposée",
+        "accepted": "Actée",
+        "superseded": "Remplacée"
+      }
     }
   },
   "approvals": {

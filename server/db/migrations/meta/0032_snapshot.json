@@ -1,5 +1,5 @@
 {
-  "id": "bb2efd8a-bd60-4a86-bc1e-addbb2e9c1fd",
+  "id": "09c1f709-c4af-4dcc-8487-2ec1a14e0b49",
   "prevId": "bf8b9845-6fb5-44e2-af66-19670f7e17a7",
   "version": "7",
   "dialect": "postgresql",
@@ -1271,13 +1271,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "report_reminder": {
-          "name": "report_reminder",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "release_note_sections": {
           "name": "release_note_sections",
@@ -3923,18 +3916,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status_report_id": {
-          "name": "status_report_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kind": {
           "name": "kind",
           "type": "notification_kind",
@@ -4037,32 +4018,6 @@
           "tableTo": "gitlab_items",
           "columnsFrom": [
             "gitlab_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notifications_project_id_projects_id_fk": {
-          "name": "notifications_project_id_projects_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notifications_status_report_id_status_reports_id_fk": {
-          "name": "notifications_status_report_id_status_reports_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "status_reports",
-          "columnsFrom": [
-            "status_report_id"
           ],
           "columnsTo": [
             "id"
@@ -5418,8 +5373,103 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.status_reports": {
-      "name": "status_reports",
+    "public.decision_tasks": {
+      "name": "decision_tasks",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision_id": {
+          "name": "decision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "decision_tasks_task_id_index": {
+          "name": "decision_tasks_task_id_index",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "decision_tasks_workspace_id_workspaces_id_fk": {
+          "name": "decision_tasks_workspace_id_workspaces_id_fk",
+          "tableFrom": "decision_tasks",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "decision_tasks_decision_id_decisions_id_fk": {
+          "name": "decision_tasks_decision_id_decisions_id_fk",
+          "tableFrom": "decision_tasks",
+          "tableTo": "decisions",
+          "columnsFrom": [
+            "decision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "decision_tasks_task_id_tasks_id_fk": {
+          "name": "decision_tasks_task_id_tasks_id_fk",
+          "tableFrom": "decision_tasks",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "decision_tasks_decision_id_task_id_pk": {
+          "name": "decision_tasks_decision_id_task_id_pk",
+          "columns": [
+            "decision_id",
+            "task_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.decisions": {
+      "name": "decisions",
       "schema": "",
       "columns": {
         "id": {
@@ -5441,53 +5491,48 @@
           "primaryKey": false,
           "notNull": true
         },
-        "period_start": {
-          "name": "period_start",
-          "type": "date",
+        "title": {
+          "name": "title",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "period_end": {
-          "name": "period_end",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weather": {
-          "name": "weather",
-          "type": "report_weather",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "comment": {
-          "name": "comment",
+        "context": {
+          "name": "context",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "''"
         },
-        "excluded_task_ids": {
-          "name": "excluded_task_ids",
-          "type": "jsonb",
+        "decision": {
+          "name": "decision",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'[]'::jsonb"
+          "default": "''"
         },
-        "content": {
-          "name": "content",
-          "type": "jsonb",
+        "decided_on": {
+          "name": "decided_on",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
+        "decider_id": {
+          "name": "decider_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "published_by_id": {
-          "name": "published_by_id",
+        "status": {
+          "name": "status",
+          "type": "decision_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'proposed'"
+        },
+        "superseded_by_id": {
+          "name": "superseded_by_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -5514,8 +5559,8 @@
         }
       },
       "indexes": {
-        "status_reports_workspace_id_project_id_period_end_index": {
-          "name": "status_reports_workspace_id_project_id_period_end_index",
+        "decisions_workspace_id_project_id_index": {
+          "name": "decisions_workspace_id_project_id_index",
           "columns": [
             {
               "expression": "workspace_id",
@@ -5528,9 +5573,217 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "decisions_workspace_id_workspaces_id_fk": {
+          "name": "decisions_workspace_id_workspaces_id_fk",
+          "tableFrom": "decisions",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "decisions_project_id_projects_id_fk": {
+          "name": "decisions_project_id_projects_id_fk",
+          "tableFrom": "decisions",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "decisions_decider_id_users_id_fk": {
+          "name": "decisions_decider_id_users_id_fk",
+          "tableFrom": "decisions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "decider_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "decisions_superseded_by_id_decisions_id_fk": {
+          "name": "decisions_superseded_by_id_decisions_id_fk",
+          "tableFrom": "decisions",
+          "tableTo": "decisions",
+          "columnsFrom": [
+            "superseded_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "decisions_created_by_id_users_id_fk": {
+          "name": "decisions_created_by_id_users_id_fk",
+          "tableFrom": "decisions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.risks": {
+      "name": "risks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "probability": {
+          "name": "probability",
+          "type": "risk_level",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'medium'"
+        },
+        "impact": {
+          "name": "impact",
+          "type": "risk_level",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'medium'"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mitigation": {
+          "name": "mitigation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "mitigation_task_id": {
+          "name": "mitigation_task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "risk_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "review_date": {
+          "name": "review_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "milestone_id": {
+          "name": "milestone_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_id": {
+          "name": "release_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_id": {
+          "name": "created_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "risks_workspace_id_project_id_index": {
+          "name": "risks_workspace_id_project_id_index",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             },
             {
-              "expression": "period_end",
+              "expression": "project_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5543,9 +5796,9 @@
         }
       },
       "foreignKeys": {
-        "status_reports_workspace_id_workspaces_id_fk": {
-          "name": "status_reports_workspace_id_workspaces_id_fk",
-          "tableFrom": "status_reports",
+        "risks_workspace_id_workspaces_id_fk": {
+          "name": "risks_workspace_id_workspaces_id_fk",
+          "tableFrom": "risks",
           "tableTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
@@ -5556,9 +5809,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "status_reports_project_id_projects_id_fk": {
-          "name": "status_reports_project_id_projects_id_fk",
-          "tableFrom": "status_reports",
+        "risks_project_id_projects_id_fk": {
+          "name": "risks_project_id_projects_id_fk",
+          "tableFrom": "risks",
           "tableTo": "projects",
           "columnsFrom": [
             "project_id"
@@ -5569,12 +5822,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "status_reports_published_by_id_users_id_fk": {
-          "name": "status_reports_published_by_id_users_id_fk",
-          "tableFrom": "status_reports",
+        "risks_owner_id_users_id_fk": {
+          "name": "risks_owner_id_users_id_fk",
+          "tableFrom": "risks",
           "tableTo": "users",
           "columnsFrom": [
-            "published_by_id"
+            "owner_id"
           ],
           "columnsTo": [
             "id"
@@ -5582,9 +5835,48 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "status_reports_created_by_id_users_id_fk": {
-          "name": "status_reports_created_by_id_users_id_fk",
-          "tableFrom": "status_reports",
+        "risks_mitigation_task_id_tasks_id_fk": {
+          "name": "risks_mitigation_task_id_tasks_id_fk",
+          "tableFrom": "risks",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "mitigation_task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "risks_milestone_id_milestones_id_fk": {
+          "name": "risks_milestone_id_milestones_id_fk",
+          "tableFrom": "risks",
+          "tableTo": "milestones",
+          "columnsFrom": [
+            "milestone_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "risks_release_id_releases_id_fk": {
+          "name": "risks_release_id_releases_id_fk",
+          "tableFrom": "risks",
+          "tableTo": "releases",
+          "columnsFrom": [
+            "release_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "risks_created_by_id_users_id_fk": {
+          "name": "risks_created_by_id_users_id_fk",
+          "tableFrom": "risks",
           "tableTo": "users",
           "columnsFrom": [
             "created_by_id"
@@ -6029,8 +6321,6 @@
         "review_requested",
         "pipeline_failed",
         "agent_submitted",
-        "status_report",
-        "status_report_due",
         "approval_requested",
         "approval_decided"
       ]
@@ -6079,13 +6369,32 @@
         "manage"
       ]
     },
-    "public.report_weather": {
-      "name": "report_weather",
+    "public.decision_status": {
+      "name": "decision_status",
       "schema": "public",
       "values": [
-        "sunny",
-        "cloudy",
-        "stormy"
+        "proposed",
+        "accepted",
+        "superseded"
+      ]
+    },
+    "public.risk_level": {
+      "name": "risk_level",
+      "schema": "public",
+      "values": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "public.risk_status": {
+      "name": "risk_status",
+      "schema": "public",
+      "values": [
+        "open",
+        "mitigated",
+        "occurred",
+        "closed"
       ]
     },
     "public.approval_decision": {
