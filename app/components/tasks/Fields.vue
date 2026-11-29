@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { taskPriorities, taskStatuses, type TaskPriority, type TaskRecurrence, type TaskStatus } from '#shared/schemas/tasks'
+import { absenceOn } from '#shared/schemas/workload'
 
 const props = defineProps<{
   members: MemberItem[]
@@ -9,7 +10,8 @@ const props = defineProps<{
   epics?: EpicItem[]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { absences } = useAbsences()
 
 const status = defineModel<TaskStatus>('status', { required: true })
 const priority = defineModel<TaskPriority>('priority', { required: true })
@@ -48,6 +50,10 @@ const memberItems = computed(() => [
   ...props.members.map(m => ({ label: m.name, avatar: { alt: m.name, color: avatarColor(m.name) }, value: m.userId }))
 ])
 const assignee = computed(() => props.members.find(m => m.userId === assigneeId.value))
+const awayAtDue = computed(() => {
+  const absence = assigneeId.value && dueDate.value ? absenceOn(absences.value, assigneeId.value, dueDate.value) : undefined
+  return absence && t('workload.awayAtDue', { from: shortDate(absence.startDate, locale.value), to: shortDate(absence.endDate, locale.value) })
+})
 const labelItems = computed(() => props.labels.map(l => ({ label: l.name, chip: { color: l.color }, value: l.id })))
 const milestoneItems = computed(() => [{ label: t('tasks.noMilestone'), value: null }, ...props.planning.milestones.filter(m => !m.closedAt || m.id === milestoneId.value).map(m => ({ label: m.name, value: m.id }))])
 const cycleItems = computed(() => [{ label: t('tasks.noCycle'), value: null }, ...(props.planning.cycles ?? []).map(c => ({ label: `${c.name} (${c.startDate} → ${c.endDate})`, value: c.id }))])
@@ -90,7 +96,12 @@ const due = computed({
           class="w-full"
         />
       </UFormField>
-      <UFormField :label="t('tasks.fields.assignee')" name="assigneeId">
+      <UFormField
+        :label="t('tasks.fields.assignee')"
+        name="assigneeId"
+        :help="awayAtDue || undefined"
+        :ui="{ help: 'text-warning' }"
+      >
         <USelect
           v-model="assigneeId"
           v-bind="menu('assigneeId')"

@@ -24,7 +24,7 @@ useActivityEvents((event) => {
 const open = ref(false)
 
 const { projects } = useProjects()
-const { canEdit } = usePermissions()
+const { canEdit, canSeeActivity } = usePermissions()
 const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
@@ -51,7 +51,14 @@ const links = computed(() => [{
   to: '/merge-requests',
   badge: toReview.value ? String(toReview.value) : undefined,
   onSelect: close
-}, {
+}, ...(canSeeActivity.value
+  ? [{
+      label: t('nav.workload'),
+      icon: 'i-lucide-gauge',
+      to: '/workload',
+      onSelect: close
+    }]
+  : []), {
   label: t('nav.agents'),
   icon: 'i-lucide-bot',
   to: '/agents',
@@ -86,6 +93,7 @@ const linkColors: Record<string, string> = {
   '/triage': 'text-success',
   '/tasks': 'text-info',
   '/merge-requests': 'text-pop',
+  '/workload': 'text-warning',
   '/projects': 'text-warning'
 }
 

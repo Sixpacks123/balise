@@ -5,6 +5,7 @@ import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, 
 import { hasRole, requireReader, requireRole } from './access'
 import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
+import { isoDate } from '../utils/dates'
 
 export function notifyUser(tx: Db | Tx, workspaceId: string, userId: string) {
   return publishPersonalEvent(tx, workspaceId, 'notification', userId, 'created', null)
@@ -84,10 +85,6 @@ export async function markNotificationsRead(db: Db, actorId: string, workspaceId
     .update(notifications)
     .set({ readAt: new Date() })
     .where(and(eq(notifications.workspaceId, workspaceId), eq(notifications.userId, actorId), isNull(notifications.readAt)))
-}
-
-function isoDate(date: Date) {
-  return date.toISOString().slice(0, 10)
 }
 
 // System job: no actor, runs across workspaces.

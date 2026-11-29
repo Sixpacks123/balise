@@ -123,8 +123,8 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **Flux iCal** (#111) : échéances, rappels, jalons et releases dans Outlook ou Google Agenda. Fait (PR #117).
 - **Webhooks sortants** (#112) : signés HMAC, reprises, protection SSRF. Fait (PR #165) : paramètres du workspace, API v1, historique des 50 derniers envois, désactivation après 5 échecs avec notification aux admins.
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
+- **Charge par personne et absences** (#114) : capacité, congés, réassignation. Fait (PR #208) : vue Workload (tâches ouvertes assignées en retard, de la semaine et plus tard), absences déclarées par le membre ou un admin avec signal des échéances pendant une absence, réassignation depuis la vue, avertissement à l'assignation, `GET /api/v1/workload` et MCP `get_workload` ; sans capacité en heures ni demi-journées.
 - **Application desktop** (#189) ❓ : Tauri (Rust) autour du front existant, connexion à une instance self-hosted, notifications natives, raccourci global, deep links `balise://`, mises à jour automatiques. Demandé par Aubin le 2026-11-29, pour plus tard.
-- **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).
 - **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches.
 

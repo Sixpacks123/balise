@@ -6,6 +6,12 @@ export const taskRecurrences = ['daily', 'weekly', 'monthly'] as const
 export const labelColors = ['primary', 'secondary', 'success', 'info', 'warning', 'error', 'neutral'] as const
 
 export type TaskStatus = typeof taskStatuses[number]
+
+export const finishedStatuses = ['done', 'canceled'] as const satisfies TaskStatus[]
+
+export function isFinished(status: TaskStatus) {
+  return (finishedStatuses as readonly TaskStatus[]).includes(status)
+}
 export type TaskPriority = typeof taskPriorities[number]
 export type TaskRecurrence = typeof taskRecurrences[number]
 

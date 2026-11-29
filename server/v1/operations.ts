@@ -32,6 +32,7 @@ import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, g
 import * as approvalService from '../services/approvals'
 import { getProjectRole } from '../services/access'
 import * as todos from '../services/todos'
+import * as workload from '../services/workload'
 import * as webhookService from '../services/webhooks'
 import type { ApiAuth } from '../services/tokens'
 
@@ -909,6 +910,19 @@ export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, inp
 export async function listPendingApprovals(db: Db, auth: ApiAuth) {
   const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
   return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
+}
+
+export async function getWorkload(db: Db, auth: ApiAuth, today?: string) {
+  const rows = await workload.getWorkload(db, auth.userId, auth.workspaceId, today)
+  return rows.map(row => ({
+    email: row.email,
+    name: row.name,
+    overdue: row.overdue,
+    week: row.dueThisWeek,
+    later: row.later,
+    away: row.absences.map(absence => ({ from: absence.startDate, to: absence.endDate })),
+    dueWhileAway: row.tasks.filter(task => task.duringAbsence).map(task => task.ref)
+  }))
 }
 
 /** Subjects of webhook payloads, in the compact form of the API, read with the rights of `auth`. */

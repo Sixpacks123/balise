@@ -3,7 +3,8 @@ import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1Creat
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { createAbsence } from '../services/workload'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, getWorkload, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -252,6 +253,17 @@ describe('api v1', () => {
     expect(await updateTodo(db, auth, todo.id, { done: true })).toMatchObject({ done: true, due: '2026-12-15' })
     expect(await listTodos(db, auth, false)).toEqual([])
     expect(await listTodos(db, auth, true)).toMatchObject([{ title: 'Renew the domain', done: true }])
+  })
+
+  it('reads the workload of each member by email, with the tasks due while away', async () => {
+    const { owner, workspace, auth } = await setup()
+    await createAbsence(db, owner.id, workspace.id, { startDate: '2099-01-01', endDate: '2099-01-10', note: 'Private' })
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Away', assignee: 'me', due: '2099-01-05' }))
+
+    expect(await getWorkload(db, auth)).toEqual([{
+      email: owner.email, name: 'Test', overdue: 0, week: 0, later: 1, away: [{ from: '2099-01-01', to: '2099-01-10' }], dueWhileAway: ['BAL-1']
+    }])
+    expect(await getWorkload(db, auth, '2099-01-05')).toMatchObject([{ week: 1, later: 0 }])
   })
 
   it('asks for a linked GitLab account before listing merge requests', async () => {
