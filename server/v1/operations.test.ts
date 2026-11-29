@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema } from '#shared/schemas/v1'
+import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, addRetroCard, getRetro, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, type ApiAuth } from './operations'
+import { addComment, addRetroCard, getRetro, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -17,6 +17,19 @@ async function setup() {
 }
 
 describe('api v1', () => {
+  it('manages webhooks by project keys', async () => {
+    const { auth } = await setup()
+    const config = { key: 'a'.repeat(64), allowedHosts: ['127.0.0.1'] }
+    const input = v1CreateWebhookSchema.parse({ name: 'n8n', url: 'http://127.0.0.1/hook', events: ['task.created'], projects: ['bal'] })
+    const webhook = await createWebhook(db, auth, config, input)
+    expect(webhook).toMatchObject({ name: 'n8n', projects: ['BAL'], enabled: true, secret: expect.stringMatching(/^whsec_/) })
+    expect(await listWebhooks(db, auth)).toMatchObject([{ id: webhook.id, projects: ['BAL'] }])
+    expect(JSON.stringify(await listWebhooks(db, auth))).not.toContain(webhook.secret)
+    await expect(createWebhook(db, auth, config, { ...input, projects: ['NOPE'] })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Unknown project NOPE') })
+    await expect(updateWebhook(db, auth, config, webhook.id, { projects: ['NOPE'] })).rejects.toMatchObject({ status: 400 })
+    expect(await updateWebhook(db, auth, config, webhook.id, { projects: [] })).toMatchObject({ projects: [] })
+  })
+
   it('keeps the risks and decisions of a project, by email, names and references', async () => {
     const { owner, auth } = await setup()
     await createMilestone(db, auth, 'BAL', { name: 'Beta', description: '', target: null })

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1Retro, v1RetroCardSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1Retro, v1RetroCardSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -19,7 +19,7 @@ const pathParameters = {
   ref: { name: 'ref', in: 'path', required: true, description: 'Task reference, e.g. BAL-12', schema: { type: 'string' } },
   other: { name: 'other', in: 'path', required: true, description: 'Reference of the other task', schema: { type: 'string' } },
   key: { name: 'key', in: 'path', required: true, description: 'Project key, e.g. BAL', schema: { type: 'string' } },
-  id: { name: 'id', in: 'path', required: true, description: 'To-do id', schema: { type: 'string', format: 'uuid' } },
+  id: { name: 'id', in: 'path', required: true, description: 'Id of the to-do or webhook', schema: { type: 'string', format: 'uuid' } },
   name: { name: 'name', in: 'path', required: true, description: 'Milestone, cycle or release name', schema: { type: 'string' } },
   epic: { name: 'epic', in: 'path', required: true, description: 'Epic id or title', schema: { type: 'string' } }
 }
@@ -78,8 +78,27 @@ export const operations: Operation[] = [
   { method: 'post', path: '/tasks/{ref}/reminders', summary: 'Remind the token owner about a task', body: v1ReminderSchema, response: v1Reminder, status: 201 },
   { method: 'get', path: '/todos', summary: 'Personal to-dos of the token owner, outside projects', query: v1TodoQuerySchema, response: z.array(v1Todo) },
   { method: 'post', path: '/todos', summary: 'Add a personal to-do', body: v1CreateTodoSchema, response: v1Todo, status: 201 },
-  { method: 'patch', path: '/todos/{id}', summary: 'Update a personal to-do, or check it with done: true', body: v1UpdateTodoSchema, response: v1Todo }
+  { method: 'patch', path: '/todos/{id}', summary: 'Update a personal to-do, or check it with done: true', body: v1UpdateTodoSchema, response: v1Todo },
+  { method: 'get', path: '/webhooks', summary: 'Outgoing webhooks of the workspace (admin)', response: z.array(v1Webhook) },
+  { method: 'post', path: '/webhooks', summary: 'Create a webhook (admin). The response holds the signing secret, shown once.', body: v1CreateWebhookSchema, response: v1WebhookCreated, status: 201 },
+  { method: 'patch', path: '/webhooks/{id}', summary: 'Update a webhook, or turn it back on (admin)', body: v1UpdateWebhookSchema, response: v1Webhook },
+  { method: 'delete', path: '/webhooks/{id}', summary: 'Delete a webhook (admin)', status: 204 },
+  { method: 'get', path: '/webhooks/{id}/deliveries', summary: 'The last 50 deliveries of a webhook, most recent first (admin)', response: z.array(v1WebhookDelivery) },
+  { method: 'post', path: '/webhooks/{id}/test', summary: 'Send a ping event now and return the delivery (admin)', response: v1WebhookDelivery }
 ]
+
+const webhookDescription = 'POSTed to the webhook URL. Headers: X-Balise-Event (the event), X-Balise-Delivery (delivery id, the same across retries), X-Balise-Timestamp (Unix time of the attempt, in seconds), X-Balise-Signature (sha256= followed by the HMAC-SHA256 hex of `<timestamp>.<raw body>`, keyed with the secret; reject a timestamp older than 5 minutes). Answer with a 2xx within 10 seconds; otherwise the delivery is retried after 1 min, 5 min, 30 min, 2 h and 6 h, and the webhook is disabled after 5 deliveries failed in a row.'
+
+function webhookSpecs() {
+  return Object.fromEntries(Object.entries(v1WebhookPayloads).map(([event, schema]) => [event, {
+    post: {
+      summary: event,
+      description: webhookDescription,
+      requestBody: { required: true, content: { 'application/json': { schema: jsonSchema(schema, 'output') } } },
+      responses: { 200: { description: 'Received' } }
+    }
+  }]))
+}
 
 function jsonSchema(schema: z.ZodType, io: 'input' | 'output') {
   return z.toJSONSchema(schema, { io, unrepresentable: 'any' })
@@ -128,6 +147,7 @@ export function buildOpenApi() {
     components: {
       securitySchemes: { token: { type: 'http', scheme: 'bearer', description: 'API token created in Settings > API tokens' } }
     },
-    paths
+    paths,
+    webhooks: webhookSpecs()
   }
 }
