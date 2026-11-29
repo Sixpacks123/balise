@@ -69,6 +69,8 @@ describe('search', () => {
     expect(results.decisions).toMatchObject([{ projectKey: 'BAL', title: 'Search engine', status: 'proposed', excerpt: 'Elasticsearch is heavy Keep PostgreSQL' }])
     expect(results.notes).toMatchObject([{ projectKey: 'BAL', kind: 'convention', excerpt: 'Tests run on PostgreSQL 16' }])
     expect((await search(db, owner.id, workspace.id, { q: 'search engine', limit: 8 })).decisions).toHaveLength(1)
+    await createDecision(db, owner.id, workspace.id, createDecisionSchema.parse({ projectId: project.id, title: 'Monorepo' }))
+    expect((await search(db, owner.id, workspace.id, { q: 'monorepo', limit: 8 })).decisions).toMatchObject([{ title: 'Monorepo', excerpt: null }])
   })
 
   it('stays within the workspace and the projects of a guest', async () => {

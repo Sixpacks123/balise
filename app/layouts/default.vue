@@ -128,7 +128,7 @@ const groups = computed(() => [...!term.value && recents.value.length
       id: 'comments',
       label: t('search.comments'),
       ignoreFilter: true,
-      items: results.value.comments.map(comment => ({ label: comment.excerpt, description: comment.title, suffix: comment.taskRef, icon: 'i-lucide-message-square', to: taskPath(comment.taskRef) }))
+      items: results.value.comments.map(comment => ({ label: comment.excerpt ?? undefined, description: comment.title, suffix: comment.taskRef, icon: 'i-lucide-message-square', to: taskPath(comment.taskRef) }))
     }, {
       id: 'projects',
       label: t('search.projects'),
@@ -143,12 +143,12 @@ const groups = computed(() => [...!term.value && recents.value.length
       id: 'decisions',
       label: t('search.decisions'),
       ignoreFilter: true,
-      items: results.value.decisions.map(decision => ({ label: decision.title, description: decision.excerpt, suffix: decision.projectKey, icon: 'i-lucide-gavel', to: `/projects/${decision.projectKey}/registers?tab=decisions` }))
+      items: results.value.decisions.map(decision => ({ label: decision.title, description: decision.excerpt ?? undefined, suffix: decision.projectKey, icon: 'i-lucide-gavel', to: `/projects/${decision.projectKey}/registers?tab=decisions` }))
     }, {
       id: 'notes',
       label: t('search.notes'),
       ignoreFilter: true,
-      items: results.value.notes.map(note => ({ label: note.excerpt, suffix: note.projectKey, icon: 'i-lucide-brain', to: `/projects/${note.projectKey}/memory` }))
+      items: results.value.notes.map(note => ({ label: note.excerpt ?? undefined, suffix: note.projectKey, icon: 'i-lucide-brain', to: `/projects/${note.projectKey}/memory` }))
     }, {
       id: 'members',
       label: t('search.members'),
