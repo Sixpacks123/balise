@@ -531,18 +531,16 @@ function findByName<T extends PlanningItem>(items: T[], kind: string, name: stri
   return item
 }
 
-function compactMilestone(m: Omit<Awaited<ReturnType<typeof planning.listMilestones>>[number], 'health' | 'horizon' | 'lateBlockers'> & { health?: planning.Health | null, lateBlockers?: string[] }) {
-  return { name: m.name, description: m.description, target: m.targetDate, closed: m.closedAt !== null, ...m.progress, health: m.health ?? null, blockedBy: m.lateBlockers ?? [] }
+function compactMilestone(m: Awaited<ReturnType<typeof planning.listMilestones>>[number]) {
+  return { name: m.name, description: m.description, target: m.targetDate, closed: m.closedAt !== null, ...m.progress, health: m.health, blockedBy: m.lateBlockers }
 }
 
 function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]) {
   return { name: c.name, start: c.startDate, end: c.endDate, shared: c.projectId === null, ...c.progress }
 }
 
-type ReleaseRow = Omit<Awaited<ReturnType<typeof planning.listReleases>>[number], 'gitlabUrl' | 'gitlabPublishable' | 'health' | 'horizon' | 'lateBlockers'> & { gitlabUrl?: string | null, health?: planning.Health | null, lateBlockers?: string[] }
-
-function compactRelease(r: ReleaseRow) {
-  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl ?? null, ...r.progress, health: r.health ?? null, blockedBy: r.lateBlockers ?? [] }
+function compactRelease(r: Awaited<ReturnType<typeof planning.listReleases>>[number]) {
+  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl, ...r.progress, health: r.health, blockedBy: r.lateBlockers }
 }
 
 export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
@@ -558,16 +556,16 @@ export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
 export async function createMilestone(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateMilestoneSchema>) {
   requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
-  const row = await planning.createMilestone(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
-  return compactMilestone({ ...row, progress: { total: 0, done: 0 } })
+  await planning.createMilestone(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
+  return compactMilestone(findByName(await planning.listMilestones(db, auth.userId, auth.workspaceId, project.id), 'milestone', input.name))
 }
 
 export async function updateMilestone(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateMilestoneSchema>) {
   requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const milestone = findByName(await planning.listMilestones(db, auth.userId, auth.workspaceId, project.id), 'milestone', name)
-  const row = await planning.updateMilestone(db, auth.userId, auth.workspaceId, milestone.id, { description: input.description, targetDate: input.target, closed: input.closed })
-  return compactMilestone({ ...row, progress: milestone.progress })
+  await planning.updateMilestone(db, auth.userId, auth.workspaceId, milestone.id, { description: input.description, targetDate: input.target, closed: input.closed })
+  return compactMilestone(findByName(await planning.listMilestones(db, auth.userId, auth.workspaceId, project.id), 'milestone', milestone.name))
 }
 
 export async function createCycle(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateCycleSchema>) {
@@ -580,16 +578,16 @@ export async function createCycle(db: Db, auth: ApiAuth, key: string, input: z.o
 export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateReleaseSchema>) {
   requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
-  const row = await planning.createRelease(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
-  return compactRelease({ ...row, progress: { total: 0, done: 0 } })
+  await planning.createRelease(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, description: input.description, targetDate: input.target })
+  return compactRelease(findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', input.name))
 }
 
 export async function updateRelease(db: Db, auth: ApiAuth, key: string, name: string, input: z.output<typeof v1UpdateReleaseSchema>) {
   requireManage(auth)
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const release = findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', name)
-  const row = await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released, notes: input.notes })
-  return compactRelease({ ...row, gitlabUrl: release.gitlabUrl, progress: release.progress })
+  await planning.updateRelease(db, auth.userId, auth.workspaceId, release.id, { description: input.description, targetDate: input.target, released: input.released, notes: input.notes })
+  return compactRelease(findByName(await planning.listReleases(db, auth.userId, auth.workspaceId, project.id), 'release', release.name))
 }
 
 export async function getReleaseNotes(db: Db, auth: ApiAuth, key: string, name: string, options: { locale: 'en' | 'fr', refs: boolean }) {
