@@ -42,6 +42,12 @@ const views = computed(() => [
 
 const entries = computed(() => roadmapEntries(props.planning.milestones, props.planning.releases ?? []))
 
+const { risks } = useRisks(() => props.project.id)
+/** Milestones and releases with an open high risk. */
+const riskyIds = computed(() => new Set(risks.value
+  .filter(risk => risk.status === 'open' && risk.criticality === 'high')
+  .flatMap(risk => [risk.milestoneId, risk.releaseId])))
+
 const months = computed(() => {
   const groups = new Map<string, Entry[]>()
   for (const entry of entries.value) {
@@ -161,7 +167,12 @@ async function select(entry: Entry) {
       :actions="emptyActions"
     />
 
-    <PlanningRoadmapSummary v-else-if="view === 'summary'" :entries="entries" @select="select" />
+    <PlanningRoadmapSummary
+      v-else-if="view === 'summary'"
+      :entries="entries"
+      :risky-ids="riskyIds"
+      @select="select"
+    />
 
     <section v-for="[month, monthEntries] in view === 'months' ? months : []" :key="month" class="space-y-2">
       <h2 class="font-display text-base font-semibold text-highlighted capitalize">
@@ -201,6 +212,7 @@ async function select(entry: Entry) {
                     </template>
                   </p>
                 </div>
+                <RegistersHighRiskBadge v-if="!entry.done && riskyIds.has(entry.item.id)" />
                 <UBadge
                   v-if="entry.done"
                   :label="entry.kind === 'milestone' ? t('planning.closed') : t('planning.released')"

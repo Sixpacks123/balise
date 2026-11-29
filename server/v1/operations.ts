@@ -2,9 +2,11 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
+import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
-  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1DecideApprovalSchema, v1RequestApprovalSchema
+  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
+  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema, V1CreateWebhook, V1UpdateWebhook
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -21,11 +23,13 @@ import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unr
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
+import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
+import * as webhookService from '../services/webhooks'
 import type { ApiAuth } from '../services/tokens'
 
 export type { ApiAuth }
@@ -136,7 +140,17 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
     return item.id
   }
 
-  return { members, labels, compactTask, assigneeId, labelIds, planningId, epicId: (projectId: string, value: string | null | undefined) => epicId(epics.filter(epic => epic.projectId === projectId), value) }
+  return {
+    members,
+    labels,
+    compactTask,
+    assigneeId,
+    labelIds,
+    planningId,
+    email: (id: string | null) => id ? emailById.get(id) ?? null : null,
+    planningName: (id: string | null) => id ? planningNameById.get(id) ?? null : null,
+    epicId: (projectId: string, value: string | null | undefined) => epicId(epics.filter(epic => epic.projectId === projectId), value)
+  }
 }
 
 function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[number], taskRef: string | null = null) {
@@ -634,6 +648,159 @@ export async function updateEpic(db: Db, auth: ApiAuth, key: string, value: stri
   return epicDetail(db, auth, key, row.id)
 }
 
+type Risk = Awaited<ReturnType<typeof registers.listRisks>>[number]
+type Decision = Awaited<ReturnType<typeof registers.listDecisions>>[number]
+
+function compactRisk(risk: Omit<Risk, 'mitigationTaskRef'> & { mitigationTaskRef?: string | null }, directory: Directory) {
+  return {
+    id: risk.id,
+    title: risk.title,
+    description: risk.description,
+    probability: risk.probability,
+    impact: risk.impact,
+    criticality: risk.criticality,
+    status: risk.status,
+    owner: directory.email(risk.ownerId),
+    mitigation: risk.mitigation,
+    task: risk.mitigationTaskRef ?? null,
+    review: risk.reviewDate,
+    milestone: directory.planningName(risk.milestoneId),
+    release: directory.planningName(risk.releaseId)
+  }
+}
+
+function compactDecision(decision: Decision, directory: Directory) {
+  return {
+    id: decision.id,
+    title: decision.title,
+    context: decision.context,
+    decision: decision.decision,
+    date: decision.decidedOn,
+    decider: directory.email(decision.deciderId),
+    status: decision.status,
+    supersededBy: decision.supersededById,
+    tasks: decision.tasks.map(task => task.ref)
+  }
+}
+
+async function loadRegister(db: Db, auth: ApiAuth, key: string) {
+  const [project, directory] = await Promise.all([getProjectByKey(db, auth.userId, auth.workspaceId, key), loadDirectory(db, auth)])
+  return { project, directory }
+}
+
+function riskFields(input: V1UpdateRisk, projectId: string, directory: Directory) {
+  return {
+    title: input.title,
+    description: input.description,
+    probability: input.probability,
+    impact: input.impact,
+    ownerId: directory.assigneeId(input.owner),
+    mitigation: input.mitigation,
+    status: input.status,
+    reviewDate: input.review,
+    milestoneId: directory.planningId('milestone', projectId, input.milestone),
+    releaseId: directory.planningId('release', projectId, input.release)
+  }
+}
+
+export async function listRisks(db: Db, auth: ApiAuth, key: string) {
+  const { project, directory } = await loadRegister(db, auth, key)
+  return (await registers.listRisks(db, auth.userId, auth.workspaceId, project.id)).map(risk => compactRisk(risk, directory))
+}
+
+export async function createRisk(db: Db, auth: ApiAuth, key: string, input: V1CreateRisk) {
+  requireManage(auth)
+  const { project, directory } = await loadRegister(db, auth, key)
+  const risk = await registers.createRisk(db, auth.userId, auth.workspaceId, {
+    projectId: project.id,
+    title: input.title,
+    description: input.description,
+    probability: input.probability,
+    impact: input.impact,
+    ownerId: directory.assigneeId(input.owner) ?? null,
+    mitigation: input.mitigation,
+    status: input.status,
+    reviewDate: input.review,
+    milestoneId: directory.planningId('milestone', project.id, input.milestone) ?? null,
+    releaseId: directory.planningId('release', project.id, input.release) ?? null
+  })
+  return compactRisk(risk, directory)
+}
+
+export async function updateRisk(db: Db, auth: ApiAuth, key: string, id: string, input: V1UpdateRisk) {
+  requireManage(auth)
+  const { project, directory } = await loadRegister(db, auth, key)
+  await riskOf(db, auth, project.id, id, directory)
+  const changes = Object.fromEntries(Object.entries(riskFields(input, project.id, directory)).filter(([, value]) => value !== undefined))
+  await registers.updateRisk(db, auth.userId, auth.workspaceId, id, changes)
+  return riskOf(db, auth, project.id, id, directory)
+}
+
+export async function riskToTask(db: Db, auth: ApiAuth, key: string, id: string) {
+  requireManage(auth)
+  const { project, directory } = await loadRegister(db, auth, key)
+  await riskOf(db, auth, project.id, id, directory)
+  await registers.createRiskTask(db, auth.userId, auth.workspaceId, id)
+  return riskOf(db, auth, project.id, id, directory)
+}
+
+async function riskOf(db: Db, auth: ApiAuth, projectId: string, id: string, directory: Directory) {
+  const risk = (await registers.listRisks(db, auth.userId, auth.workspaceId, projectId)).find(row => row.id === id)
+  if (!risk) {
+    throw createError({ status: 404, message: 'Risk not found' })
+  }
+  return compactRisk(risk, directory)
+}
+
+function taskIds(db: Db, auth: ApiAuth, refs: string[]) {
+  return Promise.all(refs.map(async ref => (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id))
+}
+
+function decisionFields(input: V1UpdateDecision, directory: Directory) {
+  return {
+    title: input.title,
+    context: input.context,
+    decision: input.decision,
+    decidedOn: input.date,
+    deciderId: directory.assigneeId(input.decider),
+    status: input.status,
+    supersededById: input.supersededBy
+  }
+}
+
+export async function listDecisions(db: Db, auth: ApiAuth, key: string) {
+  const { project, directory } = await loadRegister(db, auth, key)
+  return (await registers.listDecisions(db, auth.userId, auth.workspaceId, project.id)).map(decision => compactDecision(decision, directory))
+}
+
+export async function createDecision(db: Db, auth: ApiAuth, key: string, input: V1CreateDecision) {
+  requireManage(auth)
+  const { project, directory } = await loadRegister(db, auth, key)
+  const decision = await registers.createDecision(db, auth.userId, auth.workspaceId, {
+    projectId: project.id,
+    title: input.title,
+    context: input.context,
+    decision: input.decision,
+    decidedOn: input.date,
+    deciderId: directory.assigneeId(input.decider) ?? null,
+    status: input.status,
+    supersededById: input.supersededBy,
+    taskIds: await taskIds(db, auth, input.tasks)
+  })
+  return compactDecision(decision, directory)
+}
+
+export async function updateDecision(db: Db, auth: ApiAuth, key: string, id: string, input: V1UpdateDecision) {
+  requireManage(auth)
+  const { project, directory } = await loadRegister(db, auth, key)
+  if (!(await registers.listDecisions(db, auth.userId, auth.workspaceId, project.id)).some(decision => decision.id === id)) {
+    throw createError({ status: 404, message: 'Decision not found' })
+  }
+  const changes = { ...decisionFields(input, directory), taskIds: input.tasks && await taskIds(db, auth, input.tasks) }
+  const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
+  return compactDecision(await registers.updateDecision(db, auth.userId, auth.workspaceId, id, defined), directory)
+}
+
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {
   return { id: todo.id, title: todo.title, notes: todo.notes, due: todo.dueDate, done: todo.doneAt !== null }
 }
@@ -700,4 +867,89 @@ export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, inp
 export async function listPendingApprovals(db: Db, auth: ApiAuth) {
   const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
   return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
+}
+
+/** Subjects of webhook payloads, in the compact form of the API, read with the rights of `auth`. */
+export async function webhookSubjects(db: Db, auth: ApiAuth) {
+  const [directory, projects, releases] = await Promise.all([
+    loadDirectory(db, auth),
+    listWorkspaceProjects(db, auth.userId, auth.workspaceId, { includeArchived: true }),
+    planning.listReleases(db, auth.userId, auth.workspaceId)
+  ])
+  return {
+    actor: (userId: string | null) => (userId && directory.members.find(m => m.userId === userId)?.email) || null,
+    async tasks(ids: string[]) {
+      const found = new Map<string, { projectId: string, task: V1Task }>()
+      for (let start = 0; start < ids.length; start += 500) {
+        for (const task of await listWorkspaceTasks(db, auth.userId, auth.workspaceId, { ids: ids.slice(start, start + 500), limit: 500 })) {
+          found.set(task.id, { projectId: task.projectId, task: directory.compactTask(task) })
+        }
+      }
+      return found
+    },
+    async comment(taskId: string, commentId: string) {
+      const comment = (await listComments(db, auth.userId, auth.workspaceId, taskId)).find(c => c.id === commentId)
+      return comment && { author: comment.authorName, body: comment.body, at: comment.createdAt.toISOString() }
+    },
+    release(releaseId: string) {
+      const release = releases.find(r => r.id === releaseId)
+      return release && { projectId: release.projectId, project: projects.find(p => p.id === release.projectId)?.key ?? null, release: compactRelease(release) }
+    }
+  }
+}
+
+type WebhookRow = Awaited<ReturnType<typeof webhookService.listWebhooks>>[number]
+type DeliveryRow = Awaited<ReturnType<typeof webhookService.listDeliveries>>[number]
+
+async function projectKeys(db: Db, auth: ApiAuth) {
+  const projects = await listWorkspaceProjects(db, auth.userId, auth.workspaceId, { includeArchived: true })
+  return {
+    keys: (ids: string[]) => ids.flatMap(id => projects.find(p => p.id === id)?.key ?? []),
+    ids: (keys: string[]) => keys.map((key) => {
+      const project = projects.find(p => p.key === key.toUpperCase())
+      if (!project) {
+        throw createError({ status: 400, message: `Unknown project ${key}. Projects: ${projects.map(p => p.key).join(', ')}` })
+      }
+      return project.id
+    })
+  }
+}
+
+function compactWebhook(webhook: WebhookRow, keys: (ids: string[]) => string[]) {
+  return { id: webhook.id, name: webhook.name, url: webhook.url, events: webhook.events as WebhookEvent[], projects: keys(webhook.projectIds), enabled: webhook.enabled, failures: webhook.failureCount, disabledReason: webhook.disabledReason }
+}
+
+function compactDelivery(delivery: DeliveryRow) {
+  return { id: delivery.id, event: delivery.event, status: delivery.status, attempts: delivery.attempts, http: delivery.responseStatus, ms: delivery.durationMs, error: delivery.error, at: delivery.createdAt.toISOString(), next: delivery.status === 'pending' ? delivery.nextAttemptAt?.toISOString() ?? null : null }
+}
+
+export async function listWebhooks(db: Db, auth: ApiAuth) {
+  const [webhooks, projects] = await Promise.all([webhookService.listWebhooks(db, auth.userId, auth.workspaceId), projectKeys(db, auth)])
+  return webhooks.map(webhook => compactWebhook(webhook, projects.keys))
+}
+
+export async function createWebhook(db: Db, auth: ApiAuth, config: webhookService.WebhookConfig, input: V1CreateWebhook) {
+  const projects = await projectKeys(db, auth)
+  const { projects: keys, ...fields } = input
+  const { secret, ...webhook } = await webhookService.createWebhook(db, auth.userId, auth.workspaceId, config, { ...fields, projectIds: projects.ids(keys) })
+  return { ...compactWebhook(webhook, projects.keys), secret }
+}
+
+export async function updateWebhook(db: Db, auth: ApiAuth, config: webhookService.WebhookConfig, id: string, input: V1UpdateWebhook) {
+  const projects = await projectKeys(db, auth)
+  const { projects: keys, ...fields } = input
+  const webhook = await webhookService.updateWebhook(db, auth.userId, auth.workspaceId, config, id, { ...fields, ...(keys && { projectIds: projects.ids(keys) }) })
+  return compactWebhook(webhook, projects.keys)
+}
+
+export function deleteWebhook(db: Db, auth: ApiAuth, id: string) {
+  return webhookService.deleteWebhook(db, auth.userId, auth.workspaceId, id)
+}
+
+export async function listWebhookDeliveries(db: Db, auth: ApiAuth, id: string) {
+  return (await webhookService.listDeliveries(db, auth.userId, auth.workspaceId, id)).map(compactDelivery)
+}
+
+export async function testWebhook(db: Db, auth: ApiAuth, config: webhookService.WebhookConfig, id: string) {
+  return compactDelivery(await webhookService.testWebhook(db, auth.userId, auth.workspaceId, config, id))
 }

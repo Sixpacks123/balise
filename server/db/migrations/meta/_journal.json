@@ -229,8 +229,29 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1795947584582,
-      "tag": "0032_onboarding",
+      "when": 1795946924589,
+      "tag": "0032_risks_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795947785562,
+      "tag": "0033_worried_celestials",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795948535842,
+      "tag": "0034_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795959109388,
+      "tag": "0035_onboarding",
       "breakpoints": true
     }
   ]
