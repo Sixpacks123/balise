@@ -1,12 +1,13 @@
 import { and, asc, count, eq, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type {
-  CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, CreateSavedFilterInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput
+  CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, CreateSavedFilterInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput,
+  UpdateSavedFilterInput, ViewFilter, ViewScope
 } from '#shared/schemas/planning'
-import type { Db } from '../db'
+import type { Db, Tx } from '../db'
 import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
-import { requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
-import { logActivity } from './activity'
+import { getProjectRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
+import { logActivity, publishPersonalEvent } from './activity'
 import { requireModule } from './projects'
 import { gitlabReleaseLinks } from './gitlab-releases'
 
@@ -353,31 +354,112 @@ export async function getPlanningReport(db: Db, actorId: string, workspaceId: st
   }
 }
 
-const filterColumns = { id: savedFilters.id, projectId: savedFilters.projectId, name: savedFilters.name, filter: savedFilters.filter }
+const viewColumns = {
+  id: savedFilters.id,
+  projectId: savedFilters.projectId,
+  userId: savedFilters.userId,
+  name: savedFilters.name,
+  scope: savedFilters.scope,
+  display: savedFilters.display,
+  filter: savedFilters.filter,
+  sort: savedFilters.sort,
+  layout: savedFilters.layout,
+  updatedAt: savedFilters.updatedAt
+}
 
-export async function listSavedFilters(db: Db, actorId: string, workspaceId: string, projectId: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  return db
-    .select(filterColumns)
-    .from(savedFilters)
-    .where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.userId, actorId), eq(savedFilters.projectId, projectId)))
-    .orderBy(asc(savedFilters.name))
+type View = { id: string, projectId: string | null, userId: string, name: string, scope: ViewScope }
+
+/** The actor's own views, and the shared ones, of the projects they can see or of every project. */
+export function visibleViews(workspaceId: string, actorId: string, visible: ProjectScope) {
+  const project = visible(savedFilters.projectId)
+  return and(
+    eq(savedFilters.workspaceId, workspaceId),
+    or(eq(savedFilters.userId, actorId), eq(savedFilters.scope, 'shared')),
+    project && or(isNull(savedFilters.projectId), project)
+  )
+}
+
+/** A shared view is changed by its author while they can edit, or by an admin. A personal one is only seen, so changed, by its author. */
+function canChange(role: Role, actorId: string, view: Pick<View, 'userId' | 'scope'>) {
+  return view.scope === 'personal' || hasRole(role, 'admin') || (view.userId === actorId && hasRole(role, 'member'))
+}
+
+async function requireChange(db: Db, actorId: string, workspaceId: string, view: Pick<View, 'userId' | 'projectId' | 'scope'>) {
+  const role = await requireOn(db, actorId, workspaceId, view.projectId, 'viewer')
+  if (!canChange(role, actorId, view)) {
+    throw createError({ status: 403, message: 'Only its author or an admin can change a shared view' })
+  }
+}
+
+/** Shared views go to the activity log; personal ones only tell their author's other tabs. */
+async function logView(tx: Tx, actorId: string, workspaceId: string, before: View | null, after: View | null) {
+  const view = (after ?? before)!
+  if (before?.scope !== 'shared' && after?.scope !== 'shared') {
+    return publishPersonalEvent(tx, workspaceId, 'saved_filter', actorId, !before ? 'created' : after ? 'updated' : 'deleted')
+  }
+  const action = !after ? 'deleted' : before?.scope !== 'shared' ? 'shared' : after.scope !== 'shared' ? 'unshared' : 'updated'
+  await logActivity(tx, { workspaceId, actorId, entityType: 'saved_filter', entityId: view.id, action, data: { name: view.name, projectId: view.projectId } })
+}
+
+/** Views the actor can open, with whether they may change them. */
+export async function listSavedFilters(db: Db, actorId: string, workspaceId: string) {
+  const { role, visible } = await requireReader(db, workspaceId, actorId)
+  const rows = await db.select(viewColumns).from(savedFilters).where(visibleViews(workspaceId, actorId, visible)).orderBy(asc(savedFilters.name))
+  const projectIds = [...new Set(rows.flatMap(row => row.projectId ?? []))]
+  const projectRoles = new Map(await Promise.all(projectIds.map(async id => [id, await getProjectRole(db, workspaceId, id, actorId)] as const)))
+  return rows.map(row => ({ ...row, editable: canChange(row.projectId ? projectRoles.get(row.projectId) ?? role : role, actorId, row) }))
+}
+
+export async function getSavedFilter(db: Db, actorId: string, workspaceId: string, id: string) {
+  const { visible } = await requireReader(db, workspaceId, actorId)
+  const [row] = await db.select(viewColumns).from(savedFilters).where(and(visibleViews(workspaceId, actorId, visible), eq(savedFilters.id, id)))
+  if (!row) {
+    notFound('View')
+  }
+  return row
+}
+
+/** A project view only shows its own project. */
+function viewFilter(projectId: string | null, filter: ViewFilter) {
+  if (!projectId) {
+    return filter
+  }
+  const { projectId: _projectId, ...rest } = filter
+  return rest
 }
 
 export async function createSavedFilter(db: Db, actorId: string, workspaceId: string, input: CreateSavedFilterInput) {
-  const { visible } = await requireReader(db, workspaceId, actorId)
-  await assertProject(db, workspaceId, input.projectId, visible)
-  const [row] = await db.insert(savedFilters).values({ workspaceId, userId: actorId, ...input }).returning(filterColumns)
-  return row!
+  await requireChange(db, actorId, workspaceId, { ...input, userId: actorId })
+  return db.transaction(async (tx) => {
+    const [row] = await tx.insert(savedFilters)
+      .values({ workspaceId, userId: actorId, ...input, filter: viewFilter(input.projectId, input.filter) })
+      .returning(viewColumns)
+    await logView(tx, actorId, workspaceId, null, row!)
+    return row!
+  })
+}
+
+export async function updateSavedFilter(db: Db, actorId: string, workspaceId: string, id: string, input: UpdateSavedFilterInput) {
+  const before = await getSavedFilter(db, actorId, workspaceId, id)
+  await requireChange(db, actorId, workspaceId, before)
+  if (input.scope) {
+    await requireChange(db, actorId, workspaceId, { ...before, scope: input.scope })
+  }
+  return db.transaction(async (tx) => {
+    const [row] = await tx.update(savedFilters)
+      .set({ ...input, filter: input.filter && viewFilter(before.projectId, input.filter), updatedAt: new Date() })
+      .where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.id, id)))
+      .returning(viewColumns)
+    await logView(tx, actorId, workspaceId, before, row!)
+    return row!
+  })
 }
 
 export async function deleteSavedFilter(db: Db, actorId: string, workspaceId: string, id: string) {
-  await requireRole(db, workspaceId, actorId, 'viewer')
-  const [row] = await db
-    .delete(savedFilters)
-    .where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.userId, actorId), eq(savedFilters.id, id)))
-    .returning({ id: savedFilters.id })
-  if (!row) {
-    notFound('Filter')
-  }
+  const view = await getSavedFilter(db, actorId, workspaceId, id)
+  await requireChange(db, actorId, workspaceId, view)
+  await db.transaction(async (tx) => {
+    await tx.delete(savedFilters).where(and(eq(savedFilters.workspaceId, workspaceId), eq(savedFilters.id, id)))
+    await logView(tx, actorId, workspaceId, view, null)
+  })
 }

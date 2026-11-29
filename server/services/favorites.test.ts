@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
+import { createSavedFilterSchema } from '#shared/schemas/planning'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import { addFavorite, listFavorites, listRecents, recordRecent, removeFavorite, reorderFavorites } from './favorites'
-import { createSavedFilter } from './planning'
+import { createSavedFilter, updateSavedFilter } from './planning'
 import { createProject, updateProject } from './projects'
 import { createTask, deleteTask } from './tasks'
 
@@ -21,7 +22,7 @@ async function setup() {
 describe('favorites', () => {
   it('stars projects, tasks and saved filters, in the chosen order', async () => {
     const { owner, workspace, web, task } = await setup()
-    const filter = await createSavedFilter(db, owner.id, workspace.id, { projectId: web.id, name: 'Mine', filter: {} })
+    const filter = await createSavedFilter(db, owner.id, workspace.id, createSavedFilterSchema.parse({ projectId: web.id, name: 'Mine', filter: {} }))
     await addFavorite(db, owner.id, workspace.id, { kind: 'project', itemId: web.id })
     await addFavorite(db, owner.id, workspace.id, { kind: 'task', itemId: task.id })
     await addFavorite(db, owner.id, workspace.id, { kind: 'saved_filter', itemId: filter.id })
@@ -52,6 +53,20 @@ describe('favorites', () => {
     await addFavorite(db, owner.id, workspace.id, { kind: 'task', itemId: task.id })
     await deleteTask(db, owner.id, workspace.id, task.id)
     expect(await listFavorites(db, owner.id, workspace.id)).toEqual([])
+  })
+
+  it('pins the shared views of others until they stop being shared', async () => {
+    const { owner, workspace } = await setup()
+    const member = await addTestMember(db, workspace.id, 'member')
+    const view = await createSavedFilter(db, owner.id, workspace.id, createSavedFilterSchema.parse({ projectId: null, name: 'Everywhere', scope: 'shared', filter: {} }))
+    const personal = await createSavedFilter(db, owner.id, workspace.id, createSavedFilterSchema.parse({ projectId: null, name: 'Owner only', filter: {} }))
+
+    await addFavorite(db, member.id, workspace.id, { kind: 'saved_filter', itemId: view.id })
+    await expect(addFavorite(db, member.id, workspace.id, { kind: 'saved_filter', itemId: personal.id })).rejects.toMatchObject({ status: 404 })
+    expect(await listFavorites(db, member.id, workspace.id)).toMatchObject([{ kind: 'saved_filter', title: 'Everywhere', projectKey: null }])
+
+    await updateSavedFilter(db, owner.id, workspace.id, view.id, { scope: 'personal' })
+    expect(await listFavorites(db, member.id, workspace.id)).toEqual([])
   })
 
   it('keeps favorites personal and per workspace', async () => {

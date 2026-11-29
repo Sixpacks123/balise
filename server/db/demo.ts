@@ -450,8 +450,8 @@ export const demoWorkspaces: DemoWorkspace[] = [
   }
 ]
 
-export const demoSavedFilters: { name: string, assignee?: DemoUser, status?: TaskStatus[], label?: string, cycle?: DemoCycle }[] = [
+export const demoSavedFilters: { name: string, shared?: boolean, display?: 'board', assignee?: DemoUser, status?: TaskStatus[], label?: string, cycle?: DemoCycle }[] = [
   { name: 'My open tasks', assignee: 'demo', status: ['todo', 'in_progress', 'in_review'] },
-  { name: 'Bugs', label: 'bug' },
-  { name: 'Current cycle', cycle: 'current' }
+  { name: 'Bugs to triage', shared: true, label: 'bug', status: ['backlog', 'todo'] },
+  { name: 'Current cycle', shared: true, display: 'board', cycle: 'current' }
 ]

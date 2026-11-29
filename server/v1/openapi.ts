@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1View, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -53,6 +53,7 @@ export const operations: Operation[] = [
   { method: 'patch', path: '/projects/{key}/decisions/{id}', summary: 'Update a decision, or mark it replaced with supersededBy', body: v1UpdateDecisionSchema, response: v1Decision },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
+  { method: 'get', path: '/views', summary: 'Saved views the user can open: their own and the shared ones. GET /tasks?view= lists the tasks of one.', response: z.array(v1View) },
   { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },
   { method: 'post', path: '/tasks', summary: 'Create a task', body: v1CreateTaskSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/tasks/{ref}', summary: 'A task with its description and latest comments', query: v1TaskDetailQuerySchema, response: v1TaskDetail },

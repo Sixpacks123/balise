@@ -5,9 +5,9 @@ export type FavoriteItem = InternalApi['/api/workspaces/:workspaceId/favorites']
 export type RecentItem = InternalApi['/api/workspaces/:workspaceId/recents']['get'][number]
 
 /** Where a favorite or a recent item leads. */
-export function shortcutPath(item: { kind: string, itemId: string, projectKey: string, ref: string | null }) {
+export function shortcutPath(item: { kind: string, itemId: string, projectKey: string | null, ref: string | null }) {
   if (item.ref) return taskPath(item.ref)
-  if (item.kind === 'saved_filter') return `/projects/${item.projectKey}?filter=${item.itemId}`
+  if (item.kind === 'saved_filter') return viewPath(item.itemId, item.projectKey)
   return `/projects/${item.projectKey}`
 }
 

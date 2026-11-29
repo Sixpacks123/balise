@@ -10,7 +10,7 @@ import * as ops from './operations'
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
-Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
+Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work (view takes a saved view from list_views), get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
 An agent works for the person given by whoami owner, and takes that person's tasks without force.
 To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
@@ -63,8 +63,14 @@ const tools: Record<string, Tool> = {
     access: 'read',
     run: (db, a) => ops.listLabels(db, a)
   },
+  list_views: {
+    description: 'Saved views of the task list: the user\'s own and those shared with the workspace. Pass one as search_tasks view to get its tasks, filtered and sorted like in Balise.',
+    input: none,
+    access: 'read',
+    run: (db, a) => ops.listViews(db, a)
+  },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    description: 'Search tasks by saved view, project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')

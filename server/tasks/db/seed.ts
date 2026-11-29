@@ -136,6 +136,8 @@ async function seedProject(db: Db, users: UserIds, workspaceId: string, ownerId:
     await createSavedFilter(db, users.demo, workspaceId, createSavedFilterSchema.parse({
       projectId,
       name: filter.name,
+      scope: filter.shared ? 'shared' : 'personal',
+      display: filter.display,
       filter: {
         assigneeId: filter.assignee && users[filter.assignee],
         status: filter.status,

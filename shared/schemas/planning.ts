@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { tableLayoutSchema } from './layouts'
 import { taskStatuses } from './tasks'
 
 const name = z.string().trim().min(1).max(100)
@@ -64,11 +65,37 @@ export const taskFilterSchema = z.object({
   awaitingApproval: z.boolean().optional()
 })
 
-export const createSavedFilterSchema = z.object({
-  projectId: z.uuid(),
-  name: z.string().trim().min(1).max(60),
-  filter: taskFilterSchema
+export const viewScopes = ['personal', 'shared'] as const
+export const viewDisplays = ['list', 'board'] as const
+export const viewSortColumns = ['ref', 'status', 'priority', 'dueDate'] as const
+
+export const viewSortSchema = z.object({
+  column: z.enum(viewSortColumns),
+  desc: z.boolean()
 })
+
+const viewFields = {
+  name: z.string().trim().min(1).max(60),
+  scope: z.enum(viewScopes).describe('personal: only its author sees it; shared: every member of the workspace'),
+  display: z.enum(viewDisplays),
+  /** projectId only narrows a view of every project. */
+  filter: taskFilterSchema.extend({ projectId: z.uuid().optional() }),
+  /** Null keeps the default order. */
+  sort: viewSortSchema.nullable(),
+  /** Null keeps each viewer's own columns. */
+  layout: tableLayoutSchema.nullable()
+}
+
+export const createSavedFilterSchema = z.object({
+  projectId: z.uuid().nullable().describe('Project, or null for a view of every project'),
+  ...viewFields,
+  scope: viewFields.scope.default('personal'),
+  display: viewFields.display.default('list'),
+  sort: viewFields.sort.default(null),
+  layout: viewFields.layout.default(null)
+})
+
+export const updateSavedFilterSchema = z.object(viewFields).partial()
 
 export const releaseNotesLocales = ['en', 'fr'] as const
 
@@ -90,4 +117,9 @@ export type CreateReleaseInput = z.output<typeof createReleaseSchema>
 export type ReleaseNotesOptions = z.output<typeof releaseNotesQuerySchema>
 export type UpdateReleaseInput = z.output<typeof updateReleaseSchema>
 export type TaskFilter = z.output<typeof taskFilterSchema>
+export type ViewFilter = z.output<typeof viewFields.filter>
+export type ViewScope = typeof viewScopes[number]
+export type ViewDisplay = typeof viewDisplays[number]
+export type ViewSort = z.output<typeof viewSortSchema>
 export type CreateSavedFilterInput = z.output<typeof createSavedFilterSchema>
+export type UpdateSavedFilterInput = z.output<typeof updateSavedFilterSchema>

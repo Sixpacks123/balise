@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
-import type { TaskFilter } from '#shared/schemas/planning'
+import type { NavigationMenuItem } from '@nuxt/ui'
+import type { TableLayout } from '#shared/schemas/layouts'
+import type { ViewDisplay, ViewFilter, ViewSort } from '#shared/schemas/planning'
 import { hasModule, type ProjectModule } from '#shared/schemas/projects'
 import type { CreateTaskInput } from '#shared/schemas/tasks'
 import { taskStatuses } from '#shared/schemas/tasks'
@@ -9,7 +10,6 @@ const route = useRoute()
 const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
-const toast = useToast()
 const { t } = useI18n()
 const { canEdit, canManage } = usePermissions()
 const { projects } = useProjects()
@@ -26,16 +26,20 @@ const planning = computed(() => ({
   releases: enabled('releases') ? releases.value : undefined
 }))
 
-const filter = ref<TaskFilter>({})
+const filter = ref<ViewFilter>({})
+const sort = ref<ViewSort | null>(null)
+const layout = ref<TableLayout | null>(null)
 const { tasksUrl } = useExports()
 const hasFilter = computed(() => Object.values(filter.value).some(value => Array.isArray(value) ? value.length : value))
 
 const visibleTasks = computed(() => filterTasks(tasks.value, filter.value))
 
+// The open saved view follows the list, board and calendar tabs.
+const viewQuery = computed(() => ({ view: route.query.view }))
 const links = computed<NavigationMenuItem[]>(() => [
-  { label: t('projects.views.list'), icon: 'i-lucide-list', to: `/projects/${key.value}`, exact: true },
-  { label: t('projects.views.board'), icon: 'i-lucide-square-kanban', to: `/projects/${key.value}/board` },
-  { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: `/projects/${key.value}/calendar` },
+  { label: t('projects.views.list'), icon: 'i-lucide-list', to: { path: `/projects/${key.value}`, query: viewQuery.value }, exact: true },
+  { label: t('projects.views.board'), icon: 'i-lucide-square-kanban', to: { path: `/projects/${key.value}/board`, query: viewQuery.value } },
+  { label: t('projects.views.calendar'), icon: 'i-lucide-calendar', to: { path: `/projects/${key.value}/calendar`, query: viewQuery.value } },
   { label: t('projects.views.roadmap'), icon: 'i-lucide-milestone', to: `/projects/${key.value}/roadmap` },
   ...(enabled('cycles') ? [{ label: t('projects.views.cycles'), icon: 'i-lucide-refresh-cw', to: `/projects/${key.value}/cycles` }] : []),
   { label: t('projects.views.epics'), icon: 'i-lucide-layers', to: `/projects/${key.value}/epics` },
@@ -60,36 +64,12 @@ const milestoneItems = computed(() => planning.value.milestones.map(m => ({ labe
 const cycleItems = computed(() => (planning.value.cycles ?? []).map(c => ({ label: c.name, value: c.id })))
 const releaseItems = computed(() => (planning.value.releases ?? []).map(r => ({ label: r.name, value: r.id })))
 
-const { savedFilters, save, remove: deleteFilter } = useSavedFilters(() => project.value?.id)
-const saveOpen = ref(false)
-const filterName = ref('')
+const display = computed<ViewDisplay>({
+  get: () => route.path.endsWith('/board') ? 'board' : 'list',
+  set: value => router.replace({ path: `/projects/${key.value}${value === 'board' ? '/board' : ''}`, query: route.query })
+})
 
-async function saveFilter() {
-  try {
-    await save(filterName.value, filter.value)
-    filterName.value = ''
-    saveOpen.value = false
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
-
-const savedFilterItems = computed<DropdownMenuItem[][]>(() => [
-  savedFilters.value.map(saved => ({
-    label: saved.name,
-    icon: 'i-lucide-filter',
-    onSelect: () => {
-      filter.value = { ...saved.filter }
-    },
-    slot: 'saved-filter' as const,
-    id: saved.id
-  })),
-  [{ label: t('filters.saveCurrent'), icon: 'i-lucide-save', disabled: !hasFilter.value, onSelect: () => {
-    saveOpen.value = true
-  } }]
-])
-
-function showTasks(change: TaskFilter) {
+function showTasks(change: ViewFilter) {
   filter.value = change
   router.push(`/projects/${key.value}`)
 }
@@ -112,15 +92,6 @@ function openTask(task: TaskItem) {
 const { record } = useFavorites()
 watch(() => project.value?.id, (id) => {
   if (id && import.meta.client) record({ kind: 'project', itemId: id }).catch(() => {})
-}, { immediate: true })
-
-// A favorite saved filter opens the project through ?filter=ID.
-watch([() => route.query.filter, savedFilters], ([id]) => {
-  const saved = savedFilters.value.find(item => item.id === id)
-  if (saved) {
-    filter.value = { ...saved.filter }
-    router.replace({ query: { ...route.query, filter: undefined } })
-  }
 }, { immediate: true })
 
 // Older links open the task through ?task=REF.
@@ -241,30 +212,19 @@ if (typeof route.query.task === 'string') {
             external
             download
           />
-          <UDropdownMenu :items="savedFilterItems" :content="{ align: 'end' }">
-            <UButton
-              :label="t('filters.saved')"
-              icon="i-lucide-bookmark"
-              color="neutral"
-              variant="outline"
-              trailing-icon="i-lucide-chevron-down"
-            />
-            <template #saved-filter-trailing="{ item }">
-              <FavoritesButton kind="saved_filter" :item-id="(item as { id: string }).id" size="xs" />
-              <UButton
-                icon="i-lucide-x"
-                size="xs"
-                color="neutral"
-                variant="ghost"
-                :aria-label="t('filters.delete')"
-                @click.stop="deleteFilter((item as { id: string }).id)"
-              />
-            </template>
-          </UDropdownMenu>
+          <TasksViews
+            v-model:filter="filter"
+            v-model:sort="sort"
+            v-model:layout="layout"
+            v-model:display="display"
+            :project-id="project.id"
+          />
         </div>
       </div>
       <NuxtPage
         v-if="project && !viewOff"
+        v-model:sort="sort"
+        v-model:layout="layout"
         :project="project"
         :tasks="showFilters ? visibleTasks : tasks"
         :members="members"
@@ -286,16 +246,6 @@ if (typeof route.query.task === 'string') {
         :defaults="createDefaults"
         @created="openTask"
       />
-      <UModal v-model:open="saveOpen" :title="t('filters.save')">
-        <template #body>
-          <form class="flex items-end gap-2" @submit.prevent="saveFilter">
-            <UFormField :label="t('common.name')" class="flex-1">
-              <UInput v-model="filterName" class="w-full" autofocus />
-            </UFormField>
-            <UButton type="submit" :label="t('common.save')" :disabled="!filterName.trim()" />
-          </form>
-        </template>
-      </UModal>
     </template>
   </UDashboardPanel>
 </template>

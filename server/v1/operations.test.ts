@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { createSavedFilterSchema } from '#shared/schemas/planning'
 import { v1CreateDecisionSchema, v1CreateEpicSchema, v1CreateRiskSchema, v1CreateTaskSchema, v1CreateTodoSchema, v1TaskQuerySchema, v1DecideApprovalSchema, v1RequestApprovalSchema, v1CreateWebhookSchema } from '#shared/schemas/v1'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
 import * as planning from '../services/planning'
 import { listProjects as listWorkspaceProjects, updateProject as updateWorkspaceProject } from '../services/projects'
-import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
+import { addComment, markDuplicate, relateTask, unrelateTask, createCycle, createEpic, getEpic, listEpics, updateEpic, createLabel, createMilestone, createProject, createRelease, createTask, createTodo, getRoadmap, getTask, listDecisions, listMyMergeRequests, listProjects, listRisks, riskToTask, updateDecision, updateRisk, createDecision, createRisk, listTasks, listTodos, listViews, me, updateRelease, updateTask, updateTodo, decideTaskApproval, listPendingApprovals, listTaskApprovals, requestTaskApproval, createWebhook, listWebhooks, updateWebhook, type ApiAuth } from './operations'
 
 const db = useTestDb()
 
@@ -193,6 +194,34 @@ describe('api v1', () => {
       cycles: [{ name: 'Sprint 1', start: '2026-12-01', end: '2026-12-14', shared: false, done: 1, total: 1 }],
       releases: [{ name: 'v1.0.0', released: expect.any(String), done: 1, total: 1 }]
     })
+  })
+
+  it('lists saved views and the tasks of one, with its filters and sort', async () => {
+    const { auth } = await setup()
+    await createProject(db, auth, { key: 'WEB', name: 'Web', description: '', kind: 'development' })
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Low', priority: 'low', labels: ['bug'] }))
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Urgent', priority: 'urgent', labels: ['bug'] }))
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'BAL', title: 'Done', priority: 'high', labels: ['bug'], status: 'done' }))
+    await createTask(db, auth, v1CreateTaskSchema.parse({ project: 'WEB', title: 'Elsewhere', labels: ['bug'] }))
+    const project = (await listWorkspaceProjects(db, auth.userId, auth.workspaceId)).find(p => p.key === 'BAL')!
+    const view = await planning.createSavedFilter(db, auth.userId, auth.workspaceId, createSavedFilterSchema.parse({
+      projectId: project.id,
+      name: 'Bugs to triage',
+      scope: 'shared',
+      filter: { status: ['todo'] },
+      sort: { column: 'priority', desc: true }
+    }))
+    await planning.createSavedFilter(db, auth.userId, auth.workspaceId, createSavedFilterSchema.parse({ projectId: null, name: 'Everything', display: 'board', filter: {} }))
+
+    expect(await listViews(db, auth)).toEqual([
+      { id: view.id, name: 'Bugs to triage', project: 'BAL', shared: true, display: 'list' },
+      { id: expect.any(String), name: 'Everything', project: null, shared: false, display: 'board' }
+    ])
+    const refs = async (query: Record<string, string>) => (await listTasks(db, auth, v1TaskQuerySchema.parse(query))).tasks.map(t => t.ref)
+    expect(await refs({ view: 'bugs to triage' })).toEqual(['BAL-2', 'BAL-1'])
+    expect(await refs({ view: view.id, status: 'done' })).toEqual(['BAL-3'])
+    expect(await refs({ view: 'Everything' })).toHaveLength(4)
+    await expect(listTasks(db, auth, v1TaskQuerySchema.parse({ view: 'Nope' }))).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Views: Bugs to triage, Everything') })
   })
 
   it('uses workspace cycles from any project', async () => {

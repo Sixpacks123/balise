@@ -284,6 +284,12 @@
       "deleted": "{actor} a supprimé le webhook {name}",
       "secret_renewed": "{actor} a renouvelé le secret du webhook {name}",
       "disabled": "Le webhook {name} a été désactivé après des échecs répétés"
+    },
+    "saved_filter": {
+      "shared": "{actor} a partagé la vue {name}",
+      "updated": "{actor} a modifié la vue {name}",
+      "unshared": "{actor} a retiré le partage de la vue {name}",
+      "deleted": "{actor} a supprimé la vue {name}"
     }
   },
   "projects": {
@@ -334,11 +340,22 @@
   },
   "filters": {
     "search": "Filtrer les tâches...",
-    "clear": "Effacer",
-    "saved": "Filtres sauvegardés",
-    "saveCurrent": "Sauvegarder le filtre actuel",
-    "save": "Sauvegarder le filtre",
-    "delete": "Supprimer le filtre"
+    "clear": "Effacer"
+  },
+  "views": {
+    "title": "Vues",
+    "personal": "Mes vues",
+    "shared": "Vues partagées",
+    "saveAs": "Enregistrer comme nouvelle vue",
+    "saveChanges": "Enregistrer les changements de la vue",
+    "saved": "Vue enregistrée",
+    "edit": "Modifier la vue",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "close": "Fermer la vue",
+    "changed": "Modifiée",
+    "shareWithWorkspace": "Partager avec le workspace",
+    "shareHint": "Tous les membres la voient dans la barre latérale. Son auteur et les admins peuvent la modifier."
   },
   "tasks": {
     "rename": "Renommer",

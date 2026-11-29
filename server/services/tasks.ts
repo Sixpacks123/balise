@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
+import type { ViewSort } from '#shared/schemas/planning'
 import { escapeLike, type Db, type Tx } from '../db'
 import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
@@ -92,7 +93,19 @@ async function withLabels(db: Db | Tx, workspaceId: string, rows: TaskRow[], vis
 
 export type Task = Awaited<ReturnType<typeof withLabels>>[number]
 
-export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery & { ids?: string[] }) {
+const sortColumns = { ref: tasks.number, status: tasks.status, priority: tasks.priority, dueDate: tasks.dueDate }
+
+/** Tasks without a due date come last in both directions. */
+function sortOrder(sort: ViewSort | null | undefined) {
+  if (!sort) {
+    return []
+  }
+  const column = sortColumns[sort.column]
+  return sort.desc ? [sql`${column} desc nulls last`] : [asc(column)]
+}
+
+/** sort, from a saved view, comes before the manual order. */
+export async function listTasks(db: Db, actorId: string, workspaceId: string, query: TaskQuery & { ids?: string[], sort?: ViewSort | null }) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await selectTasks(db, workspaceId, and(
     isNull(projects.archivedAt),
@@ -116,7 +129,7 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
       : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ), visible)
-    .orderBy(asc(tasks.position), asc(tasks.number))
+    .orderBy(...sortOrder(query.sort), asc(tasks.position), asc(tasks.number))
     .limit(query.limit)
     .offset(query.offset ?? 0)
   return withLabels(db, workspaceId, rows, visible)
