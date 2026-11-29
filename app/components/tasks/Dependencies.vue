@@ -28,11 +28,7 @@ const lateBlockers = computed(() => {
         </p>
         <ul role="list" class="divide-y divide-default rounded-md border border-default">
           <li v-for="item in group.items" :key="item.id">
-            <NuxtLink :to="taskPath(item.ref)" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-elevated/50">
-              <UIcon :name="statusMeta[item.status].icon" class="size-4 shrink-0" :class="statusMeta[item.status].iconClass" />
-              <span class="text-muted shrink-0">{{ item.ref }}</span>
-              <span class="truncate">{{ item.title }}</span>
-            </NuxtLink>
+            <TasksLinkedTask :task="item" />
           </li>
         </ul>
       </template>

@@ -1,7 +1,7 @@
-import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, ilike, inArray, isNull, lte, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { finishedStatuses, labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
 import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
@@ -60,6 +60,24 @@ function selectDependencies(db: Db | Tx, workspaceId: string, side: 'blockedBy' 
     .where(and(eq(taskDependencies.workspaceId, workspaceId), inArray(own, ids), visible?.(linked.projectId)))
 }
 
+/** Tasks blocked by an unfinished task the actor can see. */
+function blockedIds(db: Db, workspaceId: string, visible?: ProjectScope) {
+  return db
+    .select({ id: taskDependencies.blockedId })
+    .from(taskDependencies)
+    .innerJoin(linked, and(eq(linked.id, taskDependencies.blockerId), eq(linked.workspaceId, workspaceId)))
+    .where(and(eq(taskDependencies.workspaceId, workspaceId), notInArray(linked.status, finishedStatuses), visible?.(linked.projectId)))
+}
+
+/** Tasks blocking an unfinished task the actor can see. */
+function blockingIds(db: Db, workspaceId: string, visible?: ProjectScope) {
+  return db
+    .select({ id: taskDependencies.blockerId })
+    .from(taskDependencies)
+    .innerJoin(linked, and(eq(linked.id, taskDependencies.blockedId), eq(linked.workspaceId, workspaceId)))
+    .where(and(eq(taskDependencies.workspaceId, workspaceId), notInArray(linked.status, finishedStatuses), visible?.(linked.projectId)))
+}
+
 type DependencyRow = Awaited<ReturnType<typeof selectDependencies>>[number]
 
 function linkedTasks(rows: DependencyRow[], taskId: string) {
@@ -113,6 +131,9 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
     query.dueTo ? lte(tasks.dueDate, query.dueTo) : undefined,
     query.awaitingApproval
       ? inArray(tasks.id, db.select({ id: approvals.taskId }).from(approvals).where(and(eq(approvals.workspaceId, workspaceId), eq(approvals.status, 'pending'))))
+      : undefined,
+    query.dependency
+      ? and(notInArray(tasks.status, finishedStatuses), inArray(tasks.id, query.dependency === 'blocked' ? blockedIds(db, workspaceId, visible) : blockingIds(db, workspaceId, visible)))
       : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ), visible)

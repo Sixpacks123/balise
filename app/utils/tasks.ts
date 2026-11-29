@@ -1,5 +1,5 @@
 import type { TaskFilter } from '#shared/schemas/planning'
-import type { TaskPriority, TaskStatus } from '#shared/schemas/tasks'
+import { isFinished, type TaskPriority, type TaskStatus } from '#shared/schemas/tasks'
 
 type BadgeColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral'
 
@@ -66,10 +66,13 @@ export function taskPath(ref: string) {
   return `/projects/${key}/tasks/${number}`
 }
 
-const finished: TaskStatus[] = ['done', 'canceled']
-
 export function openBlockers<T extends { status: TaskStatus }>(task: { blockedBy: T[] }) {
-  return task.blockedBy.filter(blocker => !finished.includes(blocker.status))
+  return task.blockedBy.filter(blocker => !isFinished(blocker.status))
+}
+
+/** Open blockers of an unfinished task: a finished task is no longer blocked. */
+export function activeBlockers<T extends { status: TaskStatus }>(task: { status: TaskStatus, blockedBy: T[] }) {
+  return isFinished(task.status) ? [] : openBlockers(task)
 }
 
 export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter & { projectId?: string }) {
@@ -84,5 +87,7 @@ export function filterTasks<T extends TaskItem>(tasks: T[], filter: TaskFilter &
     && (!filter.cycleId || task.cycleId === filter.cycleId)
     && (!filter.releaseId || task.releaseIds.includes(filter.releaseId))
     && (!filter.awaitingApproval || task.approval === 'pending')
+    && (filter.dependency !== 'blocked' || activeBlockers(task).length > 0)
+    && (filter.dependency !== 'blocking' || (!isFinished(task.status) && task.blocks.some(blocked => !isFinished(blocked.status))))
   )
 }

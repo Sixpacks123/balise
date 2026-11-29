@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
+import { isFinished, taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 
 const props = defineProps<{
   task: TaskItem
@@ -159,7 +159,7 @@ function saveTitle() {
       :aria-label="t('tasks.fields.dueDate')"
       @click="pickDate"
     >
-      <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="['done', 'canceled'].includes(task.status)" />
+      <TasksDueDate v-if="task.dueDate" :date="task.dueDate" :done="isFinished(task.status)" />
       <UIcon v-else name="i-lucide-calendar-plus" class="size-4 text-dimmed opacity-0 group-hover/cell:opacity-100" />
       <input
         ref="dueInput"

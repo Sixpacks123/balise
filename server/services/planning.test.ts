@@ -7,7 +7,7 @@ import { setGuestProjects } from './members'
 import {
   createCycle, createMilestone, createRelease, createSavedFilter, deleteSavedFilter, getPlanningReport, healthOf, horizonOf, listCycles, listMilestones, listReleases, listSavedFilters, updateMilestone, updateRelease
 } from './planning'
-import { createProject } from './projects'
+import { createProject, setProjectMember, updateProject } from './projects'
 import { createTask, listTasks, updateTask } from './tasks'
 
 const db = useTestDb()
@@ -64,6 +64,53 @@ describe('planning', () => {
     await expect(createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'x', milestoneId: foreign.id })).rejects.toMatchObject({ status: 400 })
     await expect(createCycle(db, outsider.id, outsiderWorkspace.id, { projectId: project.id, name: 'x', startDate: '2026-12-01', endDate: '2026-12-02' })).rejects.toMatchObject({ status: 404 })
     await expect(updateMilestone(db, outsider.id, outsiderWorkspace.id, foreign.id, { name: 'Stolen' })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('flags milestones and releases whose tasks wait on a later or unplanned blocker', async () => {
+    const { owner, workspace, project } = await setup()
+    const add = (title: string, fields: Partial<CreateTaskInput> = {}) => createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title, ...fields })
+    const earlier = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'Alpha', description: '', targetDate: '2026-12-01' })
+    const milestone = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'MVP', description: '', targetDate: '2026-12-15' })
+    const release = await createRelease(db, owner.id, workspace.id, { projectId: project.id, name: 'v1.0.0', description: '', targetDate: '2026-12-15' })
+    const planned = { milestoneId: milestone.id, releaseIds: [release.id] }
+    const onTime = await add('On time', { dueDate: '2026-12-10' })
+    const inEarlier = await add('In an earlier milestone', { milestoneId: earlier.id })
+    const inside = await add('Inside, undated', planned)
+    const late = await add('Late', { dueDate: '2026-12-20' })
+    const unplanned = await add('Unplanned')
+    const task = await add('Ship', planned)
+    const risks = async () => [
+      (await listMilestones(db, owner.id, workspace.id, project.id)).find(m => m.id === milestone.id)!.lateBlockers,
+      (await listReleases(db, owner.id, workspace.id, project.id))[0]!.lateBlockers
+    ]
+
+    await updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [onTime.id, inEarlier.id, inside.id] })
+    expect(await risks()).toEqual([[], []])
+
+    await updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [onTime.id, inside.id, late.id, unplanned.id] })
+    expect((await risks()).map(refs => refs.toSorted())).toEqual([[late.ref, unplanned.ref], [late.ref, unplanned.ref]])
+
+    await updateMilestone(db, owner.id, workspace.id, milestone.id, { targetDate: null })
+    expect((await risks())[0]).toEqual([])
+
+    await updateTask(db, owner.id, workspace.id, late.id, { status: 'done' })
+    await updateTask(db, owner.id, workspace.id, unplanned.id, { status: 'canceled' })
+    expect(await risks()).toEqual([[], []])
+  })
+
+  it('leaves out blockers of a project the actor cannot see', async () => {
+    const { owner, workspace, project } = await setup()
+    const secret = await createProject(db, owner.id, workspace.id, { key: 'SEC', name: 'Secret', description: '' })
+    await updateProject(db, owner.id, workspace.id, secret.id, { isPrivate: true })
+    const viewer = await addTestMember(db, workspace.id, 'member')
+    await setProjectMember(db, owner.id, workspace.id, project.id, viewer.id, 'viewer')
+    const milestone = await createMilestone(db, owner.id, workspace.id, { projectId: project.id, name: 'MVP', description: '', targetDate: '2026-12-15' })
+    const hidden = await createTask(db, owner.id, workspace.id, { ...base, projectId: secret.id, title: 'Hidden' })
+    const task = await createTask(db, owner.id, workspace.id, { ...base, projectId: project.id, title: 'Ship', milestoneId: milestone.id })
+    await updateTask(db, owner.id, workspace.id, task.id, { blockedByIds: [hidden.id] })
+
+    expect((await listMilestones(db, owner.id, workspace.id, project.id))[0]!.lateBlockers).toEqual([hidden.ref])
+    expect((await listMilestones(db, viewer.id, workspace.id, project.id))[0]!.lateBlockers).toEqual([])
   })
 
   it('keeps saved filters personal', async () => {

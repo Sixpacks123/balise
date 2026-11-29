@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isFinished } from '#shared/schemas/tasks'
+
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ tasks: TaskItem[] }>()
@@ -26,7 +28,7 @@ const days = computed(() => {
   })
 })
 
-const undated = computed(() => props.tasks.filter(task => !task.dueDate && !['done', 'canceled'].includes(task.status)).length)
+const undated = computed(() => props.tasks.filter(task => !task.dueDate && !isFinished(task.status)).length)
 
 function shift(delta: number) {
   month.value = new Date(month.value.getFullYear(), month.value.getMonth() + delta, 1)

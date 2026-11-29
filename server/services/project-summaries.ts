@@ -1,4 +1,5 @@
 import { and, count, eq, lt, max, notInArray, sql } from 'drizzle-orm'
+import { finishedStatuses } from '#shared/schemas/tasks'
 import type { Db } from '../db'
 import { projects, tasks } from '../db/schema'
 import { requireReader } from './access'
@@ -32,7 +33,7 @@ export async function listProjectSummaries(db: Db, actorId: string, workspaceId:
     db
       .select({ projectId: tasks.projectId, n: count() })
       .from(tasks)
-      .where(and(scope, notInArray(tasks.status, ['done', 'canceled']), lt(tasks.dueDate, today)))
+      .where(and(scope, notInArray(tasks.status, finishedStatuses), lt(tasks.dueDate, today)))
       .groupBy(tasks.projectId),
     listMilestones(db, actorId, workspaceId),
     listReleases(db, actorId, workspaceId)

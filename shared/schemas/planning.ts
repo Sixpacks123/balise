@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { taskStatuses } from './tasks'
+import { taskDependencyFilters, taskStatuses } from './tasks'
 
 const name = z.string().trim().min(1).max(100)
 const description = z.string().max(5000)
@@ -61,7 +61,8 @@ export const taskFilterSchema = z.object({
   milestoneId: z.uuid().optional(),
   cycleId: z.uuid().optional(),
   releaseId: z.uuid().optional(),
-  awaitingApproval: z.boolean().optional()
+  awaitingApproval: z.boolean().optional(),
+  dependency: z.enum(taskDependencyFilters).optional()
 })
 
 export const createSavedFilterSchema = z.object({

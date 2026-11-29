@@ -88,7 +88,7 @@ const tools: Record<string, Tool> = {
     run: (db, a) => ops.listLabels(db, a)
   },
   search_tasks: {
-    description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
+    description: 'Search tasks by project, status, assignee, label, dependency or title text. Returns compact tasks without description, and next: pass it as cursor for the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
@@ -125,7 +125,7 @@ const tools: Record<string, Tool> = {
     run: (db, a, { key, ...query }: z.output<typeof v1GitlabQuerySchema> & { key: string }) => ops.listProjectGitlab(db, a, key, query)
   },
   get_roadmap: {
-    description: 'Milestones, cycles and releases of a project, with how many of their tasks are done.',
+    description: 'Milestones, cycles and releases of a project, with how many of their tasks are done and, in blockedBy, the unfinished tasks that may delay a milestone or release.',
     input: v1ProjectParamsSchema,
     access: 'read',
     run: (db, a, { key }: { key: string }) => ops.getRoadmap(db, a, key)

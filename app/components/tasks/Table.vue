@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { h, resolveComponent, type VNodeChild } from 'vue'
-import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
+import { isFinished, taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 import type { BulkTaskChanges } from '#shared/schemas/tasks'
 import type { TableColumn } from '@nuxt/ui'
 
@@ -25,13 +25,13 @@ const { run } = useToastAction()
 const UCheckbox = resolveComponent('UCheckbox')
 
 const ULink = resolveComponent('ULink')
-const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
 const TasksStatusBadge = resolveComponent('TasksStatusBadge')
 const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
 const TasksAssignee = resolveComponent('TasksAssignee')
 const TasksDueDate = resolveComponent('TasksDueDate')
 const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
+const TasksBlockedBadge = resolveComponent('TasksBlockedBadge')
 const TasksTableCell = resolveComponent('TasksTableCell')
 
 const { canEdit } = usePermissions()
@@ -144,7 +144,7 @@ const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
     header: t('tasks.fields.title'),
     cell: ({ row }) => {
       const badges = () => [
-        openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null,
+        h(TasksBlockedBadge, { task: row.original }),
         props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
       ]
       return cell(row.original, 'title', () => h('span', { class: 'flex items-center gap-2' }, [
@@ -167,7 +167,7 @@ const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'dueDate',
     header: sortable(t('tasks.fields.due')),
     sortUndefined: 'last',
-    cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null)
+    cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: isFinished(row.original.status) }) : null)
   }
 ])
 

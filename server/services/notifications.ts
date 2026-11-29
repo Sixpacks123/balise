@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, notInArray, or } from 'drizzle-orm'
+import { finishedStatuses } from '#shared/schemas/tasks'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
 import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks, webhooks } from '../db/schema'
@@ -118,7 +119,7 @@ export async function sendReminders(db: Db, now = new Date()) {
     .from(tasks)
     .innerJoin(members, and(eq(members.workspaceId, tasks.workspaceId), eq(members.userId, tasks.assigneeId)))
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), isNull(projects.archivedAt)))
-    .where(and(inArray(tasks.dueDate, [isoDate(now), tomorrow]), notInArray(tasks.status, ['done', 'canceled'])))
+    .where(and(inArray(tasks.dueDate, [isoDate(now), tomorrow]), notInArray(tasks.status, finishedStatuses)))
   for (const task of dueSoon) {
     await db.transaction(async (tx) => {
       const created = await tx

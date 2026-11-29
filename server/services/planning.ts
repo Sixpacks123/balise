@@ -1,10 +1,12 @@
-import { and, asc, count, eq, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, max, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
 import type {
   CreateCycleInput, CreateMilestoneInput, CreateReleaseInput, CreateSavedFilterInput, UpdateCycleInput, UpdateMilestoneInput, UpdateReleaseInput
 } from '#shared/schemas/planning'
+import { finishedStatuses } from '#shared/schemas/tasks'
 import type { Db } from '../db'
-import { activityLog, cycles, milestones, projects, releases, savedFilters, taskReleases, tasks, users } from '../db/schema'
+import { activityLog, cycles, milestones, projects, releases, savedFilters, taskDependencies, taskReleases, tasks, users } from '../db/schema'
 import { requireProjectRole, requireReader, requireRole, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { requireModule } from './projects'
@@ -60,6 +62,78 @@ function withProgress<T extends { id: string }>(rows: T[], progress: Map<string,
   return rows.map(row => ({ ...row, progress: progress.get(row.id) ?? { total: 0, done: 0 } }))
 }
 
+const blockers = alias(tasks, 'blockers')
+const blockerProjects = alias(projects, 'blocker_projects')
+const blockerMilestones = alias(milestones, 'blocker_milestones')
+const blockerReleaseLinks = alias(taskReleases, 'blocker_release_links')
+const blockerReleases = alias(releases, 'blocker_releases')
+
+type Planned = { id: string, targetDate: string | null }
+
+/**
+ * Unfinished tasks that may delay a milestone or release, by its id: they block one of its open tasks
+ * and are planned after its target date, or not planned at all. A task is planned on its due date,
+ * else on the target date of its milestone, else of its earliest release.
+ */
+async function lateBlockers(db: Db, workspaceId: string, items: Planned[], links: { itemId: string | null, taskId: string }[], visible: ProjectScope) {
+  const late = new Map<string, Set<string>>()
+  const targets = new Map(items.map(item => [item.id, item.targetDate]))
+  const dated = links.flatMap(({ itemId, taskId }) => {
+    const target = itemId && targets.get(itemId)
+    return itemId && target ? [{ itemId, taskId, target }] : []
+  })
+  if (!dated.length) {
+    return late
+  }
+  const rows = await db
+    .select({
+      taskId: taskDependencies.blockedId,
+      key: blockerProjects.key,
+      number: blockers.number,
+      plannedOn: sql<string | null>`coalesce(${blockers.dueDate}, ${blockerMilestones.targetDate}, min(${blockerReleases.targetDate}))`
+    })
+    .from(taskDependencies)
+    .innerJoin(blockers, and(eq(blockers.id, taskDependencies.blockerId), eq(blockers.workspaceId, workspaceId)))
+    .innerJoin(blockerProjects, eq(blockerProjects.id, blockers.projectId))
+    .leftJoin(blockerMilestones, eq(blockerMilestones.id, blockers.milestoneId))
+    .leftJoin(blockerReleaseLinks, eq(blockerReleaseLinks.taskId, blockers.id))
+    .leftJoin(blockerReleases, eq(blockerReleases.id, blockerReleaseLinks.releaseId))
+    .where(and(
+      eq(taskDependencies.workspaceId, workspaceId),
+      inArray(taskDependencies.blockedId, dated.map(link => link.taskId)),
+      notInArray(blockers.status, finishedStatuses),
+      visible(blockers.projectId)
+    ))
+    .groupBy(taskDependencies.blockedId, blockers.id, blockerProjects.key, blockerMilestones.targetDate)
+  for (const { itemId, taskId, target } of dated) {
+    for (const row of rows) {
+      if (row.taskId === taskId && (!row.plannedOn || row.plannedOn > target)) {
+        late.set(itemId, (late.get(itemId) ?? new Set()).add(`${row.key}-${row.number}`))
+      }
+    }
+  }
+  return late
+}
+
+/** Open tasks of these milestones. */
+async function milestoneTasks(db: Db, workspaceId: string, items: Planned[]) {
+  if (!items.length) {
+    return []
+  }
+  return db.select({ itemId: tasks.milestoneId, taskId: tasks.id }).from(tasks)
+    .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.milestoneId, items.map(item => item.id)), notInArray(tasks.status, finishedStatuses)))
+}
+
+/** Open tasks of these releases. */
+async function releaseTasks(db: Db, workspaceId: string, items: Planned[]) {
+  if (!items.length) {
+    return []
+  }
+  return db.select({ itemId: taskReleases.releaseId, taskId: taskReleases.taskId }).from(taskReleases)
+    .innerJoin(tasks, and(eq(tasks.id, taskReleases.taskId), eq(tasks.workspaceId, workspaceId)))
+    .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.releaseId, items.map(item => item.id)), notInArray(tasks.status, finishedStatuses)))
+}
+
 export type Health = 'on_track' | 'needs_attention' | 'at_risk'
 
 /**
@@ -109,11 +183,15 @@ const milestoneColumns = { id: milestones.id, projectId: milestones.projectId, n
 export async function listMilestones(db: Db, actorId: string, workspaceId: string, projectId?: string) {
   const { visible } = await requireReader(db, workspaceId, actorId)
   const rows = await db.select(milestoneColumns).from(milestones).where(projectFilter(milestones, workspaceId, visible, projectId)).orderBy(asc(milestones.targetDate), asc(milestones.name))
-  return withProgress(rows, await progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible))
-    .map((row) => {
-      const finished = row.closedAt !== null
-      return { ...row, health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
-    })
+  const [progress, links] = await Promise.all([
+    progressBy(db, workspaceId, tasks.milestoneId, rows.map(r => r.id), visible),
+    milestoneTasks(db, workspaceId, rows)
+  ])
+  const late = await lateBlockers(db, workspaceId, rows, links, visible)
+  return withProgress(rows, progress).map((row) => {
+    const finished = row.closedAt !== null
+    return { ...row, health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }), lateBlockers: finished ? [] : [...late.get(row.id) ?? []] }
+  })
 }
 
 export async function createMilestone(db: Db, actorId: string, workspaceId: string, input: CreateMilestoneInput) {
@@ -224,10 +302,11 @@ export async function listReleases(db: Db, actorId: string, workspaceId: string,
         .where(and(eq(taskReleases.workspaceId, workspaceId), inArray(taskReleases.releaseId, ids), ne(tasks.status, 'canceled')))
         .groupBy(taskReleases.releaseId, tasks.status)
     : []
-  const gitlab = await gitlabReleaseLinks(db, workspaceId, rows)
+  const [gitlab, links] = await Promise.all([gitlabReleaseLinks(db, workspaceId, rows), releaseTasks(db, workspaceId, rows)])
+  const late = await lateBlockers(db, workspaceId, rows, links, visible)
   return withProgress(rows, toProgress(counts)).map((row) => {
     const finished = row.releasedAt !== null
-    return { ...row, ...gitlab(row), health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }) }
+    return { ...row, ...gitlab(row), health: healthOf({ ...row, finished }), horizon: horizonOf({ ...row, finished }), lateBlockers: finished ? [] : [...late.get(row.id) ?? []] }
   })
 }
 
