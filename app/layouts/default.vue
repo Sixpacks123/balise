@@ -29,6 +29,7 @@ const { announcement } = useInstance()
 const { requests: pendingRequests } = useIntake()
 const { mergeRequests } = useMyMergeRequests()
 const toReview = computed(() => mergeRequests.value.filter(m => m.reviewing && !m.draft).length)
+const { unread } = useNotifications()
 
 const close = () => {
   open.value = false
@@ -38,6 +39,12 @@ const links = computed(() => [{
   label: t('nav.home'),
   icon: 'i-lucide-house',
   to: '/',
+  onSelect: close
+}, {
+  label: t('nav.inbox'),
+  icon: 'i-lucide-inbox',
+  to: '/inbox',
+  badge: unread.value ? String(unread.value) : undefined,
   onSelect: close
 }, {
   label: t('nav.myTasks'),

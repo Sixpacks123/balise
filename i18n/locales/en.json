@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "inbox": "Inbox"
   },
   "agents": {
     "title": "Agents",
@@ -185,14 +186,22 @@
   "notifications": {
     "title": "Notifications",
     "empty": "No notification",
-    "emptyDescription": "Reminders and upcoming due dates show up here.",
+    "emptyDescription": "Assignments, mentions, comments on the tasks you follow, reminders and due dates show up here.",
     "due": "Due {date}",
     "reminder": "Reminder",
     "review_requested": "Your review is requested",
     "pipeline_failed": "The pipeline of your merge request failed",
     "agent_submitted": "An agent finished it, ready for your review",
     "approval_requested": "Your approval is requested",
-    "approval_decided": "An approver decided"
+    "approval_decided": "An approver decided",
+    "someone": "Someone",
+    "seeAll": "See all",
+    "assigned": "{actor} assigned it to you",
+    "mentioned": "{actor} mentioned you",
+    "commented": "{actor} commented",
+    "status_changed": "{actor} changed its status",
+    "intakeAccepted": "Your request was accepted",
+    "intakeDeclined": "Your request was declined"
   },
   "userMenu": {
     "theme": "Theme",
@@ -488,6 +497,10 @@
       "moveUp": "Move {column} left",
       "moveDown": "Move {column} right",
       "reset": "Reset columns"
+    },
+    "follow": {
+      "follow": "Follow",
+      "unfollow": "Unfollow"
     }
   },
   "gitlab": {
@@ -946,7 +959,8 @@
       "labels": "Labels",
       "tokens": "API tokens",
       "calendar": "Calendar",
-      "agents": "Agents"
+      "agents": "Agents",
+      "notifications": "Notifications"
     },
     "general": {
       "title": "Workspace",
@@ -1462,5 +1476,66 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "inbox": {
+    "title": "Inbox",
+    "markAllRead": "Mark all read",
+    "filters": {
+      "unread": "Unread",
+      "all": "All",
+      "mentions": "Mentions"
+    },
+    "empty": {
+      "unread": "Nothing unread",
+      "all": "No notification",
+      "mentions": "No mention"
+    },
+    "emptyDescription": "Follow a task to be told of its comments and status changes."
+  },
+  "notificationSettings": {
+    "title": "Notifications",
+    "description": "Where each notification reaches you, and the emails you receive.",
+    "saved": "Preferences saved",
+    "channels": {
+      "title": "Channels",
+      "description": "In the app only, also by email, or not at all. Reminders, due dates and GitLab notices always show in the app.",
+      "app": "App",
+      "email": "App and email",
+      "none": "None"
+    },
+    "kinds": {
+      "assigned": "A task is assigned to you",
+      "mentioned": "You are mentioned",
+      "commented": "A comment on a task you follow",
+      "status_changed": "A status change on a task you follow",
+      "intake_decided": "Your request is handled"
+    },
+    "email": {
+      "title": "Emails",
+      "description": "Every email has a link to stop them."
+    },
+    "digest": {
+      "label": "Digest",
+      "description": "A summary of your unread notifications.",
+      "off": "Off",
+      "daily": "Daily",
+      "weekly": "Weekly"
+    },
+    "locale": {
+      "label": "Email language",
+      "description": "Language of the emails you receive."
+    },
+    "locales": {
+      "en": "English",
+      "fr": "French"
+    }
+  },
+  "unsubscribe": {
+    "title": "Notification emails",
+    "description": "Stop all notification emails and the digest. Your notifications stay in the app.",
+    "confirm": "Stop the emails",
+    "done": "You will no longer receive notification emails. You can turn them back on in your notification settings.",
+    "settings": "Notification settings",
+    "login": "Sign in"
   }
 }

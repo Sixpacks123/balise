@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
+import type { NotificationFilter } from '#shared/schemas/notifications'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
@@ -16,7 +17,7 @@ import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabC
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
 import { publishGitlabRelease as publishRelease } from '../services/gitlab-releases'
-import { createReminder } from '../services/notifications'
+import { createReminder, listNotifications as listInbox, markNotificationsRead } from '../services/notifications'
 import { generateReleaseNotes } from '../services/release-notes'
 import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unrelateTasks } from '../services/task-relations'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
@@ -865,4 +866,24 @@ export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, inp
 export async function listPendingApprovals(db: Db, auth: ApiAuth) {
   const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
   return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
+}
+
+/** The token owner's notifications in the workspace, compact: the task by reference. */
+export async function listNotifications(db: Db, auth: ApiAuth, filter: NotificationFilter) {
+  const rows = await listInbox(db, auth.userId, auth.workspaceId, filter)
+  return rows.map(row => ({
+    id: row.id,
+    kind: row.kind,
+    task: row.ref,
+    title: row.title ?? row.intake?.title ?? row.mergeRequest?.title ?? null,
+    actor: row.actorName,
+    comment: row.commentId,
+    read: row.readAt !== null,
+    at: row.createdAt.toISOString()
+  }))
+}
+
+export async function readNotifications(db: Db, auth: ApiAuth, ids?: string[]) {
+  await markNotificationsRead(db, auth.userId, auth.workspaceId, ids)
+  return { ok: true }
 }
