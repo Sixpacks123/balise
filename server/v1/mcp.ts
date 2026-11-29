@@ -1,7 +1,7 @@
 import * as z from 'zod'
 import type { AgentAccess } from '#shared/schemas/agents'
 import { taskStatuses } from '#shared/schemas/tasks'
-import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1StatusReportParamsSchema, v1StatusReportQuerySchema } from '#shared/schemas/v1'
+import { v1RelatedParamsSchema, v1Task, v1TaskDetailQuerySchema, v1StartTaskSchema, v1SubmitTaskSchema, v1TaskLinkSchema, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1EpicParamsSchema, v1UpdateEpicFields, v1CommentSchema, v1ReminderSchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1PlanningParamsSchema, v1UpdateReleaseFields, v1CreateTaskSchema, v1GitlabIssueSchema, v1GitlabQuerySchema, v1ProjectParamsSchema, v1TaskQuerySchema, v1TaskRefParamsSchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1TodoParamsSchema, v1TodoQuerySchema, v1UpdateTodoSchema, v1StatusReportParamsSchema, v1StatusReportQuerySchema, v1RequestApprovalSchema, v1DecideApprovalSchema } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import type { ApiAuth } from '../services/tokens'
 import { recordAgentCall } from '../services/agents'
@@ -20,6 +20,7 @@ Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Status reports (list_status_reports, get_status_report) tell how a project went week by week; read the latest before summing up a project.
+A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
 
 type Tool = {
@@ -229,6 +230,30 @@ const tools: Record<string, Tool> = {
     input: v1CommentSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
     run: (db, a, args: { ref: string, body: string }) => ops.addComment(db, a, args.ref, args.body)
+  },
+  list_approvals: {
+    description: 'Approval requests of a task, latest first, with each approver\'s decision.',
+    input: v1TaskRefParamsSchema,
+    access: 'read',
+    run: (db, a, { ref }: { ref: string }) => ops.listTaskApprovals(db, a, ref)
+  },
+  my_pending_approvals: {
+    description: 'Tasks waiting for the token owner\'s approval.',
+    input: none,
+    access: 'read',
+    run: (db, a) => ops.listPendingApprovals(db, a)
+  },
+  request_approval: {
+    description: 'Ask members or guests of the project to approve a task. It cannot be done until approved.',
+    input: v1RequestApprovalSchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { ref, ...args }: z.output<typeof v1RequestApprovalSchema> & { ref: string }) => ops.requestTaskApproval(db, a, ref, args)
+  },
+  decide_approval: {
+    description: 'Approve or reject the pending approval of a task, as one of its approvers. Rejecting needs a comment.',
+    input: v1DecideApprovalSchema.extend(v1TaskRefParamsSchema.shape),
+    access: 'contribute',
+    run: (db, a, { ref, ...args }: z.output<typeof v1DecideApprovalSchema> & { ref: string }) => ops.decideTaskApproval(db, a, ref, args)
   },
   remind_task: {
     description: 'Remind the token owner about a task at a given time. The reminder shows up in Balise notifications.',

@@ -44,6 +44,7 @@ async function open(workspaceId: string, path: string) {
         <div class="grid items-start gap-4 sm:gap-6 lg:grid-cols-3">
           <HomeTaskList :tasks="overview.openTasks" class="lg:col-span-2" @open="open" />
           <div class="space-y-4 sm:space-y-6">
+            <HomeApprovals v-if="overview.approvals.length" :approvals="overview.approvals" @open="open" />
             <HomeWorkloadChart :workload="overview.workload" />
             <HomeProjects :projects="overview.byProject" @open="open" />
           </div>
