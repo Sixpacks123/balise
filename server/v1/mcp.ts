@@ -388,7 +388,7 @@ const resourceTemplates = [
 ]
 
 const readSchema = z.object({
-  uri: z.string()
+  uri: z.string().max(500)
 })
 
 type JsonRpcId = string | number | null

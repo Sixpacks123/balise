@@ -102,13 +102,25 @@ describe('agents', () => {
     await createTask(auth, { project: 'WEB', title: 'Allowed' })
     await expect(createTask(auth, { project: 'API', title: 'Hidden' })).rejects.toMatchObject({ status: 404 })
     expect(await listAgents(db, owner.id, workspace.id)).toMatchObject([{ projectIds: [web.id] }])
-    const resources = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/list' }) as { result: { resources: { uri: string }[] } }
-    expect(resources.result.resources.map(resource => resource.uri)).toEqual(['balise://project/WEB'])
-    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'balise://project/API' } }))
-      .toMatchObject({ error: { code: -32002, message: 'Project not found' } })
 
     await updateAgent(db, owner.id, workspace.id, agent.id, { projectIds: null })
     expect((await ops.listProjects(db, auth)).map(p => p.key).sort()).toEqual(['API', 'WEB'])
+  })
+
+  it('shows an agent only the resources of its projects', async () => {
+    const { owner, workspace, web, api } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    await createTask(auth, { project: 'WEB', title: 'Allowed', assignee: 'me' })
+    const hidden = await createTask(auth, { project: 'API', title: 'Hidden', assignee: 'me' })
+    await updateAgent(db, owner.id, workspace.id, agent.id, { projectIds: [web.id] })
+
+    const resources = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/list' }) as { result: { resources: { uri: string }[] } }
+    expect(resources.result.resources.map(resource => resource.uri)).toEqual(['balise://project/WEB', 'balise://task/WEB-1'])
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: `balise://project/${api.key}` } }))
+      .toMatchObject({ error: { code: -32002, message: 'Project not found' } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: `balise://task/${hidden.ref}` } }))
+      .toMatchObject({ error: { code: -32002 } })
   })
 
   it('stops the token when the owner leaves or loses the role the agent has', async () => {
