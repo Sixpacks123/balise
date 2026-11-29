@@ -9,7 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const key = computed(() => String(route.params.key).toUpperCase())
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t } = useI18n()
 const { canEdit, canManage } = usePermissions()
 const { projects } = useProjects()
@@ -65,12 +65,9 @@ const saveOpen = ref(false)
 const filterName = ref('')
 
 async function saveFilter() {
-  try {
-    await save(filterName.value, filter.value)
+  if (await run(() => save(filterName.value, filter.value))) {
     filterName.value = ''
     saveOpen.value = false
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 

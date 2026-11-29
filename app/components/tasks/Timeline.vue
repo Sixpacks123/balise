@@ -4,7 +4,7 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{ task: TaskItem }>()
 
-const toast = useToast()
+const { run } = useToastAction()
 const { t, te, locale } = useI18n()
 const { user } = useUserSession()
 const { canComment, canManage } = usePermissions()
@@ -65,20 +65,13 @@ const items = computed<Item[]>(() => [
 const newComment = ref('')
 
 async function onComment() {
-  try {
-    await add(newComment.value)
+  if (await run(() => add(newComment.value))) {
     newComment.value = ''
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
 
-async function onRemove(id: string) {
-  try {
-    await remove(id)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function onRemove(id: string) {
+  return run(() => remove(id))
 }
 </script>
 
