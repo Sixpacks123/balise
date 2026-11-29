@@ -276,6 +276,11 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    },
+    "note": {
+      "created": "{actor} a ajouté une note à la mémoire du projet",
+      "updated": "{actor} a modifié une note de la mémoire du projet",
+      "deleted": "{actor} a supprimé une note de la mémoire du projet"
     }
   },
   "projects": {

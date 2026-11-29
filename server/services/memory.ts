@@ -3,8 +3,9 @@ import { createError } from 'nuxt/server'
 import type { CreateNoteInput, UpdateNoteInput } from '#shared/schemas/memory'
 import type { Db } from '../db'
 import { agents, notes, projects, taskLabels, tasks, users } from '../db/schema'
-import { requireProjectRole, type Role } from './access'
+import { requireProjectRole } from './access'
 import { logActivity } from './activity'
+import { requireOnEntry } from './registers'
 import { getTask } from './tasks'
 
 const columns = {
@@ -45,23 +46,27 @@ function notFound(): never {
   throw createError({ status: 404, message: 'Note not found' })
 }
 
-/** Role on the project of a note, which answers 404 when the actor cannot see it. */
-async function requireOnNote(db: Db, actorId: string, workspaceId: string, noteId: string, minimum: Role) {
-  const [row] = await db.select({ projectId: notes.projectId }).from(notes).where(and(eq(notes.workspaceId, workspaceId), eq(notes.id, noteId)))
-  if (!row) {
-    notFound()
-  }
-  await requireProjectRole(db, workspaceId, row.projectId, actorId, minimum)
-  return row.projectId
-}
-
-async function assertInProject(db: Db, workspaceId: string, projectId: string, table: typeof tasks | typeof notes, id: string | null | undefined, name: string) {
-  if (!id) {
+async function assertTask(db: Db, workspaceId: string, projectId: string, taskId: string | null | undefined) {
+  if (!taskId) {
     return
   }
-  const [row] = await db.select({ id: table.id }).from(table).where(and(eq(table.workspaceId, workspaceId), eq(table.projectId, projectId), eq(table.id, id)))
+  const [row] = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.projectId, projectId), eq(tasks.id, taskId)))
   if (!row) {
-    throw createError({ status: 400, message: `Unknown ${name} in this project` })
+    throw createError({ status: 400, message: 'Unknown task in this project' })
+  }
+}
+
+/** Replacements only point to current notes, so that they never form a cycle. */
+async function assertCurrentNote(db: Db, workspaceId: string, projectId: string, noteId: string | null | undefined) {
+  if (!noteId) {
+    return
+  }
+  const [row] = await db.select({ supersededById: notes.supersededById }).from(notes).where(and(eq(notes.workspaceId, workspaceId), eq(notes.projectId, projectId), eq(notes.id, noteId)))
+  if (!row) {
+    throw createError({ status: 400, message: 'Unknown note in this project' })
+  }
+  if (row.supersededById) {
+    throw createError({ status: 400, message: 'This note is already replaced: use the note that replaces it' })
   }
 }
 
@@ -81,8 +86,8 @@ export async function listNotes(db: Db, actorId: string, workspaceId: string, pr
 /** Records a note; the note it replaces, if any, is marked superseded by it. */
 export async function createNote(db: Db, actorId: string, workspaceId: string, input: CreateNoteInput) {
   await requireProjectRole(db, workspaceId, input.projectId, actorId, 'member')
-  await assertInProject(db, workspaceId, input.projectId, tasks, input.taskId, 'task')
-  await assertInProject(db, workspaceId, input.projectId, notes, input.replacesId, 'note')
+  await assertTask(db, workspaceId, input.projectId, input.taskId)
+  await assertCurrentNote(db, workspaceId, input.projectId, input.replacesId)
   const { replacesId, ...values } = input
   const id = await db.transaction(async (tx) => {
     const [row] = await tx.insert(notes).values({ ...values, workspaceId, authorId: actorId }).returning({ id: notes.id })
@@ -96,12 +101,15 @@ export async function createNote(db: Db, actorId: string, workspaceId: string, i
 }
 
 export async function updateNote(db: Db, actorId: string, workspaceId: string, noteId: string, input: UpdateNoteInput) {
-  const projectId = await requireOnNote(db, actorId, workspaceId, noteId, 'member')
+  const projectId = await requireOnEntry(db, actorId, workspaceId, notes, noteId, 'member')
   if (input.supersededById === noteId) {
     throw createError({ status: 400, message: 'A note cannot replace itself' })
   }
-  await assertInProject(db, workspaceId, projectId, tasks, input.taskId, 'task')
-  await assertInProject(db, workspaceId, projectId, notes, input.supersededById, 'note')
+  await assertTask(db, workspaceId, projectId, input.taskId)
+  const [note] = await db.select({ supersededById: notes.supersededById }).from(notes).where(and(eq(notes.workspaceId, workspaceId), eq(notes.id, noteId)))
+  if (input.supersededById !== note?.supersededById) {
+    await assertCurrentNote(db, workspaceId, projectId, input.supersededById)
+  }
   await db.transaction(async (tx) => {
     await tx.update(notes).set({ ...input, updatedAt: new Date() }).where(and(eq(notes.workspaceId, workspaceId), eq(notes.id, noteId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'note', entityId: noteId, action: 'updated', data: { fields: Object.keys(input) } })
@@ -109,8 +117,13 @@ export async function updateNote(db: Db, actorId: string, workspaceId: string, n
   return getNote(db, workspaceId, noteId)
 }
 
+/** A note that replaces others cannot go: deleting it would silently bring the outdated notes back. */
 export async function deleteNote(db: Db, actorId: string, workspaceId: string, noteId: string) {
-  await requireOnNote(db, actorId, workspaceId, noteId, 'member')
+  await requireOnEntry(db, actorId, workspaceId, notes, noteId, 'member')
+  const [replaced] = await db.select({ id: notes.id }).from(notes).where(and(eq(notes.workspaceId, workspaceId), eq(notes.supersededById, noteId))).limit(1)
+  if (replaced) {
+    throw createError({ status: 409, message: 'This note replaces an older one: delete the older note, or clear its replacement, first' })
+  }
   await db.transaction(async (tx) => {
     await tx.delete(notes).where(and(eq(notes.workspaceId, workspaceId), eq(notes.id, noteId)))
     await logActivity(tx, { workspaceId, actorId, entityType: 'note', entityId: noteId, action: 'deleted' })
@@ -118,21 +131,23 @@ export async function deleteNote(db: Db, actorId: string, workspaceId: string, n
 }
 
 const commonWords = new Set([
+  'and', 'are', 'but', 'can', 'for', 'has', 'its', 'not', 'the', 'was', 'you',
   'about', 'after', 'also', 'been', 'before', 'because', 'could', 'does', 'each', 'from', 'have', 'into', 'more', 'must', 'only', 'other',
   'over', 'should', 'some', 'than', 'that', 'then', 'there', 'their', 'they', 'this', 'what', 'when', 'which', 'will', 'with', 'would',
+  'aux', 'ces', 'des', 'est', 'les', 'mes', 'par', 'pas', 'que', 'qui', 'ses', 'son', 'sur', 'une',
   'ainsi', 'alors', 'apres', 'aussi', 'autre', 'avant', 'avec', 'avoir', 'cette', 'chaque', 'comme', 'dans', 'doit', 'donc', 'elle',
   'encore', 'entre', 'etre', 'faire', 'fait', 'leur', 'mais', 'meme', 'nous', 'peut', 'plus', 'pour', 'quand', 'sans', 'sont', 'tout', 'toute', 'vous'
 ])
 
-/** Words of four letters or more, lowercased, without accents, common words or plural s. */
+/** Words of three letters or more, lowercased, without accents, common words or plural s. */
 function words(text: string) {
   return new Set(text
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .split(/[^\p{L}\p{N}]+/u)
-    .filter(word => word.length >= 4 && !commonWords.has(word))
-    .map(word => word.replace(/s$/, '')))
+    .filter(word => word.length >= 3 && !commonWords.has(word))
+    .map(word => word.length > 3 ? word.replace(/s$/, '') : word))
 }
 
 type RecallTarget = { words: Set<string>, taskId?: string, epicId?: string | null, labelIds: string[] }
@@ -156,23 +171,36 @@ async function recallTarget(db: Db, actorId: string, workspaceId: string, projec
   return { words: words(`${q ?? ''} ${task.title} ${task.description}`), taskId, epicId: task.epicId, labelIds: task.labelIds }
 }
 
+/** Only the latest current notes are ranked, which bounds the work of a recall on a project with a long memory. */
+const recallCandidates = 500
+
 /**
  * The current notes of a project most relevant to a task or a search, best first.
- * Without task nor search, the latest notes.
+ * Without task nor search, the latest notes; a search without any usable word finds nothing.
  */
 export async function recallNotes(db: Db, actorId: string, workspaceId: string, projectId: string, options: { taskId?: string, q?: string, limit: number }) {
   await requireProjectRole(db, workspaceId, projectId, actorId, 'viewer')
-  const target = await recallTarget(db, actorId, workspaceId, projectId, options.taskId, options.q)
-  const rows = await selectNotes(db, workspaceId, and(eq(notes.projectId, projectId), isNull(notes.supersededById))).orderBy(desc(notes.createdAt))
-  if (!target.taskId && !target.words.size) {
-    return rows.slice(0, options.limit).map(withRef)
+  const current = and(eq(notes.projectId, projectId), isNull(notes.supersededById))
+  if (!options.taskId && !options.q) {
+    return (await selectNotes(db, workspaceId, current).orderBy(desc(notes.createdAt)).limit(options.limit)).map(withRef)
   }
-  const taskIds = [...new Set(rows.flatMap(row => row.taskId ?? []))]
-  const links = taskIds.length
-    ? await db.select({ taskId: taskLabels.taskId, labelId: taskLabels.labelId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, taskIds)))
-    : []
+  const target = await recallTarget(db, actorId, workspaceId, projectId, options.taskId, options.q)
+  if (!target.taskId && !target.words.size) {
+    return []
+  }
+  const [rows, links] = await Promise.all([
+    selectNotes(db, workspaceId, current).orderBy(desc(notes.createdAt)).limit(recallCandidates),
+    db
+      .select({ taskId: taskLabels.taskId, labelId: taskLabels.labelId })
+      .from(taskLabels)
+      .where(and(eq(taskLabels.workspaceId, workspaceId), inArray(taskLabels.taskId, db.select({ id: notes.taskId }).from(notes).where(and(eq(notes.workspaceId, workspaceId), current)))))
+  ])
+  const labelsOf = new Map<string, string[]>()
+  for (const link of links) {
+    labelsOf.set(link.taskId, [...labelsOf.get(link.taskId) ?? [], link.labelId])
+  }
   return rows
-    .map(row => ({ row, score: relevance(row, links.filter(link => link.taskId === row.taskId).map(link => link.labelId), target) }))
+    .map(row => ({ row, score: relevance(row, row.taskId ? labelsOf.get(row.taskId) ?? [] : [], target) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, options.limit)
