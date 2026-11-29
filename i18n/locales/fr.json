@@ -192,7 +192,8 @@
     "pipeline_failed": "Le pipeline de votre merge request a échoué",
     "agent_submitted": "Un agent l'a terminée, à vous de relire",
     "approval_requested": "Votre validation est demandée",
-    "approval_decided": "Un valideur a décidé"
+    "approval_decided": "Un valideur a décidé",
+    "webhook_disabled": "Désactivé après des échecs répétés. Vérifiez l'URL, puis réactivez-le."
   },
   "userMenu": {
     "theme": "Thème",
@@ -276,6 +277,13 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    },
+    "webhook": {
+      "created": "{actor} a créé le webhook {name}",
+      "updated": "{actor} a modifié le webhook {name}",
+      "deleted": "{actor} a supprimé le webhook {name}",
+      "secret_renewed": "{actor} a renouvelé le secret du webhook {name}",
+      "disabled": "Le webhook {name} a été désactivé après des échecs répétés"
     },
     "note": {
       "created": "{actor} a ajouté une note à la mémoire du projet",
@@ -952,7 +960,8 @@
       "labels": "Labels",
       "tokens": "Tokens API",
       "calendar": "Agenda",
-      "agents": "Agents"
+      "agents": "Agents",
+      "webhooks": "Webhooks"
     },
     "general": {
       "title": "Espace de travail",
@@ -1089,6 +1098,46 @@
       "pickProject": "Choisir un projet",
       "lastUsed": "lu le {date}",
       "neverUsed": "jamais lu"
+    },
+    "webhooks": {
+      "description": "Envoyez les événements de Balise vers n8n, Teams ou votre propre script : un POST JSON signé pour chaque événement.",
+      "create": "Nouveau webhook",
+      "edit": "Modifier le webhook",
+      "formDescription": "Balise envoie un POST à cette URL pour chaque événement choisi. Les adresses privées sont refusées.",
+      "eventsLabel": "Événements",
+      "projectsHint": "Laisser vide pour couvrir tous les projets.",
+      "allProjects": "Tous les projets",
+      "events": {
+        "task_created": "Tâche créée",
+        "task_updated": "Tâche modifiée",
+        "task_done": "Tâche terminée",
+        "task_deleted": "Tâche supprimée",
+        "comment_created": "Commentaire ajouté",
+        "release_released": "Release publiée"
+      },
+      "ping": "Test",
+      "empty": "Aucun webhook pour l'instant.",
+      "adminsOnly": "Seuls les admins gèrent les webhooks.",
+      "copySecret": "Copiez le secret de signature maintenant : il ne sera plus affiché. Vérifiez l'en-tête X-Balise-Signature avec lui.",
+      "disabled": "Désactivé après des échecs",
+      "enabled": "Activé",
+      "summary": "{count} événement | {count} événements",
+      "deliveries": "Envois",
+      "renewSecret": "Nouveau secret",
+      "actions": "Actions",
+      "deliveriesDescription": "Les 50 derniers envois. Cliquez sur un envoi pour voir ce qui a été envoyé.",
+      "test": "Envoyer un test",
+      "refresh": "Actualiser",
+      "resend": "Renvoyer",
+      "noDeliveries": "Rien n'a encore été envoyé.",
+      "duration": "{ms} ms",
+      "attempts": "{count} tentatives",
+      "nextAttempt": "prochaine tentative {date}",
+      "status": {
+        "success": "Envoyé",
+        "pending": "En attente",
+        "failed": "Échec"
+      }
     }
   },
   "roadmap": {
