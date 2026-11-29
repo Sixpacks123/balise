@@ -21,7 +21,7 @@ export const updateNoteSchema = z.object({
   body,
   taskId: z.uuid().nullable(),
   supersededById: z.uuid().nullable()
-}).partial()
+}).partial().refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
 
 export const noteQuerySchema = z.object({
   projectId: z.uuid()
