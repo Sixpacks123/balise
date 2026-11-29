@@ -299,6 +299,21 @@
       "generalDescription": "Tâches, kanban, calendrier et roadmap avec jalons. Sans cycles, GitLab ni releases.",
       "viewOff": "Non utilisé dans ce projet",
       "viewOffDescription": "Ce projet est de type général : cycles, GitLab et releases sont désactivés. Un admin peut changer son type dans les paramètres du projet."
+    },
+    "columns": {
+      "health": "Santé",
+      "progress": "Avancement",
+      "nextDue": "Prochaine échéance",
+      "overdue": "En retard",
+      "lead": "Responsable",
+      "lastActivity": "Dernière activité"
+    },
+    "filters": {
+      "active": "Actifs",
+      "archived": "Archivés",
+      "all": "Tous les projets",
+      "allKinds": "Tous les types",
+      "empty": "Aucun projet ne correspond à ces filtres"
     }
   },
   "filters": {
@@ -1117,6 +1132,11 @@
     "kind": {
       "title": "Type de projet",
       "description": "Changer le type masque ou affiche des fonctionnalités, sans rien supprimer."
+    },
+    "lead": {
+      "title": "Responsable du projet",
+      "description": "La personne en charge, affichée sur la page Projets.",
+      "none": "Aucun responsable"
     }
   },
   "epics": {

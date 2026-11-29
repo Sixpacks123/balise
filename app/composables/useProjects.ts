@@ -2,6 +2,7 @@ import type { InternalApi } from 'nitropack/types'
 import type { CreateProjectInput, SetProjectMemberInput, UpdateProjectInput } from '#shared/schemas/projects'
 
 export type ProjectItem = InternalApi['/api/workspaces/:workspaceId/projects']['get'][number]
+export type ProjectSummary = InternalApi['/api/workspaces/:workspaceId/projects/summaries']['get'][number]
 
 export function useProjects() {
   const { workspaceId, base } = useWorkspaceApi()
@@ -25,6 +26,20 @@ export function useProjects() {
   }
 
   return { projects, refresh, create, update }
+}
+
+/** Progress, overdue tasks, health and next due date of each project, kept fresh as tasks and plans change. */
+export function useProjectSummaries() {
+  const { workspaceId, base } = useWorkspaceApi()
+  const { data: summaries, refresh } = useWorkspaceFetch(() => `${base.value}/projects/summaries`, {
+    key: computed(() => `project-summaries-${workspaceId.value}`)
+  })
+
+  useActivityEvents((event) => {
+    if (['task', 'milestone', 'release', 'project'].includes(event.entityType)) refresh()
+  })
+
+  return { summaries }
 }
 
 export function useProjectMembers(projectId: () => string | undefined) {

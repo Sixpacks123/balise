@@ -21,6 +21,7 @@ import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unr
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
+import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as todos from '../services/todos'
@@ -162,7 +163,25 @@ export async function me(db: Db, auth: ApiAuth) {
 }
 
 export async function listProjects(db: Db, auth: ApiAuth) {
-  return (await listWorkspaceProjects(db, auth.userId, auth.workspaceId)).map(compactProject)
+  const [projects, summaries, members] = await Promise.all([
+    listWorkspaceProjects(db, auth.userId, auth.workspaceId),
+    listProjectSummaries(db, auth.userId, auth.workspaceId),
+    listWorkspaceMembers(db, auth.userId, auth.workspaceId)
+  ])
+  const summaryOf = new Map(summaries.map(summary => [summary.projectId, summary]))
+  const emailOf = new Map(members.map(member => [member.userId, member.email]))
+  return projects.map((project) => {
+    const summary = summaryOf.get(project.id)!
+    return {
+      ...compactProject(project),
+      lead: project.leadId ? emailOf.get(project.leadId) ?? null : null,
+      ...summary.progress,
+      overdue: summary.overdue,
+      health: summary.health,
+      next: summary.nextDue,
+      lastActivity: summary.lastActivityAt.toISOString()
+    }
+  })
 }
 
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {

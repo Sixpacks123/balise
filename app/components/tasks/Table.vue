@@ -20,7 +20,6 @@ const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
 const ULink = resolveComponent('ULink')
-const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
 const TasksStatusBadge = resolveComponent('TasksStatusBadge')
@@ -29,21 +28,8 @@ const TasksAssignee = resolveComponent('TasksAssignee')
 const TasksDueDate = resolveComponent('TasksDueDate')
 const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
 
-function sortable(label: string): TableColumn<TaskItem>['header'] {
-  return ({ column }) => {
-    const sorted = column.getIsSorted()
-    return h(UButton, {
-      color: sorted ? 'primary' : 'neutral',
-      variant: 'link',
-      size: 'xs',
-      label,
-      trailingIcon: sorted === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down',
-      class: ['group -mx-0.5 p-0 font-medium tracking-wide uppercase', !sorted && 'text-muted'],
-      ui: { trailingIcon: ['size-3.5', !sorted && 'opacity-0 group-hover:opacity-100'] },
-      onClick: () => column.toggleSorting(sorted === 'asc')
-    })
-  }
-}
+const TableSortHeader = resolveComponent('TableSortHeader')
+const sortable = (label: string): TableColumn<TaskItem>['header'] => ({ column }) => h(TableSortHeader, { column, label })
 
 const sorting = ref([{ id: 'ref', desc: true }])
 
