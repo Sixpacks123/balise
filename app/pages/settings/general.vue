@@ -74,6 +74,8 @@ function onDelete() {
       </UPageCard>
     </UForm>
 
+    <IntakeFormSettings v-if="canManage" :project-id="null" />
+
     <template v-if="isOwner">
       <UPageCard :title="t('settings.general.transferTitle')" :description="t('settings.general.transferDescription')" variant="subtle">
         <div class="flex flex-wrap items-center gap-4">
