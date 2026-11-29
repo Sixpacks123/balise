@@ -2,7 +2,8 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema
+  v1Project, v1ProjectSummary, v1CreateWebhookSchema, v1UpdateWebhookSchema, v1Webhook, v1WebhookCreated, v1WebhookDelivery, v1WebhookPayloads, v1Reminder, v1Risk, v1CreateRiskSchema, v1UpdateRiskSchema, v1Decision, v1CreateDecisionSchema, v1UpdateDecisionSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema, v1Approval, v1PendingApproval, v1RequestApprovalSchema, v1DecideApprovalSchema,
+  v1Journal, v1JournalQuerySchema, v1TeamJournal, v1TeamJournalQuerySchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -30,7 +31,7 @@ export const operations: Operation[] = [
   { method: 'get', path: '/projects', summary: 'Active projects, with their lead, progress, overdue tasks, health and next due milestone or release', response: z.array(v1ProjectSummary) },
   { method: 'post', path: '/projects', summary: 'Create a project (admin)', body: v1CreateProjectSchema, response: v1Project, status: 201 },
   { method: 'get', path: '/merge-requests', summary: 'Open GitLab merge requests the user reviews, is assigned or wrote, in the linked projects (needs a GitLab account linked in the profile)', response: z.array(v1MyMergeRequest) },
-  { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
+  { method: 'get', path: '/projects/{key}/gitlab', summary: 'GitLab issues, merge requests, pipelines, tags and releases of a project, most recent first; commits only with kind=commit', query: v1GitlabQuerySchema, response: z.array(v1GitlabItem) },
   { method: 'post', path: '/projects/{key}/gitlab-import', summary: 'Create a task from a GitLab issue and keep both in sync (project synced two-way)', body: v1GitlabIssueSchema, response: v1TaskDetail, status: 201 },
   { method: 'get', path: '/projects/{key}/roadmap', summary: 'Milestones, cycles and releases of a project, with task progress', response: v1Roadmap },
   { method: 'post', path: '/projects/{key}/milestones', summary: 'Create a milestone', body: v1CreateMilestoneSchema, response: v1Milestone, status: 201 },
@@ -74,6 +75,8 @@ export const operations: Operation[] = [
   { method: 'delete', path: '/tasks/{ref}/gitlab-issue', summary: 'Unlink the GitLab issue. The issue is left as it is.', status: 204 },
   { method: 'post', path: '/tasks/{ref}/gitlab-merge-request', summary: 'Create a branch and a draft merge request for the task, closing its GitLab issue when merged (project synced two-way)', response: v1GitlabMergeRequest, status: 201 },
   { method: 'post', path: '/tasks/{ref}/reminders', summary: 'Remind the token owner about a task', body: v1ReminderSchema, response: v1Reminder, status: 201 },
+  { method: 'get', path: '/journal', summary: 'Journal of the token owner over up to 62 days: tasks, merge requests and commits by project, note of each day, and blocked tasks', query: v1JournalQuerySchema, response: v1Journal },
+  { method: 'get', path: '/projects/{key}/journal', summary: 'Team journal of a project on a day: what each member did there (project members only)', query: v1TeamJournalQuerySchema, response: v1TeamJournal },
   { method: 'get', path: '/todos', summary: 'Personal to-dos of the token owner, outside projects', query: v1TodoQuerySchema, response: z.array(v1Todo) },
   { method: 'post', path: '/todos', summary: 'Add a personal to-do', body: v1CreateTodoSchema, response: v1Todo, status: 201 },
   { method: 'patch', path: '/todos/{id}', summary: 'Update a personal to-do, or check it with done: true', body: v1UpdateTodoSchema, response: v1Todo },

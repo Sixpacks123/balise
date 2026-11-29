@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { isTimeZone, quickLocales } from '../quick-task'
 import { agentAccesses } from './agents'
 import { gitlabItemKinds } from './gitlab'
+import { journalMergeRequestActions, journalQuerySchema, journalTaskActions, teamJournalQuerySchema, timeZoneSchema } from './journal'
 import { projectKeySchema, projectKinds } from './projects'
 import { handoffSchema, labelColors, taskPriorities, taskRecurrences, taskRefSchema, taskStatuses } from './tasks'
 import { approvalDecisions, approvalModes, approvalStatuses } from './approvals'
@@ -181,7 +182,7 @@ export const v1Comment = z.object({
 
 export const v1GitlabItem = z.object({
   kind: z.enum(gitlabItemKinds),
-  id: z.string().describe('Issue or MR iid, pipeline id, tag or release name'),
+  id: z.string().describe('Issue or MR iid, pipeline id, tag or release name, commit SHA'),
   title: z.string(),
   state: z.string(),
   ref: z.string().nullable().describe('Branch or tag'),
@@ -213,7 +214,7 @@ export const v1MyMergeRequest = z.object({
 })
 
 export const v1GitlabQuerySchema = z.object({
-  kind: z.enum(gitlabItemKinds).optional(),
+  kind: z.enum(gitlabItemKinds).optional().describe('Without it, every kind but commit'),
   limit: z.coerce.number().int().min(1).max(200).default(30)
 })
 
@@ -392,6 +393,55 @@ export const v1Todo = z.object({
   notes: z.string(),
   due: z.string().nullable(),
   done: z.boolean()
+})
+
+export const v1JournalQuerySchema = journalQuerySchema
+
+export const v1JournalToolSchema = z.object({
+  date: z.iso.date().describe('Day, or first day of the period, YYYY-MM-DD'),
+  to: z.iso.date().optional().describe('Last day of the period, YYYY-MM-DD; defaults to date'),
+  timeZone: timeZoneSchema.default('UTC').describe('IANA time zone the days are counted in, e.g. Europe/Paris')
+})
+
+export const v1TeamJournalQuerySchema = teamJournalQuerySchema
+
+const v1JournalWork = z.object({
+  tasks: z.array(z.object({
+    ref: z.string(),
+    title: z.string(),
+    actions: z.array(z.enum(journalTaskActions)).describe('What was done to the task that day')
+  })),
+  mergeRequests: z.array(z.object({
+    id: z.string().describe('Merge request iid'),
+    title: z.string(),
+    url: z.string(),
+    actions: z.array(z.enum(journalMergeRequestActions)).describe('reviewed: the merge request changed that day while the member reviews it')
+  })),
+  commits: z.array(z.object({
+    sha: z.string().describe('Short SHA'),
+    title: z.string(),
+    url: z.string(),
+    branch: z.string().nullable()
+  }))
+})
+
+export const v1Journal = z.object({
+  gitlabLinked: z.boolean().describe('false: merge requests are missing until the GitLab account is linked in the profile'),
+  days: z.array(z.object({
+    date: z.string(),
+    note: z.string().describe('Markdown note the member wrote for the day'),
+    projects: z.array(v1JournalWork.extend({ key: z.string(), name: z.string() }))
+  })).describe('Days with activity or a note'),
+  blocked: z.array(z.object({
+    ref: z.string(),
+    title: z.string(),
+    blockedBy: z.array(z.string()).describe('Unfinished tasks it waits on')
+  })).describe('Open tasks assigned to the member, waiting on unfinished ones')
+})
+
+export const v1TeamJournal = z.object({
+  date: z.string(),
+  members: z.array(v1JournalWork.extend({ name: z.string(), email: z.string() })).describe('Members who did something in the project that day')
 })
 
 const epicRef = z.string().trim().min(1).max(200)

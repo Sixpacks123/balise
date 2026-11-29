@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-export const gitlabItemKinds = ['issue', 'merge_request', 'pipeline', 'tag', 'release'] as const
+export const gitlabItemKinds = ['issue', 'merge_request', 'pipeline', 'tag', 'release', 'commit'] as const
 export type GitlabItemKind = typeof gitlabItemKinds[number]
 
 export const linkGitlabSchema = z.object({
@@ -72,6 +72,20 @@ export const gitlabWebhookSchema = z.discriminatedUnion('object_kind', [
     ref: z.string(),
     after: z.string(),
     message: z.string().nullish()
+  }),
+  z.object({
+    object_kind: z.literal('push'),
+    project,
+    user_id: z.number().int().nullish(),
+    ref: z.string(),
+    commits: z.array(z.object({
+      id: z.string(),
+      title: z.string(),
+      message: z.string(),
+      timestamp: z.string(),
+      url: z.string(),
+      author: z.object({ name: z.string(), email: z.string() }).partial().nullish()
+    })).max(1000).default([])
   }),
   z.object({
     object_kind: z.literal('note'),

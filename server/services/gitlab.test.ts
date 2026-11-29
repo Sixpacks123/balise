@@ -17,14 +17,14 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-function fakeGitlab(id: number, data: Partial<Record<'issues' | 'merge_requests' | 'pipelines' | 'tags' | 'releases', unknown[]>> = {}) {
+function fakeGitlab(id: number, data: Partial<Record<'issues' | 'merge_requests' | 'pipelines' | 'tags' | 'releases' | 'commits', unknown[]>> = {}) {
   const fetch = vi.fn(async (input: URL | string, _init?: RequestInit) => {
     const url = new URL(input)
     const path = url.pathname.replace(`/api/v4/projects/${id}`, '')
     if (url.pathname === '/api/v4/projects/group%2Fbalise') {
       return json({ id, path_with_namespace: 'group/balise', web_url: 'https://gitlab.test/group/balise' })
     }
-    const key = ({ '/issues': 'issues', '/merge_requests': 'merge_requests', '/pipelines': 'pipelines', '/repository/tags': 'tags', '/releases': 'releases' } as const)[path]
+    const key = ({ '/issues': 'issues', '/merge_requests': 'merge_requests', '/pipelines': 'pipelines', '/repository/tags': 'tags', '/releases': 'releases', '/repository/commits': 'commits' } as const)[path]
     return key ? json(data[key] ?? []) : json({ message: '404 Not found' }, 404)
   })
   vi.stubGlobal('fetch', fetch)
@@ -179,6 +179,40 @@ describe('gitlab', () => {
     await syncLink(db, client, link!)
     const issuesCall = fetch.mock.calls.map(([url]) => new URL(url)).find(url => url.pathname.endsWith('/issues'))!
     expect(issuesCall.searchParams.get('updated_after')).toBe(link!.lastSyncedAt!.toISOString())
+  })
+
+  it('reads the commits of the last days, then those pushed, and keeps their branch', async () => {
+    const { owner, workspace, project, task, id } = await setup()
+    const commit = { id: 'f'.repeat(40), title: `Fix ${task.ref}`, message: `Fix ${task.ref}\n\nDetails`, author_name: 'Aubin', author_email: 'Aubin@Test.local', committed_date: '2026-11-28T10:00:00Z', web_url: 'https://gitlab.test/c/f' }
+    const fetch = fakeGitlab(id, { commits: [commit] })
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+
+    const commitsCall = fetch.mock.calls.map(([url]) => new URL(url)).find(url => url.pathname.endsWith('/repository/commits'))!
+    expect(commitsCall.searchParams.get('all')).toBe('true')
+    expect(Date.now() - Date.parse(commitsCall.searchParams.get('since')!)).toBeGreaterThan(29 * 86_400_000)
+    expect(await listGitlabItems(db, owner.id, workspace.id, { taskId: task.id, kind: 'commit', limit: 50 })).toMatchObject([{ externalId: commit.id, title: `Fix ${task.ref}`, author: 'Aubin', ref: null }])
+
+    await handleWebhook(db, client, gitlabWebhookSchema.parse({
+      object_kind: 'push',
+      project: { id, web_url: 'https://gitlab.test/group/balise' },
+      user_id: 76,
+      ref: 'refs/heads/bal-1-fix',
+      commits: [{ id: commit.id, title: commit.title, message: commit.message, timestamp: commit.committed_date, url: commit.web_url, author: { name: 'Aubin', email: commit.author_email } }]
+    }))
+    const [link] = await db.query.gitlabLinks.findMany({ where: (l, { eq }) => eq(l.projectId, project.id) })
+    await syncLink(db, client, link!)
+    const [row] = await db.query.gitlabItems.findMany({ where: (item, { and, eq }) => and(eq(item.workspaceId, workspace.id), eq(item.externalId, commit.id)) })
+    expect(row).toMatchObject({ kind: 'commit', ref: 'bal-1-fix', authorId: 76, authorEmail: 'aubin@test.local', taskId: task.id })
+    expect(await listGitlabItems(db, owner.id, workspace.id, { projectId: project.id, limit: 50 })).toEqual([])
+  })
+
+  it('ignores a push that deletes a branch', async () => {
+    const { owner, workspace, project, id } = await setup()
+    fakeGitlab(id)
+    await linkProject(db, client, owner.id, workspace.id, project.id, 'group/balise')
+
+    expect(await handleWebhook(db, client, gitlabWebhookSchema.parse({ object_kind: 'push', project: { id, web_url: 'https://gitlab.test/group/balise' }, ref: 'refs/heads/old' }))).toBe(1)
+    expect(await listGitlabItems(db, owner.id, workspace.id, { kind: 'commit', limit: 50 })).toEqual([])
   })
 
   it('never exposes the GitLab token in errors', async () => {

@@ -32,7 +32,7 @@ export const gitlabLinks = pgTable('gitlab_links', {
 
 export type GitlabPerson = { id: number, username: string, name: string }
 
-export const gitlabItemKind = pgEnum('gitlab_item_kind', ['issue', 'merge_request', 'pipeline', 'tag', 'release'])
+export const gitlabItemKind = pgEnum('gitlab_item_kind', ['issue', 'merge_request', 'pipeline', 'tag', 'release', 'commit'])
 
 export const gitlabItems = pgTable('gitlab_items', {
   id: uuid().primaryKey().defaultRandom(),
@@ -45,9 +45,12 @@ export const gitlabItems = pgTable('gitlab_items', {
   url: text().notNull(),
   ref: text(),
   author: text(),
+  /** Commits only: matched to a member by email, as GitLab does not give the author's account */
+  authorEmail: text(),
   taskId: uuid().references(() => tasks.id, { onDelete: 'set null' }),
   /** Merge requests only, from here to mergeStatus */
   draft: boolean().notNull().default(false),
+  /** GitLab user id of the author, or of who pushed a commit */
   authorId: integer(),
   reviewers: jsonb().$type<GitlabPerson[]>().notNull().default([]),
   assignees: jsonb().$type<GitlabPerson[]>().notNull().default([]),
@@ -58,7 +61,8 @@ export const gitlabItems = pgTable('gitlab_items', {
   updatedAt: timestamp({ withTimezone: true }).notNull()
 }, t => [
   unique().on(t.linkId, t.kind, t.externalId),
-  index().on(t.workspaceId, t.taskId)
+  index().on(t.workspaceId, t.taskId),
+  index().on(t.workspaceId, t.kind, t.updatedAt)
 ])
 
 /** Fields kept equal on both sides, as last agreed: the base of the three-way merge and the echo filter. */

@@ -32,6 +32,25 @@ describe('mcp', () => {
     expect(tools.find(t => t.name === 'update_task')!.inputSchema.properties).toHaveProperty('ref')
   })
 
+  it('reads the journal of a day or a period, and the team journal of a project', async () => {
+    const auth = await setup()
+    await call(auth, 'create_task', { project: 'BAL', title: 'Journal' })
+    await call(auth, 'update_task', { ref: 'BAL-1', status: 'done' })
+    const today = new Date().toISOString().slice(0, 10)
+    const read = async (name: string, args: Record<string, unknown>) => {
+      const response = await call(auth, name, args) as { result: { content: { text: string }[], isError?: boolean } }
+      return { text: response.result.content[0]!.text, isError: response.result.isError }
+    }
+
+    expect(JSON.parse((await read('get_journal', { date: today })).text)).toEqual({
+      gitlabLinked: false,
+      days: [{ date: today, projects: [{ key: 'BAL', name: 'Balise', tasks: [{ ref: 'BAL-1', title: 'Journal', actions: ['created', 'done'] }] }] }]
+    })
+    expect(JSON.parse((await read('get_journal', { date: '2026-01-01', to: '2026-01-07' })).text)).toEqual({ gitlabLinked: false })
+    expect(await read('get_journal', { date: today, to: '2026-01-01' })).toMatchObject({ isError: true, text: expect.stringContaining('from must not be after to') })
+    expect(JSON.parse((await read('get_team_journal', { key: 'BAL', date: today })).text)).toMatchObject({ date: today, members: [{ name: 'Test', tasks: [{ ref: 'BAL-1' }] }] })
+  })
+
   it('creates, updates and reads a task as compact JSON', async () => {
     const auth = await setup()
 

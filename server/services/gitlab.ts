@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { taskRefPattern } from '#shared/schemas/tasks'
 import type { GitlabItemKind, GitlabWebhook } from '#shared/schemas/gitlab'
@@ -20,6 +20,7 @@ export type GitlabItemInput = {
   url: string
   ref: string | null
   author: string | null
+  authorEmail?: string | null
   updatedAt: Date
   text: string
   issue?: GitlabIssueSnapshot
@@ -116,6 +117,16 @@ export type GitlabRelease = { tag_name: string, name: string | null, description
 export function releaseItem(r: GitlabRelease): GitlabItemInput {
   return { kind: 'release', externalId: r.tag_name, title: r.name || r.tag_name, state: 'released', url: r._links.self, ref: r.tag_name, author: r.author?.username ?? null, updatedAt: new Date(r.released_at), text: r.description ?? '' }
 }
+
+type GitlabCommit = { id: string, title: string, message: string, author_name: string, author_email: string, committed_date: string, web_url: string }
+
+/** A commit is attributed by its author's email, or by the GitLab account that pushed it when a hook says so. */
+function commitItem(c: { id: string, title: string, message: string, url: string, at: string, authorName: string | null, authorEmail: string | null, pusherId?: number | null, branch?: string }): GitlabItemInput {
+  return { kind: 'commit', externalId: c.id, title: c.title, state: 'pushed', url: c.url, ref: c.branch ?? null, author: c.authorName, authorEmail: c.authorEmail?.toLowerCase() ?? null, authorId: c.pusherId ?? null, updatedAt: new Date(c.at), text: c.message }
+}
+
+/** Commits read back by the catch-up job: the first sync of a link goes back this far. */
+const commitHistoryDays = 30
 
 export function issueItem(i: Pick<GitlabIssue, 'iid' | 'title' | 'description' | 'state' | 'web_url' | 'due_date' | 'updated_at' | 'author'>): GitlabItemInput {
   return { kind: 'issue', externalId: String(i.iid), title: i.title, state: i.state, url: i.web_url, ref: null, author: i.author?.username ?? null, updatedAt: new Date(i.updated_at), text: `${i.title}\n${i.description ?? ''}`, issue: issueSnapshot(i) }
@@ -239,13 +250,15 @@ export function createGitlabClient(config: { url: string, token: string }) {
       type Tag = { name: string, message: string | null, commit: { created_at: string, author_name?: string } }
 
       // Open merge requests are always read again: their reviewers and merge status matter for as long as they are open.
-      const [issues, changedMergeRequests, openMergeRequests, pipelines, tags, releases] = await Promise.all([
+      const commitsSince = since ?? new Date(Date.now() - commitHistoryDays * 86_400_000)
+      const [issues, changedMergeRequests, openMergeRequests, pipelines, tags, releases, commits] = await Promise.all([
         get<GitlabIssue[]>(`${base}/issues`, updated),
         get<GitlabMergeRequest[]>(`${base}/merge_requests`, updated),
         since ? get<GitlabMergeRequest[]>(`${base}/merge_requests`, { state: 'opened' }) : [],
         get<Pipeline[]>(`${base}/pipelines`, updated),
         get<Tag[]>(`${base}/repository/tags`),
-        get<GitlabRelease[]>(`${base}/releases`)
+        get<GitlabRelease[]>(`${base}/releases`),
+        get<GitlabCommit[]>(`${base}/repository/commits`, { since: commitsSince.toISOString(), all: 'true' })
       ])
       const mergeRequests = [...changedMergeRequests, ...openMergeRequests.filter(open => !changedMergeRequests.some(m => m.iid === open.iid))]
       return [
@@ -253,7 +266,8 @@ export function createGitlabClient(config: { url: string, token: string }) {
         ...mergeRequests.map(mergeRequestItem),
         ...pipelines.map(p => ({ kind: 'pipeline' as const, externalId: String(p.id), title: `Pipeline #${p.id}`, state: p.status, url: p.web_url, ref: p.ref, author: null, updatedAt: new Date(p.updated_at), text: p.ref })),
         ...tags.map(t => ({ kind: 'tag' as const, externalId: t.name, title: t.name, state: 'created', url: `${link.webUrl}/-/tags/${encodeURIComponent(t.name)}`, ref: t.name, author: t.commit.author_name ?? null, updatedAt: new Date(t.commit.created_at), text: t.message ?? '' })),
-        ...releases.map(releaseItem)
+        ...releases.map(releaseItem),
+        ...commits.map(c => commitItem({ id: c.id, title: c.title, message: c.message, url: c.web_url, at: c.committed_date, authorName: c.author_name, authorEmail: c.author_email }))
       ]
     }
   }
@@ -261,7 +275,14 @@ export function createGitlabClient(config: { url: string, token: string }) {
 
 export type GitlabClient = ReturnType<typeof createGitlabClient>
 
-export function webhookItem(payload: Exclude<GitlabWebhook, { object_kind: 'note' }>): GitlabItemInput {
+type PushWebhook = Extract<GitlabWebhook, { object_kind: 'push' }>
+
+export function pushItems(payload: PushWebhook): GitlabItemInput[] {
+  const branch = payload.ref.replace(/^refs\/heads\//, '')
+  return payload.commits.map(c => commitItem({ id: c.id, title: c.title, message: c.message, url: c.url, at: c.timestamp, authorName: c.author?.name ?? null, authorEmail: c.author?.email ?? null, pusherId: payload.user_id, branch }))
+}
+
+export function webhookItem(payload: Exclude<GitlabWebhook, { object_kind: 'note' | 'push' }>): GitlabItemInput {
   switch (payload.object_kind) {
     case 'issue': {
       const a = payload.object_attributes
@@ -342,6 +363,12 @@ export async function upsertItems(db: Db, link: GitlabLink, items: GitlabItemInp
             author: sql`coalesce(excluded.author, ${gitlabItems.author})`,
             taskId: values.taskId,
             updatedAt: values.updatedAt,
+            // A merge pushes the commits again: they keep the branch and the pusher they were first seen with.
+            ...(item.kind === 'commit' && {
+              ref: sql`coalesce(${gitlabItems.ref}, excluded.ref)`,
+              authorId: sql`coalesce(${gitlabItems.authorId}, excluded.author_id)`,
+              authorEmail: values.authorEmail
+            }),
             ...(item.kind === 'merge_request' && { draft: values.draft, authorId: values.authorId, reviewers: values.reviewers, assignees: values.assignees, targetBranch: values.targetBranch, mergeStatus: values.mergeStatus, ...(values.openedAt && { openedAt: values.openedAt }) })
           }
         })
@@ -399,6 +426,13 @@ export async function handleWebhook(db: Db, client: GitlabClient, payload: Gitla
       if (payload.issue) {
         await refreshRemoteIssue(db, client, link, payload.issue.iid, { fields: false })
       }
+    }
+    return links.length
+  }
+  if (payload.object_kind === 'push') {
+    const items = pushItems(payload)
+    for (const link of links) {
+      await upsertItems(db, link, items)
     }
     return links.length
   }
@@ -512,7 +546,7 @@ export async function listGitlabItems(db: Db, actorId: string, workspaceId: stri
     visible(gitlabLinks.projectId),
     filter.projectId ? eq(gitlabLinks.projectId, filter.projectId) : undefined,
     filter.taskId ? eq(gitlabItems.taskId, filter.taskId) : undefined,
-    filter.kind ? eq(gitlabItems.kind, filter.kind) : undefined
+    filter.kind ? eq(gitlabItems.kind, filter.kind) : ne(gitlabItems.kind, 'commit')
   ]
   const rows = await db
     .select(itemColumns)

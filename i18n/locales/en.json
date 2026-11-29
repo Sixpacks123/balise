@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "journal": "Journal"
   },
   "agents": {
     "title": "Agents",
@@ -306,7 +307,8 @@
       "roadmap": "Roadmap",
       "cycles": "Cycles",
       "epics": "Epics",
-      "registers": "Risks & decisions"
+      "registers": "Risks & decisions",
+      "journal": "Team journal"
     },
     "kinds": {
       "label": "Type",
@@ -534,7 +536,8 @@
       "merge_request": "Merge request",
       "pipeline": "Pipeline",
       "tag": "Tag",
-      "release": "Release"
+      "release": "Release",
+      "commit": "Commit"
     },
     "columns": {
       "type": "Type",
@@ -1532,5 +1535,63 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "journal": {
+    "title": "Journal",
+    "views": {
+      "day": "Day",
+      "week": "Week"
+    },
+    "previous": "Previous",
+    "next": "Next",
+    "today": "Today",
+    "weekOf": "Week of {from} to {to}",
+    "loading": "Loading…",
+    "notLinked": "Link your GitLab account in your profile to see your merge requests and the commits you push.",
+    "empty": {
+      "title": "Nothing traced this day",
+      "description": "Tasks you create, start, finish or comment, your merge requests and your commits show up here."
+    },
+    "note": {
+      "title": "Note of the day",
+      "placeholder": "What the tools do not trace: meetings, calls, support…",
+      "saved": "Note saved"
+    },
+    "actions": {
+      "task": {
+        "created": "created",
+        "started": "started",
+        "done": "done",
+        "commented": "commented"
+      },
+      "mergeRequest": {
+        "opened": "opened",
+        "reviewed": "in review",
+        "merged": "merged"
+      }
+    },
+    "commitCount": "1 commit on {project} | {count} commits on {project}",
+    "blockedBy": "blocked by {refs}",
+    "daily": {
+      "copy": "Copy for the daily",
+      "copied": "Daily copied",
+      "yesterday": "Yesterday ({day})",
+      "today": "Today",
+      "blockers": "Blockers",
+      "none": "Nothing"
+    },
+    "export": {
+      "open": "Export",
+      "title": "Export to Markdown",
+      "description": "Your journal over a period of up to 62 days, for a client report.",
+      "from": "From",
+      "to": "To",
+      "download": "Download",
+      "heading": "Journal from {from} to {to}"
+    },
+    "team": {
+      "empty": "Nothing traced in this project this day",
+      "description": "What each member did here: tasks, merge requests and commits, for the daily."
+    }
   }
 }

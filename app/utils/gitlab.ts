@@ -22,11 +22,11 @@ export const mergeStatusColors: Record<string, Color> = {
 }
 
 export const gitlabKindIcons = {
-  issue: 'i-lucide-circle-dot', merge_request: 'i-lucide-git-pull-request', pipeline: 'i-lucide-workflow', tag: 'i-lucide-tag', release: 'i-lucide-package'
+  issue: 'i-lucide-circle-dot', merge_request: 'i-lucide-git-pull-request', pipeline: 'i-lucide-workflow', tag: 'i-lucide-tag', release: 'i-lucide-package', commit: 'i-lucide-git-commit-horizontal'
 } as const
 
 export function gitlabRef(item: { kind: keyof typeof gitlabKindIcons, externalId: string }) {
-  return { issue: `#${item.externalId}`, merge_request: `!${item.externalId}`, pipeline: `#${item.externalId}`, tag: item.externalId, release: item.externalId }[item.kind]
+  return { issue: `#${item.externalId}`, merge_request: `!${item.externalId}`, pipeline: `#${item.externalId}`, tag: item.externalId, release: item.externalId, commit: item.externalId.slice(0, 8) }[item.kind]
 }
 
 /** State of a merge request as GitLab shows it: an open draft reads as draft. */
