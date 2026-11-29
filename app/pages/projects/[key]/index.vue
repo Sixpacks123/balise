@@ -23,6 +23,7 @@ const mergeRequests = useTaskMergeRequests(() => props.project.id)
     :labels="labels"
     :bulk="bulk"
     :milestones="planning.milestones"
+    :statuses="project.statuses"
     :layout-of="project.id"
     :merge-requests="mergeRequests"
     :update="update"

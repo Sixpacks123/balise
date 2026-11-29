@@ -1,16 +1,17 @@
 import { and, asc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { createError } from 'nuxt/server'
-import { labelScope, nextDueDate, taskRefPattern, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
+import { labelScope, nextDueDate, taskRefPattern, type TaskStatus, type BulkUpdateTasksInput, type CreateTaskInput, type TaskQuery, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { ApprovalStatus } from '#shared/schemas/approvals'
 import { escapeLike, type Db, type Tx } from '../db'
-import { approvals, cycles, epics, labels, milestones, projects, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
+import { approvals, cycles, epics, labels, milestones, projects, projectStatuses, releases, taskDependencies, taskLabels, taskReleases, tasks } from '../db/schema'
 import { getMemberRole, getProjectRole, hasRole, requireProjectRole, requireReader, type ProjectScope, type Role } from './access'
 import { logActivity } from './activity'
 import { latestApprovals, restartApproval } from './approvals'
 import { assertLabels } from './labels'
 import { queueIssueCreation, queueTaskPush, skipIssuesOf } from './gitlab-issues'
 import { requireModule } from './projects'
+import { resolveStatus, statusById, statusOf } from './statuses'
 
 const parents = alias(tasks, 'parents')
 
@@ -24,6 +25,9 @@ const columns = {
   title: tasks.title,
   description: tasks.description,
   status: tasks.status,
+  statusId: tasks.statusId,
+  statusName: projectStatuses.name,
+  statusColor: projectStatuses.color,
   priority: tasks.priority,
   assigneeId: tasks.assigneeId,
   milestoneId: tasks.milestoneId,
@@ -41,6 +45,7 @@ function selectTasks(db: Db | Tx, workspaceId: string, where: SQL | undefined, v
     .select(columns)
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, workspaceId)))
+    .innerJoin(projectStatuses, and(eq(projectStatuses.id, tasks.statusId), eq(projectStatuses.workspaceId, workspaceId)))
     .leftJoin(parents, and(eq(parents.id, tasks.parentId), eq(parents.workspaceId, workspaceId)))
     .where(and(eq(tasks.workspaceId, workspaceId), visible?.(tasks.projectId), where))
 }
@@ -100,6 +105,7 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
     query.projectId ? eq(tasks.projectId, query.projectId) : undefined,
     query.parentId ? eq(tasks.parentId, query.parentId) : undefined,
     query.status?.length ? inArray(tasks.status, query.status) : undefined,
+    query.statusId?.length ? inArray(tasks.statusId, query.statusId) : undefined,
     query.assigneeId ? eq(tasks.assigneeId, query.assigneeId) : undefined,
     query.labelId
       ? inArray(tasks.id, db.select({ id: taskLabels.taskId }).from(taskLabels).where(and(eq(taskLabels.workspaceId, workspaceId), eq(taskLabels.labelId, query.labelId))))
@@ -325,10 +331,11 @@ export async function insertTask(tx: Tx, actorId: string | null, workspaceId: st
   if (!project) {
     throw createError({ status: 404, message: 'Project not found' })
   }
-  const { labelIds, releaseIds, ...fields } = input
+  const { labelIds, releaseIds, status, statusId, ...fields } = input
+  const { statusName: _statusName, ...statusColumns } = statusId ? await statusById(tx, workspaceId, input.projectId, statusId) : await statusOf(tx, workspaceId, input.projectId, status)
   const [row] = await tx
     .insert(tasks)
-    .values({ ...fields, workspaceId, number: project.number, position: project.number, createdById: actorId })
+    .values({ ...fields, ...statusColumns, workspaceId, number: project.number, position: project.number, createdById: actorId })
     .returning({ id: tasks.id })
   await setLabels(tx, workspaceId, row!.id, labelIds)
   await setReleases(tx, workspaceId, row!.id, releaseIds)
@@ -368,8 +375,8 @@ async function scheduleNextOccurrence(tx: Tx, actorId: string | null, workspaceI
 }
 
 /** A task waiting for approval, or refused, cannot be done; a project admin may override it, and the activity says so. */
-function assertApproval(task: Task, input: UpdateTaskInput, role: Role) {
-  if (input.status !== 'done' || task.status === 'done' || !task.approval || task.approval === 'approved') {
+function assertApproval(task: Task, input: UpdateTaskInput, target: TaskStatus | undefined, role: Role) {
+  if (target !== 'done' || task.status === 'done' || !task.approval || task.approval === 'approved') {
     return false
   }
   if (!input.overrideApproval) {
@@ -384,22 +391,27 @@ function assertApproval(task: Task, input: UpdateTaskInput, role: Role) {
 export async function updateTask(db: Db, actorId: string, workspaceId: string, taskId: string, input: UpdateTaskInput) {
   const before = await findTask(db, workspaceId, eq(tasks.id, taskId))
   const role = await requireProjectRole(db, workspaceId, before.projectId, actorId, 'member')
-  const overridden = assertApproval(before, input, role)
   await assertAssignee(db, workspaceId, before.projectId, input.assigneeId)
   await assertLabels(db, workspaceId, input.labelIds)
   await assertPlanning(db, workspaceId, before.projectId, input)
   await assertParent(db, workspaceId, before.projectId, input.parentId, taskId)
   await assertEpic(db, workspaceId, before.projectId, input.epicId)
-  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, overridden))
+  return db.transaction(tx => applyTaskUpdate(tx, actorId, workspaceId, before, input, role))
 }
 
-/** Writes a change to a task whose rights and references the caller has checked, in the caller's transaction. */
-export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, overridden = false) {
+/**
+ * Writes a change to a task whose rights and references the caller has checked, in the caller's transaction.
+ * The approval is checked against the status applied, after the fallback of a category the project lacks.
+ */
+export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: string, before: Task, input: UpdateTaskInput, role: Role = 'member') {
   const taskId = before.id
-  const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, ...fields } = input
+  const { labelIds, releaseIds, blockedByIds, overrideApproval: _overrideApproval, status, statusId, ...fields } = input
+  const { statusName, ...statusColumns } = await resolveStatus(tx, workspaceId, before.projectId, { status, statusId }, before)
+  const overridden = assertApproval(before, input, statusColumns.status, role)
+  const moved = statusColumns.statusId !== undefined && statusColumns.statusId !== before.statusId
   await tx
     .update(tasks)
-    .set({ ...fields, updatedAt: new Date() })
+    .set({ ...fields, ...statusColumns, updatedAt: new Date() })
     .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, taskId)))
   if (labelIds) {
     await setLabels(tx, workspaceId, taskId, labelIds)
@@ -410,12 +422,13 @@ export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: stri
   if (blockedByIds) {
     await setBlockers(tx, workspaceId, taskId, blockedByIds)
   }
-  if (input.status === 'done' && before.status !== 'done') {
+  if (statusColumns.status === 'done' && before.status !== 'done') {
     await scheduleNextOccurrence(tx, actorId, workspaceId, await findTask(tx, workspaceId, eq(tasks.id, taskId)))
   }
   const data: Record<string, unknown> = { ref: before.ref, title: input.title ?? before.title, fields: Object.keys(input) }
-  if (input.status && input.status !== before.status) {
-    data.status = input.status
+  if (moved) {
+    data.status = statusColumns.status
+    data.statusName = statusName
   }
   if (overridden) {
     data.approvalOverridden = true
@@ -424,7 +437,7 @@ export async function applyTaskUpdate(tx: Tx, actorId: string, workspaceId: stri
     await restartApproval(tx, actorId, workspaceId, before)
   }
   await logActivity(tx, { workspaceId, actorId, entityType: 'task', entityId: taskId, action: 'updated', data })
-  if (['title', 'description', 'status', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
+  if (['title', 'description', 'status', 'statusId', 'dueDate', 'assigneeId', 'labelIds', 'priority', 'milestoneId'].some(field => field in input)) {
     await queueTaskPush(tx, workspaceId, taskId)
   }
   return findTask(tx, workspaceId, eq(tasks.id, taskId))
@@ -443,8 +456,8 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
   const { taskIds, addLabelIds, removeLabelIds, ...fields } = input
   const before = await findTasks(db, workspaceId, taskIds)
   const projectIds = await requireOnProjects(db, actorId, workspaceId, before)
-  for (const task of before) {
-    assertApproval(task, fields, 'member')
+  if (fields.statusId && projectIds.length > 1) {
+    throw createError({ status: 400, message: 'A status can only be set on tasks of one project' })
   }
   for (const projectId of projectIds) {
     await assertAssignee(db, workspaceId, projectId, fields.assigneeId)
@@ -461,7 +474,7 @@ export async function updateTasks(db: Db, actorId: string, workspaceId: string, 
     const updated: Task[] = []
     for (const task of before) {
       const labelIds = changesLabels ? [...new Set([...task.labelIds, ...addLabelIds])].filter(id => !removeLabelIds.includes(id)) : undefined
-      updated.push(await applyTaskUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields))
+      updated.push(await applyTaskUpdate(tx, actorId, workspaceId, task, labelIds ? { ...fields, labelIds } : fields, 'member'))
     }
     return updated
   })

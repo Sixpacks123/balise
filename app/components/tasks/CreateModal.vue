@@ -18,7 +18,9 @@ const { t } = useI18n()
 
 function initial(): CreateTaskInput {
   const task: CreateTaskInput = { projectId: props.project.id, parentId: null, title: '', description: '', status: 'todo', priority: 'none', assigneeId: null, dueDate: null, recurrence: null, labelIds: [], milestoneId: null, cycleId: null, releaseIds: [] }
-  return Object.assign(task, props.defaults)
+  Object.assign(task, props.defaults)
+  task.statusId ??= props.project.statuses.find(status => status.category === task.status)?.id
+  return task
 }
 
 const state = reactive(initial())
@@ -64,7 +66,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
           <UTextarea v-model="state.description" class="w-full" :rows="4" />
         </UFormField>
         <TasksFields
-          v-model:status="state.status"
+          v-model:status-id="state.statusId"
           v-model:priority="state.priority"
           v-model:assignee-id="state.assigneeId"
           v-model:due-date="state.dueDate"
@@ -73,6 +75,7 @@ async function onSubmit(event: FormSubmitEvent<CreateTaskInput>) {
           v-model:milestone-id="state.milestoneId"
           v-model:cycle-id="state.cycleId"
           v-model:release-ids="state.releaseIds"
+          :statuses="project.statuses"
           :members="members"
           :labels="labels"
           :planning="planning"

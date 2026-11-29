@@ -11,6 +11,8 @@ const props = defineProps<{
   /** Enables the bulk edit and delete actions. Selection and export are always on. */
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
+  /** Statuses of the project, for bulk changes on tasks of one project. */
+  statuses?: ProjectStatusItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
   /** Project whose column layout the user keeps, or 'all' for the workspace list. */
   layoutOf: string | 'all'
@@ -51,6 +53,7 @@ function cell(task: TaskItem, column: 'title' | 'status' | 'priority' | 'assigne
     column,
     members: props.members,
     labels: props.labels,
+    statuses: props.statuses,
     onUpdate: (changes: TaskChanges) => save(task, changes)
   }, extra ? { default: extra } : undefined)
 }
@@ -131,13 +134,19 @@ useShortcuts('shortcuts.groups.list', () => props.tasks.length
     ]
   : [])
 
+/** Order of the project statuses, as on the board; by category on the workspace list. */
+function statusRank(task: TaskItem) {
+  const index = props.statuses?.findIndex(status => status.id === task.statusId) ?? -1
+  return index === -1 ? taskStatuses.indexOf(task.status) : index
+}
+
 const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
   { accessorKey: 'number', id: 'ref', header: sortable(t('tasks.fields.ref')), cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.ref) },
   {
     accessorKey: 'status',
     header: sortable(t('tasks.fields.status')),
-    sortingFn: (a, b) => taskStatuses.indexOf(a.original.status) - taskStatuses.indexOf(b.original.status),
-    cell: ({ row }) => cell(row.original, 'status', () => h(TasksStatusBadge, { status: row.original.status }))
+    sortingFn: (a, b) => statusRank(a.original) - statusRank(b.original),
+    cell: ({ row }) => cell(row.original, 'status', () => h(TasksStatusBadge, { status: taskStatusOf(row.original) }))
   },
   {
     accessorKey: 'title',
@@ -296,6 +305,7 @@ function showError(error: unknown) {
     :members="members"
     :labels="labels"
     :milestones="milestones"
+    :statuses="statuses"
     @update="changes => runBulk(ids => bulk!.update(ids, changes))"
     @delete="runBulk(ids => bulk!.remove(ids))"
     @export="exportSelection"

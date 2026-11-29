@@ -8,6 +8,7 @@ import { requireProjectRole } from './access'
 import { logActivity } from './activity'
 import { syncComments } from './gitlab-comments'
 import { getLink, issueItem, issueSnapshot, upsertItems, type GitlabClient, type GitlabIssue, type GitlabLink } from './gitlab'
+import { statusOf } from './statuses'
 import { getTask, insertTask, scheduleNextOccurrenceOf, setLabels } from './tasks'
 
 type TaskIssue = typeof gitlabTaskIssues.$inferSelect
@@ -205,16 +206,17 @@ async function applyToTask(tx: Tx, workspaceId: string, read: LocalTask, result:
     ...(differs('assignee') && { assigneeId: merged.assignee === null ? null : directory.userOfGitlab.get(merged.assignee) ?? null }),
     ...(differs('milestone') && { milestoneId: await milestoneIdFor(tx, workspaceId, task.projectId, directory, merged.milestone) })
   }
+  const moved = changes.status ? await statusOf(tx, workspaceId, task.projectId, changes.status) : undefined
   const changed = [...Object.keys(changes), ...(differs('labels') ? ['labelIds'] : [])]
   if (Object.keys(changes).length) {
-    await tx.update(tasks).set({ ...changes, updatedAt: new Date() }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, task.id)))
+    await tx.update(tasks).set({ ...changes, ...(moved && { status: moved.status, statusId: moved.statusId }), updatedAt: new Date() }).where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, task.id)))
   }
   if (differs('labels')) {
     await setLabels(tx, workspaceId, task.id, await labelIdsFor(tx, workspaceId, directory, merged.labels))
   }
   if (changed.length) {
-    await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: task.id, action: 'updated', data: { ref: task.ref, title: merged.title, fields: changed, source: 'gitlab', ...(changes.status && { status: changes.status }) } })
-    if (changes.status === 'done') {
+    await logActivity(tx, { workspaceId, actorId: null, entityType: 'task', entityId: task.id, action: 'updated', data: { ref: task.ref, title: merged.title, fields: changed, source: 'gitlab', ...(moved && { status: moved.status, statusName: moved.statusName }) } })
+    if (moved?.status === 'done') {
       await scheduleNextOccurrenceOf(tx, null, workspaceId, task.id)
     }
   }

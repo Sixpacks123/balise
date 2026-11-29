@@ -10,13 +10,17 @@ const props = defineProps<{
   labels: LabelItem[]
   /** Only for tasks of one project: a milestone belongs to a project. */
   milestones?: MilestoneItem[]
+  /** Statuses of the project; without them, status categories, for tasks of several projects. */
+  statuses?: ProjectStatusItem[]
 }>()
 const emit = defineEmits<{ update: [changes: BulkTaskChanges], delete: [], export: [format: 'xlsx' | 'md' | 'clipboard'], clear: [] }>()
 
 const { t } = useI18n()
 const deleteOpen = ref(false)
 
-const statusItems = taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), onSelect: () => emit('update', { status }) }))
+const statusItems = computed(() => props.statuses
+  ? props.statuses.map(status => ({ ...metaItem(statusView(status)), onSelect: () => emit('update', { statusId: status.id }) }))
+  : taskStatuses.map(status => ({ ...metaItem(statusMeta[status]), onSelect: () => emit('update', { status }) })))
 const priorityItems = taskPriorities.map(priority => ({ ...metaItem(priorityMeta[priority]), onSelect: () => emit('update', { priority }) }))
 
 const assigneeItems = computed<DropdownMenuItem[][]>(() => [

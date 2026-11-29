@@ -12,6 +12,7 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
+Each project has its own statuses (list_projects), each in a category: backlog, todo, in_progress, in_review, done, canceled. Set one with statusName, or a category with status.
 An agent works for the person given by whoami owner, and takes that person's tasks without force.
 To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
 Then call submit_task with what you did, the files you touched, what is left and the pitfalls: it becomes the handoff the next session starts from. Never merge: a person reviews the merge request.

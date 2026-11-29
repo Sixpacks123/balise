@@ -11,6 +11,20 @@ export const taskStatus = pgEnum('task_status', ['backlog', 'todo', 'in_progress
 export const taskPriority = pgEnum('task_priority', ['none', 'low', 'medium', 'high', 'urgent'])
 export const taskRecurrence = pgEnum('task_recurrence', ['daily', 'weekly', 'monthly'])
 
+/** Statuses of a project. A null name shows the translated name of its category. */
+export const projectStatuses = pgTable('project_statuses', {
+  id: uuid().primaryKey().defaultRandom(),
+  workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
+  projectId: uuid().notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  name: text(),
+  category: taskStatus().notNull(),
+  color: text().$type<typeof labelColors[number]>().notNull(),
+  position: doublePrecision().notNull(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+}, t => [
+  index().on(t.workspaceId, t.projectId)
+])
+
 export const tasks = pgTable('tasks', {
   id: uuid().primaryKey().defaultRandom(),
   workspaceId: uuid().notNull().references(() => workspaces.id, { onDelete: 'cascade' }),
@@ -19,7 +33,9 @@ export const tasks = pgTable('tasks', {
   parentId: uuid().references((): AnyPgColumn => tasks.id, { onDelete: 'set null' }),
   title: text().notNull(),
   description: text().notNull().default(''),
+  /** Category of statusId, kept in sync by the services. */
   status: taskStatus().notNull().default('todo'),
+  statusId: uuid().notNull().references(() => projectStatuses.id),
   priority: taskPriority().notNull().default('none'),
   assigneeId: uuid().references(() => users.id, { onDelete: 'set null' }),
   milestoneId: uuid().references(() => milestones.id, { onDelete: 'set null' }),
@@ -37,6 +53,7 @@ export const tasks = pgTable('tasks', {
   index().on(t.workspaceId, t.assigneeId),
   index().on(t.parentId),
   index().on(t.epicId),
+  index().on(t.statusId),
   index('tasks_search_idx').using('gin', sql`to_tsvector('simple', ${t.title} || ' ' || ${t.description})`)
 ])
 

@@ -20,7 +20,8 @@ export function useTasks(projectId: MaybeRefOrGetter<string | 'all' | undefined>
   })
 
   useActivityEvents((event) => {
-    if (event.entityType === 'task') refresh()
+    // A project event can rename or remove the status of its tasks.
+    if (event.entityType === 'task' || event.entityType === 'project') refresh()
   })
 
   async function create(input: CreateTaskInput) {

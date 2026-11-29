@@ -102,6 +102,7 @@ async function add() {
       />
     </UPageCard>
 
+    <ProjectsStatusSettings :project="project" />
     <IntakeFormSettings :project-id="project.id" />
 
     <UPageCard

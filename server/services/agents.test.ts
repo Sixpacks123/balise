@@ -237,7 +237,7 @@ describe('agents', () => {
     const result = await callTool(auth, 'update_task', { ref: task.ref, status: 'in_progress' }) as { result: { content: { text: string }[] } }
     expect(result.result.content[0]!.text.length).toBeLessThan(250)
     const written = JSON.parse(result.result.content[0]!.text)
-    expect(written).toEqual({ ref: task.ref, parent: parent.ref, title: 'Fix login', status: 'in_progress', priority: 'none', blockedBy: [blocker.ref], updated: expect.any(String) })
+    expect(written).toEqual({ ref: task.ref, parent: parent.ref, title: 'Fix login', status: 'in_progress', statusName: 'In progress', priority: 'none', blockedBy: [blocker.ref], updated: expect.any(String) })
   })
 
   it('shows what each agent is doing, with its week of calls and tasks, and filters the activity to agents', async () => {

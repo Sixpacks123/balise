@@ -6,6 +6,7 @@ import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '.
 import { deleteOwnAccount, exportAccountData } from './account'
 import { addComment } from './comments'
 import { createProject } from './projects'
+import { statusOf } from './statuses'
 import { createTask } from './tasks'
 import { createTodo } from './todos'
 
@@ -27,7 +28,8 @@ describe('account', () => {
 
     const other = await createTestWorkspace(db, owner.id)
     const otherProject = await createProject(db, owner.id, other.id, { key: 'OUT', name: 'Out', description: '' })
-    const [outside] = await db.insert(tasks).values({ workspaceId: other.id, projectId: otherProject.id, number: 1, title: 'Outside', assigneeId: member.id }).returning()
+    const { statusId } = await statusOf(db, other.id, otherProject.id, 'todo')
+    const [outside] = await db.insert(tasks).values({ workspaceId: other.id, projectId: otherProject.id, number: 1, title: 'Outside', assigneeId: member.id, statusId }).returning()
 
     const data = await exportAccountData(db, member.id)
 

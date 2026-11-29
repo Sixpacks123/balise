@@ -66,8 +66,8 @@ describe('mcp', () => {
     expect(['bug;ui', 'ui;bug'].map(labels => `BAL-1,"Fix the export, then ship",none,${labels}`)).toContain(first)
     expect(rest).toEqual(['BAL-2,"Say \\"hello\\"",high,', 'next: 2'])
     expect((await text({ format: 'table', cursor: '2' })).split('\n')).toEqual([
-      'ref,parent,title,status,priority,assignee,due,repeat,labels,milestone,cycle,epic,releases,blockedBy,updated',
-      expect.stringMatching(/^BAL-3,,Later,todo,none,,,,,,,,,,\d{4}-/)
+      'ref,parent,title,status,statusName,priority,assignee,due,repeat,labels,milestone,cycle,epic,releases,blockedBy,updated',
+      expect.stringMatching(/^BAL-3,,Later,todo,Todo,none,,,,,,,,,,\d{4}-/)
     ])
     expect(JSON.parse(await text({ fields: ['title'], limit: 1 }))).toEqual({ tasks: [{ ref: 'BAL-1', title: 'Fix the export, then ship' }], next: '1' })
 

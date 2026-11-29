@@ -1,17 +1,25 @@
 <script setup lang="ts">
-import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
+import { taskPriorities, taskStatuses, type TaskStatus } from '#shared/schemas/tasks'
 
 const props = defineProps<{
   task: TaskItem
   column: 'title' | 'status' | 'priority' | 'assignee' | 'labels' | 'dueDate'
   members: MemberItem[]
   labels: LabelItem[]
+  /** Statuses of the task's project; without them, the status menu offers the categories. */
+  statuses?: ProjectStatusItem[]
 }>()
 const emit = defineEmits<{ update: [changes: TaskChanges] }>()
 
 const { t } = useI18n()
 
-const statusItems = computed(() => taskStatuses.map(value => ({ ...metaItem(statusMeta[value]), value })))
+const statusItems = computed(() => props.statuses
+  ? props.statuses.map(status => ({ ...metaItem(statusView(status)), value: status.id }))
+  : taskStatuses.map(value => ({ ...metaItem(statusMeta[value]), value })))
+
+function setStatus(value: string) {
+  emit('update', props.statuses ? { statusId: value } : { status: value as TaskStatus })
+}
 const priorityItems = computed(() => taskPriorities.map(value => ({ ...metaItem(priorityMeta[value]), value })))
 const memberItems = computed(() => [
   { label: t('tasks.unassigned'), icon: 'i-lucide-user-x', value: null },
@@ -102,13 +110,13 @@ function saveTitle() {
 
     <USelect
       v-else-if="column === 'status'"
-      :model-value="task.status"
+      :model-value="statuses ? task.statusId : task.status"
       :items="statusItems"
       v-bind="trigger"
       :aria-label="t('tasks.fields.status')"
-      @update:model-value="status => emit('update', { status })"
+      @update:model-value="setStatus"
     >
-      <TasksStatusBadge :status="task.status" />
+      <TasksStatusBadge :status="taskStatusOf(task)" />
     </USelect>
 
     <USelect

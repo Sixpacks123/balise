@@ -26,6 +26,60 @@ export const taskPriorityLabels: Record<TaskPriority, string> = {
   urgent: 'Urgent'
 }
 
+/** Name of a project status: its own, or the English name of its category. */
+export function statusLabel(status: { name: string | null, category: TaskStatus }) {
+  return status.name ?? taskStatusLabels[status.category]
+}
+
+/** Default statuses of a new project, one per category. */
+export const defaultStatusColors: Record<TaskStatus, typeof labelColors[number]> = {
+  backlog: 'neutral',
+  todo: 'info',
+  in_progress: 'warning',
+  in_review: 'secondary',
+  done: 'success',
+  canceled: 'neutral'
+}
+
+/** Categories a project always keeps a status of: new and reopened tasks, and finished ones. */
+export const requiredStatusCategories: TaskStatus[] = ['todo', 'done']
+
+/** Where a task goes when its project has no status of the category asked for. */
+export const statusCategoryFallback: Partial<Record<TaskStatus, TaskStatus>> = {
+  backlog: 'todo',
+  in_progress: 'todo',
+  in_review: 'in_progress',
+  canceled: 'done'
+}
+
+const statusName = z.string().trim().min(1).max(40)
+
+export const createStatusSchema = z.object({
+  name: statusName,
+  category: z.enum(taskStatuses),
+  color: z.enum(labelColors).default('neutral')
+})
+
+export const updateStatusSchema = z.object({
+  name: statusName.optional(),
+  category: z.enum(taskStatuses).optional(),
+  color: z.enum(labelColors).optional(),
+  position: z.number().finite().optional()
+}).refine(value => Object.values(value).some(field => field !== undefined), { message: 'Nothing to update' })
+
+export const deleteStatusSchema = z.object({
+  replacementId: z.uuid().optional()
+})
+
+export const statusParamsSchema = z.object({
+  workspaceId: z.uuid(),
+  projectId: z.uuid(),
+  statusId: z.uuid()
+})
+
+export type CreateStatusInput = z.input<typeof createStatusSchema>
+export type UpdateStatusInput = z.output<typeof updateStatusSchema>
+
 export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
@@ -40,6 +94,8 @@ export const createTaskSchema = z.object({
   title,
   description: description.default(''),
   status: z.enum(taskStatuses).default('todo'),
+  /** A status of the project; wins over status, which is then its category. */
+  statusId: z.uuid().optional(),
   priority: z.enum(taskPriorities).default('none'),
   assigneeId: z.uuid().nullable().default(null),
   dueDate: dueDate.default(null),
@@ -56,6 +112,7 @@ export const updateTaskSchema = z.object({
   title: title.optional(),
   description: description.optional(),
   status: z.enum(taskStatuses).optional(),
+  statusId: z.uuid().optional(),
   priority: z.enum(taskPriorities).optional(),
   assigneeId: z.uuid().nullable().optional(),
   dueDate: dueDate.optional(),
@@ -75,6 +132,7 @@ const taskIds = z.array(z.uuid()).min(1).max(200)
 export const bulkUpdateTasksSchema = z.object({
   taskIds,
   status: z.enum(taskStatuses).optional(),
+  statusId: z.uuid().optional(),
   priority: z.enum(taskPriorities).optional(),
   assigneeId: z.uuid().nullable().optional(),
   milestoneId: z.uuid().nullable().optional(),
@@ -93,6 +151,7 @@ export const taskQuerySchema = z.object({
   projectId: z.uuid().optional(),
   parentId: z.uuid().optional(),
   status: csv(z.enum(taskStatuses)).optional(),
+  statusId: csv(z.uuid()).optional(),
   assigneeId: z.uuid().optional(),
   labelId: z.uuid().optional(),
   milestoneId: z.uuid().optional(),

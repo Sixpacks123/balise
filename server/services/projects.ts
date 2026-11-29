@@ -5,6 +5,7 @@ import type { Db } from '../db'
 import { gitlabLinks, labels, projectMembers, projects, users } from '../db/schema'
 import { getMemberRole, hasRole, requireProjectRole, requireReader, requireRole, type ProjectScope } from './access'
 import { logActivity } from './activity'
+import { insertDefaultStatuses, statusesOf } from './statuses'
 
 const columns = {
   id: projects.id,
@@ -29,7 +30,12 @@ export async function listProjects(db: Db, actorId: string, workspaceId: string,
     .leftJoin(projectMembers, and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, actorId)))
     .where(and(eq(projects.workspaceId, workspaceId), visible(projects.id), options.includeArchived ? undefined : isNull(projects.archivedAt)))
     .orderBy(asc(projects.name))
-  return rows.map(({ projectRole, ...project }) => ({ ...project, role: role === 'guest' || hasRole(role, 'admin') ? role : projectRole ?? role }))
+  const statuses = await statusesOf(db, workspaceId, rows.map(row => row.id))
+  return rows.map(({ projectRole, ...project }) => ({
+    ...project,
+    role: role === 'guest' || hasRole(role, 'admin') ? role : projectRole ?? role,
+    statuses: statuses.filter(status => status.projectId === project.id).map(({ projectId: _projectId, ...status }) => status)
+  }))
 }
 
 async function findProject(db: Db, workspaceId: string, where: SQL, visible?: ProjectScope) {
@@ -55,6 +61,7 @@ export async function createProject(db: Db, actorId: string, workspaceId: string
   const project = await db.transaction(async (tx) => {
     const [row] = await tx.insert(projects).values({ workspaceId, ...input }).onConflictDoNothing().returning(columns)
     if (row) {
+      await insertDefaultStatuses(tx, workspaceId, row.id)
       await logActivity(tx, { workspaceId, actorId, entityType: 'project', entityId: row.id, action: 'created', data: { key: row.key, name: row.name } })
     }
     return row

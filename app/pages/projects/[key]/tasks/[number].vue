@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
-import type { CreateTaskInput, TaskPriority, TaskRecurrence, TaskStatus } from '#shared/schemas/tasks'
+import type { CreateTaskInput, TaskPriority, TaskRecurrence } from '#shared/schemas/tasks'
 
 defineOptions({ inheritAttrs: false })
 
@@ -142,7 +142,7 @@ async function removeTask() {
           @change="title.trim() && title !== task.title && save({ title: title.trim() })"
         />
         <div class="flex items-center gap-2 text-sm text-muted">
-          <TasksStatusBadge :status="task.status" />
+          <TasksStatusBadge :status="taskStatusOf(task)" />
           <TasksPriorityBadge v-if="task.priority !== 'none'" :priority="task.priority" />
           <span>{{ t('tasks.createdOn', { date: new Date(task.createdAt).toLocaleDateString(locale) }) }}</span>
         </div>
@@ -203,7 +203,8 @@ async function removeTask() {
     <aside class="space-y-6 lg:overflow-y-auto lg:border-s lg:border-default lg:p-6">
       <TasksFields
         v-model:open-field="openField"
-        :status="task.status"
+        :status-id="task.statusId"
+        :statuses="project.statuses"
         :priority="task.priority"
         :assignee-id="task.assigneeId"
         :due-date="task.dueDate"
@@ -218,7 +219,7 @@ async function removeTask() {
         :planning="planning"
         :epics="epics"
         :class="{ 'pointer-events-none opacity-75': !canEdit }"
-        @update:status="(status: TaskStatus) => save({ status })"
+        @update:status-id="(statusId?: string) => statusId && save({ statusId })"
         @update:priority="(priority: TaskPriority) => save({ priority })"
         @update:assignee-id="(assigneeId: string | null) => save({ assigneeId })"
         @update:due-date="(dueDate: string | null) => save({ dueDate })"

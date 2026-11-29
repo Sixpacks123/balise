@@ -1225,6 +1225,21 @@
       "title": "Project type",
       "description": "Changing the type hides or shows features, without deleting anything."
     },
+    "statuses": {
+      "title": "Statuses",
+      "description": "The statuses of this project, in board order. Each belongs to a category: reports, milestones and GitLab sync follow the category. A project keeps at least one Todo and one Done status.",
+      "name": "Name",
+      "color": "Color",
+      "category": "Category",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Delete status",
+      "newName": "New status",
+      "add": "Add a status",
+      "removeTitle": "Delete {name}",
+      "removeDescription": "Its tasks move to the status chosen below.",
+      "replacement": "Move its tasks to"
+    },
     "lead": {
       "title": "Project lead",
       "description": "The person in charge, shown on the Projects page.",

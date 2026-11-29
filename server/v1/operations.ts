@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
-import type { UpdateTaskInput } from '#shared/schemas/tasks'
+import { statusLabel, type UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
@@ -28,6 +28,7 @@ import * as planning from '../services/planning'
 import * as registers from '../services/registers'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
+import { listStatuses, type ProjectStatus } from '../services/statuses'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import { getProjectRole } from '../services/access'
@@ -88,6 +89,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       parent: task.parentRef,
       title: task.title,
       status: task.status,
+      statusName: statusLabel({ name: task.statusName, category: task.status }),
       priority: task.priority,
       assignee: task.assigneeId ? emailById.get(task.assigneeId) ?? null : null,
       due: task.dueDate,
@@ -164,8 +166,28 @@ function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[num
     : compact
 }
 
-function compactProject(project: Project) {
-  return { key: project.key, name: project.name, description: project.description, kind: project.kind, archived: project.archivedAt !== null }
+function compactProject(project: Project & { statuses: Omit<ProjectStatus, 'projectId'>[] }) {
+  return {
+    key: project.key,
+    name: project.name,
+    description: project.description,
+    kind: project.kind,
+    archived: project.archivedAt !== null,
+    statuses: project.statuses.map(status => ({ name: statusLabel(status), category: status.category }))
+  }
+}
+
+/** statusName of the v1 API: a status of the project, by name. */
+async function statusId(db: Db, auth: ApiAuth, projectId: string, name: string | undefined) {
+  if (name === undefined) {
+    return undefined
+  }
+  const statuses = await listStatuses(db, auth.userId, auth.workspaceId, projectId)
+  const found = statuses.find(status => statusLabel(status).toLowerCase() === name.toLowerCase())
+  if (!found) {
+    throw createError({ status: 400, message: `Unknown status ${name}. Statuses: ${statuses.map(statusLabel).join(', ')}` })
+  }
+  return found.id
 }
 
 export async function me(db: Db, auth: ApiAuth) {
@@ -207,7 +229,8 @@ export async function listProjects(db: Db, auth: ApiAuth) {
 
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
   requireManage(auth)
-  return compactProject(await createWorkspaceProject(db, auth.userId, auth.workspaceId, input))
+  const project = await createWorkspaceProject(db, auth.userId, auth.workspaceId, input)
+  return compactProject({ ...project, statuses: await listStatuses(db, auth.userId, auth.workspaceId, project.id) })
 }
 
 export async function listMembers(db: Db, auth: ApiAuth) {
@@ -230,11 +253,15 @@ export async function createLabel(db: Db, auth: ApiAuth, input: z.output<typeof 
 export async function listTasks(db: Db, auth: ApiAuth, query: V1TaskQuery): Promise<{ tasks: Partial<V1Task>[], next: string | null }> {
   const directory = await loadDirectory(db, auth)
   const project = query.project ? await getProjectByKey(db, auth.userId, auth.workspaceId, query.project) : undefined
+  if (query.statusName && !project) {
+    throw createError({ status: 400, message: 'Filtering by status name requires a project' })
+  }
   const parent = query.parent ? await getTaskByRef(db, auth.userId, auth.workspaceId, query.parent) : undefined
   const tasks = await listWorkspaceTasks(db, auth.userId, auth.workspaceId, {
     projectId: project?.id,
     parentId: parent?.id,
     status: query.status,
+    statusId: query.statusName && project ? [(await statusId(db, auth, project.id, query.statusName))!] : undefined,
     assigneeId: directory.assigneeId(query.assignee) ?? undefined,
     labelId: directory.labelIds(query.label ? [query.label] : undefined)?.[0],
     milestoneId: directory.planningId('milestone', project?.id, query.milestone) ?? undefined,
@@ -271,7 +298,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
   return {
     ...directory.compactTask(task),
     description: task.description,
-    subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
+    subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status, statusName: statusLabel({ name: t.statusName, category: t.status }) })),
     blocks: task.blocks.map(blocked => blocked.ref),
     comments: (commentLimit ? recent.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
     commentCount: comments.length,
@@ -364,6 +391,7 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
     title: quick?.title ?? input.title!,
     description: input.description,
     status: input.status,
+    statusId: await statusId(db, auth, project.id, input.statusName),
     priority: quick?.priority ?? input.priority,
     assigneeId: quick?.assigneeId ?? directory.assigneeId(input.assignee) ?? null,
     dueDate: quick?.dueDate ?? input.due,
@@ -385,6 +413,7 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     title: input.title,
     description: input.description,
     status: input.status,
+    statusId: await statusId(db, auth, task.projectId, input.statusName),
     priority: input.priority,
     assigneeId: directory.assigneeId(input.assignee),
     dueDate: input.due,
