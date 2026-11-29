@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createCalendarFeedSchema } from '#shared/schemas/calendar'
-import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { addTestMember, createTestUser, createTestWorkspace, lockInstanceSettings, useTestDb } from '../../test/db'
 import { createCalendarFeed, deleteCalendarFeed, listCalendarFeeds, renderCalendarFeed, updateCalendarFeed } from './calendar'
 import { removeMember } from './members'
 import { createReminder } from './notifications'
@@ -10,6 +10,7 @@ import { createTask } from './tasks'
 import { createTodo } from './todos'
 
 const db = useTestDb()
+lockInstanceSettings(db)
 const base = 'https://balise.example.com/'
 
 function inDays(days: number) {

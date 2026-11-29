@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { addTestMember, createTestUser, createTestWorkspace, lockInstanceSettings, useTestDb } from '../../test/db'
 import { users } from '../db/schema'
 import { getMemberRole } from './access'
 import { createResetLinkForUser, createUserByAdmin, deleteUser, getInstanceName, getInstanceStatus, getPublicInstance, getUserDetail, isEmailDomainAllowed, listUsers, updateInstanceSettings, updateUser } from './admin'
@@ -9,6 +9,7 @@ import { resetPassword } from './passwords'
 import { createApiToken, resolveApiToken } from './tokens'
 
 const db = useTestDb()
+lockInstanceSettings(db)
 
 async function createAdmin() {
   const admin = await createTestUser(db)

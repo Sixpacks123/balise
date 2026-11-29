@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { createTestUser, createTestWorkspace, lockInstanceSettings, useTestDb } from '../../test/db'
 import { instanceSettings, members, userIdentities, users } from '../db/schema'
 import { getUserDetail, removeUserIdentity, updateInstanceSettings } from './admin'
 import { inviteMember } from './invitations'
@@ -9,6 +9,7 @@ import { signInWithSso, type SsoProfile } from './sso'
 import { registerUser } from './users'
 
 const db = useTestDb()
+lockInstanceSettings(db)
 
 function profile(input: Partial<SsoProfile> = {}): SsoProfile {
   return { provider: 'oidc', subject: randomUUID(), email: `${randomUUID()}@test.local`, emailVerified: true, name: 'Ada', ...input }
