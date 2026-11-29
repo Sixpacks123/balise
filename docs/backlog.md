@@ -94,7 +94,7 @@ Non proposés : epics, itérations et liens « blocks » (GitLab Premium), pipel
 
 Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suivi du temps et les champs personnalisés sortent du hors-périmètre de CLAUDE.md (à mettre à jour avec ces issues). ❓ indique ce qui reste à discuter.
 
-- **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps. Fait (PR à venir) : estimé et saisies de temps sur la tâche, timer unique par personne, page « Mes temps » par semaine, export Excel par personne, projet et période, API v1 et MCP.
+- **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps. Fait (PR #215) : estimé et saisies de temps sur la tâche, timer unique par personne, page « Mes temps » par semaine, export Excel par personne, projet et période, API v1 et MCP.
 - **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes.
 - **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle.
 - **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
