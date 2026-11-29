@@ -155,13 +155,19 @@ export async function deleteAgent(db: Db, actorId: string, workspaceId: string, 
   })
 }
 
-/** Takes a task to work on it: assigns it to the actor and moves it to in progress. A task someone else holds is refused unless forced. */
+/** The person an agent works for. */
+export async function agentOwnerId(db: Db, workspaceId: string, agentId: string) {
+  const [agent] = await db.select({ ownerId: agents.ownerId }).from(agents).where(and(eq(agents.userId, agentId), eq(agents.workspaceId, workspaceId)))
+  return agent?.ownerId ?? null
+}
+
+/** Takes a task to work on it: assigns it to the actor and moves it to in progress. A task someone else holds is refused unless forced; an agent takes its owner's tasks freely. */
 export async function takeTask(db: Db, actorId: string, workspaceId: string, taskId: string, options: { force: boolean }) {
   const task = await getTask(db, actorId, workspaceId, taskId)
   if (task.status === 'done' || task.status === 'canceled') {
     throw createError({ status: 409, message: `${task.ref} is already ${task.status}` })
   }
-  if (task.assigneeId && task.assigneeId !== actorId && !options.force) {
+  if (task.assigneeId && task.assigneeId !== actorId && !options.force && task.assigneeId !== await agentOwnerId(db, workspaceId, actorId)) {
     throw createError({ status: 409, message: `${task.ref} is assigned to someone else: take it only if the user asks, with force` })
   }
   return updateTask(db, actorId, workspaceId, taskId, { assigneeId: actorId, status: 'in_progress' })
@@ -189,11 +195,11 @@ export async function submitTask(db: Db, actorId: string, workspaceId: string, t
   }
   const updated = await updateTask(db, actorId, workspaceId, taskId, { status: 'in_review' })
   const comment = await addComment(db, actorId, workspaceId, taskId, reportBody(report))
-  const [agent] = await db.select({ ownerId: agents.ownerId }).from(agents).where(and(eq(agents.userId, actorId), eq(agents.workspaceId, workspaceId)))
-  if (agent?.ownerId) {
+  const ownerId = await agentOwnerId(db, workspaceId, actorId)
+  if (ownerId) {
     await db.transaction(async (tx) => {
-      await tx.insert(notifications).values({ workspaceId, userId: agent.ownerId!, taskId, kind: 'agent_submitted', key: `agent:${comment.id}` })
-      await notifyUser(tx, workspaceId, agent.ownerId!)
+      await tx.insert(notifications).values({ workspaceId, userId: ownerId, taskId, kind: 'agent_submitted', key: `agent:${comment.id}` })
+      await notifyUser(tx, workspaceId, ownerId)
     })
   }
   return updated

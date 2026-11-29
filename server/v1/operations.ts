@@ -10,7 +10,7 @@ import type { Db } from '../db'
 import { workspaces } from '../db/schema'
 import { addComment as addTaskComment, listComments } from '../services/comments'
 import * as epicService from '../services/epics'
-import { takeTask, submitTask as submitWork } from '../services/agents'
+import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
@@ -153,9 +153,11 @@ export async function me(db: Db, auth: ApiAuth) {
   const { members } = await loadDirectory(db, auth)
   const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, auth.workspaceId))
   const self = members.find(m => m.userId === auth.userId)!
+  const ownerId = auth.agent && await agentOwnerId(db, auth.workspaceId, auth.userId)
   return {
     workspace: workspace!.name,
     user: self.agent ? self.name : self.email,
+    owner: ownerId ? members.find(m => m.userId === ownerId)?.email ?? null : null,
     role: auth.role,
     scopes: auth.scopes,
     agent: auth.agent

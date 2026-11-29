@@ -12,7 +12,9 @@ const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const INSTRUCTIONS = `Balise is the project management tool of this workspace.
 Tasks are referenced as KEY-123, where KEY is the project key. Use search_tasks to find work, get_task to read a task with its comments,
 update_task to change status, assignee or labels, and comment_task to report progress.
-To work on a task, call start_task (it gives the branch to use), then submit_task when done. Never merge: a person reviews the merge request.
+An agent works for the person given by whoami owner, and takes that person's tasks without force.
+To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
+Then call submit_task with what you did. Never merge: a person reviews the merge request.
 Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
@@ -278,6 +280,32 @@ const requestSchema = z.object({
   params: z.record(z.string(), z.unknown()).optional()
 })
 
+/** Ready-made requests, offered by Claude Code as /mcp__balise__<name>. */
+const prompts: Record<string, { description: string, arguments: { name: string, description: string, required: boolean }[], text: (args: Record<string, string>) => string }> = {
+  work_on_task: {
+    description: 'Work on a Balise task from start to review: take it, code on its branch, hand it back',
+    arguments: [{ name: 'ref', description: 'Task reference, e.g. WEB-12', required: true }],
+    text: ({ ref }) => `Work on the Balise task ${ref}.
+1. Call start_task with ref ${ref}. If it says someone else holds the task, stop and ask me before using force.
+2. Read the description, comments, subtasks and blockers it returns. Ask me if the goal is unclear.
+3. If it returns a branch, run git fetch and switch to that branch. Otherwise create a local branch named after ${ref}.
+4. Implement the task, run the tests, commit and push. Post a short comment_task if you hit something worth knowing.
+5. Call submit_task with what you did (done), what is left (remaining) and what to check (risks). Never merge the merge request.`
+  },
+  next_task: {
+    description: 'Pick the next Balise task to work on and propose it',
+    arguments: [{ name: 'project', description: 'Project key, e.g. WEB (optional)', required: false }],
+    text: ({ project }) => `Find my next Balise task${project ? ` in project ${project}` : ''}.
+Call search_tasks with status todo and fields title, priority, due, assignee, blockedBy${project ? ` and project ${project}` : ''}. Prefer tasks assigned to me or to the person I work for (whoami owner), then unassigned ones; skip blocked tasks; order by priority then due date.
+Propose the best one with one line on why, and wait for my go before starting it with start_task.`
+  }
+}
+
+const promptSchema = z.object({
+  name: z.string(),
+  arguments: z.record(z.string(), z.string()).default({})
+})
+
 const callSchema = z.object({
   name: z.string(),
   arguments: z.record(z.string(), z.unknown()).default({})
@@ -372,13 +400,27 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
       const requested = String(params?.protocolVersion ?? '')
       return result(id, {
         protocolVersion: PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0],
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, prompts: {} },
         serverInfo: { name: 'balise', version: '1.0.0' },
         instructions: INSTRUCTIONS
       })
     }
     case 'ping':
       return result(id, {})
+    case 'prompts/list':
+      return result(id, { prompts: Object.entries(prompts).map(([name, prompt]) => ({ name, description: prompt.description, arguments: prompt.arguments })) })
+    case 'prompts/get': {
+      const get = promptSchema.safeParse(params)
+      const prompt = get.success ? prompts[get.data.name] : undefined
+      if (!get.success || !prompt) {
+        return failure(id, -32602, 'Unknown prompt')
+      }
+      const missing = prompt.arguments.find(argument => argument.required && !get.data.arguments[argument.name])
+      if (missing) {
+        return failure(id, -32602, `Missing argument ${missing.name}`)
+      }
+      return result(id, { description: prompt.description, messages: [{ role: 'user', content: { type: 'text', text: prompt.text(get.data.arguments) } }] })
+    }
     case 'tools/list':
       return result(id, { tools: listTools(auth) })
     case 'tools/call': {
