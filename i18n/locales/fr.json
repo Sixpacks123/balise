@@ -42,6 +42,7 @@
     "invalidInput": "Saisie invalide"
   },
   "common": {
+    "search": "Rechercher…",
     "name": "Nom",
     "email": "E-mail",
     "password": "Mot de passe",
@@ -310,6 +311,7 @@
     "delete": "Supprimer le filtre"
   },
   "tasks": {
+    "rename": "Renommer",
     "new": "Nouvelle tâche",
     "fields": {
       "status": "Statut",

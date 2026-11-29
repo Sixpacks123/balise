@@ -42,6 +42,7 @@
     "invalidInput": "Invalid input"
   },
   "common": {
+    "search": "Search…",
     "name": "Name",
     "email": "Email",
     "password": "Password",
@@ -310,6 +311,7 @@
     "delete": "Delete filter"
   },
   "tasks": {
+    "rename": "Rename",
     "new": "New task",
     "fields": {
       "status": "Status",
