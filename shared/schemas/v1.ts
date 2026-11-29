@@ -113,6 +113,16 @@ export const v1Project = z.object({
   statuses: z.array(z.object({ name: z.string(), category: status })).describe('Statuses of the project in board order, each in a category')
 })
 
+export const v1ProjectSummary = v1Project.extend({
+  lead: z.string().nullable().describe('Email of the project lead'),
+  done: z.number().describe('Tasks done, canceled ones left out'),
+  total: z.number().describe('Tasks, canceled ones left out'),
+  overdue: z.number().describe('Open tasks past their due date'),
+  health: z.enum(['on_track', 'needs_attention', 'at_risk']).nullable().describe('Worst health of the open milestones and releases'),
+  next: z.object({ kind: z.enum(['milestone', 'release']), name: z.string(), date: z.string() }).nullable().describe('Nearest dated open milestone or release, possibly late'),
+  lastActivity: z.string().describe('Last change of a task, or creation of the project')
+})
+
 export const v1Member = z.object({
   email: z.string(),
   name: z.string(),

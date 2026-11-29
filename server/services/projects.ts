@@ -14,6 +14,7 @@ const columns = {
   description: projects.description,
   kind: projects.kind,
   isPrivate: projects.isPrivate,
+  leadId: projects.leadId,
   releaseNoteSections: projects.releaseNoteSections,
   archivedAt: projects.archivedAt,
   createdAt: projects.createdAt
@@ -79,6 +80,9 @@ export async function updateProject(db: Db, actorId: string, workspaceId: string
     if (found.length !== labelIds.length) {
       throw createError({ status: 400, message: 'Unknown label in release note sections' })
     }
+  }
+  if (input.leadId && !await getMemberRole(db, workspaceId, input.leadId)) {
+    throw createError({ status: 400, message: 'The project lead must be a member of the workspace' })
   }
   if (input.kind && !hasModule({ kind: input.kind }, 'gitlab')) {
     const [link] = await db.select({ id: gitlabLinks.id }).from(gitlabLinks).where(and(eq(gitlabLinks.workspaceId, workspaceId), eq(gitlabLinks.projectId, projectId)))

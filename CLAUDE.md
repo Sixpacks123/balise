@@ -41,6 +41,7 @@ pnpm db:generate    # générer une migration après modif du schéma
 pnpm db:migrate     # appliquer les migrations
 pnpm db:seed        # compte de démo demo@balise.local / demo1234 (serveur de dev lancé)
 pnpm test           # tests (vitest)
+pnpm test --coverage  # couverture, la CI exige 90 % des lignes de server/services
 pnpm lint
 pnpm typecheck
 ```

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, resolveComponent } from 'vue'
+import { h, resolveComponent, type VNodeChild } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
 import type { BulkTaskChanges } from '#shared/schemas/tasks'
 import type { TableColumn } from '@nuxt/ui'
@@ -14,6 +14,8 @@ const props = defineProps<{
   /** Statuses of the project, for bulk changes on tasks of one project. */
   statuses?: ProjectStatusItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
+  /** Makes the cells editable in place, for members who can edit. */
+  update?: (task: TaskItem, changes: TaskChanges) => Promise<void>
 }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
@@ -22,7 +24,6 @@ const toast = useToast()
 const UCheckbox = resolveComponent('UCheckbox')
 
 const ULink = resolveComponent('ULink')
-const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
 const TasksLabels = resolveComponent('TasksLabels')
 const TasksStatusBadge = resolveComponent('TasksStatusBadge')
@@ -30,22 +31,36 @@ const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
 const TasksAssignee = resolveComponent('TasksAssignee')
 const TasksDueDate = resolveComponent('TasksDueDate')
 const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
+const TasksTableCell = resolveComponent('TasksTableCell')
 
-function sortable(label: string): TableColumn<TaskItem>['header'] {
-  return ({ column }) => {
-    const sorted = column.getIsSorted()
-    return h(UButton, {
-      color: sorted ? 'primary' : 'neutral',
-      variant: 'link',
-      size: 'xs',
-      label,
-      trailingIcon: sorted === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down',
-      class: ['group -mx-0.5 p-0 font-medium tracking-wide uppercase', !sorted && 'text-muted'],
-      ui: { trailingIcon: ['size-3.5', !sorted && 'opacity-0 group-hover:opacity-100'] },
-      onClick: () => column.toggleSorting(sorted === 'asc')
-    })
+const { canEdit } = usePermissions()
+const editable = computed(() => !!props.update && canEdit.value)
+
+async function save(task: TaskItem, changes: TaskChanges) {
+  try {
+    await props.update!(task, changes)
+  } catch (error) {
+    toast.add({ title: errorMessage(error), color: 'error' })
   }
 }
+
+/** The editable cell when the table is editable, else the given read-only content. */
+function cell(task: TaskItem, column: 'title' | 'status' | 'priority' | 'assignee' | 'labels' | 'dueDate', readOnly: () => VNodeChild, extra?: () => VNodeChild) {
+  if (!editable.value) {
+    return readOnly()
+  }
+  return h(TasksTableCell, {
+    task,
+    column,
+    members: props.members,
+    labels: props.labels,
+    statuses: props.statuses,
+    onUpdate: (changes: TaskChanges) => save(task, changes)
+  }, extra ? { default: extra } : undefined)
+}
+
+const TableSortHeader = resolveComponent('TableSortHeader')
+const sortable = (label: string): TableColumn<TaskItem>['header'] => ({ column }) => h(TableSortHeader, { column, label })
 
 const sorting = ref([{ id: 'ref', desc: true }])
 
@@ -130,32 +145,37 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     accessorKey: 'status',
     header: sortable(t('tasks.fields.status')),
     sortingFn: (a, b) => taskStatuses.indexOf(a.original.status) - taskStatuses.indexOf(b.original.status),
-    cell: ({ row }) => h(TasksStatusBadge, { status: { category: row.original.status, name: row.original.statusName, color: row.original.statusColor } })
+    cell: ({ row }) => cell(row.original, 'status', () => h(TasksStatusBadge, { status: { category: row.original.status, name: row.original.statusName, color: row.original.statusColor } }))
   },
   {
     accessorKey: 'title',
     header: t('tasks.fields.title'),
-    cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [
-      h(ULink, { to: taskPath(row.original.ref), class: 'text-highlighted font-medium', onClick: (event: MouseEvent) => event.stopPropagation() }, () => row.original.title),
-      openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null,
-      props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
-    ])
+    cell: ({ row }) => {
+      const badges = () => [
+        openBlockers(row.original).length ? h(UBadge, { label: t('tasks.blocked'), color: 'warning', variant: 'subtle', size: 'sm', icon: 'i-lucide-lock' }) : null,
+        props.mergeRequests?.[row.original.id] ? h(GitlabMergeRequestBadge, { mergeRequest: props.mergeRequests[row.original.id] }) : null
+      ]
+      return cell(row.original, 'title', () => h('span', { class: 'flex items-center gap-2' }, [
+        h(ULink, { to: taskPath(row.original.ref), class: 'text-highlighted font-medium', onClick: (event: MouseEvent) => event.stopPropagation() }, () => row.original.title),
+        ...badges()
+      ]), badges)
+    }
   },
-  { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => row.original.priority === 'none' ? null : h(TasksPriorityBadge, { priority: row.original.priority }) },
+  { accessorKey: 'priority', header: sortable(t('tasks.fields.priority')), sortingFn: (a, b) => taskPriorities.indexOf(a.original.priority) - taskPriorities.indexOf(b.original.priority), cell: ({ row }) => cell(row.original, 'priority', () => row.original.priority === 'none' ? null : h(TasksPriorityBadge, { priority: row.original.priority })) },
   {
     id: 'assignee',
     header: t('tasks.fields.assignee'),
-    cell: ({ row }) => {
+    cell: ({ row }) => cell(row.original, 'assignee', () => {
       const name = props.members.find(m => m.userId === row.original.assigneeId)?.name
       return name ? h(TasksAssignee, { name }) : null
-    }
+    })
   },
-  { id: 'labels', header: t('tasks.fields.labels'), cell: ({ row }) => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels }) },
+  { id: 'labels', header: t('tasks.fields.labels'), cell: ({ row }) => cell(row.original, 'labels', () => h(TasksLabels, { labelIds: row.original.labelIds, labels: props.labels })) },
   {
     accessorKey: 'dueDate',
     header: sortable(t('tasks.fields.due')),
     sortUndefined: 'last',
-    cell: ({ row }) => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null
+    cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null)
   }
 ])
 </script>

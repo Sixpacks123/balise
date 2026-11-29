@@ -42,6 +42,7 @@
     "invalidInput": "Invalid input"
   },
   "common": {
+    "search": "Search…",
     "name": "Name",
     "email": "Email",
     "password": "Password",
@@ -299,6 +300,21 @@
       "generalDescription": "Tasks, board, calendar and roadmap with milestones. No cycles, GitLab or releases.",
       "viewOff": "Not used in this project",
       "viewOffDescription": "This is a general project: cycles, GitLab and releases are turned off. An admin can change its type in the project settings."
+    },
+    "columns": {
+      "health": "Health",
+      "progress": "Progress",
+      "nextDue": "Next due",
+      "overdue": "Overdue",
+      "lead": "Lead",
+      "lastActivity": "Last activity"
+    },
+    "filters": {
+      "active": "Active",
+      "archived": "Archived",
+      "all": "All projects",
+      "allKinds": "All types",
+      "empty": "No project matches these filters"
     }
   },
   "filters": {
@@ -310,6 +326,7 @@
     "delete": "Delete filter"
   },
   "tasks": {
+    "rename": "Rename",
     "new": "New task",
     "fields": {
       "status": "Status",
@@ -1132,6 +1149,11 @@
       "removeTitle": "Delete {name}",
       "removeDescription": "Its tasks move to the status chosen below.",
       "replacement": "Move its tasks to"
+    },
+    "lead": {
+      "title": "Project lead",
+      "description": "The person in charge, shown on the Projects page.",
+      "none": "No lead"
     }
   },
   "epics": {
