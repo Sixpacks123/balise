@@ -85,13 +85,15 @@ function hiddenActivity(db: Db, workspaceId: string, userId: string) {
   const hidden = db.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, workspaceId), notInArray(projects.id, memberProjectIds(db, workspaceId, userId))))
   const hiddenTasks = db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.projectId, hidden)))
   const entity = (type: string, ids: SQLWrapper) => and(eq(activityLog.entityType, type), inArray(activityLog.entityId, ids))
+  const hiddenCycles = db.select({ id: cycles.id }).from(cycles).where(inArray(cycles.projectId, hidden))
   return or(
     entity('project', hidden),
     entity('gitlab', hidden),
     entity('task', hiddenTasks),
     and(eq(activityLog.entityType, 'comment'), inArray(sql`(${activityLog.data}->>'taskId')::uuid`, hiddenTasks)),
     entity('milestone', db.select({ id: milestones.id }).from(milestones).where(inArray(milestones.projectId, hidden))),
-    entity('cycle', db.select({ id: cycles.id }).from(cycles).where(inArray(cycles.projectId, hidden))),
+    entity('cycle', hiddenCycles),
+    entity('retro', hiddenCycles),
     entity('release', db.select({ id: releases.id }).from(releases).where(inArray(releases.projectId, hidden))),
     entity('risk', db.select({ id: risks.id }).from(risks).where(inArray(risks.projectId, hidden))),
     entity('decision', db.select({ id: decisions.id }).from(decisions).where(inArray(decisions.projectId, hidden)))

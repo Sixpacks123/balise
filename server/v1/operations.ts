@@ -5,7 +5,7 @@ import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
   V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
-  V1CreateDecision, V1CreateRisk, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema
+  V1CreateDecision, V1CreateRisk, V1RetroCard, V1UpdateDecision, V1UpdateRisk, v1DecideApprovalSchema, v1RequestApprovalSchema
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -23,6 +23,7 @@ import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels 
 import { listMembers as listWorkspaceMembers } from '../services/members'
 import * as planning from '../services/planning'
 import * as registers from '../services/registers'
+import * as retros from '../services/retros'
 import { listProjectSummaries } from '../services/project-summaries'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
@@ -476,7 +477,7 @@ export async function listMyMergeRequests(db: Db, auth: ApiAuth) {
   }))
 }
 
-type PlanningItem = { id: string, projectId: string, name: string }
+type PlanningItem = { id: string, projectId: string | null, name: string }
 
 function findByName<T extends PlanningItem>(items: T[], kind: string, name: string) {
   const item = items.find(i => i.name.toLowerCase() === name.toLowerCase())
@@ -530,6 +531,44 @@ export async function createCycle(db: Db, auth: ApiAuth, key: string, input: z.o
   const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
   const row = await planning.createCycle(db, auth.userId, auth.workspaceId, { projectId: project.id, name: input.name, startDate: input.start, endDate: input.end })
   return compactCycle({ ...row, progress: { total: 0, done: 0 } })
+}
+
+type Retro = Awaited<ReturnType<typeof retros.getRetro>>
+
+function compactRetro(retro: Retro, directory: Directory) {
+  const column = (name: Retro['cards'][number]['column']) => retro.cards
+    .filter(card => card.column === name)
+    .map(card => ({ id: card.id, text: card.text, author: directory.email(card.authorId), votes: card.votes, task: card.taskRef }))
+  return {
+    cycle: retro.name,
+    start: retro.startDate,
+    end: retro.endDate,
+    hidden: retro.hidden,
+    good: column('good'),
+    improve: column('improve'),
+    action: column('action'),
+    previous: retro.previous && {
+      cycle: retro.previous.name,
+      actions: retro.previous.actions.map(card => ({ text: card.text, task: card.taskRef, status: card.taskStatus }))
+    }
+  }
+}
+
+async function findCycle(db: Db, auth: ApiAuth, key: string, name: string) {
+  const project = await getProjectByKey(db, auth.userId, auth.workspaceId, key)
+  return findByName(await planning.listCycles(db, auth.userId, auth.workspaceId, project.id), 'cycle', name)
+}
+
+export async function getRetro(db: Db, auth: ApiAuth, key: string, name: string) {
+  const cycle = await findCycle(db, auth, key, name)
+  const [retro, directory] = await Promise.all([retros.getRetro(db, auth.userId, auth.workspaceId, cycle.id), loadDirectory(db, auth)])
+  return compactRetro(retro, directory)
+}
+
+export async function addRetroCard(db: Db, auth: ApiAuth, key: string, name: string, input: V1RetroCard) {
+  const cycle = await findCycle(db, auth, key, name)
+  await retros.addRetroCard(db, auth.userId, auth.workspaceId, cycle.id, input)
+  return getRetro(db, auth, key, name)
 }
 
 export async function createRelease(db: Db, auth: ApiAuth, key: string, input: z.output<typeof v1CreateReleaseSchema>) {

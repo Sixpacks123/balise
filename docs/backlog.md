@@ -124,7 +124,7 @@ Liste complémentaire, validée par Aubin le 2026-11-28 :
 - **PWA et notifications push** (#113) : installable, lecture hors ligne.
 - **Charge par personne et absences** (#114) : capacité, congés, réassignation.
 - **Relations doublon de et liée à** (#115) : en plus de « bloque ». Fait (PR #117).
-- **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches.
+- **Rétrospective de cycle** (#116) : Bien, À améliorer, Actions transformées en tâches. Fait (PR à venir) : tableau Bien / À améliorer / Actions par cycle, votes, mode masqué, action transformée en tâche liée, rappel des actions de la rétro précédente et bilan du cycle à côté ; API v1 et MCP en lecture et ajout de carte.
 
 Non retenu : estimation assistée par Claude (refusée par Aubin).
 

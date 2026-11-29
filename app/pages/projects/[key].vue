@@ -44,7 +44,7 @@ const links = computed<NavigationMenuItem[]>(() => [
   ...(canManage.value ? [{ label: t('projectSettings.tab'), icon: 'i-lucide-settings', to: `/projects/${key.value}/settings` }] : [])
 ])
 
-const moduleViews: Record<string, ProjectModule> = { cycles: 'cycles', gitlab: 'gitlab' }
+const moduleViews: Record<string, ProjectModule> = { cycles: 'cycles', retro: 'cycles', gitlab: 'gitlab' }
 const viewOff = computed(() => {
   const module = moduleViews[route.path.split('/')[3] ?? '']
   return module ? !enabled(module) : false
