@@ -39,6 +39,11 @@ export function requireManage(auth: ApiAuth) {
   }
 }
 
+/** Absolute time to the second: milliseconds cost tokens and change every answer for nothing. */
+function timestamp(date: Date) {
+  return date.toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
+
 type Directory = Awaited<ReturnType<typeof loadDirectory>>
 
 type Epic = Awaited<ReturnType<typeof epicService.listEpics>>[number]
@@ -93,7 +98,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       epic: task.epicId ? epicTitleById.get(task.epicId) ?? null : null,
       releases: task.releaseIds.flatMap(id => planningNameById.get(id) ?? []),
       blockedBy: task.blockedBy.map(blocker => blocker.ref),
-      updated: task.updatedAt.toISOString()
+      updated: timestamp(task.updatedAt)
     }
   }
 
@@ -152,7 +157,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
 }
 
 function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[number], taskRef: string | null = null) {
-  const compact = { kind: item.kind, id: item.externalId, title: item.title, state: item.state, ref: item.ref, task: taskRef, url: item.url, updated: item.updatedAt.toISOString() }
+  const compact = { kind: item.kind, id: item.externalId, title: item.title, state: item.state, ref: item.ref, task: taskRef, url: item.url, updated: timestamp(item.updatedAt) }
   return item.kind === 'merge_request'
     ? { ...compact, draft: item.draft, reviewers: item.reviewers.map(person => person.username), pipeline: item.pipeline?.status ?? null, mergeStatus: item.mergeStatus }
     : compact
@@ -194,7 +199,7 @@ export async function listProjects(db: Db, auth: ApiAuth) {
       overdue: summary.overdue,
       health: summary.health,
       next: summary.nextDue,
-      lastActivity: summary.lastActivityAt.toISOString()
+      lastActivity: timestamp(summary.lastActivityAt)
     }
   })
 }
@@ -266,7 +271,7 @@ async function detail(db: Db, auth: ApiAuth, task: Task, directory: Directory, c
     description: task.description,
     subtasks: subtasks.map(t => ({ ref: t.ref, title: t.title, status: t.status })),
     blocks: task.blocks.map(blocked => blocked.ref),
-    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: c.createdAt.toISOString() })),
+    comments: (commentLimit ? comments.slice(-commentLimit) : []).map(c => ({ author: c.authorName, body: c.body, at: timestamp(c.createdAt) })),
     commentCount: comments.length,
     gitlab: gitlab.map((item) => {
       const { task: _task, ...rest } = compactGitlabItem(item)
@@ -388,7 +393,7 @@ export async function markDuplicate(db: Db, auth: ApiAuth, ref: string, original
 export async function addComment(db: Db, auth: ApiAuth, ref: string, body: string) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const comment = await addTaskComment(db, auth.userId, auth.workspaceId, task.id, body)
-  return { author: comment.authorName, body: comment.body, at: comment.createdAt.toISOString() }
+  return { author: comment.authorName, body: comment.body, at: timestamp(comment.createdAt) }
 }
 
 export async function createGitlabIssue(db: Db, client: GitlabClient, auth: ApiAuth, ref: string) {
@@ -471,8 +476,8 @@ export async function listMyMergeRequests(db: Db, auth: ApiAuth) {
     roles: [...m.reviewing ? ['reviewer' as const] : [], ...m.assigned ? ['assignee' as const] : [], ...m.authored ? ['author' as const] : []],
     task: m.task?.ref ?? null,
     url: m.url,
-    opened: m.openedAt?.toISOString() ?? null,
-    updated: m.updatedAt.toISOString()
+    opened: m.openedAt ? timestamp(m.openedAt) : null,
+    updated: timestamp(m.updatedAt)
   }))
 }
 
@@ -497,7 +502,7 @@ function compactCycle(c: Awaited<ReturnType<typeof planning.listCycles>>[number]
 type ReleaseRow = Omit<Awaited<ReturnType<typeof planning.listReleases>>[number], 'gitlabUrl' | 'gitlabPublishable' | 'health' | 'horizon'> & { gitlabUrl?: string | null, health?: planning.Health | null }
 
 function compactRelease(r: ReleaseRow) {
-  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt?.toISOString() ?? null, gitlab: r.gitlabUrl ?? null, ...r.progress, health: r.health ?? null }
+  return { name: r.name, description: r.description, target: r.targetDate, released: r.releasedAt ? timestamp(r.releasedAt) : null, gitlab: r.gitlabUrl ?? null, ...r.progress, health: r.health ?? null }
 }
 
 export async function getRoadmap(db: Db, auth: ApiAuth, key: string) {
@@ -565,7 +570,7 @@ export async function publishGitlabRelease(db: Db, client: GitlabClient, auth: A
 export async function remindTask(db: Db, auth: ApiAuth, ref: string, at: string) {
   const task = await getTaskByRef(db, auth.userId, auth.workspaceId, ref)
   const reminder = await createReminder(db, auth.userId, auth.workspaceId, task.id, new Date(at))
-  return { task: task.ref, at: reminder.remindAt.toISOString() }
+  return { task: task.ref, at: timestamp(reminder.remindAt) }
 }
 
 type Label = Awaited<ReturnType<typeof listWorkspaceLabels>>[number]
@@ -829,8 +834,8 @@ export async function listTaskApprovals(db: Db, auth: ApiAuth, ref: string) {
     mode: approval.mode,
     requester: email(approval.requestedById),
     message: approval.message,
-    created: approval.createdAt.toISOString(),
-    approvers: approval.reviewers.map(reviewer => ({ email: email(reviewer.userId) ?? '', decision: reviewer.decision, comment: reviewer.comment, decided: reviewer.decidedAt?.toISOString() ?? null }))
+    created: timestamp(approval.createdAt),
+    approvers: approval.reviewers.map(reviewer => ({ email: email(reviewer.userId) ?? '', decision: reviewer.decision, comment: reviewer.comment, decided: reviewer.decidedAt ? timestamp(reviewer.decidedAt) : null }))
   }))
 }
 
@@ -864,5 +869,5 @@ export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, inp
 
 export async function listPendingApprovals(db: Db, auth: ApiAuth) {
   const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
-  return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
+  return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: timestamp(approval.createdAt) }))
 }

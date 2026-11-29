@@ -32,6 +32,29 @@ describe('mcp', () => {
     expect(tools.find(t => t.name === 'update_task')!.inputSchema.properties).toHaveProperty('ref')
   })
 
+  it('answers tools/list with the same bytes for the same access, for the client prompt cache', async () => {
+    const first = await setup()
+    const second = await setup()
+    const reader: ApiAuth = { ...first, agent: 'read' }
+    const list = async (auth: ApiAuth) => JSON.stringify(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'tools/list' }))
+
+    expect(await list(first)).toBe(await list(first))
+    expect(await list(second)).toBe(await list(first))
+    expect(await list({ ...second, agent: 'read' })).toBe(await list(reader))
+    expect(await list(reader)).not.toBe(await list(first))
+  })
+
+  it('answers the same read with the same bytes, timestamps to the second', async () => {
+    const auth = await setup()
+    await call(auth, 'create_task', { project: 'BAL', title: 'Stable output' })
+    await call(auth, 'comment_task', { ref: 'BAL-1', body: 'First' })
+    const read = async () => (await call(auth, 'get_task', { ref: 'BAL-1' }) as { result: { content: { text: string }[] } }).result.content[0]!.text
+
+    const text = await read()
+    expect(await read()).toBe(text)
+    expect(JSON.parse(text)).toMatchObject({ updated: expect.stringMatching(/T\d\d:\d\d:\d\dZ$/), comments: [{ at: expect.stringMatching(/T\d\d:\d\d:\d\dZ$/) }] })
+  })
+
   it('creates, updates and reads a task as compact JSON', async () => {
     const auth = await setup()
 

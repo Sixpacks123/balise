@@ -116,7 +116,7 @@ export async function listTasks(db: Db, actorId: string, workspaceId: string, qu
       : undefined,
     query.q ? ilike(tasks.title, `%${escapeLike(query.q)}%`) : undefined
   ), visible)
-    .orderBy(asc(tasks.position), asc(tasks.number))
+    .orderBy(asc(tasks.position), asc(tasks.number), asc(tasks.id))
     .limit(query.limit)
     .offset(query.offset ?? 0)
   return withLabels(db, workspaceId, rows, visible)

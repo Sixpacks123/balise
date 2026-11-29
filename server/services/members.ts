@@ -15,7 +15,7 @@ export async function listMembers(db: Db, actorId: string, workspaceId: string) 
       .innerJoin(users, eq(users.id, members.userId))
       .leftJoin(agents, eq(agents.userId, users.id))
       .where(eq(members.workspaceId, workspaceId))
-      .orderBy(asc(users.name)),
+      .orderBy(asc(users.name), asc(users.email)),
     db.select({ userId: guestProjects.userId, projectId: guestProjects.projectId }).from(guestProjects).where(eq(guestProjects.workspaceId, workspaceId))
   ])
   return rows.map(row => ({
