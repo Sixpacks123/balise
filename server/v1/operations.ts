@@ -4,7 +4,8 @@ import type * as z from 'zod'
 import type { UpdateTaskInput } from '#shared/schemas/tasks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
-  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema
+  V1TaskQuery, V1UpdateEpic, V1UpdateTask, V1CreateTodo, V1UpdateTodo, v1UpdateMilestoneSchema, v1UpdateReleaseSchema,
+  V1CreateMeeting, V1UpdateMeeting
 } from '#shared/schemas/v1'
 import type { Db } from '../db'
 import { workspaces } from '../db/schema'
@@ -20,6 +21,7 @@ import { generateReleaseNotes } from '../services/release-notes'
 import { listTaskRelations, markDuplicate as markTaskDuplicate, relateTasks, unrelateTasks } from '../services/task-relations'
 import { createLabel as createWorkspaceLabel, listLabels as listWorkspaceLabels } from '../services/labels'
 import { listMembers as listWorkspaceMembers } from '../services/members'
+import * as meetingService from '../services/meetings'
 import * as planning from '../services/planning'
 import { createProject as createWorkspaceProject, getProject, getProjectByKey, listProjects as listWorkspaceProjects, type Project } from '../services/projects'
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
@@ -610,6 +612,101 @@ export async function updateEpic(db: Db, auth: ApiAuth, key: string, value: stri
   const defined = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined))
   const row = await epicService.updateEpic(db, auth.userId, auth.workspaceId, findEpic(epics, value, 404).id, defined)
   return epicDetail(db, auth, key, row.id)
+}
+
+type Meeting = Awaited<ReturnType<typeof meetingService.listMeetings>>[number]
+type MeetingDetail = Awaited<ReturnType<typeof meetingService.getMeeting>>
+
+function compactMeeting(meeting: Meeting, emailOf: (id: string | null) => string | null) {
+  return {
+    id: meeting.id,
+    title: meeting.title,
+    start: meeting.startsAt.toISOString(),
+    minutes: meeting.durationMinutes,
+    location: meeting.location,
+    participants: meeting.participantIds.flatMap(id => emailOf(id) ?? []),
+    guests: meeting.guests,
+    agenda: meeting.agenda
+  }
+}
+
+function meetingDetail(meeting: MeetingDetail, emailOf: (id: string | null) => string | null) {
+  return {
+    ...compactMeeting(meeting, emailOf),
+    notes: meeting.notes,
+    actions: meeting.actions.map(action => ({ text: action.text, title: action.title, assignee: emailOf(action.assigneeId), due: action.due, task: action.task?.ref ?? null }))
+  }
+}
+
+async function meetingContext(db: Db, auth: ApiAuth, key: string) {
+  const [project, members] = await Promise.all([getProjectByKey(db, auth.userId, auth.workspaceId, key), listWorkspaceMembers(db, auth.userId, auth.workspaceId)])
+  const emailById = new Map(members.map(member => [member.userId, member.email]))
+  const userIds = (emails: string[] | undefined) => emails?.map((email) => {
+    const member = email === 'me' ? members.find(m => m.userId === auth.userId) : members.find(m => m.email === email)
+    if (!member) {
+      throw createError({ status: 400, message: `No member with email ${email}` })
+    }
+    return member.userId
+  })
+  return { project, emailOf: (id: string | null) => id ? emailById.get(id) ?? null : null, userIds }
+}
+
+/** A meeting of another project answers 404, as the path names the project. */
+async function meetingIn(db: Db, auth: ApiAuth, projectId: string, id: string) {
+  const meeting = await meetingService.getMeeting(db, auth.userId, auth.workspaceId, id)
+  if (meeting.projectId !== projectId) {
+    throw createError({ status: 404, message: 'Meeting not found' })
+  }
+  return meeting
+}
+
+export async function listMeetings(db: Db, auth: ApiAuth, key: string) {
+  const { project, emailOf } = await meetingContext(db, auth, key)
+  return (await meetingService.listMeetings(db, auth.userId, auth.workspaceId, project.id)).map(meeting => compactMeeting(meeting, emailOf))
+}
+
+export async function getMeeting(db: Db, auth: ApiAuth, key: string, id: string) {
+  const { project, emailOf } = await meetingContext(db, auth, key)
+  return meetingDetail(await meetingIn(db, auth, project.id, id), emailOf)
+}
+
+export async function createMeeting(db: Db, auth: ApiAuth, key: string, input: V1CreateMeeting) {
+  const { project, emailOf, userIds } = await meetingContext(db, auth, key)
+  const meeting = await meetingService.createMeeting(db, auth.userId, auth.workspaceId, {
+    projectId: project.id,
+    title: input.title,
+    startsAt: new Date(input.start),
+    durationMinutes: input.minutes,
+    location: input.location,
+    participantIds: userIds(input.participants) ?? [],
+    guests: input.guests,
+    agenda: input.agenda,
+    notes: input.notes
+  })
+  return meetingDetail(meeting, emailOf)
+}
+
+export async function updateMeeting(db: Db, auth: ApiAuth, key: string, id: string, input: V1UpdateMeeting) {
+  const { project, emailOf, userIds } = await meetingContext(db, auth, key)
+  await meetingIn(db, auth, project.id, id)
+  const changes = {
+    title: input.title,
+    startsAt: input.start === undefined ? undefined : new Date(input.start),
+    durationMinutes: input.minutes,
+    location: input.location,
+    participantIds: userIds(input.participants),
+    guests: input.guests,
+    agenda: input.agenda,
+    notes: input.notes
+  }
+  const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))
+  return meetingDetail(await meetingService.updateMeeting(db, auth.userId, auth.workspaceId, id, defined), emailOf)
+}
+
+export async function meetingToTasks(db: Db, auth: ApiAuth, key: string, id: string, actions: string[]) {
+  const { project, emailOf } = await meetingContext(db, auth, key)
+  await meetingIn(db, auth, project.id, id)
+  return meetingDetail(await meetingService.createMeetingTasks(db, auth.userId, auth.workspaceId, id, actions), emailOf)
 }
 
 function compactTodo(todo: Awaited<ReturnType<typeof todos.createTodo>>) {

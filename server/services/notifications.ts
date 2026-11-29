@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, isNull, lte, notInArray, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lte, notInArray, or } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type { Db, Tx } from '../db'
-import { gitlabItems, gitlabLinks, members, notifications, projects, reminders, tasks } from '../db/schema'
+import { gitlabItems, gitlabLinks, meetingParticipants, meetings, members, notifications, projects, reminders, tasks } from '../db/schema'
 import { requireReader, requireRole } from './access'
 import { publishPersonalEvent } from './activity'
 import { getTask } from './tasks'
@@ -53,6 +53,9 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
       mergeRequestIid: gitlabItems.externalId,
       mergeRequestTitle: gitlabItems.title,
       mergeRequestUrl: gitlabItems.url,
+      meetingId: meetings.id,
+      meetingTitle: meetings.title,
+      meetingStartsAt: meetings.startsAt,
       readAt: notifications.readAt,
       createdAt: notifications.createdAt
     })
@@ -60,14 +63,16 @@ export async function listNotifications(db: Db, actorId: string, workspaceId: st
     .leftJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, workspaceId)))
     .leftJoin(gitlabItems, and(eq(gitlabItems.id, notifications.gitlabItemId), eq(gitlabItems.workspaceId, workspaceId)))
     .leftJoin(gitlabLinks, and(eq(gitlabLinks.id, gitlabItems.linkId), eq(gitlabLinks.workspaceId, workspaceId)))
-    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId))))
+    .leftJoin(meetings, and(eq(meetings.id, notifications.meetingId), eq(meetings.workspaceId, workspaceId)))
+    .innerJoin(projects, and(eq(projects.workspaceId, workspaceId), or(eq(projects.id, tasks.projectId), eq(projects.id, gitlabLinks.projectId), eq(projects.id, meetings.projectId))))
     .where(and(eq(notifications.workspaceId, workspaceId), eq(notifications.userId, actorId), visible(projects.id)))
     .orderBy(desc(notifications.createdAt))
     .limit(50)
-  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, ...row }) => ({
+  return rows.map(({ projectKey, number, mergeRequestIid, mergeRequestTitle, mergeRequestUrl, meetingId, meetingTitle, meetingStartsAt, ...row }) => ({
     ...row,
     ref: number === null ? null : `${projectKey}-${number}`,
-    mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey }
+    mergeRequest: mergeRequestIid === null ? null : { iid: mergeRequestIid, title: mergeRequestTitle!, url: mergeRequestUrl!, projectKey },
+    meeting: meetingId === null ? null : { id: meetingId, title: meetingTitle!, startsAt: meetingStartsAt!, projectKey }
   }))
 }
 
@@ -82,6 +87,9 @@ export async function markNotificationsRead(db: Db, actorId: string, workspaceId
 function isoDate(date: Date) {
   return date.toISOString().slice(0, 10)
 }
+
+/** Participants are reminded of a meeting this many minutes before it starts. */
+export const meetingReminderMinutes = 15
 
 // System job: no actor, runs across workspaces.
 export async function sendReminders(db: Db, now = new Date()) {
@@ -122,6 +130,27 @@ export async function sendReminders(db: Db, now = new Date()) {
       if (created.length) {
         sent++
         await notifyUser(tx, task.workspaceId, task.assigneeId!)
+      }
+    })
+  }
+
+  const soon = await db
+    .select({ meetingId: meetings.id, workspaceId: meetings.workspaceId, startsAt: meetings.startsAt, userId: meetingParticipants.userId })
+    .from(meetings)
+    .innerJoin(meetingParticipants, eq(meetingParticipants.meetingId, meetings.id))
+    .innerJoin(members, and(eq(members.workspaceId, meetings.workspaceId), eq(members.userId, meetingParticipants.userId)))
+    .innerJoin(projects, and(eq(projects.id, meetings.projectId), isNull(projects.archivedAt)))
+    .where(and(gt(meetings.startsAt, now), lte(meetings.startsAt, new Date(now.getTime() + meetingReminderMinutes * 60 * 1000))))
+  for (const row of soon) {
+    await db.transaction(async (tx) => {
+      const created = await tx
+        .insert(notifications)
+        .values({ workspaceId: row.workspaceId, userId: row.userId, meetingId: row.meetingId, kind: 'meeting_soon', key: `meeting_soon:${row.meetingId}:${row.startsAt.toISOString()}` })
+        .onConflictDoNothing()
+        .returning({ id: notifications.id })
+      if (created.length) {
+        sent++
+        await notifyUser(tx, row.workspaceId, row.userId)
       }
     })
   }

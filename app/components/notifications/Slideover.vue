@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const { isNotificationsSlideoverOpen } = useDashboard()
 const { notifications, unread, markRead } = useNotifications()
-const { t, locale } = useI18n()
+const { t, d, locale } = useI18n()
 
 watch(isNotificationsSlideoverOpen, (open) => {
   if (!open && unread.value) {
@@ -14,21 +14,27 @@ const icons: Record<NotificationItem['kind'], string> = {
   reminder: 'i-lucide-alarm-clock',
   review_requested: 'i-lucide-git-pull-request',
   pipeline_failed: 'i-lucide-circle-x',
-  agent_submitted: 'i-lucide-bot'
+  agent_submitted: 'i-lucide-bot',
+  meeting_invited: 'i-lucide-users-round',
+  meeting_soon: 'i-lucide-alarm-clock'
 }
 
 function describe(notification: NotificationItem) {
-  return notification.kind === 'due' ? t('notifications.due', { date: notification.dueDate }) : t(`notifications.${notification.kind}`)
+  if (notification.kind === 'due') return t('notifications.due', { date: notification.dueDate })
+  if (notification.meeting) return t(`notifications.${notification.kind}`, { date: d(new Date(notification.meeting.startsAt), { dateStyle: 'medium', timeStyle: 'short' }) })
+  return t(`notifications.${notification.kind}`)
 }
 
 function heading(notification: NotificationItem) {
-  return notification.mergeRequest
-    ? `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
-    : `${notification.ref} ${notification.title}`
+  if (notification.mergeRequest) return `${notification.mergeRequest.projectKey} !${notification.mergeRequest.iid} ${notification.mergeRequest.title}`
+  if (notification.meeting) return `${notification.meeting.projectKey} · ${notification.meeting.title}`
+  return `${notification.ref} ${notification.title}`
 }
 
 function target(notification: NotificationItem) {
-  return notification.mergeRequest ? notification.mergeRequest.url : taskPath(notification.ref!)
+  if (notification.mergeRequest) return notification.mergeRequest.url
+  if (notification.meeting) return `/projects/${notification.meeting.projectKey}/meetings?meeting=${notification.meeting.id}`
+  return taskPath(notification.ref!)
 }
 </script>
 

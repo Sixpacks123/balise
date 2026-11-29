@@ -411,6 +411,62 @@ export const v1EpicDetail = v1Epic.extend({
   tasks: z.array(v1Task.pick({ ref: true, title: true, status: true })).describe('Tasks directly in this epic')
 })
 
+export const v1MeetingParamsSchema = z.object({
+  key: projectKeySchema.describe('Project key, e.g. BAL'),
+  id: z.uuid().describe('Meeting id')
+})
+
+const meetingFields = {
+  title: z.string().trim().min(1).max(200),
+  start: z.iso.datetime({ offset: true }).describe('Start, ISO 8601 with time zone, e.g. 2026-12-01T09:00:00+01:00'),
+  minutes: z.number().int().min(5).max(24 * 60).describe('Duration in minutes'),
+  location: z.string().trim().max(500).describe('Room or video call link'),
+  participants: z.array(assignee).max(100).describe('Member emails, or "me"'),
+  guests: z.array(z.string().trim().min(1).max(100)).max(50).describe('Names of participants without an account'),
+  agenda: z.array(z.string().trim().min(1).max(500)).max(50),
+  notes: z.string().max(100000).describe('Minutes in Markdown. Lines "Action: do something @name 05/12" can become tasks with meeting_to_tasks')
+}
+
+export const v1CreateMeetingSchema = z.object({
+  ...meetingFields,
+  minutes: meetingFields.minutes.default(60),
+  location: meetingFields.location.default(''),
+  participants: meetingFields.participants.default([]),
+  guests: meetingFields.guests.default([]),
+  agenda: meetingFields.agenda.default([]),
+  notes: meetingFields.notes.default('')
+})
+
+export const v1UpdateMeetingFields = z.object(meetingFields).partial()
+
+export const v1UpdateMeetingSchema = v1UpdateMeetingFields.refine(value => Object.values(value).some(v => v !== undefined), { message: 'Nothing to update' })
+
+export const v1MeetingTasksSchema = z.object({
+  actions: z.array(z.string().trim().min(1).max(1000)).min(1).max(100).describe('Texts of the actions to turn into tasks, as get_meeting lists them')
+})
+
+export const v1Meeting = z.object({
+  id: z.string(),
+  title: z.string(),
+  start: z.string(),
+  minutes: z.number(),
+  location: z.string(),
+  participants: z.array(z.string()).describe('Member emails'),
+  guests: z.array(z.string()),
+  agenda: z.array(z.string())
+})
+
+export const v1MeetingDetail = v1Meeting.extend({
+  notes: z.string(),
+  actions: z.array(z.object({
+    text: z.string().describe('Identifies the action line'),
+    title: z.string(),
+    assignee: z.string().nullable().describe('Email of the mentioned member'),
+    due: z.string().nullable(),
+    task: z.string().nullable().describe('Reference of the task it became')
+  }))
+})
+
 export const v1Error = z.object({
   status: z.number(),
   message: z.string()
@@ -424,5 +480,7 @@ export type V1TaskDetail = z.output<typeof v1TaskDetail>
 export type V1GitlabQuery = z.output<typeof v1GitlabQuerySchema>
 export type V1CreateEpic = z.output<typeof v1CreateEpicSchema>
 export type V1UpdateEpic = z.output<typeof v1UpdateEpicFields>
+export type V1CreateMeeting = z.output<typeof v1CreateMeetingSchema>
+export type V1UpdateMeeting = z.output<typeof v1UpdateMeetingFields>
 export type V1CreateTodo = z.output<typeof v1CreateTodoSchema>
 export type V1UpdateTodo = z.output<typeof v1UpdateTodoSchema>

@@ -2,7 +2,7 @@ import * as z from 'zod'
 import {
   v1StartTaskSchema, v1StartedTask, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema,
   v1TaskLinkSchema, v1ReleaseNotes, v1ReleaseNotesQuerySchema, v1CreateEpicSchema, v1Epic, v1EpicDetail, v1UpdateEpicSchema, v1CommentSchema, v1Comment, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateReleaseSchema, v1Cycle, v1Milestone, v1Release, v1Roadmap, v1UpdateMilestoneSchema, v1UpdateReleaseSchema, v1GitlabIssue, v1GitlabIssueSchema, v1GitlabMergeRequest, v1GitlabItem, v1MyMergeRequest, v1GitlabQuerySchema, v1CreateProjectSchema, v1CreateTaskSchema, v1Error, v1Label, v1Me, v1Member,
-  v1Project, v1Reminder, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
+  v1Project, v1Reminder, v1Meeting, v1MeetingDetail, v1CreateMeetingSchema, v1UpdateMeetingSchema, v1MeetingTasksSchema, v1ReminderSchema, v1Task, v1TaskDetail, v1TaskQuerySchema, v1UpdateTaskSchema, v1CreateTodoSchema, v1Todo, v1TodoQuerySchema, v1UpdateTodoSchema
 } from '#shared/schemas/v1'
 
 type Operation = {
@@ -44,6 +44,11 @@ export const operations: Operation[] = [
   { method: 'post', path: '/projects/{key}/epics', summary: 'Create an epic, a goal grouping tasks of the project', body: v1CreateEpicSchema, response: v1EpicDetail, status: 201 },
   { method: 'get', path: '/projects/{key}/epics/{epic}', summary: 'An epic with its description, sub-epics and tasks', response: v1EpicDetail },
   { method: 'patch', path: '/projects/{key}/epics/{epic}', summary: 'Update an epic. Only the given fields change.', body: v1UpdateEpicSchema, response: v1EpicDetail },
+  { method: 'get', path: '/projects/{key}/meetings', summary: 'Meetings of a project, most recent first', response: z.array(v1Meeting) },
+  { method: 'post', path: '/projects/{key}/meetings', summary: 'Plan a meeting; member participants are notified', body: v1CreateMeetingSchema, response: v1MeetingDetail, status: 201 },
+  { method: 'get', path: '/projects/{key}/meetings/{id}', summary: 'A meeting with its minutes and the action lines found in them', response: v1MeetingDetail },
+  { method: 'patch', path: '/projects/{key}/meetings/{id}', summary: 'Update a meeting or write its minutes. Only the given fields change.', body: v1UpdateMeetingSchema, response: v1MeetingDetail },
+  { method: 'post', path: '/projects/{key}/meetings/{id}/tasks', summary: 'Turn action lines of the minutes into tasks; an action already turned into a task is skipped', body: v1MeetingTasksSchema, response: v1MeetingDetail },
   { method: 'get', path: '/labels', summary: 'Labels of the workspace', response: z.array(v1Label) },
   { method: 'post', path: '/labels', summary: 'Create a label', body: v1CreateLabelSchema, response: v1Label, status: 201 },
   { method: 'get', path: '/tasks', summary: 'Search tasks. When more tasks match, the X-Next-Cursor header gives the cursor of the next page.', query: v1TaskQuerySchema, response: z.array(v1Task) },

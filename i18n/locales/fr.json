@@ -189,7 +189,9 @@
     "reminder": "Rappel",
     "review_requested": "On vous demande une relecture",
     "pipeline_failed": "Le pipeline de votre merge request a échoué",
-    "agent_submitted": "Un agent l'a terminée, à vous de relire"
+    "agent_submitted": "Un agent l'a terminée, à vous de relire",
+    "meeting_invited": "Invitation à une réunion le {date}",
+    "meeting_soon": "La réunion commence bientôt, {date}"
   },
   "userMenu": {
     "theme": "Thème",
@@ -289,7 +291,8 @@
       "calendar": "Calendrier",
       "roadmap": "Roadmap",
       "cycles": "Cycles",
-      "epics": "Epics"
+      "epics": "Epics",
+      "meetings": "Réunions"
     },
     "kinds": {
       "label": "Type",
@@ -1035,14 +1038,14 @@
         "tasks": "Mes tâches",
         "reminders": "Mes rappels",
         "todos": "Mes to-do",
-        "planning": "Jalons, releases et cycles"
+        "planning": "Jalons, releases, cycles et réunions"
       },
       "create": "Obtenir l'URL",
       "regenerate": "Nouvelle URL",
       "copy": "URL de {name} : copiez-la maintenant, elle ne sera plus affichée. Une nouvelle URL désactive la précédente.",
       "subscribe": "Ajouter à mon agenda",
       "projects": "Agendas de projet",
-      "projectsHelp": "Jalons, releases et cycles d'un projet, à partager avec l'équipe.",
+      "projectsHelp": "Jalons, releases, cycles et réunions d'un projet, à partager avec l'équipe.",
       "pickProject": "Choisir un projet",
       "lastUsed": "lu le {date}",
       "neverUsed": "jamais lu"
@@ -1326,5 +1329,44 @@
     "sent": "Demande envoyée, merci",
     "sentWithEmail": "Vous recevrez un email quand l’équipe l’aura traitée.",
     "again": "Envoyer une autre demande"
+  },
+  "meetings": {
+    "new": "Nouvelle réunion",
+    "empty": "Aucune réunion",
+    "emptyHelp": "Planifiez les réunions du projet, écrivez le compte rendu et transformez les actions en tâches.",
+    "upcoming": "À venir",
+    "past": "Passées",
+    "noParticipant": "Aucun participant",
+    "hasNotes": "Compte rendu",
+    "edit": "Modifier",
+    "minutes": "{count} min",
+    "export": "Exporter en Markdown",
+    "send": "Envoyer aux participants",
+    "sent": "Aucun email envoyé | Envoyé à 1 participant | Envoyé à {count} participants",
+    "fields": {
+      "title": "Titre",
+      "startsAt": "Date et heure",
+      "duration": "Durée (min)",
+      "location": "Lieu",
+      "locationPlaceholder": "Salle ou lien de visio",
+      "participants": "Participants",
+      "guests": "Autres participants",
+      "guestsHelp": "Noms des personnes sans compte, Entrée après chacun.",
+      "agenda": "Ordre du jour",
+      "agendaHelp": "Un point par ligne."
+    },
+    "notes": {
+      "title": "Compte rendu",
+      "placeholder": "Ce qui s'est dit",
+      "help": "Une ligne comme « Action : préparer la démo {'@'}paul 05/12 » devient une tâche une fois enregistrée.",
+      "save": "Enregistrer le compte rendu",
+      "saved": "Compte rendu enregistré",
+      "empty": "Pas encore de compte rendu."
+    },
+    "actions": {
+      "title": "Actions",
+      "create": "Créer les tâches | Créer 1 tâche | Créer {count} tâches",
+      "created": "Aucune tâche créée | 1 tâche créée | {count} tâches créées"
+    }
   }
 }

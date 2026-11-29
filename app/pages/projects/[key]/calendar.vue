@@ -1,10 +1,11 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ tasks: TaskItem[] }>()
+const props = defineProps<{ project: ProjectItem, tasks: TaskItem[] }>()
 const emit = defineEmits<{ open: [task: TaskItem] }>()
 
-const { t, locale } = useI18n()
+const { t, d, locale } = useI18n()
+const { meetings } = useMeetings(() => props.project.id)
 const month = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 const title = computed(() => month.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
 const today = localDay()
@@ -22,7 +23,13 @@ const days = computed(() => {
   return Array.from({ length: 42 }, (_, i) => {
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
     const key = iso(date)
-    return { key, day: date.getDate(), inMonth: date.getMonth() === first.getMonth(), tasks: props.tasks.filter(task => task.dueDate === key) }
+    return {
+      key,
+      day: date.getDate(),
+      inMonth: date.getMonth() === first.getMonth(),
+      tasks: props.tasks.filter(task => task.dueDate === key),
+      meetings: meetings.value.filter(meeting => iso(new Date(meeting.startsAt)) === key)
+    }
   })
 })
 
@@ -73,6 +80,18 @@ function shift(delta: number) {
         <p class="text-xs px-1" :class="day.key === today ? 'text-primary font-semibold' : 'text-muted'">
           {{ day.day }}
         </p>
+        <UButton
+          v-for="meeting in day.meetings"
+          :key="meeting.id"
+          :label="`${d(new Date(meeting.startsAt), { hour: '2-digit', minute: '2-digit' })} ${meeting.title}`"
+          icon="i-lucide-users-round"
+          size="xs"
+          color="secondary"
+          variant="subtle"
+          block
+          class="justify-start truncate"
+          :to="`/projects/${project.key}/meetings?meeting=${meeting.id}`"
+        />
         <UButton
           v-for="task in day.tasks"
           :key="task.id"
