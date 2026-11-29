@@ -96,7 +96,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 
 - **Suivi du temps** (#87) : estimé, passé, timer, page « Mes temps », export Excel des feuilles de temps.
 - **Dépendances sur la roadmap** (#88) : badge « Bloquée », alerte sur les jalons et releases à risque, filtre bloquées / bloquantes.
-- **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle. Fait : modèles de tâches (préfixe, description, priorité, labels, sous-tâches créées dans la même transaction) et de projets (jalons en dates relatives, tâches et sous-tâches) dans Settings > Templates, API v1 `/templates` et `template` à la création, outil MCP `list_templates`.
+- **Modèles de tâches et de projets** (#89) : Bug, Spike, Mise en production fournis par défaut ; projet créé depuis un modèle. Fait (PR #217) : modèles de tâches (préfixe, description, priorité, labels, sous-tâches créées dans la même transaction) et de projets (jalons en dates relatives, tâches et sous-tâches) dans Settings > Templates, API v1 `/templates` et `template` à la création, outil MCP `list_templates`.
 - **Boîte de réception** (#90) : mentions @, suivi de tâche, nouveaux types de notification, résumé par email.
 - **Vues sauvegardées partagées** (#91) : filtres, tri, colonnes et affichage, personnelles ou partagées.
 - **Champs personnalisés** (#92) : texte, nombre, date, listes, membre ; filtrables, dans l'export.
