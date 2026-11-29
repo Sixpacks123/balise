@@ -317,11 +317,11 @@ export async function getTaskContext(db: Db, auth: ApiAuth, ref: string): Promis
 /** The task the token owner works on now; an agent reads its owner's focus. */
 export async function getFocus(db: Db, auth: ApiAuth): Promise<z.output<typeof v1Focus> | null> {
   const personId = auth.agent ? await agentOwnerId(db, auth.workspaceId, auth.userId) : auth.userId
-  const current = personId && await focusService.getFocus(db, personId, auth.workspaceId)
+  const current = personId && await focusService.getFocus(db, auth.userId, auth.workspaceId, personId)
   if (!current) {
     return null
   }
-  return { ...(await getTaskContext(db, auth, current.ref)), focusedSince: current.since.toISOString() }
+  return { ...(await getTaskContext(db, auth, current.ref)), focusedSince: current.startedAt.toISOString() }
 }
 
 export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {

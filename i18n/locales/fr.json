@@ -1390,9 +1390,7 @@
     "dueDate": "Changer l’échéance",
     "comment": "Commenter",
     "goFocus": "Aller au focus",
-    "focus": "Passer la tâche en focus",
-    "markDone": "Marquer comme terminée",
-    "openMergeRequest": "Ouvrir la merge request"
+    "focus": "Passer la tâche en focus"
   },
   "intakeForm": {
     "title": "Formulaire public",
@@ -1527,9 +1525,6 @@
     "start": "Démarrer",
     "done": "Marquer comme terminée",
     "openMergeRequest": "Ouvrir la merge request",
-    "branch": "Branche",
-    "copy": "Copier la commande",
-    "copied": "Commande copiée",
     "banner": "En focus : {ref}",
     "resume": "Reprendre",
     "leave": {

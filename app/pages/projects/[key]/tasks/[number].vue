@@ -99,19 +99,21 @@ watch([task, () => route.query.edit], ([value, edit]) => {
   }
 }, { immediate: true })
 
-useShortcuts('shortcuts.groups.task', () => task.value && canEdit.value
-  ? [
-      { keys: 'e', label: 'shortcuts.editTitle', run: focusTitle },
-      { keys: 'a', label: 'shortcuts.assign', run: () => openField.value = 'assigneeId' },
-      { keys: 'i', label: 'shortcuts.assignMe', run: () => user.value && save({ assigneeId: user.value.id }) },
-      { keys: 's', label: 'shortcuts.status', run: () => openField.value = 'status' },
-      { keys: 'p', label: 'shortcuts.priority', run: () => openField.value = 'priority' },
-      { keys: 'l', label: 'shortcuts.labels', run: () => openField.value = 'labelIds' },
-      { keys: 'd', label: 'shortcuts.dueDate', run: () => openField.value = 'dueDate' },
-      { keys: 'm', label: 'shortcuts.comment', run: focusComment },
-      ...(canFocus.value ? [{ keys: 'f', label: 'shortcuts.focus', run: focusTask }] : [])
-    ]
-  : [])
+useShortcuts('shortcuts.groups.task', () => [
+  ...(task.value && canEdit.value
+    ? [
+        { keys: 'e', label: 'shortcuts.editTitle', run: focusTitle },
+        { keys: 'a', label: 'shortcuts.assign', run: () => openField.value = 'assigneeId' },
+        { keys: 'i', label: 'shortcuts.assignMe', run: () => user.value && save({ assigneeId: user.value.id }) },
+        { keys: 's', label: 'shortcuts.status', run: () => openField.value = 'status' },
+        { keys: 'p', label: 'shortcuts.priority', run: () => openField.value = 'priority' },
+        { keys: 'l', label: 'shortcuts.labels', run: () => openField.value = 'labelIds' },
+        { keys: 'd', label: 'shortcuts.dueDate', run: () => openField.value = 'dueDate' },
+        { keys: 'm', label: 'shortcuts.comment', run: focusComment }
+      ]
+    : []),
+  ...(canFocus.value ? [{ keys: 'f', label: 'shortcuts.focus', run: focusTask }] : [])
+])
 
 function focusComment() {
   const editor = document.querySelector<HTMLElement>('#task-comment [contenteditable]')

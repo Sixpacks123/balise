@@ -1390,9 +1390,7 @@
     "dueDate": "Change the due date",
     "comment": "Comment",
     "goFocus": "Go to focus",
-    "focus": "Focus on the task",
-    "markDone": "Mark as done",
-    "openMergeRequest": "Open the merge request"
+    "focus": "Focus on the task"
   },
   "intakeForm": {
     "title": "Public form",
@@ -1527,9 +1525,6 @@
     "start": "Start",
     "done": "Mark as done",
     "openMergeRequest": "Open the merge request",
-    "branch": "Branch",
-    "copy": "Copy the command",
-    "copied": "Command copied",
     "banner": "In focus: {ref}",
     "resume": "Resume",
     "leave": {

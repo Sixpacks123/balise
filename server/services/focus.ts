@@ -10,9 +10,12 @@ function own(workspaceId: string, userId: string) {
   return and(eq(focusedTasks.workspaceId, workspaceId), eq(focusedTasks.userId, userId))
 }
 
-/** The task the actor works on now. A finished task, or one the actor can no longer see, is out of focus. */
-export async function getFocus(db: Db, actorId: string, workspaceId: string) {
-  const { visible } = await requireReader(db, workspaceId, actorId)
+/**
+ * The task `personId` works on now, read by the actor: an agent reads its owner's focus.
+ * A finished task, or one the person or the actor cannot see, is out of focus.
+ */
+export async function getFocus(db: Db, actorId: string, workspaceId: string, personId = actorId) {
+  const readers = await Promise.all([...new Set([actorId, personId])].map(userId => requireReader(db, workspaceId, userId)))
   const [row] = await db
     .select({
       taskId: tasks.id,
@@ -21,12 +24,17 @@ export async function getFocus(db: Db, actorId: string, workspaceId: string) {
       number: tasks.number,
       title: tasks.title,
       status: tasks.status,
-      since: focusedTasks.startedAt
+      startedAt: focusedTasks.startedAt
     })
     .from(focusedTasks)
     .innerJoin(tasks, eq(tasks.id, focusedTasks.taskId))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(own(workspaceId, actorId), eq(tasks.workspaceId, workspaceId), notInArray(tasks.status, ['done', 'canceled']), visible(tasks.projectId)))
+    .where(and(
+      own(workspaceId, personId),
+      eq(tasks.workspaceId, workspaceId),
+      notInArray(tasks.status, ['done', 'canceled']),
+      ...readers.map(({ visible }) => visible(tasks.projectId))
+    ))
   if (!row) {
     return null
   }

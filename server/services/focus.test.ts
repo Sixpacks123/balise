@@ -70,5 +70,9 @@ describe('focus', () => {
 
     const agent = await createAgent(db, owner.id, workspace.id, { name: 'Coder', access: 'contribute', projectIds: null })
     expect(await getFocusV1(db, { ...auth, userId: agent.id, role: 'member', agent: 'contribute' })).toMatchObject({ ref: 'WEB-1' })
+
+    const other = await createProject(db, owner.id, workspace.id, { key: 'API', name: 'API', description: '' })
+    const limited = await createAgent(db, owner.id, workspace.id, { name: 'Limited', access: 'contribute', projectIds: [other.id] })
+    expect(await getFocusV1(db, { ...auth, userId: limited.id, role: 'member', agent: 'contribute' })).toBeNull()
   })
 })

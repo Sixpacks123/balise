@@ -5,7 +5,6 @@ import type { TaskStatus } from '#shared/schemas/tasks'
 definePageMeta({ sidebar: false })
 
 const { t } = useI18n()
-const toast = useToast()
 const { user } = useUserSession()
 const { canEdit } = usePermissions()
 const { run } = useToastAction()
@@ -20,23 +19,23 @@ const finished: TaskStatus[] = ['done', 'canceled']
 const task = computed(() => tasks.value.find(item => item.id === focus.value?.taskId))
 const subtasks = computed(() => tasks.value.filter(item => item.parentId === focus.value?.taskId))
 const doneSubtasks = computed(() => subtasks.value.filter(item => item.status === 'done').length)
-const checkout = computed(() => openMergeRequest.value?.ref ? `git checkout ${openMergeRequest.value.ref}` : null)
 
 const myTasks = computed(() => workspaceTasks.value
   .filter(item => item.assigneeId === user.value?.id && !finished.includes(item.status) && item.id !== focus.value?.taskId)
   .map(item => ({ label: `${item.ref} ${item.title}`, value: item.id })))
 
-function setStatus(status: TaskStatus) {
+/** Resolves to whether the status was saved: a failed update reloads the tasks with their saved status. */
+async function setStatus(status: TaskStatus) {
   if (task.value) {
-    return update(task.value, { status })
+    await update(task.value, { status })
   }
+  return task.value?.status === status
 }
 
 async function leaveWith(status?: TaskStatus) {
-  if (status) {
-    await setStatus(status)
+  if (!status || await setStatus(status)) {
+    await run(leave)
   }
-  await run(leave)
 }
 
 const leaveItems = computed<DropdownMenuItem[]>(() => [
@@ -49,18 +48,10 @@ const leaveItems = computed<DropdownMenuItem[]>(() => [
     : [])
 ])
 
-async function copyCheckout() {
-  if (!checkout.value) return
-  await navigator.clipboard.writeText(checkout.value)
-  toast.add({ title: t('focus.copied'), color: 'success' })
-}
-
-useShortcuts('shortcuts.groups.focus', () => task.value && canEdit.value
-  ? [
-      { keys: 'x', label: 'shortcuts.markDone', run: () => setStatus('done') },
-      ...(openMergeRequest.value ? [{ keys: 'o', label: 'shortcuts.openMergeRequest', run: () => window.open(openMergeRequest.value!.url, '_blank') }] : [])
-    ]
-  : [])
+useShortcuts('shortcuts.groups.focus', () => [
+  ...(task.value && canEdit.value ? [{ keys: 'x', label: 'focus.done', run: () => setStatus('done') }] : []),
+  ...(openMergeRequest.value ? [{ keys: 'o', label: 'focus.openMergeRequest', run: () => window.open(openMergeRequest.value!.url, '_blank') }] : [])
+])
 </script>
 
 <template>
@@ -69,10 +60,11 @@ useShortcuts('shortcuts.groups.focus', () => task.value && canEdit.value
       <UDashboardNavbar :title="t('focus.title')" :toggle="false">
         <template #leading>
           <UButton
+            v-if="focus"
             icon="i-lucide-arrow-left"
             color="neutral"
             variant="ghost"
-            :to="focus ? taskPath(focus.ref) : '/'"
+            :to="taskPath(focus.ref)"
             :aria-label="t('focus.back')"
           />
         </template>
@@ -99,13 +91,13 @@ useShortcuts('shortcuts.groups.focus', () => task.value && canEdit.value
     </template>
 
     <template #body>
+      <UEmpty v-if="(!focus && focusStatus === 'pending') || (focus && !task)" icon="i-lucide-loader" :title="t('tasks.loading')" />
       <UEmpty
-        v-if="!focus"
-        :icon="focusStatus === 'pending' ? 'i-lucide-loader' : 'i-lucide-crosshair'"
+        v-else-if="!focus || !task"
+        icon="i-lucide-crosshair"
         :title="t('focus.empty.title')"
         :description="t('focus.empty.description')"
       />
-      <UEmpty v-else-if="!task" icon="i-lucide-loader" :title="t('tasks.loading')" />
       <div v-else class="mx-auto w-full max-w-3xl space-y-8">
         <div class="space-y-3">
           <div class="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -145,26 +137,6 @@ useShortcuts('shortcuts.groups.focus', () => task.value && canEdit.value
             />
           </div>
         </div>
-
-        <UFormField v-if="checkout" :label="t('focus.branch')">
-          <UInput
-            :model-value="checkout"
-            readonly
-            class="w-full"
-            :ui="{ base: 'font-mono text-sm' }"
-          >
-            <template #trailing>
-              <UButton
-                icon="i-lucide-copy"
-                size="sm"
-                color="neutral"
-                variant="link"
-                :aria-label="t('focus.copy')"
-                @click="copyCheckout"
-              />
-            </template>
-          </UInput>
-        </UFormField>
 
         <TasksGitlab v-if="gitlabItems.length" :items="gitlabItems" />
 

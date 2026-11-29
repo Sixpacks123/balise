@@ -5,13 +5,14 @@ export function useFocus() {
   const { data: focus, refresh, status } = useFetch(() => `${base.value}/focus`, {
     key: computed(() => `focus-${workspaceId.value}`),
     default: () => null,
-    immediate: !!workspaceId.value,
-    watch: [workspaceId]
+    immediate: !!workspaceId.value
   })
 
-  // A task finished elsewhere leaves the focus.
+  // A task finished elsewhere, or a project made private, leaves the focus.
   useActivityEvents((event) => {
-    if ((event.entityType === 'focus' && event.entityId === user.value?.id) || (event.entityType === 'task' && event.entityId === focus.value?.taskId)) refresh()
+    if ((event.entityType === 'focus' && event.entityId === user.value?.id)
+      || (event.entityType === 'task' && event.entityId === focus.value?.taskId)
+      || (event.entityType === 'project' && event.entityId === focus.value?.projectId)) refresh()
   })
 
   async function start(taskId: string) {
