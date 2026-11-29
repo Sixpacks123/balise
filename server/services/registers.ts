@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import { riskCriticality, type CreateDecisionInput, type CreateRiskInput, type UpdateDecisionInput, type UpdateRiskInput } from '#shared/schemas/registers'
 import type { Db, Tx } from '../db'
-import { decisions, decisionTasks, milestones, projects, releases, risks, tasks } from '../db/schema'
+import { decisions, decisionTasks, milestones, type notes, projects, releases, risks, tasks } from '../db/schema'
 import { getMemberRole, requireProjectRole, type Role } from './access'
 import { logActivity } from './activity'
 import { createTask } from './tasks'
@@ -45,11 +45,11 @@ function notFound(name: string): never {
   throw createError({ status: 404, message: `${name} not found` })
 }
 
-/** Role on the project of a risk or decision, which answers 404 when the actor cannot see it. */
-async function requireOnEntry(db: Db, actorId: string, workspaceId: string, table: typeof risks | typeof decisions, id: string, minimum: Role) {
+/** Role on the project of a risk, decision or note, which answers 404 when the actor cannot see it. */
+export async function requireOnEntry(db: Db, actorId: string, workspaceId: string, table: typeof risks | typeof decisions | typeof notes, id: string, minimum: Role) {
   const [row] = await db.select({ projectId: table.projectId }).from(table).where(and(eq(table.workspaceId, workspaceId), eq(table.id, id)))
   if (!row) {
-    notFound(table === risks ? 'Risk' : 'Decision')
+    notFound(table === risks ? 'Risk' : table === decisions ? 'Decision' : 'Note')
   }
   await requireProjectRole(db, workspaceId, row.projectId, actorId, minimum)
   return row.projectId

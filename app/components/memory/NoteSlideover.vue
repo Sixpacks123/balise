@@ -21,7 +21,9 @@ watch([open, () => props.note], () => {
 
 const kindItems = computed(() => noteKinds.map(value => ({ label: t(`memory.kinds.${value}`), value })))
 const taskItems = computed(() => props.tasks.map(task => ({ label: `${task.ref} ${task.title}`, value: task.id })))
-const replacementItems = computed(() => props.notes.filter(item => item.id !== props.note?.id).map(item => ({ label: item.body, value: item.id })))
+const replacementItems = computed(() => props.notes
+  .filter(item => item.id !== props.note?.id && (!item.supersededById || item.id === props.note?.supersededById))
+  .map(item => ({ label: item.body, value: item.id })))
 </script>
 
 <template>
