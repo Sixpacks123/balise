@@ -112,7 +112,7 @@ Demandé par Aubin le 2026-11-28 : un outil tout-en-un, gratuit, simple. Le suiv
 
 Liste complémentaire, validée par Aubin le 2026-11-28 :
 
-- **Création rapide en langage naturel** (#103) : `Corriger le login demain @paul #bug !p1`, parseur partagé avec l'API v1 et le MCP. Fait : champ en haut de la liste et du kanban du projet (Entrée crée, Maj+Entrée ouvre le formulaire pré-rempli), `quick` dans `create_task` (API v1 et MCP) ; pas encore dans Cmd+K ni la to-do perso.
+- **Création rapide en langage naturel** (#103) : `Corriger le login demain @paul #bug !p1`, parseur partagé avec l'API v1 et le MCP. Fait (PR #201) : champ en haut de la liste et du kanban du projet (Entrée crée, Maj+Entrée ouvre le formulaire pré-rempli), `quick` dans `create_task` (API v1 et MCP) ; pas encore dans Cmd+K ni la to-do perso.
 - **Raccourcis clavier** (#105) : création, navigation j/k, actions sur la tâche, aide sur `?`. Fait : `c` crée une tâche dans le projet ouvert ; les actions a/i/s/p/l/d/m portent sur la tâche ouverte.
 - **Favoris et récents** (#106) : dans la barre latérale et Cmd+K. Fait : projets, tâches et filtres sauvegardés (les documents n'existent pas encore).
 - **Corbeille et annulation** (#107) : « Annuler » après une action, restauration sous 30 jours.
