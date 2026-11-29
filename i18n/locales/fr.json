@@ -54,9 +54,9 @@
     "cancel": "Annuler",
     "edit": "Modifier",
     "delete": "Supprimer",
-    "undo": "Annuler",
     "add": "Ajouter",
-    "agent": "Agent"
+    "agent": "Agent",
+    "undo": "Annuler"
   },
   "roles": {
     "owner": "propriétaire",
@@ -242,15 +242,16 @@
       "created": "{actor} a créé {ref} {title}",
       "moved": "{actor} a passé {ref} en {status}",
       "updated": "{actor} a modifié {ref}",
-      "deleted": "{actor} a mis {ref} {title} à la corbeille",
-      "restored": "{actor} a restauré {ref} {title}",
-      "purged": "{actor} a supprimé définitivement {ref} {title}",
+      "deleted": "{actor} a supprimé {ref} {title}",
       "related": "{actor} a lié {ref} à {other}",
       "marked_duplicate": "{actor} a marqué {ref} comme doublon de {original}",
       "approval_requested": "{actor} a demandé la validation de {ref}",
       "approval_decided": "{actor} a donné sa décision sur la validation de {ref}",
       "approval_canceled": "{actor} a annulé la demande de validation de {ref}",
-      "approval_restarted": "Validation de {ref} redemandée après une modification"
+      "handoff_written": "{actor} a écrit la passation de {ref}",
+      "approval_restarted": "Validation de {ref} redemandée après une modification",
+      "restored": "{actor} a restauré {ref} {title}",
+      "purged": "{actor} a supprimé définitivement {ref} {title}"
     },
     "comment": {
       "created": "{actor} a commenté {ref}"
@@ -346,6 +347,13 @@
   "tasks": {
     "rename": "Renommer",
     "new": "Nouvelle tâche",
+    "quick": {
+      "label": "Ajout rapide",
+      "placeholder": "Ajouter une tâche : Corriger le login demain {'@'}paul #bug !p1 ^beta",
+      "hint": "Entrée crée la tâche, Maj+Entrée ouvre le formulaire complet",
+      "unresolved": "Rien ou plusieurs éléments correspondent à {names}",
+      "noTitle": "Écrivez un titre pour la tâche"
+    },
     "fields": {
       "status": "Statut",
       "assignee": "Assigné",
@@ -407,8 +415,18 @@
     "parent": "Tâche parente",
     "detach": "Détacher du parent",
     "delete": "Supprimer la tâche",
-    "trashed": "Tâche mise à la corbeille | {count} tâches mises à la corbeille",
-    "statusChanged": "Statut passé à {status}",
+    "handoff": {
+      "title": "Passation",
+      "write": "Écrire la passation",
+      "none": "Pas encore de passation. Qui travaille sur la tâche en laisse une à la personne ou à l'agent suivant.",
+      "by": "Par {name}, le {date}",
+      "done": "Fait",
+      "files": "Fichiers touchés",
+      "remaining": "Reste à faire",
+      "risks": "Pièges",
+      "onePerLine": "Un point par ligne",
+      "saved": "Passation enregistrée"
+    },
     "dependencies": {
       "title": "Dépendances",
       "late": "{ref} a une échéance au {date}, après cette tâche.",
@@ -466,6 +484,7 @@
       "approval_approved": "{actor} a validé",
       "approval_rejected": "{actor} a refusé",
       "approval_canceled": "{actor} a annulé la demande de validation",
+      "handoff_written": "{actor} a écrit la passation",
       "approval_restarted": "La description a changé : validation redemandée",
       "doneWithoutApproval": "{actor} a terminé sans validation"
     },
@@ -501,7 +520,9 @@
       "moveUp": "Déplacer {column} vers la gauche",
       "moveDown": "Déplacer {column} vers la droite",
       "reset": "Réinitialiser les colonnes"
-    }
+    },
+    "trashed": "Tâche mise à la corbeille | {count} tâches mises à la corbeille",
+    "statusChanged": "Statut passé à {status}"
   },
   "gitlab": {
     "description": "Liez ce projet à un projet GitLab pour suivre ses issues, merge requests, pipelines, tags et releases. Un admin peut ensuite activer la synchro dans les deux sens.",
@@ -713,7 +734,7 @@
     "selectAll": "Tout sélectionner",
     "selectTask": "Sélectionner la tâche",
     "confirmTitle": "Supprimer {count} tâche ? | Supprimer {count} tâches ?",
-    "confirmDescription": "Elles vont à la corbeille avec leurs sous-tâches, et peuvent être restaurées depuis Paramètres > Corbeille.",
+    "confirmDescription": "Cette action est définitive.",
     "cancel": "Annuler",
     "exportExcel": "Excel (.xlsx)",
     "exportMarkdown": "Markdown (.md)",
@@ -957,11 +978,11 @@
       "security": "Sécurité",
       "members": "Membres",
       "labels": "Labels",
-      "trash": "Corbeille",
       "tokens": "Tokens API",
       "calendar": "Agenda",
       "agents": "Agents",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "trash": "Corbeille"
     },
     "general": {
       "title": "Espace de travail",
@@ -983,18 +1004,6 @@
       "color": "Couleur",
       "add": "Ajouter le label",
       "empty": "Aucun label pour l'instant."
-    },
-    "trash": {
-      "description": "Les tâches supprimées restent ici avec leurs sous-tâches, commentaires et labels, jusqu'à leur suppression définitive à la date indiquée.",
-      "empty": "La corbeille est vide.",
-      "deleted": "Supprimée par {name} le {date}",
-      "purgeOn": "Supprimée définitivement le {date}",
-      "subtasks": "Sans sous-tâche | Avec {count} sous-tâche | Avec {count} sous-tâches",
-      "restore": "Restaurer",
-      "restored": "Tâche restaurée",
-      "purge": "Supprimer définitivement",
-      "purgeTitle": "Supprimer définitivement {ref} ?",
-      "purgeDescription": "Ses commentaires et sous-tâches sont supprimés aussi. Son issue GitLab reste dans GitLab."
     },
     "members": {
       "description": "Personnes ayant accès à cet espace de travail.",
@@ -1124,9 +1133,9 @@
         "task_updated": "Tâche modifiée",
         "task_done": "Tâche terminée",
         "task_deleted": "Tâche supprimée",
-        "task_restored": "Tâche restaurée",
         "comment_created": "Commentaire ajouté",
-        "release_released": "Release publiée"
+        "release_released": "Release publiée",
+        "task_restored": "Tâche restaurée"
       },
       "ping": "Test",
       "empty": "Aucun webhook pour l'instant.",
@@ -1151,6 +1160,18 @@
         "pending": "En attente",
         "failed": "Échec"
       }
+    },
+    "trash": {
+      "description": "Les tâches supprimées restent ici avec leurs sous-tâches, commentaires et labels, jusqu'à leur suppression définitive à la date indiquée.",
+      "empty": "La corbeille est vide.",
+      "deleted": "Supprimée par {name} le {date}",
+      "purgeOn": "Supprimée définitivement le {date}",
+      "subtasks": "Sans sous-tâche | Avec {count} sous-tâche | Avec {count} sous-tâches",
+      "restore": "Restaurer",
+      "restored": "Tâche restaurée",
+      "purge": "Supprimer définitivement",
+      "purgeTitle": "Supprimer définitivement {ref} ?",
+      "purgeDescription": "Ses commentaires et sous-tâches sont supprimés aussi. Son issue GitLab reste dans GitLab."
     }
   },
   "roadmap": {

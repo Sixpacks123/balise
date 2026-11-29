@@ -1,5 +1,5 @@
 {
-  "id": "70d6e77b-780a-43ae-8c9c-086da0265d85",
+  "id": "e8cf6a35-0798-4686-a4bd-0cc4dc869a57",
   "prevId": "e0aaa08d-180e-4ab6-9df0-7c0266bcd12a",
   "version": "7",
   "dialect": "postgresql",
@@ -2364,6 +2364,112 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.task_handoffs": {
+      "name": "task_handoffs",
+      "schema": "",
+      "columns": {
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "done": {
+          "name": "done",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "files": {
+          "name": "files",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "remaining": {
+          "name": "remaining",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "risks": {
+          "name": "risks",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "task_handoffs_task_id_tasks_id_fk": {
+          "name": "task_handoffs_task_id_tasks_id_fk",
+          "tableFrom": "task_handoffs",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_handoffs_workspace_id_workspaces_id_fk": {
+          "name": "task_handoffs_workspace_id_workspaces_id_fk",
+          "tableFrom": "task_handoffs",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_handoffs_author_id_users_id_fk": {
+          "name": "task_handoffs_author_id_users_id_fk",
+          "tableFrom": "task_handoffs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.task_labels": {
       "name": "task_labels",
       "schema": "",
@@ -2790,42 +2896,9 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_by_id": {
-          "name": "deleted_by_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "tasks_workspace_id_deleted_at_index": {
-          "name": "tasks_workspace_id_deleted_at_index",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "deleted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "tasks_workspace_id_project_id_status_index": {
           "name": "tasks_workspace_id_project_id_status_index",
           "columns": [
@@ -3018,19 +3091,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "created_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "tasks_deleted_by_id_users_id_fk": {
-          "name": "tasks_deleted_by_id_users_id_fk",
-          "tableFrom": "tasks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "deleted_by_id"
           ],
           "columnsTo": [
             "id"

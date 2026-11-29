@@ -1,14 +1,10 @@
 <script setup lang="ts">
 const { invitations, cancel } = useInvitations()
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
-async function onCancel(id: string) {
-  try {
-    await cancel(id)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function onCancel(id: string) {
+  return run(() => cancel(id))
 }
 </script>
 
