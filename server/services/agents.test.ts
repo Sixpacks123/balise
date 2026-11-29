@@ -168,12 +168,37 @@ describe('agents', () => {
     expect(await listNotifications(db, owner.id, workspace.id)).toMatchObject([{ kind: 'agent_submitted', ref: 'BAL-1' }])
   })
 
+  it('takes the tasks of its owner without force', async () => {
+    const { owner, workspace } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+    const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
+    const mine = await createTask(ownerAuth, { project: 'WEB', title: 'Mine', assignee: 'me' })
+
+    expect(await ops.me(db, auth)).toMatchObject({ user: 'Claude Code', owner: owner.email, agent: 'contribute' })
+    expect(await ops.startTask(db, client, auth, mine.ref, { force: false })).toMatchObject({ status: 'in_progress' })
+  })
+
+  it('offers prompts to work on a task or pick the next one', async () => {
+    const { owner, workspace } = await setup()
+    const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
+    const auth = await authOf(agent.token)
+
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })).toMatchObject({ result: { capabilities: { prompts: {} } } })
+    const list = await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'prompts/list' }) as { result: { prompts: { name: string }[] } }
+    expect(list.result.prompts.map(prompt => prompt.name)).toEqual(['work_on_task', 'next_task'])
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'work_on_task', arguments: { ref: 'WEB-3' } } }))
+      .toMatchObject({ result: { messages: [{ role: 'user', content: { text: expect.stringContaining('start_task with ref WEB-3') } }] } })
+    expect(await handleMcpMessage(db, auth, { jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: 'work_on_task' } })).toMatchObject({ error: { message: 'Missing argument ref' } })
+  })
+
   it('refuses a task held by someone else unless forced, and a finished one', async () => {
     const { owner, workspace } = await setup()
     const agent = await createAgent(db, owner.id, workspace.id, { name: 'Claude Code', access: 'contribute', projectIds: null })
     const auth = await authOf(agent.token)
     const ownerAuth: ApiAuth = { userId: owner.id, workspaceId: workspace.id, role: 'owner', scopes: ['read', 'write'], agent: null }
-    const held = await createTask(ownerAuth, { project: 'WEB', title: 'Mine', assignee: 'me' })
+    const colleague = await addTestMember(db, workspace.id, 'member')
+    const held = await createTask(ownerAuth, { project: 'WEB', title: 'Theirs', assignee: colleague.email })
 
     await expect(ops.startTask(db, client, auth, held.ref, { force: false })).rejects.toMatchObject({ status: 409 })
     expect(await ops.startTask(db, client, auth, held.ref, { force: true })).toMatchObject({ status: 'in_progress', branch: null, mergeRequest: null })

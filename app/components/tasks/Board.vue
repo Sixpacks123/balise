@@ -85,7 +85,7 @@ function assigneeName(task: TaskItem) {
       <section
         v-for="column in columns"
         :key="column.id"
-        class="flex min-w-60 flex-1 flex-col gap-2 rounded-2xl p-2 ring-2 ring-transparent transition-shadow"
+        class="flex min-w-60 flex-1 flex-col gap-2 rounded-md p-2 ring-2 ring-transparent transition-shadow"
         :class="[colorTints[column.view.color], target === column.id && 'ring-primary/40']"
         @dragover.prevent="target = column.id"
         @dragleave.self="target = undefined"
@@ -114,7 +114,7 @@ function assigneeName(task: TaskItem) {
           <UCard
             :id="`board-${task.id}`"
             :draggable="canEdit"
-            class="cursor-pointer rounded-xl shadow-xs transition-shadow hover:shadow-md"
+            class="cursor-pointer rounded-sm shadow-xs transition-shadow hover:shadow-md"
             :class="activeId === task.id ? 'ring-2 ring-primary' : 'ring-0'"
             :ui="{ body: 'p-3 sm:p-3 space-y-2' }"
             @dragstart="dragged = task"
