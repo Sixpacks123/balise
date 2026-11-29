@@ -8,7 +8,7 @@ const { user } = useUserSession()
 const { canEdit, canManage } = usePermissions()
 const { agents, create, update, regenerateToken, remove } = useAgents()
 const { projects } = useProjects()
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
 const state = reactive<{ name: string, access: AgentAccess, toolProfile: ToolProfile, projectIds: string[] }>({ name: '', access: 'contribute', toolProfile: 'full', projectIds: [] })
@@ -22,16 +22,8 @@ const mcpCommand = computed(() => `claude mcp add --transport http balise ${useR
 
 const canChange = (agent: AgentItem) => agent.ownerId === user.value?.id || canManage.value
 
-async function attempt(action: () => Promise<unknown>) {
-  try {
-    await action()
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
-}
-
 function onSubmit(event: FormSubmitEvent<CreateAgentInput>) {
-  return attempt(async () => {
+  return run(async () => {
     const agent = await create({ ...event.data, projectIds: state.projectIds.length ? state.projectIds : null })
     createdToken.value = agent.token
     state.name = ''
@@ -40,15 +32,15 @@ function onSubmit(event: FormSubmitEvent<CreateAgentInput>) {
 }
 
 function onAccess(agent: AgentItem, access: AgentAccess) {
-  return attempt(() => update(agent.id, { access }))
+  return run(() => update(agent.id, { access }))
 }
 
 function onToolProfile(agent: AgentItem, toolProfile: ToolProfile) {
-  return attempt(() => update(agent.id, { toolProfile }))
+  return run(() => update(agent.id, { toolProfile }))
 }
 
 function onRegenerate(agent: AgentItem) {
-  return attempt(async () => {
+  return run(async () => {
     createdToken.value = (await regenerateToken(agent.id)).token
   })
 }
@@ -164,7 +156,7 @@ function onRegenerate(agent: AgentItem) {
                 icon="i-lucide-trash-2"
                 color="error"
                 variant="ghost"
-                @click="attempt(() => remove(agent.id))"
+                @click="run(() => remove(agent.id))"
               />
             </template>
           </div>

@@ -8,7 +8,7 @@ const { user } = useUserSession()
 const { canManage } = usePermissions()
 const showAll = ref(false)
 const { tokens, create, revoke } = useTokens(showAll)
-const toast = useToast()
+const { run } = useToastAction()
 const { t, locale } = useI18n()
 
 const state = reactive<CreateTokenInput>({ name: '', scopes: ['read'], toolProfile: 'full', expiresInDays: 90 })
@@ -25,24 +25,18 @@ function tokenStatus(token: typeof tokens.value[number]) {
   return now - lastActivity > STALE_MS ? t('settings.tokens.stale') : null
 }
 
-async function onRevoke(id: string) {
-  try {
-    await revoke(id)
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+function onRevoke(id: string) {
+  return run(() => revoke(id))
 }
 const createdToken = ref('')
 const mcpCommand = computed(() => `claude mcp add --transport http balise ${useRequestURL().origin}/mcp --header "Authorization: Bearer ${createdToken.value}"`)
 
 async function onSubmit(event: FormSubmitEvent<CreateTokenInput>) {
-  try {
+  await run(async () => {
     const token = await create(event.data)
     createdToken.value = token.token
     state.name = ''
-  } catch (error) {
-    toast.add({ title: errorMessage(error), color: 'error' })
-  }
+  })
 }
 </script>
 

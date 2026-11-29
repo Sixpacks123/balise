@@ -247,6 +247,7 @@
       "approval_requested": "{actor} asked for approval of {ref}",
       "approval_decided": "{actor} decided on the approval of {ref}",
       "approval_canceled": "{actor} canceled the approval request of {ref}",
+      "handoff_written": "{actor} wrote the handoff of {ref}",
       "approval_restarted": "Approval of {ref} asked again after a change"
     },
     "comment": {
@@ -343,6 +344,13 @@
   "tasks": {
     "rename": "Rename",
     "new": "New task",
+    "quick": {
+      "label": "Quick add",
+      "placeholder": "Add a task: Fix the login tomorrow {'@'}paul #bug !p1 ^beta",
+      "hint": "Enter creates the task, Shift+Enter opens the full form",
+      "unresolved": "Nothing or several match {names}",
+      "noTitle": "Write a title for the task"
+    },
     "fields": {
       "status": "Status",
       "assignee": "Assignee",
@@ -404,6 +412,18 @@
     "parent": "Parent task",
     "detach": "Detach from parent",
     "delete": "Delete task",
+    "handoff": {
+      "title": "Handoff",
+      "write": "Write the handoff",
+      "none": "No handoff yet. Whoever works on the task leaves one for the next person or agent.",
+      "by": "By {name}, {date}",
+      "done": "Done",
+      "files": "Files touched",
+      "remaining": "Left to do",
+      "risks": "Pitfalls",
+      "onePerLine": "One item per line",
+      "saved": "Handoff saved"
+    },
     "dependencies": {
       "title": "Dependencies",
       "late": "{ref} is due {date}, after this task.",
@@ -461,6 +481,7 @@
       "approval_approved": "{actor} approved",
       "approval_rejected": "{actor} rejected",
       "approval_canceled": "{actor} canceled the approval request",
+      "handoff_written": "{actor} wrote the handoff",
       "approval_restarted": "The description changed: approval asked again",
       "doneWithoutApproval": "{actor} marked done without approval"
     },

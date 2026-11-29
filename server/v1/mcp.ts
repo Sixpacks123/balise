@@ -16,8 +16,9 @@ const INSTRUCTIONS: { text: string, tool?: ToolName }[] = [
 update_task to change status, assignee or labels, and comment_task to report progress.` },
   { text: 'An agent works for the person given by whoami owner, and takes that person\'s tasks without force.' },
   { text: `To work on a task, call start_task. When it returns a branch, run git fetch and switch to that branch, commit and push there: the draft merge request is already open.
-Then call submit_task with what you did. Never merge: a person reviews the merge request.`, tool: 'start_task' },
-  { text: 'Save tokens: get_task_context reads a task with all it needs in one call; search_tasks takes fields and returns next for paging; writes answer with the compact task.', tool: 'get_task_context' },
+Then call submit_task with what you did, the files you touched, what is left and the pitfalls: it becomes the handoff the next session starts from. Never merge: a person reviews the merge request.`, tool: 'start_task' },
+  { text: 'Save tokens: search_tasks takes fields and returns next for paging; writes answer with the compact task.', tool: 'search_tasks' },
+  { text: 'get_task_context reads a task with all it needs in one call.', tool: 'get_task_context' },
   { text: 'Results leave out empty fields: a missing field is null or empty.' },
   { text: 'Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.', tool: 'create_task' },
   { text: 'Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.', tool: 'list_epics' },
@@ -39,6 +40,30 @@ const none = z.object({})
 /** Writes answer with the compact task: get_task reads the rest when needed. */
 async function brief(task: Promise<unknown>) {
   return v1Task.parse(await task)
+}
+
+const quoted = /[,;"\r\n]|^\s|\s$/
+
+type TaskPage = Awaited<ReturnType<typeof ops.listTasks>>
+
+/** Once joined by ;, a list item holding , ; or quotes could not be told apart: such a page stays JSON. */
+function tabular({ tasks }: TaskPage) {
+  return tasks.every(task => Object.values(task).every(value => !Array.isArray(value) || value.every(item => !quoted.test(item))))
+}
+
+function cell(value: unknown) {
+  if (Array.isArray(value)) {
+    return value.join(';')
+  }
+  const text = value === null || value === undefined ? '' : String(value)
+  return quoted.test(text) ? JSON.stringify(text) : text
+}
+
+/** Long lists as a header and one line per task: the field names are not repeated on every task. */
+function taskTable({ tasks, next }: TaskPage, fields?: string[]) {
+  const columns = v1Task.keyof().options.filter(key => key === 'ref' || !fields || fields.includes(key))
+  const rows = tasks.map(task => columns.map(key => cell(task[key])).join(','))
+  return [columns.join(','), ...rows, ...(next ? [`next: ${next}`] : [])].join('\n')
 }
 
 const tools = {
@@ -70,10 +95,14 @@ const tools = {
     description: 'Search tasks by project, status, assignee, label or title text. Returns compact tasks without description, and next: the cursor of the following page. Ask only the fields you need.',
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
-      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept')
+      fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
+      format: z.enum(['json', 'table']).default('json').describe('table: a header line of field names, then one comma separated line per task and a last next line. Not CSV: lists are joined by ;, a value holding , ; " or a line break is a JSON string, escaped with backslashes. A page whose list item holds , ; or " comes back as JSON')
     }),
     access: 'read',
-    run: (db, a, args: z.output<typeof v1TaskQuerySchema>) => ops.listTasks(db, a, args)
+    run: async (db, a, { format, ...query }: z.output<typeof v1TaskQuerySchema> & { format: 'json' | 'table' }) => {
+      const page = await ops.listTasks(db, a, query)
+      return format === 'table' && tabular(page) ? taskTable(page, query.fields) : page
+    }
   },
   get_task: {
     description: 'A task with its description and latest comments (commentCount tells how many there are).',
@@ -82,7 +111,7 @@ const tools = {
     run: (db, a, { ref, ...query }: z.output<typeof v1TaskDetailQuerySchema> & { ref: string }) => ops.getTask(db, a, ref, query)
   },
   get_task_context: {
-    description: 'Everything to work on a task in one call: the task, parent, blockers, epic, branch, merge request, latest comments and usable label names.',
+    description: 'Everything needed to work on a task, in one call: the latest handoff first, the task, its parent, blockers, epic, branch, merge request, the comments since the handoff and the label names you may use. Prefer it to several reads.',
     input: v1TaskRefParamsSchema,
     access: 'read',
     run: (db, a, { ref }: { ref: string }) => ops.getTaskContext(db, a, ref)
@@ -208,7 +237,7 @@ const tools = {
     run: (db, a, { key, id, ...args }: z.output<typeof v1UpdateDecisionFields> & { key: string, id: string }) => ops.updateDecision(db, a, key, id, args)
   },
   create_task: {
-    description: 'Create a task in a project. Labels must already exist.',
+    description: 'Create a task in a project. Labels must already exist. quick takes one line such as "Fix the login tomorrow @paul #bug !p1" instead of the separate fields.',
     input: v1CreateTaskSchema,
     access: 'contribute',
     run: (db, a, args: z.output<typeof v1CreateTaskSchema>) => brief(ops.createTask(db, a, args))
@@ -247,13 +276,13 @@ const tools = {
     run: (db, a, { ref, task }: { ref: string, task: string }) => brief(ops.markDuplicate(db, a, ref, task))
   },
   start_task: {
-    description: 'Take a task: assigns it to you, moves it to in progress and, if the project is synced two-way, opens a branch and a draft merge request (or returns the open one). Returns the task, its comments and the branch.',
+    description: 'Start working on a task: assigns it to you, moves it to in progress and, in a project synced two-way with GitLab, opens a branch and a draft merge request (or returns the open one). Returns the latest handoff, the task with its description, the comments since the handoff and the branch to use.',
     input: v1StartTaskSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { ref, ...input }: z.output<typeof v1StartTaskSchema> & { ref: string }) => ops.startTask(db, useGitlabClient(), a, ref, input)
   },
   submit_task: {
-    description: 'Hand a task back for review: moves it to in review, posts your report as a comment with the merge request, notifies the person you work for. Never merge.',
+    description: 'Hand a task you worked on back for review: moves it to in review, saves your report as the handoff of the task, posts it as a comment with the merge request, and notifies the person responsible for you. Short lines only. Never merge: a person reviews and merges.',
     input: v1SubmitTaskSchema.extend(v1TaskRefParamsSchema.shape),
     access: 'contribute',
     run: (db, a, { ref, ...input }: z.output<typeof v1SubmitTaskSchema> & { ref: string }) => brief(ops.submitTask(db, a, ref, input))
@@ -379,10 +408,10 @@ const prompts: Record<string, { tool: ToolName, description: string, arguments: 
     arguments: [{ name: 'ref', description: 'Task reference, e.g. WEB-12', required: true }],
     text: ({ ref }) => `Work on the Balise task ${ref}.
 1. Call start_task with ref ${ref}. If it says someone else holds the task, stop and ask me before using force.
-2. Read the description, comments, subtasks and blockers it returns. Ask me if the goal is unclear.
+2. Start from the handoff it returns, if any, then read the description, comments, subtasks and blockers. Ask me if the goal is unclear.
 3. If it returns a branch, run git fetch and switch to that branch. Otherwise create a local branch named after ${ref}.
 4. Implement the task, run the tests, commit and push. Post a short comment_task if you hit something worth knowing.
-5. Call submit_task with what you did (done), what is left (remaining) and what to check (risks). Never merge the merge request.`
+5. Call submit_task with what you did (done), the files you touched (files), what is left (remaining) and the pitfalls met (risks). Never merge the merge request.`
   },
   next_task: {
     tool: 'search_tasks',
@@ -420,7 +449,7 @@ function compactJson(value: unknown) {
 }
 
 function toolText(value: unknown) {
-  return { content: [{ type: 'text', text: value === undefined ? 'OK' : compactJson(value) }] }
+  return { content: [{ type: 'text', text: value === undefined ? 'OK' : typeof value === 'string' ? value : compactJson(value) }] }
 }
 
 function toolError(message: string) {
@@ -536,7 +565,7 @@ export async function handleMcpMessage(db: Db, auth: ApiAuth, message: unknown) 
       return result(id, { prompts: Object.entries(prompts).filter(([, prompt]) => visible(auth, prompt.tool)).map(([name, prompt]) => ({ name, description: prompt.description, arguments: prompt.arguments })) })
     case 'prompts/get': {
       const get = promptSchema.safeParse(params)
-      const prompt = get.success ? prompts[get.data.name] : undefined
+      const prompt = get.success && Object.hasOwn(prompts, get.data.name) ? prompts[get.data.name] : undefined
       if (!get.success || !prompt || !visible(auth, prompt.tool)) {
         return failure(id, -32602, 'Unknown prompt')
       }
