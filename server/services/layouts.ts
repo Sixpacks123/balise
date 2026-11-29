@@ -1,10 +1,9 @@
-import { randomUUID } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
-import { tableLayoutSchema, type TableLayout } from '#shared/schemas/layouts'
+import { emptyTableLayout, type TableLayout } from '#shared/schemas/layouts'
 import type { Db } from '../db'
 import { tableLayouts } from '../db/schema'
 import { requireProjectRole, requireReader } from './access'
-import { publishEvent } from './activity'
+import { publishPersonalEvent } from './activity'
 
 async function requireTable(db: Db, actorId: string, workspaceId: string, projectId: string | null) {
   if (projectId) {
@@ -26,7 +25,7 @@ function own(workspaceId: string, actorId: string, projectId: string | null) {
 export async function getTableLayout(db: Db, actorId: string, workspaceId: string, projectId: string | null): Promise<TableLayout> {
   await requireTable(db, actorId, workspaceId, projectId)
   const [row] = await db.select({ layout: tableLayouts.layout }).from(tableLayouts).where(own(workspaceId, actorId, projectId))
-  return row?.layout ?? tableLayoutSchema.parse({})
+  return row?.layout ?? emptyTableLayout()
 }
 
 export async function saveTableLayout(db: Db, actorId: string, workspaceId: string, projectId: string | null, layout: TableLayout) {
@@ -36,8 +35,7 @@ export async function saveTableLayout(db: Db, actorId: string, workspaceId: stri
       .insert(tableLayouts)
       .values({ workspaceId, userId: actorId, projectId, layout })
       .onConflictDoUpdate({ target: [tableLayouts.workspaceId, tableLayouts.userId, tableLayouts.projectId], set: { layout, updatedAt: new Date() } })
-    // Personal data: no activity log, the event only tells the owner's other tabs to refresh.
-    await publishEvent(tx, workspaceId, { id: randomUUID(), entityType: 'table_layout', entityId: actorId, action: 'updated', actorId, createdAt: new Date() })
+    await publishPersonalEvent(tx, workspaceId, 'table_layout', actorId, 'updated')
   })
   return layout
 }

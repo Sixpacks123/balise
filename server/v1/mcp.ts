@@ -19,6 +19,7 @@ Save tokens: get_task_context reads a task with all it needs in one call; search
 Results leave out empty fields: a missing field is null or empty.
 Split a task into subtasks with create_task and parent (one level only). Record blocking tasks with update_task blockedBy. Assignees are member emails, or "me" for the token owner. A task with repeat (daily, weekly, monthly) gets its next occurrence when done.
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
+Projects can have custom fields (list_projects); tasks show them in fields, by name, and create_task or update_task set them the same way.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
 Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
@@ -43,8 +44,10 @@ const quoted = /[,;"\r\n]|^\s|\s$/
 type TaskPage = Awaited<ReturnType<typeof ops.listTasks>>
 
 /** Once joined by ;, a list item holding , ; or quotes could not be told apart: such a page stays JSON. */
+/** Custom field values have no column: a page holding some comes back as JSON. */
 function tabular({ tasks }: TaskPage) {
-  return tasks.every(task => Object.values(task).every(value => !Array.isArray(value) || value.every(item => !quoted.test(item))))
+  return tasks.every(task => !Object.keys(task.fields ?? {}).length
+    && Object.values(task).every(value => !Array.isArray(value) || value.every(item => !quoted.test(item))))
 }
 
 function cell(value: unknown) {
@@ -57,7 +60,7 @@ function cell(value: unknown) {
 
 /** Long lists as a header and one line per task: the field names are not repeated on every task. */
 function taskTable({ tasks, next }: TaskPage, fields?: string[]) {
-  const columns = v1Task.keyof().options.filter(key => key === 'ref' || !fields || fields.includes(key))
+  const columns = v1Task.keyof().options.filter(key => key !== 'fields' && (key === 'ref' || !fields || fields.includes(key)))
   const rows = tasks.map(task => columns.map(key => cell(task[key])).join(','))
   return [columns.join(','), ...rows, ...(next ? [`next: ${next}`] : [])].join('\n')
 }
@@ -92,7 +95,7 @@ const tools: Record<string, Tool> = {
     input: v1TaskQuerySchema.extend({
       status: z.array(z.enum(taskStatuses)).optional().describe('Keep tasks in one of these statuses'),
       fields: z.array(v1Task.keyof()).optional().describe('Keep only these fields of each task; ref is always kept'),
-      format: z.enum(['json', 'table']).default('json').describe('table: a header line of field names, then one comma separated line per task and a last next line. Not CSV: lists are joined by ;, a value holding , ; " or a line break is a JSON string, escaped with backslashes. A page whose list item holds , ; or " comes back as JSON')
+      format: z.enum(['json', 'table']).default('json').describe('table: a header line of field names, then one comma separated line per task and a last next line. Not CSV: lists are joined by ;, a value holding , ; " or a line break is a JSON string, escaped with backslashes. A page whose list item holds , ; or ", or with custom field values, comes back as JSON')
     }),
     access: 'read',
     run: async (db, a, { format, ...query }: z.output<typeof v1TaskQuerySchema> & { format: 'json' | 'table' }) => {
@@ -417,9 +420,11 @@ function failure(id: JsonRpcId, code: number, message: string) {
   return { jsonrpc: '2.0' as const, id, error: { code, message } }
 }
 
-/** Empty values are left out of tool results: an absent field reads as empty, for fewer tokens. */
+/** Empty values (null, '', [] and {}) are left out of tool results: an absent field reads as empty, for fewer tokens. */
 function compactJson(value: unknown) {
-  return JSON.stringify(value, (_key, item) => item === null || item === '' || (Array.isArray(item) && !item.length) ? undefined : item)
+  const empty = (key: string, item: unknown) => item === null || item === '' || (Array.isArray(item) && !item.length)
+    || (key !== '' && typeof item === 'object' && !Object.keys(item as object).length)
+  return JSON.stringify(value, (key, item) => empty(key, item) ? undefined : item)
 }
 
 function toolText(value: unknown) {

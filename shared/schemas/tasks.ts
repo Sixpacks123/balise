@@ -30,6 +30,14 @@ export const taskRefPattern = /^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/
 
 export const taskRefSchema = z.string().trim().toUpperCase().regex(taskRefPattern, 'Task reference looks like KEY-123')
 
+/** Value of a custom field on a task: text, url, date, select option id and member id are strings. */
+export type FieldValue = string | number | boolean | string[]
+
+/** Custom field values of a task write, by field id; null clears a value. Checked against each field by the service. */
+export const fieldValuesSchema = z.record(z.uuid(), z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(40)).max(50)]).nullable())
+
+export type FieldValues = z.output<typeof fieldValuesSchema>
+
 const title = z.string().trim().min(1).max(300)
 const description = z.string().max(20000)
 const dueDate = z.iso.date().nullable()
@@ -48,7 +56,8 @@ export const createTaskSchema = z.object({
   milestoneId: z.uuid().nullable().default(null),
   cycleId: z.uuid().nullable().default(null),
   epicId: z.uuid().nullable().optional(),
-  releaseIds: z.array(z.uuid()).max(20).default([])
+  releaseIds: z.array(z.uuid()).max(20).default([]),
+  fields: fieldValuesSchema.optional()
 })
 
 export const updateTaskSchema = z.object({
@@ -67,6 +76,7 @@ export const updateTaskSchema = z.object({
   releaseIds: z.array(z.uuid()).max(20).optional(),
   blockedByIds: z.array(z.uuid()).max(50).optional(),
   position: z.number().finite().optional(),
+  fields: fieldValuesSchema.optional(),
   overrideApproval: z.literal(true).optional().describe('Project admins: mark done although the approval is not granted')
 })
 

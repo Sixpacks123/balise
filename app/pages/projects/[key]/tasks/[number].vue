@@ -230,6 +230,20 @@ async function removeTask() {
         @update:epic-id="(epicId: string | null) => save({ epicId })"
       />
 
+      <div v-if="project.customFields.length" class="@container">
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-4">
+          <UFormField v-for="field in project.customFields" :key="field.id" :label="field.name">
+            <TasksFieldInput
+              :model-value="task.fields[field.id]"
+              :field="field"
+              :members="members"
+              :disabled="!canEdit"
+              @update:model-value="value => save({ fields: { [field.id]: value ?? null } })"
+            />
+          </UFormField>
+        </div>
+      </div>
+
       <UFormField :label="t('tasks.dependencies.blockedBy')">
         <USelectMenu
           :model-value="task.blockedBy.map(blocker => blocker.id)"

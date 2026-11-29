@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { createError } from 'nuxt/server'
 import type * as z from 'zod'
 import { parseQuickTask, quickTaskSchema, resolveQuickTask, todayIn } from '#shared/quick-task'
-import type { UpdateTaskInput } from '#shared/schemas/tasks'
+import type { FieldValue, UpdateTaskInput } from '#shared/schemas/tasks'
 import type { WebhookEvent } from '#shared/schemas/webhooks'
 import type {
   v1StartTaskSchema, v1SubmitTaskSchema, v1TaskContext, v1TaskDetailQuerySchema, v1CreateCycleSchema, v1CreateLabelSchema, v1CreateMilestoneSchema, v1CreateProjectSchema, v1CreateReleaseSchema, V1CreateEpic, V1CreateTask, V1GitlabQuery, V1Task, V1TaskDetail,
@@ -15,6 +15,7 @@ import { addComment as addTaskComment, listComments } from '../services/comments
 import * as epicService from '../services/epics'
 import { getHandoff } from '../services/handoffs'
 import { agentOwnerId, takeTask, submitTask as submitWork } from '../services/agents'
+import { readableFieldValue, type CustomField } from '../services/fields'
 import { getLink, listGitlabItems, listMyMergeRequests as listMine, type GitlabClient } from '../services/gitlab'
 import { createTaskIssue, getTaskIssue, importIssue, linkTaskIssue, unlinkTaskIssue } from '../services/gitlab-issues'
 import { createTaskMergeRequest } from '../services/gitlab-merge-requests'
@@ -68,14 +69,16 @@ function epicId(epics: Epic[], value: string | null | undefined) {
 }
 
 async function loadDirectory(db: Db, auth: ApiAuth) {
-  const [members, labels, milestones, cycles, releases, epics] = await Promise.all([
+  const [members, labels, milestones, cycles, releases, epics, projects] = await Promise.all([
     listWorkspaceMembers(db, auth.userId, auth.workspaceId),
     listWorkspaceLabels(db, auth.userId, auth.workspaceId),
     planning.listMilestones(db, auth.userId, auth.workspaceId),
     planning.listCycles(db, auth.userId, auth.workspaceId),
     planning.listReleases(db, auth.userId, auth.workspaceId),
-    epicService.listEpics(db, auth.userId, auth.workspaceId)
+    epicService.listEpics(db, auth.userId, auth.workspaceId),
+    listWorkspaceProjects(db, auth.userId, auth.workspaceId, { includeArchived: true })
   ])
+  const fieldsByProject = new Map(projects.map(project => [project.id, project.customFields]))
   const epicTitleById = new Map(epics.map(epic => [epic.id, epic.title]))
   const emailById = new Map(members.map(m => [m.userId, m.email]))
   const labelById = new Map(labels.map(l => [l.id, l.name]))
@@ -98,8 +101,52 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
       epic: task.epicId ? epicTitleById.get(task.epicId) ?? null : null,
       releases: task.releaseIds.flatMap(id => planningNameById.get(id) ?? []),
       blockedBy: task.blockedBy.map(blocker => blocker.ref),
+      fields: compactFields(task),
       updated: task.updatedAt.toISOString()
     }
+  }
+
+  /** Custom field values by field name, with option labels and member emails. */
+  function compactFields(task: Task) {
+    const fields: Record<string, FieldValue> = {}
+    for (const field of fieldsByProject.get(task.projectId) ?? []) {
+      const value = task.fields[field.id]
+      if (value === undefined) {
+        continue
+      }
+      fields[field.name] = readableFieldValue(field, value, id => emailById.get(id))
+    }
+    return fields
+  }
+
+  /** Custom field values of a v1 write: names to ids, option labels to option ids, emails to members. */
+  function fieldValues(projectId: string, input: Record<string, FieldValue | null> | undefined) {
+    if (!input) {
+      return undefined
+    }
+    const fields = fieldsByProject.get(projectId) ?? []
+    return Object.fromEntries(Object.entries(input).map(([name, value]) => {
+      const field = fields.find(item => item.name.toLowerCase() === name.toLowerCase())
+      if (!field) {
+        throw createError({ status: 400, message: `Unknown field ${name}. Fields: ${fields.map(item => item.name).join(', ') || 'none'}` })
+      }
+      const option = (text: unknown) => {
+        const found = field.options.find(item => item.label.toLowerCase() === String(text).toLowerCase())
+        if (!found) {
+          throw createError({ status: 400, message: `Unknown option ${String(text)} for ${field.name}. Options: ${field.options.map(item => item.label).join(', ')}` })
+        }
+        return found.id
+      }
+      if (value === null) {
+        return [field.id, null]
+      }
+      switch (field.type) {
+        case 'select': return [field.id, option(value)]
+        case 'multi_select': return [field.id, (Array.isArray(value) ? value : [value]).map(option)]
+        case 'member': return [field.id, assigneeId(String(value)) as string]
+        default: return [field.id, value]
+      }
+    }))
   }
 
   function assigneeId(value: string | null | undefined) {
@@ -148,6 +195,7 @@ async function loadDirectory(db: Db, auth: ApiAuth) {
     labels,
     milestones,
     compactTask,
+    fieldValues,
     assigneeId,
     labelIds,
     planningId,
@@ -164,8 +212,15 @@ function compactGitlabItem(item: Awaited<ReturnType<typeof listGitlabItems>>[num
     : compact
 }
 
-function compactProject(project: Project) {
-  return { key: project.key, name: project.name, description: project.description, kind: project.kind, archived: project.archivedAt !== null }
+function compactProject(project: Project & { customFields: Omit<CustomField, 'projectId'>[] }) {
+  return {
+    key: project.key,
+    name: project.name,
+    description: project.description,
+    kind: project.kind,
+    archived: project.archivedAt !== null,
+    fields: project.customFields.map(field => ({ name: field.name, type: field.type, ...(field.options.length && { options: field.options.map(option => option.label) }) }))
+  }
 }
 
 export async function me(db: Db, auth: ApiAuth) {
@@ -207,7 +262,8 @@ export async function listProjects(db: Db, auth: ApiAuth) {
 
 export async function createProject(db: Db, auth: ApiAuth, input: z.output<typeof v1CreateProjectSchema>) {
   requireManage(auth)
-  return compactProject(await createWorkspaceProject(db, auth.userId, auth.workspaceId, input))
+  const project = await createWorkspaceProject(db, auth.userId, auth.workspaceId, input)
+  return compactProject({ ...project, customFields: [] })
 }
 
 export async function listMembers(db: Db, auth: ApiAuth) {
@@ -372,7 +428,8 @@ export async function createTask(db: Db, auth: ApiAuth, input: V1CreateTask) {
     milestoneId: quick?.milestoneId ?? directory.planningId('milestone', project.id, input.milestone) ?? null,
     cycleId: directory.planningId('cycle', project.id, input.cycle) ?? null,
     epicId: directory.epicId(project.id, input.epic) ?? null,
-    releaseIds: input.releases.map(name => directory.planningId('release', project.id, name))
+    releaseIds: input.releases.map(name => directory.planningId('release', project.id, name)),
+    fields: directory.fieldValues(project.id, input.fields)
   })
   return detail(db, auth, task, directory)
 }
@@ -394,6 +451,7 @@ export async function updateTask(db: Db, auth: ApiAuth, ref: string, input: V1Up
     cycleId: directory.planningId('cycle', task.projectId, input.cycle),
     epicId: directory.epicId(task.projectId, input.epic),
     releaseIds: input.releases?.map(name => directory.planningId('release', task.projectId, name)),
+    fields: directory.fieldValues(task.projectId, input.fields),
     blockedByIds: input.blockedBy && await Promise.all(input.blockedBy.map(async ref => (await getTaskByRef(db, auth.userId, auth.workspaceId, ref)).id))
   }
   const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined))

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { createFieldSchema } from '#shared/schemas/fields'
+import { createField } from '../services/fields'
+import { getProjectByKey } from '../services/projects'
 import type { ApiAuth } from '../services/tokens'
 import { handleMcpMessage } from './mcp'
 import { createProject } from './operations'
@@ -74,6 +77,12 @@ describe('mcp', () => {
     await call(auth, 'create_label', { name: 'needs,review' })
     await call(auth, 'update_task', { ref: 'BAL-3', labels: ['needs,review'] })
     expect(JSON.parse(await text({ format: 'table', fields: ['labels'] }))).toMatchObject({ tasks: [{ ref: 'BAL-1' }, { ref: 'BAL-2' }, { ref: 'BAL-3', labels: ['needs,review'] }] })
+
+    const project = await getProjectByKey(db, auth.userId, auth.workspaceId, 'BAL')
+    await createField(db, auth.userId, auth.workspaceId, project.id, createFieldSchema.parse({ name: 'Client', type: 'text' }))
+    await call(auth, 'update_task', { ref: 'BAL-2', fields: { Client: 'Acme' } })
+    expect(JSON.parse(await text({ format: 'table' }))).toMatchObject({ tasks: [{ ref: 'BAL-1' }, { ref: 'BAL-2', fields: { Client: 'Acme' } }, { ref: 'BAL-3' }] })
+    expect((await text({ format: 'table', fields: ['title'] })).split('\n')[2]).toBe('BAL-2,"Say \\"hello\\""')
   })
 
   it('reports errors as tool results', async () => {

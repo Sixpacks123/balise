@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, resolveComponent, type VNodeChild } from 'vue'
 import { taskPriorities, taskStatuses } from '#shared/schemas/tasks'
-import type { BulkTaskChanges } from '#shared/schemas/tasks'
+import type { BulkTaskChanges, FieldValue } from '#shared/schemas/tasks'
+import { columnWidth, emptyTableLayout } from '#shared/schemas/layouts'
 import type { TableColumn } from '@nuxt/ui'
 
 const props = defineProps<{
@@ -12,6 +13,8 @@ const props = defineProps<{
   bulk?: { update: (taskIds: string[], changes: BulkTaskChanges) => Promise<void>, remove: (taskIds: string[]) => Promise<void> }
   milestones?: MilestoneItem[]
   mergeRequests?: Record<string, TaskMergeRequest>
+  /** Custom fields of the project: one column each, edited in the cell when update is given. */
+  fields?: CustomFieldItem[]
   /** Project whose column layout the user keeps, or 'all' for the workspace list. */
   layoutOf: string | 'all'
   /** Makes the cells editable in place, for members who can edit. */
@@ -31,6 +34,7 @@ const TasksStatusBadge = resolveComponent('TasksStatusBadge')
 const TasksPriorityBadge = resolveComponent('TasksPriorityBadge')
 const TasksAssignee = resolveComponent('TasksAssignee')
 const TasksDueDate = resolveComponent('TasksDueDate')
+const TasksFieldInput = resolveComponent('TasksFieldInput')
 const GitlabMergeRequestBadge = resolveComponent('GitlabMergeRequestBadge')
 const TasksTableCell = resolveComponent('TasksTableCell')
 
@@ -168,16 +172,28 @@ const taskColumns = computed<TableColumn<TaskItem>[]>(() => [
     header: sortable(t('tasks.fields.due')),
     sortUndefined: 'last',
     cell: ({ row }) => cell(row.original, 'dueDate', () => row.original.dueDate ? h(TasksDueDate, { date: row.original.dueDate, done: ['done', 'canceled'].includes(row.original.status) }) : null)
-  }
+  },
+  ...(props.fields ?? []).map((field): TableColumn<TaskItem> => ({
+    id: `field:${field.id}`,
+    header: field.name,
+    meta: { class: { td: 'py-1' } },
+    cell: ({ row }) => editable.value
+      ? h('div', { class: 'min-w-0', onClick: (event: MouseEvent) => event.stopPropagation() }, h(TasksFieldInput, {
+          'field': field,
+          'members': props.members,
+          'compact': true,
+          'modelValue': row.original.fields[field.id],
+          'onUpdate:modelValue': (value: FieldValue | null | undefined) => save(row.original, { fields: { [field.id]: value ?? null } })
+        }))
+      : h('span', { class: 'block truncate' }, fieldText(field, row.original.fields[field.id], props.members))
+  }))
 ])
 
-const { layout: savedLayout, save: saveLayout } = useTableLayout(() => props.layoutOf)
-// The server renders the default layout: the saved one is applied once mounted, so hydration matches.
-const mounted = useMounted()
-const layout = computed(() => mounted.value ? savedLayout.value : { order: [], hidden: [], widths: {} })
+const { layout, save: saveLayout } = useTableLayout(() => props.layoutOf)
 
-/** Default widths; the title takes the space left. */
+/** Default widths, custom fields included; the title takes the space left. */
 const defaultWidths: Record<string, number> = { ref: 96, status: 150, priority: 120, assignee: 180, labels: 200, dueDate: 130 }
+const fieldWidth = 180
 const fixedColumns = ['title']
 
 function columnId(column: TableColumn<TaskItem>) {
@@ -191,7 +207,8 @@ const columnLabels = computed(() => ({
   priority: t('tasks.fields.priority'),
   assignee: t('tasks.fields.assignee'),
   labels: t('tasks.fields.labels'),
-  dueDate: t('tasks.fields.due')
+  dueDate: t('tasks.fields.due'),
+  ...Object.fromEntries((props.fields ?? []).map(field => [`field:${field.id}`, field.name]))
 } as Record<string, string>))
 
 type ResizableHeader = { getResizeHandler: () => (event: unknown) => void, column: { getIsResizing: () => boolean, resetSize: () => void } }
@@ -220,16 +237,17 @@ const columns = computed<TableColumn<TaskItem>[]>(() => [
     return {
       ...column,
       id,
-      size: defaultWidths[id],
-      minSize: 48,
+      size: defaultWidths[id] ?? fieldWidth,
+      minSize: columnWidth.min,
+      maxSize: columnWidth.max,
       header: context => h('div', { class: 'flex items-center' }, [
         typeof header === 'function' ? header(context) : header,
         resizeHandle(context.header)
       ]),
       meta: {
-        class: { th: 'relative' },
+        class: { ...column.meta?.class, th: 'relative' },
         style: {
-          th: cell => ({ width: `${cell.getSize()}px` }),
+          th: cell => ({ width: `${cell.getSize()}px`, minWidth: `${cell.getSize()}px` }),
           td: cell => ({ width: `${cell.column.getSize()}px` })
         }
       }
@@ -254,7 +272,8 @@ const saveWidths = useDebounceFn((widths: Record<string, number>) => saveLayout(
 
 function setSizing(widths: Record<string, number> | undefined = {}) {
   sizing.value = widths
-  saveWidths(Object.fromEntries(Object.entries(widths).map(([id, width]) => [id, Math.round(width)])))
+  const rounded = Object.entries(widths).map(([id, width]) => [id, Math.min(columnWidth.max, Math.max(columnWidth.min, Math.round(width)))])
+  saveWidths(Object.fromEntries(rounded)).catch(showError)
 }
 
 const chooserColumns = computed(() => columnOrder.value
@@ -274,7 +293,7 @@ function moveColumn(index: number, step: -1 | 1) {
 }
 
 function resetLayout() {
-  saveLayout({ order: [], hidden: [], widths: {} }).catch(showError)
+  saveLayout(emptyTableLayout()).catch(showError)
 }
 
 function showError(error: unknown) {

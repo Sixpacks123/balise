@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { addTestMember, createTestUser, createTestWorkspace, useTestDb } from '../../test/db'
+import { emptyTableLayout } from '#shared/schemas/layouts'
 import { getTableLayout, saveTableLayout } from './layouts'
 import { createProject, updateProject } from './projects'
 
 const db = useTestDb()
 
-const empty = { order: [], hidden: [], widths: {} }
+const empty = emptyTableLayout()
 
 describe('table layouts', () => {
   it('keeps a layout per user, per project and for the workspace list', async () => {
@@ -18,6 +19,7 @@ describe('table layouts', () => {
     const layout = { order: ['title', 'ref'], hidden: ['labels'], widths: { status: 180 } }
     await saveTableLayout(db, owner.id, workspace.id, project.id, layout)
     await saveTableLayout(db, owner.id, workspace.id, project.id, { ...layout, hidden: [] })
+    await saveTableLayout(db, owner.id, workspace.id, null, { ...empty, hidden: ['labels'] })
     await saveTableLayout(db, owner.id, workspace.id, null, { ...empty, hidden: ['priority'] })
 
     expect(await getTableLayout(db, owner.id, workspace.id, project.id)).toEqual({ ...layout, hidden: [] })
