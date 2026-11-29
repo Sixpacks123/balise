@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Aller à",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "workload": "Charge"
   },
   "agents": {
     "title": "Agents",
@@ -276,6 +277,10 @@
       "created": "{actor} a envoyé la demande {title}",
       "accepted": "{actor} a accepté la demande {title}",
       "declined": "{actor} a refusé la demande {title}"
+    },
+    "absence": {
+      "created": "{actor} a déclaré {name} absent du {startDate} au {endDate}",
+      "deleted": "{actor} a supprimé une absence"
     }
   },
   "projects": {
@@ -1462,5 +1467,33 @@
     "restartOnChangeHelp": "Après validation, une modification de la description envoie une nouvelle demande aux mêmes valideurs.",
     "send": "Envoyer la demande",
     "filter": "En attente de validation"
+  },
+  "workload": {
+    "title": "Charge",
+    "description": "Tâches ouvertes assignées à chaque membre, par échéance, et ses absences à venir. Ouvrez un membre pour réassigner ses tâches.",
+    "empty": "Aucun membre à afficher.",
+    "guest": "Les invités ne voient pas la charge du workspace.",
+    "overdue": "{count} en retard",
+    "week": "{count} cette semaine",
+    "later": "{count} plus tard",
+    "dueWhileAway": "{n} tâche due pendant une absence | {n} tâches dues pendant une absence",
+    "taskWhileAway": "Échéance pendant une absence de l'assigné",
+    "noTasks": "Aucune tâche ouverte assignée.",
+    "reassign": "Réassigner",
+    "reassigned": "{ref} réassignée",
+    "period": "du {from} au {to}",
+    "awayAtDue": "Absent à l'échéance (du {from} au {to})",
+    "absence": {
+      "add": "Déclarer une absence",
+      "addDescription": "Jours de congé, bornes incluses. Le workspace voit les dates.",
+      "member": "Membre",
+      "from": "Du",
+      "to": "Au",
+      "note": "Note",
+      "noteHelp": "Facultative, visible seulement du membre et des admins.",
+      "created": "Absence déclarée",
+      "remove": "Supprimer l'absence",
+      "removed": "Absence supprimée"
+    }
   }
 }

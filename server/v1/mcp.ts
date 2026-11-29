@@ -21,7 +21,8 @@ Split a task into subtasks with create_task and parent (one level only). Record 
 Epics (list_epics, get_epic) group tasks of a project under one goal, and can nest; put a task in an epic of its project with update_task epic.
 Each project keeps a risk register (list_risks, create_risk, update_risk, risk_to_task) and a decision log (list_decisions, create_decision, update_decision).
 A task waiting for approval (list_approvals) cannot be done; ask with request_approval, decide with decide_approval, see your queue with my_pending_approvals.
-Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.`
+Personal to-dos (list_todos, add_todo, update_todo) are the token owner's private checklist outside projects.
+Before assigning a task or promising a date, get_workload shows who is loaded and who is away.`
 
 type Tool = {
   description: string
@@ -56,6 +57,12 @@ const tools: Record<string, Tool> = {
     input: none,
     access: 'read',
     run: (db, a) => ops.listMembers(db, a)
+  },
+  get_workload: {
+    description: 'Open tasks assigned to each member: overdue, due within a week, later. With their absences and the tasks due while they are away. Check it before assigning or promising a date.',
+    input: none,
+    access: 'read',
+    run: (db, a) => ops.getWorkload(db, a)
   },
   list_labels: {
     description: 'Labels available in the workspace.',

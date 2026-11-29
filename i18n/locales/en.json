@@ -157,7 +157,8 @@
     "admin": "Administration",
     "goTo": "Go to",
     "mergeRequests": "Merge requests",
-    "agents": "Agents"
+    "agents": "Agents",
+    "workload": "Workload"
   },
   "agents": {
     "title": "Agents",
@@ -276,6 +277,10 @@
       "created": "{actor} sent the request {title}",
       "accepted": "{actor} accepted the request {title}",
       "declined": "{actor} declined the request {title}"
+    },
+    "absence": {
+      "created": "{actor} declared {name} away from {startDate} to {endDate}",
+      "deleted": "{actor} removed an absence"
     }
   },
   "projects": {
@@ -1462,5 +1467,33 @@
     "restartOnChangeHelp": "After approval, a change of the description sends a new request to the same approvers.",
     "send": "Send the request",
     "filter": "Awaiting approval"
+  },
+  "workload": {
+    "title": "Workload",
+    "description": "Open tasks assigned to each member, by due date, and their upcoming absences. Open a member to reassign their tasks.",
+    "empty": "No member to show.",
+    "guest": "Guests cannot see the workload of the workspace.",
+    "overdue": "{count} overdue",
+    "week": "{count} this week",
+    "later": "{count} later",
+    "dueWhileAway": "{n} task due while away | {n} tasks due while away",
+    "taskWhileAway": "Due while the assignee is away",
+    "noTasks": "No open task assigned.",
+    "reassign": "Reassign",
+    "reassigned": "{ref} reassigned",
+    "period": "{from} to {to}",
+    "awayAtDue": "Away on the due date ({from} to {to})",
+    "absence": {
+      "add": "Declare an absence",
+      "addDescription": "Days off, both days included. The workspace sees the dates.",
+      "member": "Member",
+      "from": "From",
+      "to": "To",
+      "note": "Note",
+      "noteHelp": "Optional, seen only by the member and the admins.",
+      "created": "Absence declared",
+      "remove": "Remove the absence",
+      "removed": "Absence removed"
+    }
   }
 }

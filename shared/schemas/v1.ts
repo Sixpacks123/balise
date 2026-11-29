@@ -547,6 +547,16 @@ export const v1PendingApproval = z.object({
   since: z.string()
 })
 
+export const v1Workload = z.object({
+  email: z.string(),
+  name: z.string(),
+  overdue: z.number().describe('Open tasks assigned to the member, past their due date'),
+  week: z.number().describe('Open tasks due today or in the next six days'),
+  later: z.number().describe('Open tasks due later or without due date'),
+  away: z.array(z.object({ from: z.string(), to: z.string() })).describe('Current and upcoming absences, both days included'),
+  dueWhileAway: z.array(z.string()).describe('References of the open tasks due during an absence')
+})
+
 export const v1Error = z.object({
   status: z.number(),
   message: z.string()

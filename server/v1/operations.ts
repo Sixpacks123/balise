@@ -28,6 +28,7 @@ import { createProject as createWorkspaceProject, getProject, getProjectByKey, l
 import { createTask as createWorkspaceTask, deleteTask as deleteWorkspaceTask, getTask as getWorkspaceTask, getTaskByRef, listTasks as listWorkspaceTasks, updateTask as updateWorkspaceTask, type Task } from '../services/tasks'
 import * as approvalService from '../services/approvals'
 import * as todos from '../services/todos'
+import * as workload from '../services/workload'
 import type { ApiAuth } from '../services/tokens'
 
 export type { ApiAuth }
@@ -865,4 +866,17 @@ export async function decideTaskApproval(db: Db, auth: ApiAuth, ref: string, inp
 export async function listPendingApprovals(db: Db, auth: ApiAuth) {
   const approvals = await approvalService.listPendingApprovals(db, auth.userId, auth.workspaceId)
   return approvals.map(approval => ({ ref: approval.ref, title: approval.title, requester: approval.requesterName, message: approval.message, since: approval.createdAt.toISOString() }))
+}
+
+export async function getWorkload(db: Db, auth: ApiAuth) {
+  const rows = await workload.getWorkload(db, auth.userId, auth.workspaceId)
+  return rows.map(row => ({
+    email: row.email,
+    name: row.name,
+    overdue: row.overdue,
+    week: row.dueThisWeek,
+    later: row.later,
+    away: row.absences.map(absence => ({ from: absence.startDate, to: absence.endDate })),
+    dueWhileAway: row.tasks.filter(task => task.duringAbsence).map(task => task.ref)
+  }))
 }
